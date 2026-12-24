@@ -159,9 +159,15 @@ fn absolute(path: &Path) -> std::path::PathBuf {
 /// Writes the `macro-body` wrapper of `case` into `scratch`, builds it, and
 /// returns the command that runs the executable.
 ///
+/// The program runs while the build expands, so the build runs in its own
+/// copy of the case's work directory, where a relative `slurp` finds the
+/// files the executable would find when it runs (#1228). Every path is made
+/// absolute for that reason.
+///
 /// # Errors
 ///
-/// A mismatch when the wrapper cannot be written or the build fails.
+/// A mismatch when the wrapper or the work directory cannot be written, or
+/// the build fails.
 fn macro_body_program(
     case: &Case,
     compiler: &Path,
@@ -174,12 +180,15 @@ fn macro_body_program(
     fs::write(&wrapper, macro_body_source(&source))
         .map_err(|error| setup_error(format!("cannot write the macro-body wrapper: {error}")))?;
     let executable = scratch.join("program");
-    let mut build = Command::new(compiler);
+    let build_work = scratch.join("build-work");
+    prepare_work_directory(case, &build_work).map_err(fixture_error)?;
+    let mut build = Command::new(absolute(compiler));
     build.arg("build").arg(&wrapper).arg("-o").arg(&executable);
-    build.arg("--source-path").arg(&case.directory);
+    build.arg("--source-path").arg(absolute(&case.directory));
     for root in &case.source_roots {
-        build.arg("--source-path").arg(root);
+        build.arg("--source-path").arg(absolute(root));
     }
+    build.current_dir(&build_work);
     build_step(case, &mut build, timeout)?;
     Ok(Command::new(executable))
 }

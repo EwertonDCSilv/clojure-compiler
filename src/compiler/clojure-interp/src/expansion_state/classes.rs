@@ -88,6 +88,63 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
     })
 }
 
+/// Packages whose classes a protocol extension may name by their simple
+/// name, as an `:import` of the class makes them, besides `java.lang`.
+const IMPORTED_PACKAGES: [&str; 3] = ["java.util.regex.", "java.util.", "clojure.lang."];
+
+/// Whether a protocol extension for the type named `type_name` applies to
+/// `value` (#1224): `nil` for nil, else a class by full name, by `java.lang`
+/// simple name or by the simple name of a class of [`IMPORTED_PACKAGES`].
+/// An unknown class applies to no value.
+pub(super) fn extension_applies(type_name: &str, value: &Value) -> bool {
+    if type_name == "nil" {
+        return matches!(value, Value::Nil);
+    }
+    let imported = || {
+        IMPORTED_PACKAGES
+            .iter()
+            .find_map(|package| instance(&format!("{package}{type_name}"), value))
+    };
+    let simple = !type_name.contains('.');
+    instance(type_name, value)
+        .or_else(|| simple.then(imported).flatten())
+        .unwrap_or(false)
+}
+
+/// How specific an extension for the type named `type_name` is: the depth of
+/// an exception class in its hierarchy, else 0. Protocol dispatch prefers the
+/// deeper of two applicable extensions, as the JVM prefers a subclass.
+pub(super) fn extension_depth(type_name: &str) -> usize {
+    exceptions::resolve_class(type_name).map_or(0, exceptions::depth)
+}
+
+/// The JVM class name of `value`, as `(.getName (class x))` gives it, or
+/// `nil` for nil. Collections name the class the JVM uses for small ones.
+pub(super) fn class_name(value: &Value) -> String {
+    use Value as V;
+    let name = match value {
+        V::Nil => "nil",
+        V::Bool(_) => "java.lang.Boolean",
+        V::Int(_) => "java.lang.Long",
+        V::BigInt(_) => "clojure.lang.BigInt",
+        V::Float(_) => "java.lang.Double",
+        V::Char(_) => "java.lang.Character",
+        V::Str(_) => "java.lang.String",
+        V::Regex(_) => "java.util.regex.Pattern",
+        V::Symbol(_) => "clojure.lang.Symbol",
+        V::Keyword(_) => "clojure.lang.Keyword",
+        V::List(_) => "clojure.lang.PersistentList",
+        V::Vector(_) => "clojure.lang.PersistentVector",
+        V::Map(_) => "clojure.lang.PersistentArrayMap",
+        V::Set(_) => "clojure.lang.PersistentHashSet",
+        V::Fn(_) | V::Native(_) => "clojure.lang.AFunction",
+        V::Atom(_) => "clojure.lang.Atom",
+        V::Exception(thrown) => return thrown.class.to_string(),
+        V::Meta(annotated) => return class_name(&annotated.value),
+    };
+    name.to_string()
+}
+
 #[cfg(test)]
 #[path = "../../tests/unit/classes/mod.rs"]
 mod tests;

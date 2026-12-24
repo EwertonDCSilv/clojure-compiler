@@ -10,8 +10,9 @@
 //! the interpreter that defined it, where its own references resolve. Data
 //! definitions are shared as values instead (#1113).
 
-use super::definition::{defined_var, head_is};
-use clojure_interp::{GensymCounter, Interp};
+use super::definition::{defined_var, head_is, protocol_vars};
+use crate::session::BuildSession;
+use clojure_interp::Interp;
 use clojure_syntax::SForm;
 use clojure_value::{NativeFn, Value};
 use std::cell::RefCell;
@@ -37,17 +38,15 @@ pub(super) struct NamespaceMacros {
 }
 
 impl NamespaceMacros {
-    /// Creates the interpreter with its bootstrap core, drawing generated names
-    /// from the build's shared `gensym` counter.
+    /// Creates the interpreter with its bootstrap core from the build's
+    /// `session`, which shares its generated names and compiled-core names.
     ///
     /// # Errors
     ///
     /// Returns the core's evaluation failure message.
-    pub(super) fn new(gensym: &GensymCounter) -> Result<Self, String> {
+    pub(super) fn new(session: &BuildSession) -> Result<Self, String> {
         Ok(Self {
-            interp: Rc::new(RefCell::new(crate::command_thread::budgeted(
-                Interp::with_core_and_gensym(gensym.clone())?,
-            ))),
+            interp: Rc::new(RefCell::new(session.interpreter()?)),
             macros: HashMap::new(),
             private: HashSet::new(),
             definitions: Vec::new(),
@@ -139,6 +138,7 @@ impl NamespaceMacros {
                         .extend(defined_var(form).map(|(name, _)| name));
                 }
                 self.definitions.extend(defined_var(form));
+                self.definitions.extend(protocol_vars(form));
             }
             Err(error) => self.skipped.push(format!("{name} ({})", error.msg)),
         }
@@ -295,6 +295,10 @@ impl NamespaceMacros {
 fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) -> Value {
     let interp = Rc::clone(interp);
     let name = name.to_owned();
+    let namespace = qualified
+        .strip_suffix(&format!("/{name}"))
+        .unwrap_or_default()
+        .to_owned();
     let call = move |args: &[Value]| {
         let mut interp = interp
             .try_borrow_mut()
@@ -303,8 +307,9 @@ fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) 
             .get_global(&name)
             .cloned()
             .ok_or_else(|| format!("símbolo não resolvido: {name}"))?;
+        let args = own_functions(&interp, &namespace, args);
         interp
-            .invoke_pub(&function, args.to_vec())
+            .invoke_pub(&function, args)
             .map_err(|error| error.msg)
     };
     Value::Native(Rc::new(NativeFn {
@@ -312,6 +317,29 @@ fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) 
         f: Box::new(call),
         keeps_meta: true,
     }))
+}
+
+/// `args` with each forwarding native of a function of `namespace`, the
+/// namespace `interp` evaluates, replaced by that function itself.
+///
+/// A macro namespace may resolve a helper of `namespace` and pass it back to
+/// another helper there, as camel-snake-kebab's `(convert-case (resolve
+/// first-fn) ...)` does. Calling the forwarding native from inside
+/// `namespace` would enter its running interpreter again (#1193); the
+/// function itself runs there directly.
+fn own_functions(interp: &Interp, namespace: &str, args: &[Value]) -> Vec<Value> {
+    let prefix = format!("{namespace}/");
+    let own = |arg: &Value| {
+        let Value::Native(native) = arg.unmeta() else {
+            return None;
+        };
+        let name = native.name.strip_prefix(&prefix)?;
+        let function = interp.get_global(name)?;
+        matches!(function.unmeta(), Value::Fn(_)).then(|| function.clone())
+    };
+    args.iter()
+        .map(|arg| own(arg).unwrap_or_else(|| arg.clone()))
+        .collect()
 }
 
 /// A native named `qualified` that calls `function` in `interp`, where its

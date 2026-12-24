@@ -259,7 +259,9 @@ before. Each engine and context is one run with its own report entry (#1188):
   running the program as a script, in the same prepared work directory.
 - `bootstrap`, `macro-body`: the program becomes the body of a macro,
   wrapped in `with-out-str`; a one-line program prints the text that the
-  body printed while the build expanded it.
+  body printed while the build expanded it. The build runs in its own
+  prepared work directory, so a relative `slurp` at build time reads the
+  case's files.
 
 A bootstrap run compares the exit status, standard output and the final work
 directory. Standard error is not compared, because native messages differ by

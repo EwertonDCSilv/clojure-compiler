@@ -77,6 +77,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	name requer keywor
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	atom requer 1 argumento(s), recebeu 3
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	símbolo não resolvido: pop
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	símbolo não resolvido: peek
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	case=c.clojure_core.vector_metadata
 
 # numeric contract
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	operação requer inteiros
@@ -180,6 +181,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	caught:value!
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	:validated
 
 # missing or divergent clojure.core functions
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword como fn requer
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos

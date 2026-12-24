@@ -359,6 +359,148 @@
        (recur (nthnext xs step) (conj acc (take n xs)))
        (apply list acc)))))
 
+;; Transients (#1224). Build-time values are persistent and owned by one
+;; macro call, so a transient is the persistent value itself, without
+;; metadata, and the bang operations return the updated value, which callers
+;; must use, as on the JVM. `persistent!` returns its argument, so using a
+;; transient after `persistent!` does not throw as on the JVM.
+
+(defn transient
+  "The collection `coll` without its metadata, standing for its transient,
+  which has none on the JVM."
+  [coll]
+  (with-meta coll nil))
+
+(defn persistent!
+  "The collection `coll` itself, the transient's persistent value."
+  [coll]
+  coll)
+
+(defn conj!
+  "`(conj coll x)`; with no arguments an empty vector, as on the JVM."
+  ([] [])
+  ([coll] coll)
+  ([coll x] (conj coll x)))
+
+(defn assoc!
+  "`(assoc coll k v & kvs)`."
+  [coll k v & kvs]
+  (apply assoc coll k v kvs))
+
+(defn dissoc!
+  "`(dissoc m k & ks)`."
+  [m k & ks]
+  (apply dissoc m k ks))
+
+(defn pop
+  "Vector `coll` without its last element, or list `coll` without its first;
+  an empty one throws, as on the JVM."
+  [coll]
+  (cond
+    (vector? coll) (if (empty? coll)
+                     (throw (IllegalStateException. "Can't pop empty vector"))
+                     (with-meta (vec (butlast coll)) (meta coll)))
+    (empty? coll) (throw (IllegalStateException. "Can't pop empty list"))
+    :else (rest coll)))
+
+(defn pop!
+  "`(pop coll)`."
+  [coll]
+  (pop coll))
+
+(defn disj!
+  "`(disj s k & ks)`."
+  [s k & ks]
+  (apply disj s k ks))
+
+(defn subvec
+  "The elements of vector `v` from `start` up to `end`, the end of `v` by
+  default, as a vector. Unlike the JVM, the result copies the elements."
+  ([v start] (subvec v start (count v)))
+  ([v start end]
+   (if (and (<= 0 start) (<= start end) (<= end (count v)))
+     (vec (take (- end start) (drop start v)))
+     (throw (IndexOutOfBoundsException.)))))
+
+;; Protocols (#1224). The protocol macros expand to these helpers (see
+;; protocols.rs).
+;; INVARIANT: a protocol is an atom of `{:name :impls}`, `:impls` a vector of
+;; `[type-name methods]` in extension order, without two entries for one type,
+;; and `methods` a map from method name string to fn. A reified value is a
+;; map from `:clojure.core/reify` to `{protocol-name methods}`, without
+;; metadata, which natives such as `get` would drop.
+
+(defn __method-names
+  "`method-map` with each key, a keyword or string, as its name string.
+  Bootstrap helper of the protocol macros."
+  [method-map]
+  (into {} (map (fn [entry] [(name (first entry)) (second entry)]) method-map)))
+
+(defn __protocol
+  "A new protocol named `pname` in the current namespace. Bootstrap helper of
+  `defprotocol`."
+  [pname]
+  (atom {:name (str *ns* "/" pname) :impls []}))
+
+(defn __extend!
+  "Makes `method-map` the implementation of `protocol` for the type
+  `extended`, a class symbol or nil, replacing an earlier one. Bootstrap
+  helper of `extend-type`, `extend-protocol` and `extend`."
+  [protocol extended method-map]
+  (let [tname (if (nil? extended) "nil" (str extended))
+        entry [tname (__method-names method-map)]]
+    (swap! protocol
+           (fn [state]
+             (assoc state :impls
+                    (conj (vec (remove (fn [impl] (= (first impl) tname)) (:impls state)))
+                          entry))))
+    nil))
+
+(defn __reify
+  "A value implementing each `[protocol methods]` section. Bootstrap helper
+  of `reify`."
+  [& sections]
+  {:clojure.core/reify
+   (into {} (map (fn [section]
+                   [(:name (deref (first section))) (__method-names (second section))])
+                 sections))})
+
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn __protocol-impls
+  "The method maps of protocol state `state` that apply to `x`, most specific
+  first: its reified methods, then the types other than `Object`, a subclass
+  before its superclass and else the type extended last first, then `Object`.
+  Bootstrap helper."
+  [state x]
+  (let [reified (when (map? x) (get (get x :clojure.core/reify) (:name state)))
+        applicable (filter (fn [impl] (__instance-of? (first impl) x)) (:impls state))
+        object? (fn [impl] (contains? #{"Object" "java.lang.Object"} (first impl)))
+        specific (sort-by (fn [impl] (- (__class-depth (first impl))))
+                          (reverse (remove object? applicable)))]
+    (concat (if reified (list reified) ())
+            (map second specific)
+            (map second (filter object? applicable)))))
+
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn __protocol-method
+  "The fn of method `mname` of `protocol`, dispatching on its first argument.
+  Bootstrap helper of `defprotocol`."
+  [protocol mname]
+  (fn [x & args]
+    (let [state (deref protocol)
+          found (first (filter (fn [method-map] (contains? method-map mname))
+                               (__protocol-impls state x)))]
+      (if found
+        (apply (get found mname) x args)
+        (throw (IllegalArgumentException.
+                (str "No implementation of method: :" mname " of protocol: #'"
+                     (:name state) " found for class: " (__class-name x))))))))
+
+(defn satisfies?
+  "Whether `x` has an implementation of `protocol`, reified or by type."
+  [protocol x]
+  (some? (seq (__protocol-impls (deref protocol) x))))
+
 ;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
 ;; `__add-method` (see multimethods.rs).
 ;; INVARIANT: a multimethod is a fn closing over an atom of

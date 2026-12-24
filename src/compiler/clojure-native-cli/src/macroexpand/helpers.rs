@@ -25,7 +25,7 @@ use super::definition::{definition_name, head_is, DEFINITION_HEADS};
 use super::namespace::NamespaceMacros;
 use super::requires::Refs;
 use super::Registry;
-use clojure_interp::GensymCounter;
+use crate::session::BuildSession;
 use clojure_syntax::{Form, SForm};
 use std::collections::{HashMap, HashSet};
 
@@ -81,12 +81,12 @@ impl Helpers {
         forms: &[SForm],
         refs: &Refs,
         registry: &Registry,
-        gensym: &GensymCounter,
+        session: &BuildSession,
     ) -> Result<(), String> {
         let named = named_namespaces(forms, refs);
         let imported = |target: &&str| named.contains(*target) && !interpreter_owned(target);
         for target in refs.required().filter(imported) {
-            self.build(target, registry, gensym)?;
+            self.build(target, registry, session)?;
             let source = registry.get(target).or_else(|| self.built.get(target));
             if let Some(source) = source {
                 source.export_to(target, into, |name| refs.refers(target, name));
@@ -101,7 +101,7 @@ impl Helpers {
         &mut self,
         target: &str,
         registry: &Registry,
-        gensym: &GensymCounter,
+        session: &BuildSession,
     ) -> Result<(), String> {
         if registry.contains_key(target)
             || self.built.contains_key(target)
@@ -112,9 +112,9 @@ impl Helpers {
         let Some(forms) = self.sources.get(target).cloned() else {
             return Ok(());
         };
-        let mut helper = NamespaceMacros::new(gensym)?;
+        let mut helper = NamespaceMacros::new(session)?;
         let refs = Refs::from_forms(&forms);
-        self.import(&mut helper, &forms, &refs, registry, gensym)?;
+        self.import(&mut helper, &forms, &refs, registry, session)?;
         for form in &forms {
             match head_is(form, &["ns"]) {
                 true => helper.enter_namespace(form),

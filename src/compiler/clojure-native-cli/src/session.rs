@@ -1,0 +1,103 @@
+//! The state one `clojure-native build` shares among its build-time
+//! interpreters (#1193).
+//!
+//! Each namespace's macros, the helper namespaces they call and the data
+//! readers run in their own [`Interp`]. They share the build's generated-name
+//! counter, so names from different interpreters never repeat (#247, #753),
+//! and the public names of the compiled core, so a build-time `resolve` finds
+//! a `clojure.core` function the bootstrap does not define (#874), and the
+//! `--resource-path` roots that a build-time `io/resource` searches (#1228).
+//! [`BuildSession::interpreter`] is the one place that creates them.
+
+use clojure_interp::{GensymCounter, Interp};
+use clojure_syntax::{Form, SForm};
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+/// Heads of the top-level core forms whose second item names a public Var.
+const DEFINING_HEADS: [&str; 5] = ["def", "defn", "defmacro", "defmulti", "defonce"];
+
+/// What the build-time interpreters of one build share.
+#[derive(Default)]
+pub(crate) struct BuildSession {
+    gensym: GensymCounter,
+    compiled_core: Rc<HashSet<String>>,
+    resource_roots: Vec<PathBuf>,
+}
+
+impl BuildSession {
+    /// A session whose compiled core is `core`, the forms of `core_compiled.clj`,
+    /// and whose resources are the files of `resource_roots`, first root first.
+    pub(crate) fn new(core: &[SForm], resource_roots: Vec<PathBuf>) -> Self {
+        Self {
+            gensym: GensymCounter::default(),
+            compiled_core: Rc::new(public_definitions(core)),
+            resource_roots,
+        }
+    }
+
+    /// Creates a build-time interpreter with the bootstrap core, the build's
+    /// gensym counter, the compiled core's names, the resource roots and the
+    /// command's stack budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns the bootstrap core's evaluation failure message.
+    pub(crate) fn interpreter(&self) -> Result<Interp, String> {
+        let mut interp = Interp::with_core_and_gensym(self.gensym.clone())?;
+        interp.declare_compiled_core(Rc::clone(&self.compiled_core));
+        interp.declare_resource_roots(self.resource_roots.clone());
+        Ok(crate::command_thread::budgeted(interp))
+    }
+}
+
+/// The names that the top-level `def`, `defn`, `defmacro`, `defmulti` and
+/// `defonce` forms of `forms` define, without `defn-`, `^:private` names and
+/// the `__`-prefixed names that implement the compiled core.
+fn public_definitions(forms: &[SForm]) -> HashSet<String> {
+    forms.iter().filter_map(public_definition).collect()
+}
+
+/// The public name `form` defines, if it is a defining form.
+fn public_definition(form: &SForm) -> Option<String> {
+    let Form::List(items) = &form.node else {
+        return None;
+    };
+    let [head, target, ..] = items.as_slice() else {
+        return None;
+    };
+    let Form::Symbol(head) = &head.node else {
+        return None;
+    };
+    let defining = head.ns.is_none() && DEFINING_HEADS.contains(&head.name.as_str());
+    let (name, private) = defined_name(target)?;
+    (defining && !private && !name.starts_with("__")).then_some(name)
+}
+
+/// The symbol `target` names and whether its metadata marks it private.
+fn defined_name(target: &SForm) -> Option<(String, bool)> {
+    match &target.node {
+        Form::Symbol(name) if name.ns.is_none() => Some((name.name.clone(), false)),
+        Form::Meta { meta, form } => {
+            let (name, private) = defined_name(form.as_ref())?;
+            Some((name, private || marks_private(meta.as_ref())))
+        }
+        _ => None,
+    }
+}
+
+/// Whether reader metadata `meta` is `:private` or a map with `:private true`.
+fn marks_private(meta: &SForm) -> bool {
+    let is_private = |form: &Form| matches!(form, Form::Keyword(key) if key.ns.is_none() && key.name == "private");
+    match &meta.node {
+        Form::Map(entries) => entries
+            .iter()
+            .any(|(key, value)| is_private(&key.node) && matches!(value.node, Form::Bool(true))),
+        other => is_private(other),
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/session/mod.rs"]
+mod tests;

@@ -117,7 +117,7 @@ impl GroupExpander<'_> {
     /// An interpreter for this namespace, which defines no macros, with its
     /// `ns` form and the definitions among `earlier`.
     fn scratch(&self, earlier: &[SForm]) -> Result<NamespaceMacros, Diagnostic> {
-        let mut scratch = NamespaceMacros::new(self.gensym).map_err(unavailable)?;
+        let mut scratch = NamespaceMacros::new(self.session).map_err(unavailable)?;
         for form in earlier {
             if head_is(form, &["ns"]) {
                 scratch.enter_namespace(form);

@@ -440,53 +440,24 @@ pub(crate) fn form_ns(f: &SForm) -> Option<String> {
 }
 
 /// The `alias -> target-namespace` pairs from a `(ns ... (:require [t :as a]))`
-/// form. Bare `(:require t)` specs contribute `t -> t` so `t/name` also resolves.
+/// form, read by the shared [`clojure_expand::namespace_decl`] grammar. A
+/// spec's last `:as` alias names its Vars; a spec without one, bare or with
+/// only `:as-alias`, contributes `t -> t` so `t/name` also resolves.
 pub(crate) fn form_aliases(f: &SForm) -> Vec<(String, String)> {
-    let mut out = Vec::new();
     let Form::List(items) = f.node.strip_meta() else {
-        return out;
+        return Vec::new();
     };
-    for clause in items.iter().skip(2) {
-        let Form::List(citems) = clause.node.strip_meta() else {
-            continue;
-        };
-        let is_require = matches!(
-            citems.first().map(|x| x.node.strip_meta()),
-            Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "require"
-        );
-        if !is_require {
-            continue;
-        }
-        for spec in citems.iter().skip(1) {
-            match spec.node.strip_meta() {
-                Form::Vector(v) => {
-                    let Some(Form::Symbol(target)) = v.first().map(|x| x.node.strip_meta()) else {
-                        continue;
-                    };
-                    let target = target.to_string();
-                    // Look for `:as alias`.
-                    let mut alias = target.clone();
-                    let mut i = 1;
-                    while i + 1 < v.len() {
-                        if matches!(v[i].node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "as")
-                        {
-                            if let Form::Symbol(a) = v[i + 1].node.strip_meta() {
-                                alias = a.to_string();
-                            }
-                        }
-                        i += 1;
-                    }
-                    out.push((alias, target));
-                }
-                Form::Symbol(t) => {
-                    let t = t.to_string();
-                    out.push((t.clone(), t));
-                }
-                _ => {}
-            }
-        }
-    }
-    out
+    let clauses = items.get(2..).unwrap_or_default();
+    clojure_expand::namespace_decl::libspecs(clauses)
+        .into_iter()
+        .filter(|spec| spec.clause == clojure_expand::namespace_decl::Clause::Require)
+        .map(|spec| {
+            (
+                spec.var_alias().unwrap_or(&spec.lib).to_owned(),
+                spec.lib.clone(),
+            )
+        })
+        .collect()
 }
 
 /// Full keyword text including any namespace, e.g. `cljn.error/domain`. The

@@ -27,8 +27,8 @@
 mod registry;
 mod runner;
 
+use crate::session::BuildSession;
 use clojure_diagnostics::{Diagnostic, Diagnostics};
-use clojure_interp::GensymCounter;
 use clojure_reader::{DataReaders, Resolver};
 use clojure_span::{SourceId, SourceMap, Span};
 use clojure_syntax::{Name, SForm};
@@ -99,12 +99,12 @@ pub(crate) fn resolve_tags(
     tagged: &[SourceId],
     registry: &Registry,
     sm: &SourceMap,
-    gensym: &GensymCounter,
+    session: &BuildSession,
 ) -> Result<Vec<SForm>, Diagnostics> {
     if tagged.is_empty() {
         return Ok(forms);
     }
-    let mut runner = Runner::new(registry, gensym);
+    let mut runner = Runner::new(registry, session);
     let mut output = Vec::with_capacity(forms.len());
     for (source, file) in split_by_source(forms) {
         if !tagged.contains(&source) {

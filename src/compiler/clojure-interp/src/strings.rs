@@ -26,8 +26,9 @@ pub const STRINGS_CLJ: &str = include_str!("strings.clj");
 type Native = fn(&[Value]) -> Result<Value, String>;
 
 /// The natives installed under qualified names.
-const QUALIFIED: [(&str, Native); 10] = [
+const QUALIFIED: [(&str, Native); 11] = [
     ("clojure.string/lower-case", lower_case),
+    ("clojure.string/capitalize", capitalize),
     ("clojure.string/upper-case", upper_case),
     ("clojure.string/trim", trim),
     ("clojure.string/blank?", blank),
@@ -100,6 +101,21 @@ fn lower_case(args: &[Value]) -> Result<Value, String> {
 fn upper_case(args: &[Value]) -> Result<Value, String> {
     let [s] = arity("upper-case", args)?;
     Ok(Value::str(str_of(s).to_uppercase()))
+}
+
+/// `capitalize`: the first UTF-16 unit upper-cased and the rest lower-cased,
+/// or the whole text upper-cased when it is shorter than two units, as
+/// Clojure's `(subs s 0 1)` split does (#1224).
+fn capitalize(args: &[Value]) -> Result<Value, String> {
+    let [s] = arity("capitalize", args)?;
+    let units: Vec<u16> = str_of(s).encode_utf16().collect();
+    let Some((first, rest)) = units.split_first().filter(|(_, rest)| !rest.is_empty()) else {
+        return Ok(Value::str(String::from_utf16_lossy(&units).to_uppercase()));
+    };
+    let head = String::from_utf16_lossy(std::slice::from_ref(first)).to_uppercase();
+    Ok(Value::str(
+        head + &String::from_utf16_lossy(rest).to_lowercase(),
+    ))
 }
 
 /// `trim` removes Unicode whitespace at both ends, as `clojure.string/trim`.

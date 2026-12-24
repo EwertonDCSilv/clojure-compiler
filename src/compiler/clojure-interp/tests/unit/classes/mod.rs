@@ -25,3 +25,13 @@ fn collection_interfaces_match_their_values() {
     assert_eq!(instance("clojure.lang.IFn", &vector), Some(true));
     assert_eq!(instance("clojure.lang.IObj", &Value::Int(1)), Some(false));
 }
+
+#[test]
+fn an_exception_extension_is_more_specific_than_its_ancestors() {
+    assert_eq!(extension_depth("Throwable"), 0);
+    assert_eq!(extension_depth("Exception"), 1);
+    assert_eq!(extension_depth("java.lang.IllegalArgumentException"), 3);
+    assert!(extension_depth("NumberFormatException") > extension_depth("RuntimeException"));
+    assert_eq!(extension_depth("String"), 0);
+    assert_eq!(extension_depth("NoSuchClass"), 0);
+}

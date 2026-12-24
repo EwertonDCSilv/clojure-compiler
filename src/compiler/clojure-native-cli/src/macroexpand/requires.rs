@@ -1,15 +1,16 @@
 //! Namespace references that let one namespace call another's macros.
 //!
 //! [`Refs::from_forms`] reads the literal `(ns name (:require ...) (:use ...))`
-//! declaration of a namespace group. A require spec is a bare namespace symbol
-//! or a vector `[target & options]` with `:as`/`:as-alias` aliases and `:refer`
-//! (a vector of names or `:all`); `(:use target)` refers every name, and
-//! `(:use [target :only (names)])` the listed ones. Prefix lists arrive
+//! declaration of a namespace group with the libspec grammar the analyzer and
+//! the interpreter share ([`clojure_expand::namespace_decl`]): `:as` and
+//! `:as-alias` aliases, `:refer` names or `:all`, and `:use`, which refers
+//! every name unless `:only` lists them. Prefix lists arrive
 //! flattened by [`crate::libspecs`]; dynamic `require` calls are not
 //! recognized, so their macros are reachable only through the full namespace
 //! name.
 
 use super::definition::head_is;
+use clojure_expand::namespace_decl::{libspecs, Libspec};
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;
 
@@ -33,22 +34,10 @@ impl Refs {
         else {
             return refs;
         };
-        for clause in items.iter().skip(2) {
-            let Form::List(parts) = clause.node.strip_meta() else {
-                continue;
-            };
-            match parts.first().map(|head| head.node.strip_meta()) {
-                Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "require" => {
-                    parts[1..]
-                        .iter()
-                        .for_each(|spec| refs.add_spec(spec, false));
-                }
-                Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "use" => {
-                    parts[1..].iter().for_each(|spec| refs.add_spec(spec, true));
-                }
-                _ => {}
-            }
-        }
+        let clauses = items.get(2..).unwrap_or_default();
+        libspecs(clauses)
+            .into_iter()
+            .for_each(|spec| refs.add(spec));
         refs
     }
 
@@ -78,54 +67,18 @@ impl Refs {
         self.required.iter().map(String::as_str)
     }
 
-    /// Records one require spec; `use` specs refer every name.
-    fn add_spec(&mut self, spec: &SForm, use_all: bool) {
-        let (target, options) = match spec.node.strip_meta() {
-            Form::Symbol(name) => (name.to_string(), &[][..]),
-            Form::Vector(items) => match items.first().map(|head| head.node.strip_meta()) {
-                Some(Form::Symbol(name)) => (name.to_string(), &items[1..]),
-                _ => return,
-            },
-            _ => return,
-        };
-        if use_all && !has_only(options) {
-            self.refer_all.push(target.clone());
+    /// Records one libspec: every alias, the names it refers and the
+    /// required namespace.
+    fn add(&mut self, spec: Libspec) {
+        for alias in spec.aliases {
+            self.aliases.insert(alias.name, spec.lib.clone());
         }
-        for pair in options.chunks_exact(2) {
-            self.add_option(&target, &pair[0], &pair[1]);
+        for name in spec.refers.names {
+            self.referred.insert(name, spec.lib.clone());
         }
-        self.required.push(target);
+        if spec.refers.all {
+            self.refer_all.push(spec.lib.clone());
+        }
+        self.required.push(spec.lib);
     }
-
-    /// Applies one `:as`, `:as-alias`, `:refer` or `:use`'s `:only` option of a
-    /// require spec.
-    fn add_option(&mut self, target: &str, key: &SForm, value: &SForm) {
-        let Form::Keyword(key) = key.node.strip_meta() else {
-            return;
-        };
-        match (key.name.as_str(), value.node.strip_meta()) {
-            ("as" | "as-alias", Form::Symbol(alias)) => {
-                self.aliases.insert(alias.name.clone(), target.to_owned());
-            }
-            ("refer", Form::Keyword(all)) if all.name == "all" => {
-                self.refer_all.push(target.to_owned())
-            }
-            ("refer" | "only", Form::Vector(names) | Form::List(names)) => {
-                for name in names {
-                    if let Form::Symbol(name) = name.node.strip_meta() {
-                        self.referred.insert(name.name.clone(), target.to_owned());
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Whether the `options` of a `:use` spec carry `:only`, which refers the
-/// listed names instead of every name.
-fn has_only(options: &[SForm]) -> bool {
-    options
-        .chunks_exact(2)
-        .any(|pair| matches!(pair[0].node.strip_meta(), Form::Keyword(k) if k.name == "only"))
 }

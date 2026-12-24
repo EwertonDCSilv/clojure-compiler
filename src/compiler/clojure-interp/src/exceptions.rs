@@ -102,17 +102,23 @@ fn short_name(class: &str) -> &str {
 
 /// Whether `class` is `ancestor` or one of its subclasses.
 pub(crate) fn is_a(class: &str, ancestor: &str) -> bool {
-    let mut current = Some(class);
-    while let Some(name) = current {
-        if name == ancestor {
-            return true;
-        }
-        current = PARENTS
+    ancestry(class).any(|name| name == ancestor)
+}
+
+/// The number of known ancestors of `class`: 0 for `java.lang.Throwable`
+/// and for an unknown class.
+pub(crate) fn depth(class: &str) -> usize {
+    ancestry(class).count() - 1
+}
+
+/// `class` followed by its superclasses, up to the root of [`PARENTS`].
+fn ancestry(class: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(class), |name| {
+        PARENTS
             .iter()
-            .find(|(child, _)| *child == name)
-            .map(|(_, parent)| *parent);
-    }
-    false
+            .find(|(child, _)| child == name)
+            .map(|(_, parent)| *parent)
+    })
 }
 
 /// A new exception value of `class` with `message`, `data` and `cause`.

@@ -9,6 +9,44 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- Macro helpers can dispatch through protocols at build time (#1224):
+  `defprotocol`, `extend-protocol`, `extend-type`, `extend` with a literal
+  type, `reify` and `satisfies?` work in the build-time interpreter, which
+  picks the reified method, then the most specific extended type other than
+  `Object` (a subclass before its superclass, else the type extended last),
+  then `Object`, and throws the JVM's `No implementation of
+  method` error otherwise. A reified value is a map there. The interpreter
+  also gains the string methods `.length`, `.substring`, `.charAt`,
+  `.indexOf` and seven more, `.getMessage`, transients (`transient`,
+  `conj!`, `assoc!`, `persistent!` and the other bang operations, over
+  persistent values; `transient` drops the metadata and `pop` of a vector
+  keeps it), `subvec`, `pop` and `clojure.string/capitalize`. A
+  helper resolved in a macro namespace and passed back to its own namespace
+  runs there directly, instead of failing with `chamada reentrante` (#1193).
+  camel-snake-kebab's `defconversion` now expands; its build stops at
+  `String/valueOf` in compiled code (#248). `b.macros.protocol_helpers`
+  covers it; a `reify` of a protocol in compiled code is still E0100 (#540).
+  The macro-body conformance build now runs in the case's prepared work
+  directory, and the parity baseline records 232 agreeing cases (220 before).
+- The conformance runner no longer reports a setup failure when a program
+  exits without reading all of its declared stdin; the closed pipe made the
+  phase of `b.io.input.stdin_invalid_utf8` in the macro-body context depend
+  on timing.
+- Macro bodies and the helpers they call can read project files at build
+  time (#1228): `slurp` reads a path or a `file:` URL as UTF-8 text, and
+  `clojure.java.io/resource` searches the `--resource-path` roots, first root
+  first, returning a `file:` URL string, or nil for a missing, absolute or
+  `..` name. cljfmt's `(comp read-string slurp io/resource)` failed with
+  `símbolo não resolvido: slurp`. The build-time interpreter has no
+  `java.net.URL` values, so the URL prints as a string.
+- A build-time `resolve` or `ns-resolve` finds the `clojure.core` functions
+  only the compiled core defines, such as `hash-unordered-coll`, so the
+  `compile-if` of clojure.data.priority-map picks the branch it picks on the
+  JVM (#874); it returned nil. The result stands for the Var as a qualified
+  symbol, since the build-time interpreter has no Var objects. Every
+  build-time interpreter now comes from one `BuildSession` (#1193), which
+  shares the generated-name counter and the compiled core's public names.
+  `b.macros.expansion_resolve_compiled_core` covers it.
 - Macro bodies and the helpers they call destructure with the compiled
   pipeline's own expansion (#1150): `loop` accepts binding patterns, which
   failed with `loop: binding deve ser símbolo`; `:or` defaults are evaluated

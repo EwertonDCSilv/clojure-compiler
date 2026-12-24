@@ -23,6 +23,7 @@ mod macroexpand;
 mod project;
 mod resources;
 mod runtime_cache;
+mod session;
 
 /// Compilable `clojure.core` subset prepended to every native build.
 const CORE_COMPILED: &str = include_str!("core_compiled.clj");
@@ -344,8 +345,8 @@ fn cmd_build(args: &[String]) -> ExitCode {
     // Stage 1b: the entry, its `:require`d namespaces in dependency order
     // (ADR-0013 Gate 1) and their data reader tags (#753).
     let id = sm.add(path.clone(), text.clone());
-    let gensym = clojure_interp::GensymCounter::default();
-    let entry = match project::load_entry(id, source_paths, &mut sm, &mut forms, &gensym) {
+    let session = session::BuildSession::new(&forms, resource_roots.clone());
+    let entry = match project::load_entry(id, source_paths, &mut sm, &mut forms, &session) {
         Ok(entry) => entry,
         Err(msg) => {
             eprintln!("{msg}");
@@ -356,7 +357,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         forms.extend(project::exit_forms(&entry.loaded, span));
     }
     // Stage 1c: expand same-namespace user macros at build time (ADR-0004).
-    let forms = match macroexpand::expand_user_macros(forms, &gensym, &sm) {
+    let forms = match macroexpand::expand_user_macros(forms, &session, &sm) {
         Ok(forms) => forms,
         Err(d) => {
             eprintln!("{}", d.render(&sm));

@@ -1,7 +1,7 @@
 //! Unit tests for macroexpand.rs.
 
 use super::*;
-use clojure_interp::GensymCounter;
+use crate::session::BuildSession;
 
 fn read(source: &str) -> Vec<SForm> {
     let resolver = clojure_reader::Resolver::new("user").with_clojure_core();
@@ -18,7 +18,7 @@ fn sources(texts: &[&str]) -> SourceMap {
 }
 
 fn expanded(source: &str) -> String {
-    expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source]))
+    expand_user_macros(read(source), &BuildSession::default(), &sources(&[source]))
         .expect("expansion")
         .iter()
         .map(|form| form.node.to_string())
@@ -36,7 +36,7 @@ fn namespaces_without_macros_pass_through_unchanged() {
 fn defmacro_is_removed_and_calls_expand_with_the_call_span() {
     let source = "(defmacro twice [x] `(+ ~x ~x)) (println (twice 2))";
     let forms =
-        expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source])).unwrap();
+        expand_user_macros(read(source), &BuildSession::default(), &sources(&[source])).unwrap();
     assert_eq!(forms.len(), 1);
     assert_eq!(forms[0].node.to_string(), "(println (clojure.core/+ 2 2))");
     let Form::List(items) = &forms[0].node else {
@@ -80,7 +80,7 @@ fn form_env_helpers_and_nested_expansion_are_available() {
 #[test]
 fn failures_name_skipped_helpers() {
     let source = "(defn broken [] (no-such-fn)) (def bad (no-such-fn)) (defmacro m [] (bad)) (m)";
-    let error = expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source]))
+    let error = expand_user_macros(read(source), &BuildSession::default(), &sources(&[source]))
         .unwrap_err();
     assert_eq!(error.code, "E0130");
     assert!(
@@ -125,12 +125,11 @@ fn each_source_file_starts_in_user_even_after_another_namespace() {
     ];
     let mut forms = clojure_reader::read_source(0, texts[0], &resolver).unwrap();
     forms.extend(clojure_reader::read_source(1, texts[1], &resolver).unwrap());
-    let output: Vec<String> =
-        expand_user_macros(forms, &GensymCounter::default(), &sources(&texts))
-            .unwrap()
-            .iter()
-            .map(|f| f.node.to_string())
-            .collect();
+    let output: Vec<String> = expand_user_macros(forms, &BuildSession::default(), &sources(&texts))
+        .unwrap()
+        .iter()
+        .map(|f| f.node.to_string())
+        .collect();
     assert_eq!(
         output,
         ["(ns lib)", "(defn concat [a b] a)", "(clojure.core/+ 1)"]
@@ -213,7 +212,7 @@ fn macros_call_public_functions_of_required_namespaces() {
 fn a_private_function_of_another_namespace_is_not_public() {
     let source = "(ns lib.s) (defn- hidden [] 1) \
                   (ns lib.m (:require [lib.s :as s])) (defmacro peek [] (s/hidden)) (peek)";
-    let error = expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source]))
+    let error = expand_user_macros(read(source), &BuildSession::default(), &sources(&[source]))
         .unwrap_err();
     assert_eq!(error.code, "E0130");
     assert!(

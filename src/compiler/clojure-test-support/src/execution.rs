@@ -585,10 +585,7 @@ pub(crate) fn run_process_with_stdin(
                 .take()
                 .ok_or_else(|| "cannot open process stdin".to_string())?;
             let bytes = bytes.to_vec();
-            Some(thread::spawn(move || {
-                pipe.write_all(&bytes)?;
-                pipe.flush()
-            }))
+            Some(thread::spawn(move || feed_stdin(&mut pipe, &bytes)))
         }
         None => None,
     };
@@ -638,6 +635,20 @@ pub(crate) fn run_process_with_stdin(
         stderr,
         timed_out: status.1,
     })
+}
+
+/// Writes `bytes` to a program's stdin `pipe`. A program may exit without
+/// reading all of its input, as a shell pipeline allows, so a closed pipe is
+/// not an error.
+///
+/// # Errors
+///
+/// Returns any other write error.
+fn feed_stdin(pipe: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
+    match pipe.write_all(bytes).and_then(|()| pipe.flush()) {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
 }
 
 /// Reads `pipe` to its end.
@@ -696,3 +707,7 @@ pub fn error_category(stderr: &str) -> Option<String> {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/execution/mod.rs"]
+mod tests;

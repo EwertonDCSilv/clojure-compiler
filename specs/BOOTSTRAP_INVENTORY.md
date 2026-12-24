@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 185 | 331 | 174 | 11 | 157 | 209 |
-| `macro` | 79 | 40 | 47 | 34 | 6 | 13 | 26 |
+| `fn` | 551 | 197 | 331 | 182 | 15 | 149 | 205 |
+| `macro` | 79 | 44 | 47 | 35 | 9 | 12 | 23 |
 | `special` | 23 | 12 | 22 | 12 | 0 | 10 | 1 |
 | `var` | 49 | 5 | 7 | 2 | 3 | 5 | 39 |
-| **all** | 702 | 242 | 407 | 222 | 20 | 185 | 275 |
+| **all** | 702 | 258 | 407 | 231 | 27 | 176 | 268 |
 
 ## Names
 
@@ -150,7 +150,7 @@ forms, so those show `-` there.
 | `aset-short` | fn | - | - |
 | `assert` | macro | macro | expander |
 | `assoc` | fn | value | primitive |
-| `assoc!` | fn | - | primitive |
+| `assoc!` | fn | value | primitive |
 | `assoc-in` | fn | - | core |
 | `associative?` | fn | - | core |
 | `atom` | fn | value | core |
@@ -224,7 +224,7 @@ forms, so those show `-` there.
 | `cond->>` | macro | macro | expander |
 | `condp` | macro | macro | expander |
 | `conj` | fn | value | primitive |
-| `conj!` | fn | - | primitive |
+| `conj!` | fn | value | primitive |
 | `cons` | fn | value | primitive |
 | `constantly` | fn | value | core |
 | `construct-proxy` | fn | - | - |
@@ -248,7 +248,7 @@ forms, so those show `-` there.
 | `defn` | macro | macro | expander |
 | `defn-` | macro | macro | expander |
 | `defonce` | macro | head | - |
-| `defprotocol` | macro | - | - |
+| `defprotocol` | macro | macro | - |
 | `defrecord` | macro | - | - |
 | `defstruct` | macro | - | - |
 | `deftype` | macro | - | - |
@@ -261,9 +261,9 @@ forms, so those show `-` there.
 | `descendants` | fn | - | - |
 | `destructure` | fn | - | - |
 | `disj` | fn | value | core |
-| `disj!` | fn | - | - |
+| `disj!` | fn | value | - |
 | `dissoc` | fn | value | primitive |
-| `dissoc!` | fn | - | primitive |
+| `dissoc!` | fn | value | primitive |
 | `distinct` | fn | - | core |
 | `distinct?` | fn | - | core |
 | `doall` | fn | value | core |
@@ -295,9 +295,9 @@ forms, so those show `-` there.
 | `ex-data` | fn | value | core |
 | `ex-info` | fn | value | core |
 | `ex-message` | fn | value | core |
-| `extend` | fn | - | - |
-| `extend-protocol` | macro | - | - |
-| `extend-type` | macro | - | - |
+| `extend` | fn | macro | - |
+| `extend-protocol` | macro | macro | - |
+| `extend-type` | macro | macro | - |
 | `extenders` | fn | - | - |
 | `extends?` | fn | - | - |
 | `false?` | fn | value | core |
@@ -481,10 +481,10 @@ forms, so those show `-` there.
 | `partitionv-all` | fn | - | - |
 | `pcalls` | fn | - | - |
 | `peek` | fn | - | core |
-| `persistent!` | fn | - | primitive |
+| `persistent!` | fn | value | primitive |
 | `pmap` | fn | - | - |
-| `pop` | fn | - | core |
-| `pop!` | fn | - | - |
+| `pop` | fn | value | core |
+| `pop!` | fn | value | - |
 | `pop-thread-bindings` | fn | - | - |
 | `pos-int?` | fn | - | core |
 | `pos?` | fn | value | core |
@@ -551,7 +551,7 @@ forms, so those show `-` there.
 | `ref-set` | fn | - | - |
 | `refer` | fn | - | - |
 | `refer-clojure` | macro | - | - |
-| `reify` | macro | - | expander |
+| `reify` | macro | macro | expander |
 | `release-pending-sends` | fn | - | - |
 | `rem` | fn | value | core |
 | `remove` | fn | value | core |
@@ -578,7 +578,7 @@ forms, so those show `-` there.
 | `rseq` | fn | - | core |
 | `rsubseq` | fn | - | - |
 | `run!` | fn | - | - |
-| `satisfies?` | fn | - | - |
+| `satisfies?` | fn | value | - |
 | `second` | fn | value | core |
 | `select-keys` | fn | - | core |
 | `send` | fn | - | - |
@@ -606,7 +606,7 @@ forms, so those show `-` there.
 | `simple-ident?` | fn | - | core |
 | `simple-keyword?` | fn | - | core |
 | `simple-symbol?` | fn | - | core |
-| `slurp` | fn | - | primitive |
+| `slurp` | fn | value | primitive |
 | `some` | fn | value | core |
 | `some->` | macro | macro | expander |
 | `some->>` | macro | macro | expander |
@@ -634,7 +634,7 @@ forms, so those show `-` there.
 | `struct-map` | fn | - | - |
 | `subs` | fn | - | core |
 | `subseq` | fn | - | - |
-| `subvec` | fn | - | core |
+| `subvec` | fn | value | core |
 | `supers` | fn | - | - |
 | `swap!` | fn | value | core |
 | `swap-vals!` | fn | - | core |
@@ -656,7 +656,7 @@ forms, so those show `-` there.
 | `to-array-2d` | fn | - | - |
 | `trampoline` | fn | - | core |
 | `transduce` | fn | - | core |
-| `transient` | fn | - | primitive |
+| `transient` | fn | value | primitive |
 | `tree-seq` | fn | value | core |
 | `true?` | fn | value | core |
 | `type` | fn | - | core |

@@ -16,7 +16,8 @@
 //!   expansion can differ from the JVM's (`defn`, `if-not`, `cond`); any other
 //!   form returns unchanged;
 //! - `ns-resolve` and `resolve` return the global's value, since the bootstrap
-//!   has no Var objects, or nil;
+//!   has no Var objects, the qualified symbol of a function only the compiled
+//!   core defines ([`Interp::declare_compiled_core`]), or nil;
 //! - `ns-aliases` returns the `:require ... :as` aliases of the namespace being
 //!   expanded, whatever namespace it is given, as a map from alias symbol to
 //!   namespace symbol, sorted by alias; namespaces are symbols here, so
@@ -30,7 +31,8 @@
 use crate::{form_to_value, value_to_form, Control, EvalError, Interp, E};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use clojure_value::{Scope, Value};
+use clojure_value::{NativeFn, Scope, Value};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 #[path = "classes.rs"]
@@ -52,6 +54,38 @@ const REFLECTIVE: [&str; 9] = [
 /// Whether `name` is one of the reflective forms of this module.
 pub(crate) fn reflective(name: &str) -> bool {
     REFLECTIVE.contains(&name)
+}
+
+/// Installs the type tests of the protocol helpers (#1224):
+/// `(__instance-of? type-name x)`, `(__class-name x)` and
+/// `(__class-depth type-name)`.
+pub(super) fn install_type_natives(it: &mut Interp) {
+    let instance_of = |args: &[Value]| match args {
+        [Value::Str(type_name), value] => {
+            Ok(Value::Bool(classes::extension_applies(type_name, value)))
+        }
+        _ => Err("__instance-of? requer o nome do tipo e um valor".to_string()),
+    };
+    let class_name = |args: &[Value]| match args {
+        [value] => Ok(Value::str(classes::class_name(value))),
+        _ => Err("__class-name requer 1 argumento".to_string()),
+    };
+    it.define(
+        "__instance-of?",
+        Value::Native(NativeFn::new("__instance-of?", instance_of)),
+    );
+    it.define(
+        "__class-name",
+        Value::Native(NativeFn::new("__class-name", class_name)),
+    );
+    let class_depth = |args: &[Value]| match args {
+        [Value::Str(type_name)] => Ok(Value::Int(classes::extension_depth(type_name) as i64)),
+        _ => Err("__class-depth requer o nome do tipo".to_string()),
+    };
+    it.define(
+        "__class-depth",
+        Value::Native(NativeFn::new("__class-depth", class_depth)),
+    );
 }
 
 impl Interp {
@@ -131,7 +165,35 @@ impl Interp {
                 .get(&format!("{}/{}", ns.name, sym.name))
                 .or_else(|| self.globals.get(&sym.name)),
         };
-        Ok(found.cloned().unwrap_or(Value::Nil))
+        Ok(found
+            .cloned()
+            .or_else(|| self.compiled_core_symbol(&sym))
+            .unwrap_or(Value::Nil))
+    }
+
+    /// Declares the functions the compiled core defines (#874). The build
+    /// interpreter does not define every one, such as `hash-unordered-coll`,
+    /// but the program being compiled can call them, so `resolve` and
+    /// `ns-resolve` must find them, as `compile-if` macros test.
+    pub fn declare_compiled_core(&mut self, names: impl Into<Rc<HashSet<String>>>) {
+        self.compiled_core = names.into();
+    }
+
+    /// `clojure.core/name` when `name`, unqualified or qualified by
+    /// `clojure.core` or an alias of it, is a declared compiled-core function.
+    /// The bootstrap has no Var objects, so the symbol stands for the Var.
+    pub(crate) fn compiled_core_symbol(&self, name: &Name) -> Option<Value> {
+        let in_core = match name.ns.as_deref() {
+            None => true,
+            Some(qualifier) => {
+                self.aliases
+                    .get(qualifier)
+                    .map_or(qualifier, String::as_str)
+                    == "clojure.core"
+            }
+        };
+        (in_core && self.compiled_core.contains(&name.name))
+            .then(|| Value::symbol(Name::qualified("clojure.core", name.name.clone())))
     }
 
     /// The form that evaluating `arg` produces as data.

@@ -155,51 +155,30 @@ pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {
 /// Extracts required namespace names from the `ns` form's `:require` and `:use`
 /// clauses (`:use` loads its targets too, issue #244).
 ///
-/// Only literal `(ns name (:require spec...))` is inspected. Each spec is a bare
-/// namespace symbol or a vector whose head is the namespace symbol (ADR-0013).
-/// `:as-alias` declares only reader qualification and does not load a dependency.
+/// Only literal `(ns name (:require spec...))` is inspected, with the libspec
+/// grammar of [`clojure_expand::namespace_decl`] (ADR-0013). A spec with an
+/// `:as-alias` declares only reader qualification and does not load a
+/// dependency.
 pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
+    use clojure_expand::namespace_decl::{libspecs, AliasKind};
     use clojure_syntax::Form;
-    let mut out = Vec::new();
-    for f in forms {
-        let Form::List(items) = f.node.strip_meta() else {
-            continue;
-        };
-        let Some(Form::Symbol(h)) = items.first().map(|x| x.node.strip_meta()) else {
-            continue;
-        };
-        if h.ns.is_some() || h.name != "ns" {
-            continue;
-        }
-        for clause in items.iter().skip(2) {
-            let Form::List(citems) = clause.node.strip_meta() else {
-                continue;
-            };
-            let is_require = matches!(
-                citems.first().map(|x| x.node.strip_meta()),
-                Some(Form::Keyword(k)) if k.ns.is_none() && (k.name == "require" || k.name == "use")
-            );
-            if !is_require {
-                continue;
-            }
-            for spec in citems.iter().skip(1) {
-                let ns_sym = match spec.node.strip_meta() {
-                    Form::Vector(v) => {
-                        if v.iter().any(|f| matches!(f.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "as-alias")) {
-                            continue;
-                        }
-                        v.first().map(|x| x.node.strip_meta())
-                    }
-                    other @ Form::Symbol(_) => Some(other),
-                    _ => None,
-                };
-                if let Some(Form::Symbol(nsym)) = ns_sym {
-                    out.push(nsym.to_string());
-                }
-            }
-        }
-    }
-    out
+    let loads = |spec: &clojure_expand::namespace_decl::Libspec| {
+        !spec
+            .aliases
+            .iter()
+            .any(|alias| alias.kind == AliasKind::AsAlias)
+    };
+    forms
+        .iter()
+        .filter(|form| starts_with_ns(form))
+        .filter_map(|form| match form.node.strip_meta() {
+            Form::List(items) => Some(libspecs(items.get(2..).unwrap_or_default())),
+            _ => None,
+        })
+        .flatten()
+        .filter(loads)
+        .map(|spec| spec.lib)
+        .collect()
 }
 
 /// Collects compiler-owned built-in namespaces referenced through a qualified
@@ -348,7 +327,7 @@ pub(crate) fn load_entry(
     roots: Vec<std::path::PathBuf>,
     sm: &mut SourceMap,
     forms: &mut Vec<clojure_syntax::SForm>,
-    gensym: &clojure_interp::GensymCounter,
+    session: &crate::session::BuildSession,
 ) -> Result<LoadedEntry, String> {
     let readers = crate::data_readers::Registry::load(&roots, sm).map_err(|d| d.render(sm))?;
     let project = Project { roots, readers };
@@ -368,7 +347,7 @@ pub(crate) fn load_entry(
     forms.extend(entry_forms);
     let program = std::mem::take(forms);
     *forms =
-        crate::data_readers::resolve_tags(program, &state.tagged, &project.readers, sm, gensym)
+        crate::data_readers::resolve_tags(program, &state.tagged, &project.readers, sm, session)
             .map_err(|d| d.render(sm))?;
     Ok(LoadedEntry {
         loaded: state.loaded,
@@ -430,3 +409,7 @@ fn namespace_source(ns: &str, roots: &[std::path::PathBuf]) -> Result<(String, S
         .map_err(|e| format!("erro ao ler {}: {e}", path.display()))?;
     Ok((path.display().to_string(), text))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/project/mod.rs"]
+mod tests;

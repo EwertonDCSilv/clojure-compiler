@@ -33,6 +33,7 @@ pub(crate) fn call_native(native: &NativeFn, args: &[Value]) -> Result<Value, St
 
 /// Installs the metadata and atom natives and `*clojure-version*` into `it`.
 pub(crate) fn install(it: &mut Interp) {
+    reflection::install_type_natives(it);
     keeping_meta(it, "with-meta", |a| {
         let [value, meta] = arity::<2>("with-meta", a)?;
         value.with_meta(meta.clone())
@@ -162,7 +163,9 @@ impl Interp {
 
     /// `(resolve sym)`: the global `sym` names, or nil. The bootstrap has no Var
     /// objects, so the result is the global's value, as `(var x)` gives; a global
-    /// whose value is nil or false resolves to that falsy value.
+    /// whose value is nil or false resolves to that falsy value. A function
+    /// only the compiled core defines resolves to its qualified symbol (see
+    /// [`Interp::declare_compiled_core`]).
     pub(crate) fn sf_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let [form] = args else {
             return Err(EvalError::at("resolve requer 1 argumento", span).into());
@@ -172,8 +175,11 @@ impl Interp {
         };
         let global = self
             .qualified_global(&name)
-            .or_else(|| self.globals.get(&name.name));
-        Ok(global.cloned().unwrap_or(Value::Nil))
+            .or_else(|| self.globals.get(&name.name))
+            .cloned();
+        Ok(global
+            .or_else(|| self.compiled_core_symbol(&name))
+            .unwrap_or(Value::Nil))
     }
 }
 

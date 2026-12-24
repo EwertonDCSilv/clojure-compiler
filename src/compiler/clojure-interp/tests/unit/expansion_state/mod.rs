@@ -133,3 +133,35 @@ fn with_out_str_discards_the_body_output_when_the_body_throws() {
     assert_eq!(pr_str(&caught), ":caught");
     assert_eq!(it.take_output(), "");
 }
+
+/// Evaluates `src` in an interpreter told that the compiled core defines
+/// `compiled`.
+fn printed_with_compiled_core(compiled: &[&str], src: &str) -> String {
+    let mut it = Interp::with_core().expect("core deve carregar");
+    let names: std::collections::HashSet<String> =
+        compiled.iter().map(|name| name.to_string()).collect();
+    it.declare_compiled_core(names);
+    pr_str(&it.eval_source("test", src).expect("deve avaliar"))
+}
+
+#[test]
+fn resolve_finds_functions_only_the_compiled_core_defines() {
+    let core = ["hash-unordered-coll"];
+    let resolve = |src| printed_with_compiled_core(&core, src);
+    assert_eq!(
+        resolve("(resolve 'clojure.core/hash-unordered-coll)"),
+        "clojure.core/hash-unordered-coll"
+    );
+    assert_eq!(
+        resolve("(resolve 'hash-unordered-coll)"),
+        "clojure.core/hash-unordered-coll"
+    );
+    assert_eq!(
+        resolve("(ns-resolve 'user 'hash-unordered-coll)"),
+        "clojure.core/hash-unordered-coll"
+    );
+    assert_eq!(resolve("(resolve 'clojure.core/missing-fn)"), "nil");
+    assert_eq!(resolve("(resolve 'other.ns/hash-unordered-coll)"), "nil");
+    assert_eq!(resolve("(some? (resolve 'inc))"), "true");
+    assert_eq!(printed("(resolve 'hash-unordered-coll)"), "nil");
+}

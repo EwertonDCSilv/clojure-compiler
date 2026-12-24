@@ -151,10 +151,49 @@ pub(super) fn definition_name(form: &SForm) -> String {
 }
 
 /// Heads of the top-level forms a macro namespace's interpreter evaluates, so
-/// later macro bodies and helpers can use them: definitions, and the methods
-/// of a multimethod (#1090).
-pub(super) const DEFINITION_HEADS: [&str; 6] =
-    ["def", "defn", "defn-", "defmulti", "defonce", "defmethod"];
+/// later macro bodies and helpers can use them: definitions, the methods of a
+/// multimethod (#1090), and protocols with their extensions (#1224).
+pub(super) const DEFINITION_HEADS: [&str; 10] = [
+    "def",
+    "defn",
+    "defn-",
+    "defmulti",
+    "defonce",
+    "defmethod",
+    "defprotocol",
+    "extend-type",
+    "extend-protocol",
+    "extend",
+];
+
+/// The public names a top-level `defprotocol` defines: the protocol and each
+/// method, as the interpreter's `defprotocol` defines them (#1224). Empty for
+/// any other form.
+pub(super) fn protocol_vars(form: &SForm) -> Vec<(String, bool)> {
+    if !head_is(form, &["defprotocol"]) {
+        return Vec::new();
+    }
+    let Form::List(items) = form.node.strip_meta() else {
+        return Vec::new();
+    };
+    let Some(Form::Symbol(protocol)) = items.get(1).map(|target| target.node.strip_meta()) else {
+        return Vec::new();
+    };
+    let methods = items
+        .iter()
+        .skip(2)
+        .filter_map(|method| match method.node.strip_meta() {
+            Form::List(parts) => match parts.first().map(|head| head.node.strip_meta()) {
+                Some(Form::Symbol(name)) if name.ns.is_none() => Some(name.name.clone()),
+                _ => None,
+            },
+            _ => None,
+        });
+    std::iter::once(protocol.name.clone())
+        .chain(methods)
+        .map(|name| (name, false))
+        .collect()
+}
 
 /// The simple name and privacy of a top-level `def`, `defn`, `defn-`,
 /// `defmulti` or `defonce`.

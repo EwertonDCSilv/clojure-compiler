@@ -22,13 +22,16 @@ mod expansion_state;
 mod fn_method;
 mod gensym;
 mod host;
+mod host_methods;
 mod inventory;
 mod iteration;
 mod multimethods;
 mod namespace;
 mod pattern;
 mod primitives;
+mod protocols;
 mod reading;
+mod resources;
 mod shared_macros;
 mod stack_guard;
 mod strings;
@@ -107,6 +110,9 @@ pub struct Interp {
     user_macros: HashMap<String, Value>,
     /// Globals that an enclosing `binding` binds, innermost last (#1223).
     bound_vars: Vec<String>,
+    /// Functions the compiled core defines, which `resolve` finds even when
+    /// the interpreter does not define them (#874).
+    compiled_core: Rc<std::collections::HashSet<String>>,
     /// Output buffer shared with the installed `print` and `println` primitives.
     ///
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
@@ -139,6 +145,7 @@ impl Interp {
             macros: ["defn", "defn-"]
                 .into_iter()
                 .chain(multimethods::MACROS)
+                .chain(protocols::MACROS)
                 .chain(iteration::MACROS)
                 .chain(shared_macros::SHARED_MACROS)
                 .collect(),
@@ -148,17 +155,20 @@ impl Interp {
             onces: std::collections::HashSet::new(),
             user_macros: HashMap::new(),
             bound_vars: Vec::new(),
+            compiled_core: Rc::default(),
             output: Rc::new(RefCell::new(String::new())),
             gensym: counter,
             stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
+        host_methods::install(&mut it);
         expansion_state::install(&mut it);
         strings::install(&mut it);
         core_regex::install(&mut it);
         exceptions::install(&mut it);
         reading::install(&mut it);
+        resources::install(&mut it);
         compiler_vars::install(&mut it);
         it.set_namespace("user");
         it
@@ -713,6 +723,11 @@ impl Interp {
             "for" | "doseq" => iteration::expand(name, args, span, &self.next_gensym(name))
                 .map_err(|msg| Control::Err(EvalError::at(msg, span))),
             n if shared_macros::SHARED_MACROS.contains(&n) => self.expand_shared(n, args, span),
+            n if protocols::MACROS.contains(&n) => {
+                protocols::expand(n, args, span).ok_or_else(|| {
+                    Control::Err(EvalError::at(format!("forma malformada: {name}"), span))
+                })
+            }
             _ => multimethods::expand(name, args, span).ok_or_else(|| {
                 Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span))
             }),

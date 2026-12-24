@@ -8,7 +8,11 @@ fn referrals(ns: &str) -> Referrals {
     let Form::List(items) = &forms[0].node else {
         panic!("ns form expected");
     };
-    Referrals::from_clauses(&items[2..])
+    let mut referrals = Referrals::default();
+    libspecs(&items[2..])
+        .iter()
+        .for_each(|spec| referrals.add(spec));
+    referrals
 }
 
 fn sources(referrals: &Referrals, name: &str) -> Vec<String> {

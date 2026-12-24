@@ -1,6 +1,6 @@
 //! Unit tests for the build-time exception class table.
 
-use super::{is_a, resolve_class};
+use super::{depth, is_a, resolve_class};
 
 #[test]
 fn classes_resolve_by_short_and_full_name_only_when_known() {
@@ -33,4 +33,11 @@ fn a_class_is_a_subclass_of_each_of_its_ancestors_and_of_no_sibling() {
     assert!(!is_a(nfe, "java.lang.IllegalStateException"));
     assert!(!is_a("java.lang.AssertionError", "java.lang.Exception"));
     assert!(!is_a("java.lang.Throwable", "java.lang.Exception"));
+}
+
+#[test]
+fn the_depth_of_a_class_counts_its_ancestors() {
+    assert_eq!(depth("java.lang.Throwable"), 0);
+    assert_eq!(depth("java.lang.Exception"), 1);
+    assert_eq!(depth("java.lang.NumberFormatException"), 4);
 }

@@ -47,9 +47,10 @@ mod requires;
 mod scoped;
 mod var_tests;
 
+use crate::session::BuildSession;
 use clojure_diagnostics::Diagnostic;
 use clojure_expand::LexicalScope;
-use clojure_interp::{value_to_form_from, GensymCounter, Origins};
+use clojure_interp::{value_to_form_from, Origins};
 use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use definition::{
@@ -78,7 +79,7 @@ type Registry = HashMap<String, NamespaceMacros>;
 /// a private macro.
 pub(crate) fn expand_user_macros(
     forms: Vec<SForm>,
-    gensym: &GensymCounter,
+    session: &BuildSession,
     sources: &SourceMap,
 ) -> Result<Vec<SForm>, Diagnostic> {
     // One counter per build, shared with the data readers (#753): expansions
@@ -87,7 +88,7 @@ pub(crate) fn expand_user_macros(
     let mut build = Build {
         registry: Registry::new(),
         helpers: Helpers::default(),
-        gensym,
+        session,
         sources,
     };
     let mut output = Vec::with_capacity(forms.len());
@@ -113,7 +114,7 @@ pub(crate) fn expand_user_macros(
 struct Build<'b> {
     registry: Registry,
     helpers: Helpers,
-    gensym: &'b GensymCounter,
+    session: &'b BuildSession,
     /// Resolves call spans to the file and line a macro's `&form` reports.
     sources: &'b SourceMap,
 }
@@ -148,7 +149,7 @@ impl Build<'_> {
             sources: self.sources,
             pending: pending_macros(&forms),
             threading_locals: 0,
-            gensym: self.gensym,
+            session: self.session,
         };
         let output = group.run(forms)?;
         let own = group.own;
@@ -168,7 +169,7 @@ impl Build<'_> {
         forms: &[SForm],
         refs: &Refs,
     ) -> Result<NamespaceMacros, Diagnostic> {
-        new_macro_table(&mut self.helpers, forms, refs, &self.registry, self.gensym)
+        new_macro_table(&mut self.helpers, forms, refs, &self.registry, self.session)
     }
 }
 
@@ -180,11 +181,11 @@ fn new_macro_table(
     forms: &[SForm],
     refs: &Refs,
     registry: &Registry,
-    gensym: &GensymCounter,
+    session: &BuildSession,
 ) -> Result<NamespaceMacros, Diagnostic> {
-    let mut own = NamespaceMacros::new(gensym).map_err(unavailable)?;
+    let mut own = NamespaceMacros::new(session).map_err(unavailable)?;
     helpers
-        .import(&mut own, forms, refs, registry, gensym)
+        .import(&mut own, forms, refs, registry, session)
         .map_err(unavailable)?;
     Ok(own)
 }
@@ -223,7 +224,7 @@ struct GroupExpander<'r> {
     /// Numbers the locals of threading macros expanded here (#379).
     threading_locals: u64,
     /// The build's shared counter, for scratch interpreters (#1091).
-    gensym: &'r GensymCounter,
+    session: &'r BuildSession,
 }
 
 impl GroupExpander<'_> {
@@ -285,8 +286,14 @@ impl GroupExpander<'_> {
             .chain(pending.iter().map(|(form, _)| form))
             .cloned()
             .collect();
-        let own = new_macro_table(self.helpers, &group, &self.refs, self.registry, self.gensym)
-            .map_err(|diagnostic| diagnostic.with_span(defmacro.span))?;
+        let own = new_macro_table(
+            self.helpers,
+            &group,
+            &self.refs,
+            self.registry,
+            self.session,
+        )
+        .map_err(|diagnostic| diagnostic.with_span(defmacro.span))?;
         self.own = Some(own);
         output.iter().for_each(|form| self.record(form));
         Ok(())

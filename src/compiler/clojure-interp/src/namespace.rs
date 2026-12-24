@@ -24,7 +24,8 @@
 //! referrals of its libspecs to those of the current namespace.
 
 use crate::{value_to_form, EvalError, Interp, E};
-use clojure_span::{Span, Spanned};
+use clojure_expand::namespace_decl::{libspec, libspecs, Clause, Libspec};
+use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
 use std::collections::HashMap;
@@ -48,8 +49,14 @@ impl Interp {
             let ns = n.name.clone();
             self.set_namespace(&ns);
         }
-        self.aliases = args.iter().flat_map(require_aliases).collect();
-        self.referrals = Referrals::from_clauses(args);
+        let specs = libspecs(args.get(1..).unwrap_or_default());
+        self.aliases = specs
+            .iter()
+            .filter(|spec| spec.clause == Clause::Require)
+            .filter_map(|spec| Some((spec.first_alias()?.to_owned(), spec.lib.clone())))
+            .collect();
+        self.referrals = Referrals::default();
+        specs.iter().for_each(|spec| self.referrals.add(spec));
     }
 
     /// `(require spec...)`: evaluates each libspec and adds its `:as` alias
@@ -69,10 +76,13 @@ impl Interp {
         for arg in args {
             let value = self.eval(arg, env)?;
             let spec = value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span))?;
-            if let Some((alias, lib)) = spec_alias(&spec) {
-                self.aliases.insert(alias, lib);
+            let Some(spec) = libspec(&spec, Clause::Require) else {
+                continue;
+            };
+            if let Some(alias) = spec.first_alias() {
+                self.aliases.insert(alias.to_owned(), spec.lib.clone());
             }
-            self.referrals.add_spec(&spec, false);
+            self.referrals.add(&spec);
         }
         Ok(Value::Nil)
     }
@@ -178,72 +188,13 @@ pub(crate) struct Referrals {
 }
 
 impl Referrals {
-    /// The referrals of the `:require` and `:use` clauses among `clauses`.
-    fn from_clauses(clauses: &[SForm]) -> Self {
-        let mut referrals = Self::default();
-        for clause in clauses {
-            let Form::List(items) = &clause.node else {
-                continue;
-            };
-            let Some((Form::Keyword(head), specs)) = items.split_first().map(|(h, s)| (&h.node, s))
-            else {
-                continue;
-            };
-            let use_all = head.name == "use";
-            if use_all || head.name == "require" {
-                specs
-                    .iter()
-                    .for_each(|spec| referrals.add_spec(spec, use_all));
-            }
+    /// Records the referrals of one parsed libspec.
+    pub(crate) fn add(&mut self, spec: &Libspec) {
+        for name in &spec.refers.names {
+            self.names.insert(name.clone(), spec.lib.clone());
         }
-        referrals
-    }
-
-    /// Records the referrals of one libspec; with `use_all`, a spec without
-    /// `:only` refers every name.
-    fn add_spec(&mut self, spec: &SForm, use_all: bool) {
-        let (lib, options) = match &spec.node {
-            Form::Symbol(lib) => (lib, &[][..]),
-            Form::Vector(parts) => match parts.split_first() {
-                Some((
-                    Spanned {
-                        node: Form::Symbol(lib),
-                        ..
-                    },
-                    options,
-                )) => (lib, options),
-                _ => return,
-            },
-            _ => return,
-        };
-        let mut refers_all = use_all;
-        for pair in options.chunks_exact(2) {
-            match (&pair[0].node, &pair[1].node) {
-                (Form::Keyword(k), Form::Keyword(all))
-                    if k.name == "refer" && all.name == "all" =>
-                {
-                    refers_all = true;
-                }
-                (Form::Keyword(k), Form::Vector(names) | Form::List(names))
-                    if k.name == "refer" || k.name == "only" =>
-                {
-                    refers_all &= k.name != "only";
-                    self.add_names(&lib.name, names);
-                }
-                _ => {}
-            }
-        }
-        if refers_all {
-            self.all.push(lib.name.clone());
-        }
-    }
-
-    /// Records each symbol of `names` as referred from `lib`.
-    fn add_names(&mut self, lib: &str, names: &[SForm]) {
-        for name in names {
-            if let Form::Symbol(name) = &name.node {
-                self.names.insert(name.name.clone(), lib.to_owned());
-            }
+        if spec.refers.all {
+            self.all.push(spec.lib.clone());
         }
     }
 
@@ -256,37 +207,6 @@ impl Referrals {
             .into_iter()
             .chain(self.all.iter().map(String::as_str))
     }
-}
-
-/// The `(alias, namespace)` pairs of one `ns` clause, when it is `:require`.
-fn require_aliases(clause: &SForm) -> Vec<(String, String)> {
-    let Form::List(items) = &clause.node else {
-        return Vec::new();
-    };
-    match items.split_first() {
-        Some((head, specs)) if matches!(&head.node, Form::Keyword(k) if k.name == "require") => {
-            specs.iter().filter_map(spec_alias).collect()
-        }
-        _ => Vec::new(),
-    }
-}
-
-/// The alias of a `[lib :as alias]` (or `:as-alias`) spec.
-fn spec_alias(spec: &SForm) -> Option<(String, String)> {
-    let Form::Vector(parts) = &spec.node else {
-        return None;
-    };
-    let Form::Symbol(lib) = &parts.first()?.node else {
-        return None;
-    };
-    parts
-        .windows(2)
-        .find_map(|pair| match (&pair[0].node, &pair[1].node) {
-            (Form::Keyword(k), Form::Symbol(alias)) if k.name == "as" || k.name == "as-alias" => {
-                Some((alias.name.clone(), lib.name.clone()))
-            }
-            _ => None,
-        })
 }
 
 #[cfg(test)]
