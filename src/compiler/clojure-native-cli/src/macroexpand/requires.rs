@@ -5,7 +5,7 @@
 //! the interpreter share ([`clojure_expand::namespace_decl`]): `:as` and
 //! `:as-alias` aliases, `:refer` names or `:all`, and `:use`, which refers
 //! every name unless `:only` lists them. Prefix lists arrive
-//! flattened by [`crate::libspecs`]; dynamic `require` calls are not
+//! flattened by [`clojure_expand::prefix_lists`]; dynamic `require` calls are not
 //! recognized, so their macros are reachable only through the full namespace
 //! name.
 

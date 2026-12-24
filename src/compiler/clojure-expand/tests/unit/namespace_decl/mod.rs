@@ -89,3 +89,15 @@ fn metadata_on_clauses_and_specs_is_ignored() {
     assert_eq!(specs[0].first_alias(), Some("c"));
     assert_eq!(specs[0].refers.names, names(&["x"]));
 }
+
+#[test]
+fn rename_maps_original_names_to_new_ones() {
+    let specs = of_ns("(ns a (:require [clojure.core :refer [inc dec] :rename {dec minus-one}]))");
+    assert_eq!(
+        specs[0].refers.renames,
+        [("dec".to_string(), "minus-one".to_string())]
+    );
+    assert_eq!(specs[0].refers.referred(), names(&["inc"]));
+    let spec = libspec(&form("[b :rename {x 1}]"), Clause::Use).unwrap();
+    assert_eq!(spec.refers.renames, []);
+}

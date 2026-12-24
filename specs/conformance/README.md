@@ -256,7 +256,9 @@ before. Each engine and context is one run with its own report entry (#1188):
 - `aot`, `direct`: `clojure-native build`, then the executable. `aot` runs
   only in the direct context.
 - `bootstrap`, `direct`: `clojure-native run input.clj`, the interpreter
-  running the program as a script, in the same prepared work directory.
+  running the program as a script, in the same prepared work directory. It
+  receives the case's roots as `--source-path` too, and loads a required
+  namespace from them or from the case directory (#1193).
 - `bootstrap`, `macro-body`: the program becomes the body of a macro,
   wrapped in `with-out-str`; a one-line program prints the text that the
   body printed while the build expanded it. The build runs in its own

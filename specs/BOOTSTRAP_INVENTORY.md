@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 197 | 331 | 182 | 15 | 149 | 205 |
+| `fn` | 551 | 198 | 331 | 183 | 15 | 148 | 205 |
 | `macro` | 79 | 44 | 47 | 35 | 9 | 12 | 23 |
 | `special` | 23 | 12 | 22 | 12 | 0 | 10 | 1 |
 | `var` | 49 | 5 | 7 | 2 | 3 | 5 | 39 |
-| **all** | 702 | 258 | 407 | 231 | 27 | 176 | 268 |
+| **all** | 702 | 259 | 407 | 232 | 27 | 175 | 268 |
 
 ## Names
 
@@ -126,7 +126,7 @@ forms, so those show `-` there.
 | `agent-errors` | fn | - | - |
 | `aget` | fn | - | core |
 | `alength` | fn | - | core |
-| `alias` | fn | - | core |
+| `alias` | fn | head | core |
 | `all-ns` | fn | - | - |
 | `alter` | fn | - | - |
 | `alter-meta!` | fn | - | core |

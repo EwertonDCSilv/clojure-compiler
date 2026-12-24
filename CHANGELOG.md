@@ -28,6 +28,19 @@ tags.
   covers it; a `reify` of a protocol in compiled code is still E0100 (#540).
   The macro-body conformance build now runs in the case's prepared work
   directory, and the parity baseline records 232 agreeing cases (220 before).
+- `clojure-native run` loads the namespaces a script requires (#1193): an
+  `ns` or `require` of a namespace found under a `--source-path` root or the
+  script's own directory (`app/text_util.clj` or `.cljc`) evaluates that file
+  once, in its namespace, and the script reads `::alias/kw` with its `ns`
+  aliases. A namespace without a file is still not an error. The analyzer
+  now parses `:require`/`:use` libspecs, `:rename` included, through the
+  grammar the interpreter and the CLI share, which also takes over the
+  CLI's prefix-list flattening, so the interpreter accepts `[clojure [set
+  :as set]]` and `:rename {dec minus-one}`. The interpreter gains `alias`,
+  and stores each definition under `ns/name` as well, so `t/twice` reaches
+  `app.text/twice` after another namespace defines `twice`. Unqualified
+  references still read the flat table, where the namespace that defines a
+  name last owns it. The parity baseline records 233 agreeing cases.
 - The conformance runner no longer reports a setup failure when a program
   exits without reading all of its declared stdin; the closed pipe made the
   phase of `b.io.input.stdin_invalid_utf8` in the macro-body context depend

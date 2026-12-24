@@ -18,7 +18,6 @@ mod command_thread;
 mod data_readers;
 mod jdk_emulation;
 mod jvm_link;
-mod libspecs;
 mod macroexpand;
 mod project;
 mod resources;
@@ -61,6 +60,7 @@ fn print_usage() {
          \x20 clojure-native read  <arquivo.clj>           Lê e imprime as forms (dump determinístico)\n\
          \x20 clojure-native eval  <expr>                  Avalia uma expressão (interpretador)\n\
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
+         \x20                                              [--source-path dir]...\n\
          \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
@@ -149,7 +149,9 @@ fn cmd_eval(args: &[String]) -> ExitCode {
     }
 }
 
-/// `run <file> [--main]`: interprets the file, then calls `-main` with `--main`.
+/// `run <file> [--main] [--source-path dir]...`: interprets the file, loading
+/// the namespaces it requires from the source roots, then calls `-main` with
+/// `--main`.
 fn cmd_run(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!("uso: clojure-native run <arquivo.clj>");
@@ -159,7 +161,8 @@ fn cmd_run(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let mut it = match Interp::with_core().map(crate::command_thread::budgeted) {
+    let roots = session::script_source_roots(path, &args[1..]);
+    let mut it = match session::script_interpreter(roots) {
         Ok(it) => it,
         Err(e) => {
             eprintln!("erro ao carregar core: {e}");
@@ -168,7 +171,7 @@ fn cmd_run(args: &[String]) -> ExitCode {
     };
     // Script forms execute from top to bottom. `--main` adds an explicit
     // zero-argument call to `-main` after all top-level forms have run.
-    if let Err(e) = it.eval_source(path, &text) {
+    if let Err(e) = it.eval_file(path, &text) {
         print!("{}", it.take_output());
         report(&e);
         return ExitCode::FAILURE;

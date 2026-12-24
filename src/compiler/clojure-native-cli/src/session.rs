@@ -8,6 +8,10 @@
 //! a `clojure.core` function the bootstrap does not define (#874), and the
 //! `--resource-path` roots that a build-time `io/resource` searches (#1228).
 //! [`BuildSession::interpreter`] is the one place that creates them.
+//!
+//! `clojure-native run` takes its interpreter from a session too, through
+//! [`script_interpreter`], which also loads the namespaces the script
+//! requires from its source roots.
 
 use clojure_interp::{GensymCounter, Interp};
 use clojure_syntax::{Form, SForm};
@@ -50,6 +54,29 @@ impl BuildSession {
         interp.declare_resource_roots(self.resource_roots.clone());
         Ok(crate::command_thread::budgeted(interp))
     }
+}
+
+/// The interpreter of `clojure-native run`: a session's interpreter that
+/// loads required namespaces from `source_roots`, first root first.
+///
+/// # Errors
+///
+/// Returns the bootstrap core's evaluation failure message.
+pub(crate) fn script_interpreter(source_roots: Vec<PathBuf>) -> Result<Interp, String> {
+    let mut interp = BuildSession::default().interpreter()?;
+    interp.declare_source_roots(source_roots);
+    Ok(interp)
+}
+
+/// The source roots of `run <entry> args...`: each `--source-path dir` of
+/// `args`, then the entry's directory, as `build` resolves them (ADR-0013).
+pub(crate) fn script_source_roots(entry: &str, args: &[String]) -> Vec<PathBuf> {
+    let flagged = args
+        .windows(2)
+        .filter(|pair| pair[0] == "--source-path")
+        .map(|pair| PathBuf::from(&pair[1]));
+    let parent = std::path::Path::new(entry).parent().map(PathBuf::from);
+    flagged.chain(parent).collect()
 }
 
 /// The names that the top-level `def`, `defn`, `defmacro`, `defmulti` and

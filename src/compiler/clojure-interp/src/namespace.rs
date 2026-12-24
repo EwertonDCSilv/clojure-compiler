@@ -7,10 +7,12 @@
 //! than a namespace object, and `ns-name` returns that symbol.
 //!
 //! An `ns` form also records its `(:require [lib :as alias])` aliases (#429).
-//! Globals stay in one flat table; the few library functions the interpreter
-//! provides by qualified name (`clojure.string/join`) are stored under that
-//! name, and a qualified symbol resolves to them through the alias or the full
-//! namespace before falling back to its simple name. A class qualifier such as
+//! Globals stay in one flat table; a definition is stored under its simple
+//! name and under `ns/name` (#1193), the library functions the interpreter
+//! provides by qualified name (`clojure.string/join`) under that name, and a
+//! qualified symbol resolves through the alias or the full namespace before
+//! falling back to its simple name. An unqualified reference reads the simple
+//! name, which the namespace defined last owns. A class qualifier such as
 //! `Math` never falls back (#870): the host members the interpreter provides
 //! are stored under their `Class/member` names.
 //!
@@ -43,8 +45,13 @@ impl Interp {
         self.define("*ns*", Value::symbol(Name::simple(ns)));
     }
 
-    /// Evaluates an `ns` form's arguments: the name and its require aliases.
-    pub(crate) fn enter_namespace(&mut self, args: &[SForm]) {
+    /// Evaluates an `ns` form's arguments: the name and its require aliases,
+    /// then loads the required namespaces a declared source root holds.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure of loading a required namespace.
+    pub(crate) fn enter_namespace(&mut self, args: &[SForm]) -> Result<(), EvalError> {
         if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta()) {
             let ns = n.name.clone();
             self.set_namespace(&ns);
@@ -57,16 +64,18 @@ impl Interp {
             .collect();
         self.referrals = Referrals::default();
         specs.iter().for_each(|spec| self.referrals.add(spec));
+        self.load_libs(&specs)
     }
 
     /// `(require spec...)`: evaluates each libspec and adds its `:as` alias
     /// and its `:refer` names to the current namespace, as an `ns` form's
     /// `:require` clause records them. Returns nil.
     ///
-    /// The interpreter loads no files: a libspec only names a namespace whose
-    /// functions the interpreter already provides, and naming an unknown one
-    /// is not an error, unlike the JVM's `FileNotFoundException`. Flags such
-    /// as `:reload` and prefix lists are ignored.
+    /// A namespace that a declared source root holds is loaded once (see
+    /// [`crate::loader`]); naming one without a file is not an error, unlike
+    /// the JVM's `FileNotFoundException`, as it may name a namespace whose
+    /// functions the interpreter provides. Flags such as `:reload` and prefix
+    /// lists are ignored.
     ///
     /// # Errors
     ///
@@ -83,7 +92,29 @@ impl Interp {
                 self.aliases.insert(alias.to_owned(), spec.lib.clone());
             }
             self.referrals.add(&spec);
+            self.load_libs(std::slice::from_ref(&spec))?;
         }
+        Ok(Value::Nil)
+    }
+
+    /// `(alias alias-sym ns-sym)`: makes `alias-sym` an alias of `ns-sym` in
+    /// the current namespace, as a `:require ... :as` does, and returns nil.
+    ///
+    /// # Errors
+    ///
+    /// Returns an arity error, an error for an argument that is not a
+    /// symbol, or the failure of an argument.
+    pub(crate) fn sf_alias(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        let [alias, namespace] = args else {
+            return Err(EvalError::at("alias requer 2 argumentos", span).into());
+        };
+        let (alias, namespace) = (self.eval(alias, env)?, self.eval(namespace, env)?);
+        let (Value::Symbol(alias), Value::Symbol(namespace)) = (alias.unmeta(), namespace.unmeta())
+        else {
+            return Err(EvalError::at("alias requer dois símbolos", span).into());
+        };
+        self.aliases
+            .insert(alias.name.clone(), namespace.to_string());
         Ok(Value::Nil)
     }
 
@@ -105,13 +136,12 @@ impl Interp {
         self.globals.extend(core);
     }
 
-    /// Stores the definition `name` of the current namespace; a definition of
-    /// `clojure.core` itself also replaces its qualified entry.
+    /// Stores the definition `name` of the current namespace under its
+    /// simple name and under `ns/name`, so a qualified or aliased reference
+    /// reaches it after another namespace defines the same simple name.
     pub(crate) fn store_definition(&mut self, name: String, value: Value) {
-        if self.current_ns == CORE_NS {
-            self.globals
-                .insert(format!("{CORE_NS}/{name}"), value.clone());
-        }
+        self.globals
+            .insert(format!("{}/{name}", self.current_ns), value.clone());
         self.globals.insert(name, value);
     }
 
@@ -165,8 +195,8 @@ impl Interp {
             return None;
         }
         self.referrals
-            .sources(&n.name)
-            .find_map(|ns| self.globals.get(&format!("{ns}/{}", n.name)))
+            .targets(&n.name)
+            .find_map(|target| self.globals.get(&target))
     }
 
     /// Whether `qualifier` is a class name rather than a namespace or an alias:
@@ -177,12 +207,12 @@ impl Interp {
     }
 }
 
-/// Names an `ns` form refers from other namespaces: by name, or every name
-/// of a namespace.
+/// Names an `ns` form refers from other namespaces: by name, under a
+/// `:rename` name, or every name of a namespace.
 #[derive(Default)]
 pub(crate) struct Referrals {
-    /// Referred name to its namespace.
-    names: HashMap<String, String>,
+    /// Referred name to its namespace and its name there.
+    names: HashMap<String, (String, String)>,
     /// Namespaces referred with `:refer :all` or a `:use` without `:only`.
     all: Vec<String>,
 }
@@ -190,22 +220,26 @@ pub(crate) struct Referrals {
 impl Referrals {
     /// Records the referrals of one parsed libspec.
     pub(crate) fn add(&mut self, spec: &Libspec) {
-        for name in &spec.refers.names {
-            self.names.insert(name.clone(), spec.lib.clone());
+        for name in spec.refers.referred() {
+            self.names.insert(name.clone(), (spec.lib.clone(), name));
+        }
+        for (original, new) in &spec.refers.renames {
+            self.names
+                .insert(new.clone(), (spec.lib.clone(), original.clone()));
         }
         if spec.refers.all {
             self.all.push(spec.lib.clone());
         }
     }
 
-    /// The namespaces that may provide the unqualified `name`, the one that
-    /// refers it by name first.
-    pub(crate) fn sources<'r>(&'r self, name: &str) -> impl Iterator<Item = &'r str> {
+    /// The qualified names `ns/name` that the unqualified `name` may stand
+    /// for, the one referred or renamed by name first.
+    pub(crate) fn targets<'r>(&'r self, name: &'r str) -> impl Iterator<Item = String> + 'r {
         self.names
             .get(name)
-            .map(String::as_str)
+            .map(|(ns, original)| format!("{ns}/{original}"))
             .into_iter()
-            .chain(self.all.iter().map(String::as_str))
+            .chain(self.all.iter().map(move |ns| format!("{ns}/{name}")))
     }
 }
 

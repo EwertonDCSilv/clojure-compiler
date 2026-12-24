@@ -25,6 +25,7 @@ mod host;
 mod host_methods;
 mod inventory;
 mod iteration;
+mod loader;
 mod multimethods;
 mod namespace;
 mod pattern;
@@ -121,6 +122,8 @@ pub struct Interp {
     gensym: GensymCounter,
     /// Stack budget of interpreted calls (#1126).
     stack: stack_guard::StackGuard,
+    /// Source roots of required namespaces, and those loaded (#1193).
+    loader: loader::SourceLoader,
 }
 
 impl Default for Interp {
@@ -159,6 +162,7 @@ impl Interp {
             output: Rc::new(RefCell::new(String::new())),
             gensym: counter,
             stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
+            loader: loader::SourceLoader::default(),
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
@@ -239,13 +243,7 @@ impl Interp {
     /// );
     /// ```
     pub fn eval_source(&mut self, name: &str, text: &str) -> Result<Value, EvalError> {
-        let forms = clojure_reader::read_all(0, text).map_err(|d| {
-            let first = d.items.into_iter().next().unwrap();
-            EvalError {
-                msg: format!("{}: erro de leitura: {}", name, first.message),
-                span: first.span,
-            }
-        })?;
+        let forms = clojure_reader::read_all(0, text).map_err(|d| read_error(name, d))?;
         let mut last = Value::Nil;
         for f in &forms {
             last = self.eval_top(f)?;
@@ -578,7 +576,7 @@ impl Interp {
 
     /// `(ns name ...)`: switches the current namespace and its aliases; returns nil.
     fn sf_ns(&mut self, args: &[SForm]) -> E {
-        self.enter_namespace(args);
+        self.enter_namespace(args)?;
         Ok(Value::Nil)
     }
 
@@ -732,6 +730,16 @@ impl Interp {
                 Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span))
             }),
         }
+    }
+}
+
+/// The evaluation error of the first diagnostic of reading the source `name`.
+pub(crate) fn read_error(name: &str, diagnostics: clojure_diagnostics::Diagnostics) -> EvalError {
+    // INVARIANT: the reader reports at least one diagnostic for a failure.
+    let first = diagnostics.items.into_iter().next().unwrap();
+    EvalError {
+        msg: format!("{}: erro de leitura: {}", name, first.message),
+        span: first.span,
     }
 }
 

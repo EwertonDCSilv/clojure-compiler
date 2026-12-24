@@ -137,8 +137,9 @@ pub(crate) fn execute_bootstrap(
     run_and_compare(case, program, &temporary.path().join("work"), timeout)
 }
 
-/// `clojure-native run input.clj`. The interpreter has no source path, so a
-/// case that requires another file fails in this context.
+/// `clojure-native run input.clj`, with the case's source roots, from which
+/// the interpreter loads the namespaces the case requires; the case
+/// directory is the entry's own root.
 ///
 /// Both paths are made absolute, since the program runs in the work
 /// directory.
@@ -147,6 +148,9 @@ fn interpreted(case: &Case, compiler: &Path) -> Command {
     command
         .arg("run")
         .arg(absolute(&case.directory.join("input.clj")));
+    for root in &case.source_roots {
+        command.arg("--source-path").arg(absolute(root));
+    }
     command
 }
 

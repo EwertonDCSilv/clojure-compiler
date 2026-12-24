@@ -8,9 +8,11 @@
 //!   are read in key/value pairs, and an unknown key is ignored;
 //! - `:as` and `:as-alias` give aliases, in their order;
 //! - `:refer :all`, and a `:use` spec without `:only`, refer every name;
-//!   `:refer` or `:only` with a vector or list refers the listed symbols.
+//!   `:refer` or `:only` with a vector or list refers the listed symbols;
+//! - `:rename {orig new}` makes `new` stand for the library's `orig`, which
+//!   is then no longer referred by its own name.
 //!
-//! Prefix lists arrive flattened by the CLI; a spec of another shape, such as
+//! Prefix lists arrive flattened by [`crate::prefix_lists`]; a spec of another shape, such as
 //! a keyword flag, yields no libspec. Metadata on clauses and specs is
 //! ignored.
 
@@ -50,6 +52,20 @@ pub struct Refers {
     pub all: bool,
     /// The names listed by `:refer` or `:only`, in order.
     pub names: Vec<String>,
+    /// The `:rename` pairs `(original, new)`, in order.
+    pub renames: Vec<(String, String)>,
+}
+
+impl Refers {
+    /// The listed names still referred by their own name: those of
+    /// [`Self::names`] that no rename replaces.
+    pub fn referred(&self) -> Vec<String> {
+        self.names
+            .iter()
+            .filter(|name| !self.renames.iter().any(|(original, _)| original == *name))
+            .cloned()
+            .collect()
+    }
 }
 
 /// One parsed libspec.
@@ -127,7 +143,7 @@ pub fn libspec(spec: &SForm, clause: Clause) -> Option<Libspec> {
         aliases: Vec::new(),
         refers: Refers {
             all: clause == Clause::Use,
-            names: Vec::new(),
+            ..Refers::default()
         },
     };
     for pair in options.chunks_exact(2) {
@@ -151,6 +167,11 @@ fn apply_option(spec: &mut Libspec, key: &SForm, value: &SForm) {
                 .names
                 .extend(names.iter().filter_map(symbol_name));
         }
+        ("rename", Form::Map(pairs)) => spec.refers.renames.extend(
+            pairs
+                .iter()
+                .filter_map(|(original, new)| Some((symbol_name(original)?, symbol_name(new)?))),
+        ),
         _ => {}
     }
 }

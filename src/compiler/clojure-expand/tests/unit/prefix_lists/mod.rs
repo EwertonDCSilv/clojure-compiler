@@ -1,4 +1,4 @@
-//! Unit tests for libspecs.rs.
+//! Unit tests for prefix_lists.rs.
 
 use super::*;
 

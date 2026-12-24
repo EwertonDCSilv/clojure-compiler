@@ -23,6 +23,8 @@
 //!   `fn` and `defn`, rewritten into simple-symbol bindings (#1150);
 //! - [`namespace_decl`]: the `:require` and `:use` libspecs of an `ns` form,
 //!   read once by the analyzer, the interpreter and the CLI (#1193);
+//! - [`prefix_lists`]: `ns` prefix lists flattened into libspecs right after
+//!   reading (#872);
 //! - [`subset`]: the E0100 diagnostic shared with the analyzer.
 //!
 //! **Planned** (ADR-0029): one macro-expansion engine for both engines
@@ -33,6 +35,7 @@ pub mod destructure;
 pub mod head;
 pub mod macros;
 pub mod namespace_decl;
+pub mod prefix_lists;
 pub mod scope;
 pub mod subset;
 

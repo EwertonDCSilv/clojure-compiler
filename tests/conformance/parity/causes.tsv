@@ -20,9 +20,11 @@ ADR-0030 AD1	símbolo não resolvido: with-in-str
 ADR-0030 AD1	var não encontrada: *in*
 ADR-0030 AD1	símbolo não resolvido: read-line
 ADR-0030 AD1	símbolo não resolvido: shell/sh
+ADR-0030 AD1	símbolo não resolvido: clojure.java.shell/
 ADR-0030 AD1	símbolo não resolvido: System/exit
 ADR-0030 AD1	símbolo não resolvido: *command-line-args*
 ADR-0030 AD1	símbolo não resolvido: browse/
+ADR-0030 AD1	símbolo não resolvido: clojure.java.browse/
 ADR-0030 AD1	símbolo não resolvido: File.
 ADR-0030 AD1	símbolo não resolvido: PipedInputStream.
 
@@ -56,6 +58,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: completing
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: ensure-reduced
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: r/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: clojure.core.reducers/
 
 # dynamic bindings
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	binding: var não encontrada
@@ -98,6 +101,9 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1201	#{1 3 2}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1244	regex em build-time não suporta
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1243	case=b.macro_body.compare_text_magnitude
 specs/COMPATIBILITY_SPEC.md	case=b.macro_body.top_level_require
+# an auto-resolved keyword of an alias that the macro-body wrapper's
+# inner ns declares, which no reader can resolve while it reads the wrapper
+specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
 
 # special forms case*, letfn* and deftype*
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: case*
@@ -105,16 +111,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: deftype*
 
 # namespaces, aliases and data readers
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	resolução de namespace requer
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	nenhuma função de leitura
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: config/
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: m/
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: by-alias
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: outer/
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: b/
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: shout
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: minus-one
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1193	símbolo não resolvido: conn/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	nenhuma função de leitura
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: shout
 
 # futures, watches and channels
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1237	símbolo não resolvido: future
@@ -138,6 +136,12 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: main/
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: repl/
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: codec/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.pprint/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.zip/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.data/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.main/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.repl/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: cljn.pedestal.
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1} #{2} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{2} #{3} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}

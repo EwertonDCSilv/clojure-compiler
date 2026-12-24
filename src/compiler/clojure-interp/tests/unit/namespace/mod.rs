@@ -16,21 +16,34 @@ fn referrals(ns: &str) -> Referrals {
 }
 
 fn sources(referrals: &Referrals, name: &str) -> Vec<String> {
-    referrals.sources(name).map(str::to_owned).collect()
+    referrals.targets(name).collect()
 }
 
 #[test]
 fn refer_lists_and_only_refer_the_listed_names() {
     let r = referrals("(ns m (:require [s :refer [join]]) (:use [t :only (union)]))");
-    assert_eq!(sources(&r, "join"), ["s"]);
-    assert_eq!(sources(&r, "union"), ["t"]);
+    assert_eq!(sources(&r, "join"), ["s/join"]);
+    assert_eq!(sources(&r, "union"), ["t/union"]);
     assert!(sources(&r, "split").is_empty());
 }
 
 #[test]
 fn refer_all_and_bare_use_refer_every_name() {
     let r = referrals("(ns m (:require [s :refer :all] [a :as x] b) (:use u [v :as w]))");
-    assert_eq!(sources(&r, "anything"), ["s", "u", "v"]);
+    assert_eq!(
+        sources(&r, "anything"),
+        ["s/anything", "u/anything", "v/anything"]
+    );
+}
+
+#[test]
+fn a_renamed_name_stands_for_the_original_only() {
+    let r = referrals("(ns m (:require [clojure.core :refer [inc dec] :rename {dec minus-one}]))");
+    assert_eq!(sources(&r, "minus-one"), ["clojure.core/dec"]);
+    assert_eq!(sources(&r, "inc"), ["clojure.core/inc"]);
+    assert!(sources(&r, "dec").is_empty());
+    let renamed = "(ns m (:require [clojure.string :rename {upper-case shout}])) (shout \"a\")";
+    assert_eq!(printed(renamed).unwrap(), "\"A\"");
 }
 
 #[test]

@@ -3,8 +3,10 @@
 //! `clojure.core/require` accepts `[prefix lib [lib2 options...]]` and
 //! `(prefix lib ...)`, which name `prefix.lib` and `prefix.lib2`. Every later
 //! stage (dependency loading, the macro expander, the bootstrap interpreter and
-//! the analyzer) reads an `ns` form's libspecs literally, so [`flatten`] rewrites
-//! each prefix list of a read file into its libspecs right after reading:
+//! the analyzer) reads an `ns` form's libspecs literally, through
+//! [`crate::namespace_decl`], so [`flatten`] rewrites each prefix list of a
+//! read file into its libspecs right after reading, in the CLI's build and in
+//! the interpreter's `run` alike (#1193):
 //! `[clojure [set :as s] walk]` becomes `[clojure.set :as s] clojure.walk`, with
 //! the options kept and each libspec's span.
 //!
@@ -23,7 +25,7 @@ use clojure_syntax::{Form, Name, SForm};
 /// # Errors
 ///
 /// E0137 for a malformed prefix list, as the module documentation lists.
-pub(crate) fn flatten(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
+pub fn flatten(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
     forms.into_iter().map(flatten_ns).collect()
 }
 
@@ -160,5 +162,5 @@ fn malformed(message: impl Into<String>, span: Span) -> Diagnostic {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/libspecs/mod.rs"]
+#[path = "../tests/unit/prefix_lists/mod.rs"]
 mod tests;

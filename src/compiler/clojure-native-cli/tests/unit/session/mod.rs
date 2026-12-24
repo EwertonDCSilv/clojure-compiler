@@ -64,3 +64,21 @@ fn interpreters_share_the_generated_name_counter() {
         .unwrap();
     assert_ne!(pr_str(&first), pr_str(&second));
 }
+
+#[test]
+fn script_roots_are_the_flagged_paths_then_the_entry_directory() {
+    use super::script_source_roots;
+    use std::path::PathBuf;
+    let args: Vec<String> = ["--main", "--source-path", "lib", "--source-path", "vendor"]
+        .map(String::from)
+        .to_vec();
+    assert_eq!(
+        script_source_roots("app/main.clj", &args),
+        [
+            PathBuf::from("lib"),
+            PathBuf::from("vendor"),
+            PathBuf::from("app")
+        ]
+    );
+    assert_eq!(script_source_roots("main.clj", &[]), [PathBuf::from("")]);
+}

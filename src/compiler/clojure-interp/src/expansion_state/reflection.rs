@@ -39,9 +39,10 @@ use std::rc::Rc;
 mod classes;
 
 /// The names this module dispatches, unqualified or as `clojure.core/...`.
-const REFLECTIVE: [&str; 9] = [
+const REFLECTIVE: [&str; 10] = [
     "resolve",
     "require",
+    "alias",
     "ns-aliases",
     "ns-resolve",
     "eval",
@@ -122,6 +123,7 @@ impl Interp {
         match name {
             "resolve" => self.sf_resolve(args, env, span),
             "require" => self.sf_require(args, env, span),
+            "alias" => self.sf_alias(args, env, span),
             "ns-aliases" => self.ns_aliases(args, env, span),
             "ns-resolve" => self.ns_resolve(args, env, span),
             "eval" => {
@@ -228,8 +230,8 @@ impl Interp {
             }
             None => self.user_macros.get(&head.name).or_else(|| {
                 self.referrals
-                    .sources(&head.name)
-                    .find_map(|ns| self.user_macros.get(&format!("{ns}/{}", head.name)))
+                    .targets(&head.name)
+                    .find_map(|target| self.user_macros.get(&target))
             }),
         };
         found.cloned()

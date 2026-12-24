@@ -5,7 +5,9 @@
 //! `target` resolvable unqualified in that namespace. [`form_refers`] collects them
 //! per namespace before analysis; [`Analyzer::referred`] resolves a name after the
 //! namespace's own definitions and project-global names and before `clojure.core`,
-//! as on the JVM. A referred name resolves only to a definition that `target`
+//! as on the JVM. The `:require` and `:use` libspecs are parsed by
+//! [`clojure_expand::namespace_decl`], the grammar the interpreter and the
+//! CLI share (#1193). A referred name resolves only to a definition that `target`
 //! actually compiles; names referred from a namespace that only defines macros
 //! are expanded before analysis and never reach this lookup.
 //!
@@ -29,6 +31,7 @@ use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::namespace_decl::{libspec, Clause, Libspec};
 use clojure_expand::{classify_head, Head, NsEnv, CORE_NS};
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
@@ -67,31 +70,24 @@ fn symbol_text(form: &SForm) -> Option<String> {
 }
 
 impl NamespaceRefers {
-    /// Records the names of one `[target & options]` spec; `names_key` is
-    /// `"refer"` for `:require` and `"only"` for `:use`, whose spec without that
-    /// option refers everything.
-    fn add_spec(&mut self, spec: &[SForm], names_key: &str) {
-        let Some(target) = spec.first().and_then(symbol_text) else {
-            return;
-        };
-        let option = spec[1..]
-            .chunks_exact(2)
-            .find(|pair| keyword_is(&pair[0], names_key))
-            .map(|pair| &pair[1]);
-        match option.map(|value| value.node.strip_meta()) {
-            Some(Form::Vector(names)) => {
-                for name in names.iter().filter_map(symbol_text) {
-                    self.names.insert(name, target.clone());
-                }
-            }
-            Some(Form::Keyword(k)) if k.name == "all" => self.all.push(target.clone()),
-            None if names_key == "only" => self.all.push(target.clone()),
-            _ => {}
+    /// Records the referred, renamed and wholesale-referred names of one
+    /// libspec, parsed by the grammar the interpreter and the CLI share.
+    fn add_libspec(&mut self, spec: &Libspec) {
+        for name in spec.refers.referred() {
+            self.names.insert(name, spec.lib.clone());
         }
-        self.add_renames(spec, &target);
+        for (original, new) in &spec.refers.renames {
+            self.names.remove(original);
+            self.renames
+                .insert(new.clone(), (spec.lib.clone(), original.clone()));
+        }
+        if spec.refers.all {
+            self.all.push(spec.lib.clone());
+        }
     }
 
-    /// Records the `:rename {orig new}` pairs of one spec of `target`.
+    /// Records the `:rename {orig new}` pairs of a `(:refer-clojure ...)`
+    /// clause, whose target is `target`.
     fn add_renames(&mut self, spec: &[SForm], target: &str) {
         let renames = spec[1..]
             .chunks_exact(2)
@@ -163,20 +159,15 @@ impl NamespaceRefers {
             self.add_core_excludes(clause);
             return;
         }
-        let names_key = match clause.first() {
-            Some(head) if keyword_is(head, "require") => "refer",
-            Some(head) if keyword_is(head, "use") => "only",
+        let kind = match clause.first() {
+            Some(head) if keyword_is(head, "require") => Clause::Require,
+            Some(head) if keyword_is(head, "use") => Clause::Use,
             _ => return,
         };
-        for spec in &clause[1..] {
-            match spec.node.strip_meta() {
-                Form::Vector(items) => self.add_spec(items, names_key),
-                Form::Symbol(_) if names_key == "only" => {
-                    self.add_spec(std::slice::from_ref(spec), names_key)
-                }
-                _ => {}
-            }
-        }
+        clause[1..]
+            .iter()
+            .filter_map(|spec| libspec(spec, kind))
+            .for_each(|spec| self.add_libspec(&spec));
     }
 }
 
