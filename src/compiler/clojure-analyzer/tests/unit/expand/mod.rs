@@ -40,12 +40,12 @@ fn expands_doto_threading_the_object_and_returning_it() {
         "doto binds with let: {out}"
     );
     assert!(
-        out.contains("(f __cljn_doto_1 1)"),
+        out.contains("(f __cljn_G_1 1)"),
         "threads object first: {out}"
     );
-    assert!(out.contains("(g __cljn_doto_1)"), "bare symbol step: {out}");
+    assert!(out.contains("(g __cljn_G_1)"), "bare symbol step: {out}");
     assert!(
-        out.trim_end().ends_with("__cljn_doto_1)"),
+        out.trim_end().ends_with("__cljn_G_1)"),
         "returns the object: {out}"
     );
 }
@@ -191,8 +191,8 @@ fn fn_and_defn_parameters_move_patterns_into_an_inner_let() {
 fn loop_patterns_keep_recur_arity_and_outer_initialization_order() {
     assert_eq!(
         expanded("(loop [[a] v b a] (recur [b] a))"),
-        "(let* [__cljn_loop_1 v __cljn_vec_2 __cljn_loop_1 a (clojure.core/nth __cljn_vec_2 0 nil) b a] \
-         (loop* [__cljn_loop_1 __cljn_loop_1 b b] (let* [__cljn_vec_3 __cljn_loop_1 \
+        "(let* [__cljn_G_1 v __cljn_vec_2 __cljn_G_1 a (clojure.core/nth __cljn_vec_2 0 nil) b a] \
+         (loop* [__cljn_G_1 __cljn_G_1 b b] (let* [__cljn_vec_3 __cljn_G_1 \
          a (clojure.core/nth __cljn_vec_3 0 nil) b b] (recur [b] a))))"
     );
     assert_eq!(expanded("(loop [a 1] (recur a))"), "(loop [a 1] (recur a))");

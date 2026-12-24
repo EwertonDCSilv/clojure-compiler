@@ -2777,6 +2777,51 @@ static int test_bigdec_scales_compares_and_prints_like_the_jvm(void) {
     return 0;
 }
 
+/* #1201: BigDecimal hashes are the JVM `(hash x)`, the hashCode of the value
+ * with trailing zeros stripped, so `=` decimals hash alike and maps agree. */
+static int test_bigdec_hash_is_the_jvm_hasheq(void) {
+    static const struct {
+        const char *text;
+        int32_t hash;
+    } cases[] = {
+        {"1.5", 466}, {"2.50", 776}, {"100", 29}, {"-2.5E+3", -777}, {"0.000", 0},
+        {"-1.5", -464}, {"12345678901234567890.5", 1337890915},
+        {"-98765432109876543210987654321", 1957984474}, {"1E-1000", 1031},
+    };
+    Value base = cljn_gc_enter(4);
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        CHECK((int32_t)cljn_hash(rooted_bigdec(base + 3, cases[i].text)) == cases[i].hash);
+    }
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* #1231: a record is a map; conj of an entry or a map keeps its type. */
+static int test_records_are_maps_for_map_p_and_conj(void) {
+    Value base = cljn_gc_enter(8);
+    cljn_gc_set(base + 3, cljn_kw("x", 1));
+    cljn_gc_set(base + 4, cljn_map_alloc(0));
+    cljn_gc_set(base + 4, cljn_map_assoc(gc_stack[base + 4], gc_stack[base + 3], MK_FIX(1)));
+    cljn_gc_set(base + 5, cljn_kw("P", 1));
+    Value record = cljn_make_record(gc_stack[base + 5], gc_stack[base + 4]);
+    cljn_gc_set(base + 5, record);
+    CHECK(cljn_mapp(record) == TRUEV && cljn_mapp(gc_stack[base + 4]) == TRUEV);
+    CHECK(cljn_mapp(MK_FIX(1)) == FALSEV);
+    cljn_gc_set(base + 3, cljn_kw("z", 1));
+    cljn_gc_set(base + 6, cljn_vec_empty());
+    cljn_gc_set(base + 6, cljn_vec_conj(gc_stack[base + 6], gc_stack[base + 3]));
+    cljn_gc_set(base + 6, cljn_vec_conj(gc_stack[base + 6], MK_FIX(3)));
+    cljn_gc_set(base + 7, cljn_conj(gc_stack[base + 5], gc_stack[base + 6]));
+    cljn_gc_force();
+    Value added = gc_stack[base + 7];
+    CHECK(obj_type(added) == T_RECORD && FIX(cljn_count(added)) == 2);
+    CHECK(FIX(cljn_get(added, gc_stack[base + 3])) == 3 && FIX(cljn_count(gc_stack[base + 5])) == 1);
+    Value merged = cljn_conj(gc_stack[base + 5], added);
+    CHECK(obj_type(merged) == T_RECORD && FIX(cljn_count(merged)) == 2);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -4050,6 +4095,8 @@ int main(void) {
     CHECK(test_math_statics_follow_java_special_cases() == 0);
     CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
     CHECK(test_bigdec_scales_compares_and_prints_like_the_jvm() == 0);
+    CHECK(test_bigdec_hash_is_the_jvm_hasheq() == 0);
+    CHECK(test_records_are_maps_for_map_p_and_conj() == 0);
     CHECK(test_numeric_zero_predicate() == 0);
     CHECK(test_seq_conversion() == 0);
     CHECK(test_lazy_constructor() == 0);

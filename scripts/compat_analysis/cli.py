@@ -28,7 +28,11 @@ A program target lists programs, each with its entry file and source paths
     }
 
 Test namespaces run through the compiler's own `clojure.test` and are compared
-per test; programs are compared by standard output. `jobs`
+per test; programs are compared by standard output. `engine` selects the
+native side: `aot` (default) builds the target with masks and runs the
+executable; `bootstrap` runs it unmasked on the build-time interpreter
+(`clojure-native run`), so the same configuration measures both engines
+(#1203). `jobs`
 (default 3) bounds the targets built and run at once; `timeout` is the run
 timeout in seconds; `features` selects reader-conditional branches.
 """
@@ -47,7 +51,7 @@ from typing import Optional
 from catalog import Catalog
 from differential import DifferentialRun, make_cases
 from lint import do_wrapping_macros, run_rules
-from mask import MaskSession
+from mask import MaskSession, Round
 from native import Compiler
 from project import Project, load_core_vars, parse_namespace_file
 from report import Analysis, Suite, render_markdown, ref_id, to_json
@@ -83,6 +87,7 @@ class Config:
     features: frozenset[str]
     timeout: int
     jobs: int
+    engine: str = "aot"
 
 
 def resolve_path(base: Path, text: str) -> Path:
@@ -110,7 +115,18 @@ def load_config(path: Path) -> Config:
         features=frozenset(raw.get("features", ["clj"])),
         timeout=int(raw.get("timeout", 300)),
         jobs=max(1, int(raw.get("jobs", 3))),
+        engine=parse_engine(raw.get("engine", "aot")),
     )
+
+
+ENGINES = ("aot", "bootstrap")
+
+
+def parse_engine(text: str) -> str:
+    """The native engine named `text`; any other name stops the analysis."""
+    if text not in ENGINES:
+        raise SystemExit(f"motor desconhecido: {text} (use {' ou '.join(ENGINES)})")
+    return text
 
 
 def make_targets(cfg: Config, only: Optional[set[str]]) -> list[Target]:
@@ -172,6 +188,11 @@ def build_and_run(cfg: Config, target: Target, compiler: Compiler, out: Path, ru
         native_main, jvm_main = write_mains(work, target.namespaces)
     else:
         native_main = jvm_main = target.entry_file
+    if cfg.engine == "bootstrap":
+        suite.rounds = [Round(1, True, 0.0, [])]
+        if run:
+            run_bootstrap(cfg, target, suite, (native_main, jvm_main), use_jvm)
+        return suite
     session = MaskSession(compiler, native_main, target.roots, work, wrappers, cfg.features,
                           macro_call_sites(target))
     suite.rounds = session.run()
@@ -210,6 +231,26 @@ def run_target(cfg: Config, target: Target, suite: Suite, session: MaskSession,
         suite.program = run_program_pair(app, jvm_cmd, cfg.timeout)
 
 
+def run_bootstrap(cfg: Config, target: Target, suite: Suite, mains: tuple[Path, Path],
+                  use_jvm: bool) -> None:
+    """Run one target unmasked on the bootstrap interpreter and, when asked, on
+    the JVM, into `suite`, whose single round stands for the skipped build."""
+    native_main, jvm_main = mains
+    command = [str(cfg.compiler), "run", str(native_main)]
+    for root in target.roots:
+        command += ["--source-path", str(root)]
+    classpath = cfg.jvm_classpath + [str(p) for p in target.roots]
+    with_jvm = use_jvm and bool(cfg.jvm_classpath)
+    if target.entry_file is None:
+        suite.native_run = run_isolated(command, cfg.timeout)
+        if with_jvm:
+            suite.jvm_run = run_isolated(jvm_command(classpath, jvm_main), max(cfg.timeout, 600))
+            suite.comparison = compare(suite.native_run, suite.jvm_run)
+    else:
+        jvm_cmd = jvm_command(classpath, jvm_main) if with_jvm else None
+        suite.program = run_program_pair(command, jvm_cmd, cfg.timeout)
+
+
 def stage_diff(cfg: Config, analysis: Analysis, compiler: Compiler, out: Path) -> None:
     """Differential probes of the core functions the code calls at run time."""
     calls = {(r.name, r.argc) for r in analysis.refs
@@ -223,7 +264,7 @@ def run_pipeline(cfg: Config, out: Path, stages: set[str], use_jvm: bool,
                  only: Optional[set[str]] = None) -> Analysis:
     """Run the selected stages in order and write the reports."""
     compiler = Compiler(cfg.compiler)
-    analysis = Analysis(cfg.name, f"{cfg.compiler} ({compiler.fingerprint})")
+    analysis = Analysis(cfg.name, f"{cfg.compiler} ({compiler.fingerprint}, motor {cfg.engine})")
     targets = make_targets(cfg, only)
     core = load_core_vars()
     scanned = [(target, scan_target(target, cfg, analysis, core)) for target in targets]

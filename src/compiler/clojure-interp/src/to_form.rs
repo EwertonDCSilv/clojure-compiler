@@ -148,7 +148,9 @@ fn plain_value(node: &Form) -> Value {
         Form::Keyword(n) => Value::keyword(n.clone()),
         Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
         Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
+        Form::Set(items) => Value::Set(Rc::new(crate::primitives::in_hash_order(
+            items.iter().map(form_to_value).collect(),
+        ))),
         Form::Map(pairs) => Value::Map(Rc::new(
             pairs
                 .iter()

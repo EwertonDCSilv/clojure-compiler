@@ -81,7 +81,7 @@ impl<'g, 'a> Emitter<'g, 'a> {
     /// Binds a vector pattern's value once, then each of its elements.
     fn bind_vector(&mut self, span: Span, items: &[SForm], value: SForm) -> Result<(), Diagnostic> {
         let elements = parse_vector(items)?;
-        let whole = symbol(&(self.gensym)("vec"), span);
+        let whole = symbol(&(self.gensym)("vec__"), span);
         self.pairs.extend([whole.clone(), value]);
         let mut index = 0;
         for element in elements {
@@ -112,8 +112,8 @@ impl<'g, 'a> Emitter<'g, 'a> {
         value: SForm,
     ) -> Result<(), Diagnostic> {
         let plan = associative::parse(entries)?;
-        let raw = symbol(&(self.gensym)("seq"), span);
-        let whole = symbol(&(self.gensym)("map"), span);
+        let raw = symbol(&(self.gensym)("seq__"), span);
+        let whole = symbol(&(self.gensym)("map__"), span);
         self.pairs
             .extend([raw.clone(), value, whole.clone(), map_coercion(&raw, span)]);
         if let Some(name) = plan.whole {
@@ -151,7 +151,7 @@ impl<'g, 'a> Emitter<'g, 'a> {
         for _ in 0..skipped {
             tail = call("rest", &tail);
         }
-        let local = symbol(&(self.gensym)("seq"), span);
+        let local = symbol(&(self.gensym)("seq__"), span);
         self.pairs.extend([local.clone(), tail]);
         list(vec![symbol("if", span), empty(&local), nil, local], span)
     }

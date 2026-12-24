@@ -74,8 +74,8 @@
   (reduce (fn [acc x] (cons x acc)) (list) coll))
 
 (defn set
-  "A set of the distinct items of `coll`, in first-seen order; `(set nil)` is
-  `#{}` (#1227)."
+  "A set of the distinct items of `coll`, in the JVM hash order (#1201);
+  `(set nil)` is `#{}` (#1227)."
   [coll]
   (apply hash-set coll))
 
@@ -507,7 +507,7 @@
 
 (defn disj
   "The set `s` without the keys `ks`; `(disj nil k)` is nil. Interpreter sets
-  keep insertion order (#1221)."
+  keep the JVM hash order (#1201)."
   ([s] s)
   ([s & ks]
    (when s

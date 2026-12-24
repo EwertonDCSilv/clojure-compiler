@@ -73,6 +73,25 @@ The reader has two fuzzers with reproducible seeds:
 CI runs 300000 Rust cases, seeded by the workflow run number, and 60 seconds of
 libFuzzer in the sanitizer job.
 
+### Macroexpansion differential fuzzing (#1202)
+
+`make fuzz-macroexpand` runs `scripts/fuzz-macroexpand.py`, the macroexpansion
+profile beside the reader fuzzers. Each case draws a program from the grammar in
+`scripts/macro_fuzz/grammar.py`: twelve expressions that nest core macros (`let`
+destructuring, `if-let`, `cond`, `condp`, `case`, the threading macros, `loop`,
+`letfn`, `dotimes`, `for` and `doseq`) over integers, booleans, vectors and maps.
+The program runs on the pinned JVM Clojure (`target/benchmark-clojure/`), as a
+compiled program and on the bootstrap interpreter, each process bounded by a
+timeout and a 2 GiB memory scope. An expression whose printed result differs is
+shrunk to a local minimum and written under `target/fuzz-macroexpand/` as a draft
+fixture: `input.clj`, the JVM `expected.stdout`, each engine's result and a
+`case.toml.draft` to complete with its tracking issue before the case moves under
+`tests/conformance/`. Every case has its own seed, printed as it runs, and
+`--replay <seed> --print` reproduces it. `FUZZ_CASES` (default 20) and `FUZZ_SEED`
+select the cases; `--no-jvm` compares only the two native engines. The fuzzer is
+an explicit operation, like the JVM oracle, and is not part of `make test`;
+`make test-macro-fuzz` checks its generator, shrinker and output parsing offline.
+
 O runtime C possui harnesses próprios em `src/compiler/clojure-codegen/tests/c/`. O harness
 unitário inclui `runtime.c` na mesma unidade de tradução para observar invariantes
 internos sem ampliar a ABI de produção. O harness de integração é compilado e linkado

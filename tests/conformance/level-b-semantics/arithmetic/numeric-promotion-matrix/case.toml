@@ -1,0 +1,13 @@
+id = "b.arithmetic.numeric_promotion_matrix"
+level = "B"
+area = "semantics/arithmetic"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "The result and class of + - * over Long, Double and BigInt pairs, the promoting and wrapping operators at the Long bounds, quot/rem/mod signs and mixed equality follow the JVM in both engines (specs/NUMERIC_CONTRACT.md, #1200)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1200"

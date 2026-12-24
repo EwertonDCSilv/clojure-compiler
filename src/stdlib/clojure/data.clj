@@ -25,8 +25,7 @@
   (cond
     (nil? x) :atom
     (set? x) :set
-    ;; `map?` is false for records here (#1231), so they are named explicitly.
-    (or (map? x) (record? x)) :map
+    (map? x) :map
     (sequential? x) :sequential
     :else :atom))
 

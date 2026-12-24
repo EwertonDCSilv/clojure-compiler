@@ -37,7 +37,11 @@ fn case_without_a_match_throws_the_jvm_message() {
 fn malformed_case_is_an_error() {
     let mut it = crate::test_support::with_core().expect("core");
     let error = it.eval_source("t.clj", "(case)").unwrap_err();
-    assert_eq!(error.msg, "case: chamada malformada");
+    assert_eq!(error.msg, "case requer uma expressão");
+    let repeated = it
+        .eval_source("t.clj", "(case 2 (1 2) :a 2 :b :c)")
+        .unwrap_err();
+    assert_eq!(repeated.msg, "constante de teste duplicada no case: 2");
     assert!(matches!(it.eval_source("t.clj", "1"), Ok(Value::Int(1))));
 }
 

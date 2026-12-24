@@ -1698,10 +1698,13 @@
 (defn empty
   "Returns an empty collection of the same kind as `coll`, or nil for nil and
   non-collections. Sorted collections stay sorted by the same comparator
-  (#1103). Vectors, maps (#962) and sets (#1101) keep the metadata of `coll`."
+  (#1103). Vectors, maps (#962) and sets (#1101) keep the metadata of `coll`.
+  A record gives nil, where the JVM throws UnsupportedOperationException."
   [coll]
   (cond
     (nil? coll) nil
+    ;; A record is a map (#1231) but has no empty form.
+    (record? coll) nil
     (map? coll) (with-meta (if (sorted? coll) (__cljn-sorted-empty-by coll nil) {}) (meta coll))
     (set? coll) (with-meta (if (sorted? coll) (__cljn-sorted-empty-by coll nil) #{}) (meta coll))
     (vector? coll) (with-meta [] (meta coll))
@@ -1771,7 +1774,7 @@
   or sorted map, a record (#962), a hash or sorted set (#1101), a symbol
   (#987), or a list or cons cell, the values of type key 1002 (#978)."
   [x]
-  (or (__cljn-persistent-vector? x) (map? x) (set? x) (record? x) (symbol? x)
+  (or (__cljn-persistent-vector? x) (map? x) (set? x) (symbol? x)
       (= 1002 (__cljn-type-key x))))
 
 (defn- seq-with-meta
@@ -1795,7 +1798,7 @@
   without metadata."
   [x m]
   (cond
-    (not (or (nil? m) (map? m) (record? m)))
+    (not (or (nil? m) (map? m)))
     (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m}))
     (metadata-holder? x) (__cljn-vec-with-meta x m)
     (seq? x) (seq-with-meta x m)
@@ -1821,7 +1824,7 @@
   "Returns true when `x` is a persistent collection: a map, vector, set, seq,
   list, record or queue (#902). Strings, nil and Java collections are not."
   [x]
-  (or (map? x) (vector? x) (set? x) (seq? x) (record? x)
+  (or (map? x) (vector? x) (set? x) (seq? x)
       (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x))))
 
 (defn indexed?
@@ -1933,6 +1936,17 @@
   (and (or (= c 'java.util.List) (= c 'clojure.lang.IObj) (= c 'clojure.lang.IMeta))
        (seq? x)))
 
+(defn- record-interface?
+  "Whether class name `c` is an interface that every JVM defrecord class
+  implements (Clojure 1.12.5), so a record is an instance of it (#1231)."
+  [c]
+  (contains? #{'clojure.lang.Associative 'clojure.lang.Counted 'clojure.lang.IHashEq
+               'clojure.lang.IKeywordLookup 'clojure.lang.ILookup 'clojure.lang.IMeta
+               'clojure.lang.IObj 'clojure.lang.IPersistentCollection
+               'clojure.lang.IPersistentMap 'clojure.lang.IRecord 'clojure.lang.Seqable
+               'java.io.Serializable 'java.lang.Iterable 'java.util.Map}
+             c))
+
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
   (a local or an expression) or a class of the native value hierarchy (#417):
@@ -1941,21 +1955,23 @@
   `(instance? java.util.Map {})` holds. Registered host classes match only
   exactly or as `java.lang.Object` here, with native LinkedList and seq values
   also matching java.util.List, and seqs `clojure.lang.IObj` and
-  `clojure.lang.IMeta` (#978). A class written literally with a predicate, as in
+  `clojure.lang.IMeta` (#978). A record is an instance of the interfaces every
+  JVM record implements, such as `java.util.Map` and `clojure.lang.Associative`
+  (#1231). A class written literally with a predicate, as in
   `(instance? String x)`, is resolved by the compiler instead."
   [c x]
   (let [t (type x)]
     (or (= c t)
         (seq-interface-instance? c x)
         (and (= c 'java.util.List) (linked-list? x))
+        (and (record? x) (record-interface? c))
         (__cljn-class-isa? t c))))
 
 (defn __cljn-instance-map?
   "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or
-  a record. Backs `(instance? IPersistentMap x)`; `map?` is false for native
-  records."
+  a record, as `map?` (#1231). Backs `(instance? IPersistentMap x)`."
   [x]
-  (or (map? x) (record? x)))
+  (map? x))
 
 ;; -- Host classes (ADR-0021, #323) ----------------------------------------
 ;; Each registered instance method has one function `__cljn-host-<method>-<arity>`
@@ -7904,6 +7920,7 @@
   (cond
     (or (sequential? x) (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x)))
     (hash-ordered-coll x)
+    (record? x) (__cljn-hasheq 0 x nil)
     (or (map? x) (set? x)) (hash-unordered-coll x)
     :else (__cljn-hasheq 0 x nil)))
 

@@ -49,7 +49,7 @@ mod var_tests;
 
 use crate::session::BuildSession;
 use clojure_diagnostics::Diagnostic;
-use clojure_expand::LexicalScope;
+use clojure_expand::{LexicalScope, SpecialForm};
 use clojure_interp::{value_to_form_from, Origins};
 use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -462,7 +462,10 @@ impl GroupExpander<'_> {
 
     /// Resolves the macro named by a call's head, if any.
     ///
-    /// An unqualified head that names a visible local in `scope` is a call of
+    /// An unqualified head that names a special form (`def`, `if`, `do`, ...)
+    /// is that special form even when the namespace defines a macro of the
+    /// same name, which is reached qualified, as on the JVM (#927). An
+    /// unqualified head that names a visible local in `scope` is a call of
     /// that local (#1152). Any other unqualified head tries this namespace,
     /// then referred namespaces; a qualified head tries the namespace its
     /// qualifier or alias names.
@@ -480,7 +483,8 @@ impl GroupExpander<'_> {
         let Some(Form::Symbol(head)) = items.first().map(|head| head.node.strip_meta()) else {
             return Ok(None);
         };
-        if scoped::is_local_head(head, scope) {
+        let special = head.ns.is_none() && SpecialForm::named(&head.name).is_some();
+        if special || scoped::is_local_head(head, scope) {
             return Ok(None);
         }
         let target = head

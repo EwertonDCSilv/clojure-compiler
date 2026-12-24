@@ -22,9 +22,9 @@ pub(crate) const T_VEC: i64 = 5;
 pub(crate) const T_TVEC: i64 = 17;
 /// Runtime tags that share the vector count, tail and trie layout.
 pub(crate) const VECTOR_LAYOUT_TYPES: [i64; 2] = [T_VEC, T_TVEC];
-/// ABI: map type tags `T_MAP`, `T_HMAP` and `T_SMAP` in runtime/00_types.c, the
-/// types `cljn_mapp` accepts.
-pub(crate) const MAP_TYPES: [i64; 3] = [6, 10, 15];
+/// ABI: map type tags `T_MAP`, `T_HMAP`, `T_SMAP` and `T_RECORD` in
+/// runtime/00_types.c, the types `cljn_mapp` accepts: records are maps (#1231).
+pub(crate) const MAP_TYPES: [i64; 4] = [6, 10, 15, 8];
 /// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
 pub(crate) const T_HOST: i64 = 28;
 

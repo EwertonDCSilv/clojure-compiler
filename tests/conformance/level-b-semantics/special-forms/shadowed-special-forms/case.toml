@@ -1,0 +1,17 @@
+id = "b.special_forms.shadowed_special_forms"
+level = "B"
+area = "semantics/special-forms"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "An unqualified def, if or do is the special form even when the namespace defines a macro of that name, before and after the defmacro; the macro is reached qualified, as on the JVM (#927)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/927"
+
+[expectations.bootstrap]
+status = "xfail"
+reason = "The bootstrap interpreter stops at `símbolo não resolvido: defmacro`."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1234"

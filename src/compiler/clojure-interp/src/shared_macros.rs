@@ -11,9 +11,12 @@
 //! `lazy-cat` (#1198), and `for` and `doseq` (#1199), whose expansions build
 //! lazy seqs and fold with `reduce` and `reduced`. The expansion is then
 //! evaluated like any other form, so it must use only forms the interpreter
-//! evaluates: `case` becomes a `let` of the tested value and a chain of `if`
-//! over `=` against quoted constants, ending in the default or in
-//! `(throw (ex-info "No matching clause: ..." {}))`.
+//! evaluates. `case` becomes the JVM's `let` of a `G__N` local around a
+//! `case*` table, and `letfn` the JVM's `letfn*` (#1232); both special forms
+//! are listed here too, so their shared lowering (an `if` chain over `=`, and
+//! cells filled before the body) is what the interpreter evaluates. Generated
+//! locals carry the JVM's names: `prefix` + a number for a `gensym` prefix,
+//! `stem__N__auto__` for an auto-gensym.
 //!
 //! [`Interp::expand_destructuring`] rewrites a `let`, `loop` or `fn` whose
 //! bindings or parameters hold patterns with
@@ -26,7 +29,7 @@ use clojure_span::Span;
 use clojure_syntax::SForm;
 
 /// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
-pub(crate) const SHARED_MACROS: [&str; 33] = [
+pub(crate) const SHARED_MACROS: [&str; 35] = [
     "for",
     "doseq",
     "lazy-seq",
@@ -56,6 +59,8 @@ pub(crate) const SHARED_MACROS: [&str; 33] = [
     "declare",
     "comment",
     "case",
+    "case*",
+    "letfn*",
     "dotimes",
     "while",
     "letfn",
@@ -77,9 +82,9 @@ impl Interp {
         span: Span,
     ) -> Result<SForm, Control> {
         let counter = self.gensym.clone();
-        let mut gensym = |prefix: &str| format!("{prefix}__{}__auto", counter.next());
+        let mut gensym = |prefix: &str| format!("{prefix}{}", counter.next());
         clojure_expand::macros::expand(name, args, span, &mut gensym)
-            .ok_or_else(|| Control::Err(EvalError::at(malformed_message(name), span)))
+            .ok_or_else(|| Control::Err(EvalError::at(malformed_message(name, args, span), span)))
     }
 
     /// The destructuring expansion of `(name args...)` when `name` is `let`,
@@ -98,7 +103,7 @@ impl Interp {
     ) -> Result<Option<SForm>, Control> {
         use clojure_expand::destructure;
         let counter = self.gensym.clone();
-        let mut gensym = |prefix: &str| format!("{prefix}__{}__auto", counter.next());
+        let mut gensym = |prefix: &str| format!("{prefix}{}", counter.next());
         let expanded = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),
@@ -112,9 +117,14 @@ impl Interp {
     }
 }
 
-/// The error of a call to shared macro `name` that its expander rejects.
-fn malformed_message(name: &str) -> String {
+/// The error of a call to shared macro `name` with operands `args` that its
+/// expander rejects; a special form reports the analyzer's diagnostic text.
+fn malformed_message(name: &str, args: &[SForm], span: Span) -> String {
+    use clojure_expand::macros::{case, case_star, letfn};
     match name {
+        "case" => case::error(args, span).message,
+        "case*" => case_star::error(args, span).message,
+        "letfn*" => letfn::star_error(args, span).message,
         "letfn" => "letfn requer especificações (nome [params] corpo...)".to_owned(),
         "for" | "doseq" => format!("{name} requer pares de bindings"),
         _ => format!("{name}: chamada malformada"),

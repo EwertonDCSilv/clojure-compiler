@@ -1,0 +1,28 @@
+//! Unit tests for primitives/symbols.rs: `symbol` and `keyword` follow the
+//! pinned JVM Clojure.
+
+use super::keyword;
+use clojure_value::{pr_str, Value};
+
+fn printed(args: &[Value]) -> String {
+    pr_str(&keyword(args).expect("keyword deve construir"))
+}
+
+#[test]
+fn keyword_keeps_the_namespace_of_its_argument() {
+    assert_eq!(printed(&[Value::str("a/b")]), ":a/b");
+    assert_eq!(printed(&[Value::str("x")]), ":x");
+    assert_eq!(printed(&[Value::str("/")]), ":/");
+    assert_eq!(printed(&[Value::str("a"), Value::str("b")]), ":a/b");
+    assert_eq!(printed(&[Value::Nil, Value::str("x")]), ":x");
+    let qualified = keyword(&[Value::str("a/b")]).expect("keyword");
+    assert_eq!(printed(&[qualified]), ":a/b");
+}
+
+#[test]
+fn keyword_of_another_value_is_nil_and_bad_pairs_fail() {
+    assert_eq!(printed(&[Value::Int(1)]), "nil");
+    assert_eq!(printed(&[Value::Nil]), "nil");
+    assert!(keyword(&[Value::Int(1), Value::str("b")]).is_err());
+    assert!(keyword(&[]).is_err());
+}

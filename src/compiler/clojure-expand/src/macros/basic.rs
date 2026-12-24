@@ -24,7 +24,7 @@
 //! Every generated form takes the span of the call. A malformed call returns
 //! `None` and stays unexpanded, so semantic analysis reports it.
 
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use crate::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -180,7 +180,7 @@ fn short_circuit(
         (1, _) => return Some(args[0].clone()),
         _ => {}
     }
-    let g = gensym(connective.name());
+    let g = auto_gensym(gensym, connective.name());
     let local = Spanned::new(Form::sym(&g), span);
     let mut rest = vec![core_symbol(connective.name(), span)];
     rest.extend(args[1..].iter().cloned());
@@ -230,7 +230,7 @@ fn dissoc(args: &[SForm], span: Span) -> Option<SForm> {
 /// returns it.
 fn doto(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let obj = args.first()?.clone();
-    let g = gensym("doto");
+    let g = gensym("G__");
     let local = Spanned::new(Form::sym(&g), span);
     let binding = Spanned::new(Form::Vector(vec![local.clone(), obj]), span);
     let mut body = vec![core_symbol("let", span), binding];

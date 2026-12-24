@@ -7,7 +7,8 @@
 //!
 //! Splicing runs before core-macro expansion, so every later top-level pass
 //! (protocol extensions, `defonce`, signature collection) sees the spliced
-//! forms. The build-time user-macro expander applies the same rule to the
+//! forms, and once more after it, for a core macro that expands to a `do` of
+//! definitions such as `declare` (#1232). The build-time user-macro expander applies the same rule to the
 //! forms it expands. A `do` in any other position is left unchanged, so a
 //! `def` inside it keeps the E0100 diagnostic.
 

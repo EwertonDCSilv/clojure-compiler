@@ -14,7 +14,7 @@ fn expanded(source: &str) -> Option<String> {
     let mut counter = 0;
     let mut gensym = |prefix: &str| {
         counter += 1;
-        format!("{prefix}__{counter}")
+        format!("{prefix}{counter}")
     };
     expand(&op.name, &items[1..], forms[0].span, &mut gensym).map(|f| f.node.to_string())
 }
@@ -24,10 +24,10 @@ fn time_prints_the_elapsed_milliseconds_and_returns_the_value() {
     assert_eq!(
         expanded("(time (f))").as_deref(),
         Some(
-            "(clojure.core/let [start__1 (java.lang.System/nanoTime) value__2 (f)] \
+            "(clojure.core/let [start__1__auto__ (java.lang.System/nanoTime) value__2__auto__ (f)] \
              (clojure.core/prn (clojure.core/str \"Elapsed time: \" (clojure.core// \
-             (clojure.core/double (clojure.core/- (java.lang.System/nanoTime) start__1)) \
-             1000000.0) \" msecs\")) value__2)"
+             (clojure.core/double (clojure.core/- (java.lang.System/nanoTime) start__1__auto__)) \
+             1000000.0) \" msecs\")) value__2__auto__)"
         )
     );
     assert_eq!(expanded("(time)"), None);
@@ -38,11 +38,11 @@ fn time_prints_the_elapsed_milliseconds_and_returns_the_value() {
 fn memfn_calls_the_method_on_its_first_argument() {
     assert_eq!(
         expanded("(memfn substring start end)").as_deref(),
-        Some("(clojure.core/fn [target__1 start end] (. target__1 (substring start end)))")
+        Some("(clojure.core/fn [target__1__auto__ start end] (. target__1__auto__ (substring start end)))")
     );
     assert_eq!(
         expanded("(memfn ^String toUpperCase)").as_deref(),
-        Some("(clojure.core/fn [^String target__1] (. target__1 (toUpperCase)))")
+        Some("(clojure.core/fn [^String target__1__auto__] (. target__1__auto__ (toUpperCase)))")
     );
     assert_eq!(expanded("(memfn)"), None);
     assert_eq!(expanded("(memfn \"m\")"), None);

@@ -90,7 +90,7 @@ pub fn expand_loop(
             pattern.clone()
         } else {
             validate(pattern)?;
-            let local = symbol(&gensym("loop"), pattern.span);
+            let local = symbol(&gensym("G__"), pattern.span);
             outer.extend([local.clone(), init, pattern.clone(), local.clone()]);
             local
         };
@@ -227,7 +227,7 @@ fn rewrite_method(
             continue;
         }
         validate(item)?;
-        let local = symbol(&gensym("p"), item.span);
+        let local = symbol(&gensym("p__"), item.span);
         bindings.extend([item.clone(), local.clone()]);
         simple.push(local);
     }

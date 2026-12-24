@@ -24,19 +24,19 @@ fn expanded(source: &str) -> Option<String> {
 fn binding_conditionals_bind_the_test_once_then_destructure() {
     assert_eq!(
         expanded("(when-let [[a] v] a b)").unwrap(),
-        "(clojure.core/let [temp1 v] (clojure.core/when temp1 (clojure.core/let [[a] temp1] a b)))"
+        "(clojure.core/let [temp__1__auto__ v] (clojure.core/when temp__1__auto__ (clojure.core/let [[a] temp__1__auto__] a b)))"
     );
     assert_eq!(
         expanded("(if-let [x v] t e)").unwrap(),
-        "(clojure.core/let [temp1 v] (if temp1 (clojure.core/let [x temp1] t) e))"
+        "(clojure.core/let [temp__1__auto__ v] (if temp__1__auto__ (clojure.core/let [x temp__1__auto__] t) e))"
     );
     assert_eq!(
         expanded("(if-some [x v] t)").unwrap(),
-        "(clojure.core/let [temp1 v] (if (clojure.core/nil? temp1) nil (clojure.core/let [x temp1] t)))"
+        "(clojure.core/let [temp__1__auto__ v] (if (clojure.core/nil? temp__1__auto__) nil (clojure.core/let [x temp__1__auto__] t)))"
     );
     assert_eq!(
         expanded("(when-some [x v] t)").unwrap(),
-        "(clojure.core/let [temp1 v] (if (clojure.core/nil? temp1) nil (clojure.core/let [x temp1] t)))"
+        "(clojure.core/let [temp__1__auto__ v] (if (clojure.core/nil? temp__1__auto__) nil (clojure.core/let [x temp__1__auto__] t)))"
     );
 }
 
@@ -44,16 +44,16 @@ fn binding_conditionals_bind_the_test_once_then_destructure() {
 fn threading_conditionals_rebind_one_local_per_step() {
     assert_eq!(
         expanded("(cond-> x a f b (g 1))").unwrap(),
-        "(clojure.core/let [cond1 x cond1 (if a (clojure.core/-> cond1 f) cond1)] \
-         (if b (clojure.core/-> cond1 (g 1)) cond1))"
+        "(clojure.core/let [G__1 x G__1 (if a (clojure.core/-> G__1 f) G__1)] \
+         (if b (clojure.core/-> G__1 (g 1)) G__1))"
     );
     assert_eq!(
         expanded("(some->> x f)").unwrap(),
-        "(clojure.core/let [some1 x] (if (clojure.core/nil? some1) nil (clojure.core/->> some1 f)))"
+        "(clojure.core/let [G__1 x] (if (clojure.core/nil? G__1) nil (clojure.core/->> G__1 f)))"
     );
     assert_eq!(
         expanded("(cond-> x)").unwrap(),
-        "(clojure.core/let [cond1 x] cond1)"
+        "(clojure.core/let [G__1 x] G__1)"
     );
 }
 
@@ -61,17 +61,23 @@ fn threading_conditionals_rebind_one_local_per_step() {
 fn condp_tests_each_clause_and_throws_without_a_default() {
     assert_eq!(
         expanded("(condp = v 1 :a :d)").unwrap(),
-        "(clojure.core/let [pred1 = expr2 v] (if (pred1 1 expr2) :a :d))"
+        "(clojure.core/let [pred__1 = expr__2 v] (if (pred__1 1 expr__2) :a :d))"
     );
     assert_eq!(
         expanded("(condp get k m :>> f)").unwrap(),
-        "(clojure.core/let [pred1 get expr2 k] (clojure.core/let [result3 (pred1 m expr2)] (if result3 (f result3) (throw (clojure.core/ex-info (clojure.core/str \"No matching clause: \" expr2) {})))))"
+        "(clojure.core/let [pred__1 get expr__2 k] (clojure.core/if-let [p__3__auto__ (pred__1 m expr__2)] \
+         (f p__3__auto__) (throw (java.lang.IllegalArgumentException. \
+         (clojure.core/str \"No matching clause: \" expr__2)))))"
     );
 }
 
 #[test]
-fn declare_is_nil_and_malformed_calls_stay_unexpanded() {
-    assert_eq!(expanded("(declare a b)").unwrap(), "nil");
+fn declare_marks_each_name_declared_and_malformed_calls_stay_unexpanded() {
+    assert_eq!(
+        expanded("(declare a b)").unwrap(),
+        "(do (def ^{:declared true} a) (def ^{:declared true} b))"
+    );
+    assert_eq!(expanded("(declare)").unwrap(), "(do)");
     for source in [
         "(when-let [a] a)",
         "(when-let a a)",
@@ -109,14 +115,10 @@ fn comment_discards_its_body() {
 }
 
 #[test]
-fn case_binds_once_and_compares_quoted_constants() {
+fn case_delegates_to_the_jvm_case_star_table() {
     assert_eq!(
         expanded("(case e 1 :a (x y) :b :d)").unwrap(),
-        "(clojure.core/let [case1 e] (if (clojure.core/= case1 (quote 1)) :a (if (clojure.core/or (clojure.core/= case1 (quote x)) (clojure.core/= case1 (quote y))) :b :d)))"
-    );
-    assert_eq!(
-        expanded("(case e :k 1)").unwrap(),
-        "(clojure.core/let [case1 e] (if (clojure.core/= case1 (quote :k)) 1 (throw (clojure.core/ex-info (clojure.core/str \"No matching clause: \" case1) {}))))"
+        "(clojure.core/let [G__1 e] (case* G__1 0 3 :d {1 [1 :a], 2 [y :b], 3 [x :b]} :compact :hash-equiv nil))"
     );
     assert_eq!(expanded("(case)"), None);
 }
@@ -141,8 +143,8 @@ fn delay_and_future_wrap_their_body_in_a_thunk() {
 fn when_first_binds_the_first_item_of_a_non_empty_seq() {
     assert_eq!(
         expanded("(when-first [[k v] m] k v)").unwrap(),
-        "(clojure.core/when-let [xs1 (clojure.core/seq m)] \
-         (clojure.core/let [[k v] (clojure.core/first xs1)] k v))"
+        "(clojure.core/when-let [xs__1__auto__ (clojure.core/seq m)] \
+         (clojure.core/let [[k v] (clojure.core/first xs__1__auto__)] k v))"
     );
     assert_eq!(expanded("(when-first [x] x)"), None);
     assert_eq!(expanded("(when-first x x)"), None);

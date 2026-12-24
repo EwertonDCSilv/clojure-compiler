@@ -14,6 +14,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "quot" => Prim::Quot,
         "mod" => Prim::Mod,
         "inc" => Prim::Inc,
+        "unchecked-inc" => Prim::UncheckedInc,
         "dec" => Prim::Dec,
         "=" => Prim::Eq,
         "<" => Prim::Lt,
@@ -265,6 +266,7 @@ pub(crate) fn core_intrinsic(name: &str, argc: usize) -> Option<Prim> {
 pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
     Some(match prim {
         Prim::Inc
+        | Prim::UncheckedInc
         | Prim::Dec
         | Prim::Not
         | Prim::NilP
@@ -433,6 +435,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::AssocBang => n == 3,
         Prim::Assoc => n >= 3 && n % 2 == 1, // coll + um ou mais pares
         Prim::Inc
+        | Prim::UncheckedInc
         | Prim::Dec
         | Prim::Not
         | Prim::NilP

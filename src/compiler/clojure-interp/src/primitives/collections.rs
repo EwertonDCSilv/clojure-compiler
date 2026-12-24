@@ -4,8 +4,8 @@
 //! `empty`, `sequential?`, `identical?`, `peek` and `namespace` of `clojure.core`, and
 //! `union`, `difference` and `intersection` of `clojure.set`, stored under
 //! their qualified names as [`crate::strings`] stores `clojure.string`.
-//! Interpreter sets keep insertion order; the compiled program that receives a
-//! set literal prints it in its own order.
+//! Interpreter sets hold their items in the JVM hash order (#1201), so a
+//! result set prints and iterates as the compiled program's.
 
 use super::install_fn;
 use crate::Interp;
@@ -59,7 +59,7 @@ pub(super) fn install(it: &mut Interp) {
                 }
             }
         }
-        Ok(Value::Set(Rc::new(items)))
+        Ok(Value::Set(Rc::new(super::in_hash_order(items))))
     });
     install_fn(it, "clojure.set/difference", |a| {
         keep_of_first("difference", a, |x, others| {
@@ -161,7 +161,7 @@ fn set_items<'a>(name: &str, value: &'a Value) -> Result<&'a [Value], String> {
 }
 
 /// The elements of the first set that satisfy `keep` against the other sets,
-/// in their order; `(difference s)` and `(intersection s)` give `s`.
+/// in its hash order; `(difference s)` and `(intersection s)` give `s`.
 fn keep_of_first(
     name: &str,
     a: &[Value],

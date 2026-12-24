@@ -21,7 +21,17 @@ const CONSUMERS: [&str; 3] = [
 ];
 
 /// `(file, name, reason)`: a use of a core macro name that is not an expansion.
-const ALLOWED: [(&str, &str, &str); 7] = [
+const ALLOWED: [(&str, &str, &str); 11] = [
+    (
+        "clojure-analyzer/src/analysis.rs",
+        "case",
+        "diagnostic of a form the expander declined",
+    ),
+    (
+        "clojure-interp/src/shared_macros.rs",
+        "case",
+        "diagnostic of a form the expander declined",
+    ),
     (
         "clojure-analyzer/src/analysis.rs",
         "letfn*",
@@ -41,6 +51,16 @@ const ALLOWED: [(&str, &str, &str); 7] = [
         "clojure-interp/src/protocols.rs",
         "reify",
         "protocol reify, which the shared expander declines until #540",
+    ),
+    (
+        "clojure-interp/src/shared_macros.rs",
+        "case*",
+        "diagnostic of a form the expander declined",
+    ),
+    (
+        "clojure-interp/src/shared_macros.rs",
+        "letfn*",
+        "diagnostic of a form the expander declined",
     ),
     (
         "clojure-interp/src/shared_macros.rs",

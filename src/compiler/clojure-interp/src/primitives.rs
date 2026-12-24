@@ -15,6 +15,8 @@ mod bits;
 mod collections;
 #[path = "primitives/format.rs"]
 mod format;
+#[path = "primitives/hashing.rs"]
+mod hashing;
 #[path = "primitives/host_objects.rs"]
 mod host_objects;
 #[path = "primitives/numbers.rs"]
@@ -27,6 +29,7 @@ mod partition;
 mod symbols;
 
 pub(crate) use collections::identical;
+pub(crate) use hashing::in_hash_order;
 use numbers::{as_num, to_f, Num};
 
 /// Defines the native `name` in `it`.
@@ -53,6 +56,7 @@ fn install_element_fn(
 /// printing and `range` natives.
 pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
+    hashing::install(it);
     format::install(it);
     bits::install(it);
     partition::install(it);
@@ -100,6 +104,13 @@ pub(crate) fn install(it: &mut Interp) {
     });
     install_fn(it, "int?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
+    });
+    // A Long or a BigInt, the interpreter's integer classes (#1200).
+    install_fn(it, "integer?", |a| {
+        Ok(Value::Bool(matches!(
+            one(a)?,
+            Value::Int(_) | Value::BigInt(_)
+        )))
     });
     // Interpreter seqs are lists, cons cells and lazy seqs (#1198).
     install_fn(it, "seq?", |a| {
@@ -200,7 +211,7 @@ pub(crate) fn install(it: &mut Interp) {
                 v.push(x.clone());
             }
         }
-        Ok(Value::Set(Rc::new(v)))
+        Ok(Value::Set(Rc::new(in_hash_order(v))))
     });
     install_fn(it, "hash-map", |a| {
         if a.len() % 2 != 0 {
@@ -303,11 +314,7 @@ pub(crate) fn install(it: &mut Interp) {
         Value::Str(s) => Ok(Value::Str(s.clone())),
         _ => Err("name requer keyword, símbolo ou string".into()),
     });
-    install_fn(it, "keyword", |a| match one(a)? {
-        Value::Str(s) => Ok(Value::keyword(clojure_syntax::Name::simple(s.as_ref()))),
-        Value::Keyword(n) => Ok(Value::Keyword(n.clone())),
-        _ => Err("keyword requer string".into()),
-    });
+    install_fn(it, "keyword", symbols::keyword);
     install_fn(it, "symbol", symbols::symbol);
 
     // -- Range ------------------------------------------------------------
@@ -426,7 +433,7 @@ fn conj(coll: Value, x: Value) -> Value {
             if !ns.contains(&x) {
                 ns.push(x);
             }
-            Value::Set(Rc::new(ns))
+            Value::Set(Rc::new(in_hash_order(ns)))
         }
         Value::Map(m) => {
             // Bootstrap map conj accepts a [key value] vector or another map.

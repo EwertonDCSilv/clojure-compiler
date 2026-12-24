@@ -22,7 +22,7 @@
 //! reports the unsupported `reify` or `reify*` by its interface.
 
 use super::named_fn::mentions;
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use crate::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -113,7 +113,7 @@ pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -
         _ => None,
     };
     let uses_this = this_name.is_some_and(|n| body.iter().any(|f| mentions(f, n)));
-    let cell = uses_this.then(|| sym(&gensym("cell")));
+    let cell = uses_this.then(|| sym(&auto_gensym(gensym, "cell")));
     let mut function = vec![core_symbol("fn", span), vector(params)];
     match &cell {
         Some(cell) => {

@@ -14,7 +14,9 @@
 //! - [`basic`]: `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`,
 //!   `doto` and the variadic `dissoc`;
 //! - [`conditional`]: binding conditionals, conditional threading, `condp`,
-//!   `case` and the other conditional macros;
+//!   `declare` and the other conditional macros;
+//! - [`case`]: `case`, with the JVM's `case*` table from `case_table` and
+//!   `jvm_hash`;
 //! - [`loops`]: `dotimes`, `while`, `areduce` and `amap`;
 //! - [`comprehension`]: `for` and `doseq`;
 //! - [`fn_conditions`]: `:pre`/`:post` condition maps of `fn` and `defn`;
@@ -31,11 +33,14 @@
 //! a gate test fails when a consumer crate matches one of them by name (#1154).
 
 pub mod basic;
+pub mod case;
 pub mod case_star;
+mod case_table;
 pub mod comprehension;
 pub mod conditional;
 pub mod fn_conditions;
 pub mod host_macros;
+mod jvm_hash;
 pub mod letfn;
 pub mod loops;
 pub mod named_fn;
@@ -113,9 +118,19 @@ pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -
         .or_else(|| basic::expand(name, args, span, gensym))
 }
 
-/// A source of fresh local names: called with a prefix, it returns a name no
-/// other call of the same expansion stage returns.
+/// A source of fresh local names, the JVM's `(gensym prefix)`: called with a
+/// prefix such as `G__` or `vec__`, it returns that prefix followed by a number
+/// no other call of the same expansion stage returns. An expansion names its
+/// locals as the Clojure 1.12.5 macro does (#1232): with [`auto_gensym`] where
+/// the macro writes `stem#`, and with a plain prefix where it calls `gensym`.
+/// A consumer may still decorate the name, as the analyzer's internal one does.
 pub type Gensym<'a> = dyn FnMut(&str) -> String + 'a;
+
+/// The name of the JVM auto-gensym `stem#`, `stem__N__auto__`, drawn from
+/// `gensym`.
+pub fn auto_gensym(gensym: &mut Gensym<'_>, stem: &str) -> String {
+    format!("{}__auto__", gensym(&format!("{stem}__")))
+}
 
 /// Counts the leading name, docstring and attribute-map forms of a `fn`,
 /// `defn` or `defn-` before its methods.

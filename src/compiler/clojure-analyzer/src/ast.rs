@@ -155,6 +155,9 @@ pub enum Prim {
     Mod,
     /// Increment an integer.
     Inc,
+    /// `unchecked-inc`: increment, wrapping `Long/MAX_VALUE` to
+    /// `Long/MIN_VALUE` instead of throwing (#1232).
+    UncheckedInc,
     /// Decrement an integer.
     Dec,
     /// Structural equality.
@@ -445,7 +448,8 @@ pub enum Prim {
     Namespace,
     /// Test whether a value is a vector.
     VectorP,
-    /// Test whether a value is a map.
+    /// Test whether a value is a map: an array, hash or sorted map or a record,
+    /// which implements `IPersistentMap` (#1231).
     MapP,
     /// Test whether a value is a byte array.
     BytesP,

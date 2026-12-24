@@ -18,17 +18,42 @@ fn expanded(source: &str) -> Option<String> {
     let Form::Symbol(head) = &items[0].node else {
         panic!("symbol head")
     };
-    expand(&head.name, &items[1..], form.span, &mut gensym).map(|f| f.node.to_string())
+    let once = expand(&head.name, &items[1..], form.span, &mut gensym)?;
+    let Form::List(star) = &once.node else {
+        return Some(once.node.to_string());
+    };
+    if head.name != "letfn" {
+        return Some(once.node.to_string());
+    }
+    expand("letfn*", &star[1..], once.span, &mut gensym).map(|f| f.node.to_string())
+}
+
+#[test]
+fn letfn_takes_one_step_to_the_jvm_letfn_star() {
+    let form = clojure_reader::read_all(0, "(letfn [(f [x] (g x)) (g ([y] y) ([y z] z))] (f 1))")
+        .expect("reader")
+        .remove(0);
+    let Form::List(items) = &form.node else {
+        panic!("call")
+    };
+    let mut gensym = |prefix: &str| prefix.to_owned();
+    assert_eq!(
+        expand("letfn", &items[1..], form.span, &mut gensym).map(|f| f.node.to_string()),
+        Some(
+            "(letfn* [f (clojure.core/fn f [x] (g x)) g (clojure.core/fn g ([y] y) ([y z] z))] (f 1))"
+                .into()
+        )
+    );
 }
 
 #[test]
 fn functions_that_call_each_other_go_through_cells() {
     assert_eq!(
         expanded("(letfn [(f [n] (g n)) (g [n] (f n))] (f 1))").unwrap(),
-        "(let* [cell1 (clojure.core/atom nil) cell2 (clojure.core/atom nil) \
-         f (clojure.core/fn [n] (let* [g (clojure.core/deref cell2)] (g n))) \
-         g (clojure.core/fn [n] (let* [f (clojure.core/deref cell1)] (f n)))] \
-         (clojure.core/reset! cell1 f) (clojure.core/reset! cell2 g) (f 1))"
+        "(let* [cell__1__auto__ (clojure.core/atom nil) cell__2__auto__ (clojure.core/atom nil) \
+         f (clojure.core/fn [n] (let* [g (clojure.core/deref cell__2__auto__)] (g n))) \
+         g (clojure.core/fn [n] (let* [f (clojure.core/deref cell__1__auto__)] (f n)))] \
+         (clojure.core/reset! cell__1__auto__ f) (clojure.core/reset! cell__2__auto__ g) (f 1))"
     );
 }
 
@@ -36,9 +61,9 @@ fn functions_that_call_each_other_go_through_cells() {
 fn each_arity_binds_only_the_names_it_mentions() {
     assert_eq!(
         expanded("(letfn [(f ([] (f 1)) ([n] n))] (f))").unwrap(),
-        "(let* [cell1 (clojure.core/atom nil) \
-         f (clojure.core/fn ([] (let* [f (clojure.core/deref cell1)] (f 1))) ([n] n))] \
-         (clojure.core/reset! cell1 f) (f))"
+        "(let* [cell__1__auto__ (clojure.core/atom nil) \
+         f (clojure.core/fn ([] (let* [f (clojure.core/deref cell__1__auto__)] (f 1))) ([n] n))] \
+         (clojure.core/reset! cell__1__auto__ f) (f))"
     );
 }
 

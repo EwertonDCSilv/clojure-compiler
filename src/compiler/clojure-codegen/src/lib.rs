@@ -597,7 +597,13 @@ impl<'a> FnGen<'a> {
                 // `mod` may return a BigInt (ADR-0027, #910).
                 Callee::ProvenFixnumPrim(Prim::Mod) => Fixnum,
                 Callee::ProvenFixnumPrim(
-                    Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec,
+                    Prim::Add
+                    | Prim::Sub
+                    | Prim::Mul
+                    | Prim::Quot
+                    | Prim::Inc
+                    | Prim::UncheckedInc
+                    | Prim::Dec,
                 ) => Heap,
                 Callee::ProvenFixnumPrim(_) => Imm,
                 Callee::Prim(p) if prim_fixnum_result(*p) => Fixnum,
@@ -2579,7 +2585,13 @@ impl<'a> FnGen<'a> {
         }
         if matches!(
             prim,
-            Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec
+            Prim::Add
+                | Prim::Sub
+                | Prim::Mul
+                | Prim::Quot
+                | Prim::Inc
+                | Prim::UncheckedInc
+                | Prim::Dec
         ) {
             // ADR-0026: their slow path may return a boxed Long.
             return self.gen_tagged_proven_fixnum_prim(prim, args);
@@ -2680,6 +2692,8 @@ impl<'a> FnGen<'a> {
                 };
                 self.fix_una(args, delta, slow, false)
             }
+            // A fixnum stays in the Long range, so only the slow path wraps.
+            Prim::UncheckedInc => self.fix_una(args, 1, self.rt.unchecked_inc, false),
             Prim::Lt | Prim::Le | Prim::Gt | Prim::Ge => {
                 let condition = match prim {
                     Prim::Lt => IntCC::SignedLessThan,
@@ -2771,6 +2785,7 @@ impl<'a> FnGen<'a> {
             Prim::Cons => self.bin(self.rt.cons, args),
             // Unary operations.
             Prim::Inc => self.fix_una(args, 1, self.rt.inc, true),
+            Prim::UncheckedInc => self.fix_una(args, 1, self.rt.unchecked_inc, true),
             Prim::Dec => self.fix_una(args, -1, self.rt.dec, true),
             Prim::Not => self.una(self.rt.not_, args),
             Prim::NilP => self.una(self.rt.nilp, args),

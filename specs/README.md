@@ -94,7 +94,11 @@ Ordem sugerida:
 
 1. [VISION.md](VISION.md) — problema, proposta de valor e métricas de sucesso.
 2. [LANGUAGE_SCOPE.md](LANGUAGE_SCOPE.md) — matriz do subconjunto da linguagem.
-3. [COMPATIBILITY_SPEC.md](COMPATIBILITY_SPEC.md) — níveis A–E e incompatibilidades.
+3. [COMPATIBILITY_SPEC.md](COMPATIBILITY_SPEC.md) — níveis A–E e incompatibilidades;
+   [NUMERIC_CONTRACT.md](NUMERIC_CONTRACT.md) — promoção, overflow e igualdade numérica
+   nos dois motores.
+   [UPSTREAM_PARITY_REPORT.md](UPSTREAM_PARITY_REPORT.md) — suítes de quatro bibliotecas
+   upstream nos motores Bootstrap e AOT, com cada bloqueio ligado a uma issue.
 4. [ARCHITECTURE.md](ARCHITECTURE.md) — fronteiras e fluxo de dados planejados.
 5. [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md) — reader, expansão, análise e codegen.
 6. [RUNTIME_SPEC.md](RUNTIME_SPEC.md) — implementação atual e modelo futuro do runtime.

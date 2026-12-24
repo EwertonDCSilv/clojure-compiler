@@ -43,6 +43,35 @@ pub(crate) fn match_def(form: &SForm) -> Option<Declaration<'_>> {
     })
 }
 
+/// Whether `form` is the forward declaration `(def ^{:declared true} name)`
+/// that `declare` writes (#1232). The analyzer resolves top-level names
+/// defined later in the namespace, and primitives before Vars, so the
+/// declaration interns nothing: a Var only exists once a `def` gives it a
+/// root, and a declared primitive name stays the primitive.
+pub(crate) fn is_forward_declaration(form: &SForm) -> bool {
+    let Form::List(items) = form.node.strip_meta() else {
+        return false;
+    };
+    let [head, name] = items.as_slice() else {
+        return false;
+    };
+    matches!(head.node.strip_meta(), Form::Symbol(head) if names_form(head, "def"))
+        && is_declared(&name.node)
+}
+
+/// Whether the metadata of `form` holds `:declared true`.
+fn is_declared(form: &Form) -> bool {
+    let Form::Meta { meta, form } = form else {
+        return false;
+    };
+    let declared = |(key, value): &(SForm, SForm)| {
+        matches!(&key.node, Form::Keyword(k) if k.ns.is_none() && k.name == "declared")
+            && matches!(value.node, Form::Bool(true))
+    };
+    matches!(&meta.node, Form::Map(entries) if entries.iter().any(declared))
+        || is_declared(&form.node)
+}
+
 /// First-pass collection of Var indices and declarations that install a root.
 #[derive(Default)]
 pub(crate) struct GlobalDefs {

@@ -14,7 +14,7 @@ fn expanded(source: &str) -> Option<String> {
     let mut counter = 0;
     let mut gensym = |prefix: &str| {
         counter += 1;
-        format!("{prefix}__{counter}")
+        format!("{prefix}{counter}")
     };
     expand(&op.name, &items[1..], forms[0].span, &mut gensym).map(|f| f.node.to_string())
 }
@@ -24,8 +24,8 @@ fn dotimes_counts_from_zero_below_a_long_limit() {
     assert_eq!(
         expanded("(dotimes [i (f)] (a i) (b))").as_deref(),
         Some(
-            "(clojure.core/let [dotimes__1 (clojure.core/long (f))] (clojure.core/loop [i 0] \
-             (clojure.core/when (clojure.core/< i dotimes__1) (a i) (b) (recur (clojure.core/inc i)))))"
+            "(clojure.core/let [n__1__auto__ (clojure.core/long (f))] (clojure.core/loop [i 0] \
+             (clojure.core/when (clojure.core/< i n__1__auto__) (a i) (b) (recur (clojure.core/unchecked-inc i)))))"
         )
     );
 }
@@ -62,8 +62,8 @@ fn areduce_folds_an_index_over_the_array_length() {
     assert_eq!(
         expanded("(areduce a i acc 0 (+ acc (aget a i)))").as_deref(),
         Some(
-            "(let* [array__1 a length__2 (clojure.core/alength array__1)] \
-             (loop* [i 0 acc 0] (if (clojure.core/< i length__2) \
+            "(let* [array__1__auto__ a length__2__auto__ (clojure.core/alength array__1__auto__)] \
+             (loop* [i 0 acc 0] (if (clojure.core/< i length__2__auto__) \
              (recur (clojure.core/inc i) (+ acc (aget a i))) acc)))"
         )
     );
@@ -74,10 +74,10 @@ fn amap_stores_each_value_in_a_clone_of_the_array() {
     assert_eq!(
         expanded("(amap a i out (f i))").as_deref(),
         Some(
-            "(let* [array__1 a length__2 (clojure.core/alength array__1) \
-             out (clojure.core/aclone array__1)] (loop* [i 0] \
-             (if (clojure.core/< i length__2) (do (clojure.core/aset out i (f i)) \
-             (recur (clojure.core/inc i))) out)))"
+            "(let* [array__1__auto__ a length__2__auto__ (clojure.core/alength array__1__auto__) \
+             out (clojure.core/aclone array__1__auto__)] (loop* [i 0] \
+             (if (clojure.core/< i length__2__auto__) (do (clojure.core/aset out i (f i)) \
+             (recur (clojure.core/unchecked-inc i))) out)))"
         )
     );
 }

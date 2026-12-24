@@ -112,9 +112,9 @@ lowest, with nil first and keys of equal hash in insertion order. Every set
 follows it, including literals and sets of at most eight members; a map is an
 array map in insertion order up to eight entries and a hash map past them, or
 whatever its size when `hash-map` builds it. `dissoc` keeps a hash map one,
-O(log n) as on the JVM. Collections, BigDecimals and host objects as members
-or keys share fallback hashes, so their relative order can differ from the
-JVM's; `array-map` past eight pairs gives a hash map, where the JVM keeps an
+O(log n) as on the JVM. BigDecimals place by the JVM hash since #1201.
+Collections and host objects as members or keys share fallback hashes, so
+their relative order can differ from the JVM's; `array-map` past eight pairs gives a hash map, where the JVM keeps an
 array map.
 
 Array, hash and sorted maps and records support the same three functions (#962).

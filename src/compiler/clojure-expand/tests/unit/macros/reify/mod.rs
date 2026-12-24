@@ -38,9 +38,9 @@ fn a_reduce_init_reify_is_a_host_object_holding_its_method() {
 fn a_method_using_this_reads_the_object_from_a_cell() {
     assert_eq!(
         expanded("(reify clojure.lang.IReduceInit (reduce [this f init] (f init this)))").unwrap(),
-        "(let* [cell1 (clojure.core/atom nil)] (clojure.core/reset! cell1 \
+        "(let* [cell__1__auto__ (clojure.core/atom nil)] (clojure.core/reset! cell__1__auto__ \
          (clojure.core/__cljn-host-object (quote clojure.lang.IReduceInit) \
-         [(clojure.core/fn [f init] (let* [this (clojure.core/deref cell1)] (f init this)))])))"
+         [(clojure.core/fn [f init] (let* [this (clojure.core/deref cell__1__auto__)] (f init this)))])))"
     );
 }
 

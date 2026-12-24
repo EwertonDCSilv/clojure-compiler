@@ -232,8 +232,8 @@ fn rest_after_skipped_items_uses_a_bound_sequence_local() {
         .unwrap();
     assert_eq!(
         expanded.node.to_string(),
-        "(let* [vec1 v a (clojure.core/nth vec1 0 nil) b (clojure.core/nth vec1 1 nil) seq2 (clojure.core/rest (clojure.core/rest vec1)) \
-         r (if (clojure.core/empty? seq2) nil seq2)] r)"
+        "(let* [vec__1 v a (clojure.core/nth vec__1 0 nil) b (clojure.core/nth vec__1 1 nil) seq__2 (clojure.core/rest (clojure.core/rest vec__1)) \
+         r (if (clojure.core/empty? seq__2) nil seq__2)] r)"
     );
 }
 
@@ -281,11 +281,11 @@ fn map_patterns_read_with_get_and_attach_or_defaults_to_symbol_targets() {
     assert_eq!(
         expanded.node.to_string(),
         format!(
-            "(let* [seq1 v map2 {} m map2 a (clojure.core/get map2 :a 1) b (clojure.core/get map2 :x/b) c (clojure.core/get map2 :c) \
-             d (clojure.core/get map2 :x/d) e (clojure.core/get map2 \"e\" \"none\") seq3 (clojure.core/get map2 :h) map4 {} \
-             f (clojure.core/get map4 :g)] a)",
-            coerce("seq1"),
-            coerce("seq3")
+            "(let* [seq__1 v map__2 {} m map__2 a (clojure.core/get map__2 :a 1) b (clojure.core/get map__2 :x/b) c (clojure.core/get map__2 :c) \
+             d (clojure.core/get map__2 :x/d) e (clojure.core/get map__2 \"e\" \"none\") seq__3 (clojure.core/get map__2 :h) map__4 {} \
+             f (clojure.core/get map__4 :g)] a)",
+            coerce("seq__1"),
+            coerce("seq__3")
         ),
         "each map value is coerced once; an outer :or does not reach a nested map pattern"
     );
@@ -310,7 +310,7 @@ fn keyword_arguments_after_rest_are_accepted_and_coerced() {
     // coerces the keyword-argument seq (see the map-pattern test above).
     assert_eq!(
         expanded,
-        "(fn [a & p1] (clojure.core/let [{:keys [b]} p1] b))"
+        "(fn [a & p__1] (clojure.core/let [{:keys [b]} p__1] b))"
     );
 }
 
@@ -328,9 +328,9 @@ fn syms_read_quoted_symbol_keys_with_the_family_namespace() {
         .node
         .to_string();
     for read in [
-        "a (clojure.core/get map2 (quote a) 1)",
-        "b (clojure.core/get map2 (quote x/b))",
-        "c (clojure.core/get map2 (quote y/c))",
+        "a (clojure.core/get map__2 (quote a) 1)",
+        "b (clojure.core/get map__2 (quote x/b))",
+        "c (clojure.core/get map__2 (quote y/c))",
     ] {
         assert!(expanded.contains(read), "{read} in {expanded}");
     }

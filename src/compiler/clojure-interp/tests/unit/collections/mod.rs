@@ -38,16 +38,16 @@ fn identical_follows_jvm_object_identity() {
 }
 
 #[test]
-fn set_operations_keep_the_first_set_order() {
+fn set_operations_keep_the_jvm_hash_order() {
     let union = "(clojure.set/union #{3 1} nil #{2 1})";
-    assert_eq!(printed(union), "#{3 1 2}");
+    assert_eq!(printed(union), "#{1 3 2}");
     assert_eq!(
         printed("(clojure.set/difference #{1 2 3} #{2} #{9})"),
         "#{1 3}"
     );
     assert_eq!(
         printed("(clojure.set/intersection #{3 2 1} #{1 3})"),
-        "#{3 1}"
+        "#{1 3}"
     );
     assert_eq!(
         printed("[(clojure.set/union) (clojure.set/difference #{1})]"),

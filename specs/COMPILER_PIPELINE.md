@@ -213,9 +213,15 @@ its form: `and`, `or`, `doto`, `dotimes` and `while` use `clojure.core/let`,
 `loop` and `when`, `cond` recurs on `clojure.core/cond`, `if-not` tests
 `clojure.core/not`, `when-let` and `when-first` use `when` and `when-let`, and
 the conditional threading macros keep the last step as the body; a `let`,
-`loop` or `fn` of simple symbols is `let*`, `loop*` or `fn*`. `case` (no
-`case*`), `letfn` (no `letfn*`), `declare` (nil), the step of `dotimes` (`inc`,
-not `unchecked-inc`) and the names of generated locals still differ (#1232).
+`loop` or `fn` of simple symbols is `let*`, `loop*` or `fn*`. Since #1232,
+`case` binds a `G__N` local around the JVM's `case*` table (computed from the
+`hashCode` of each constant; a constant whose hash is not reproduced, such as
+a ratio, keeps an `=` chain), `letfn` is `letfn*` over named `fn`s,
+`(declare a b)` is `(do (def ^{:declared true} a) ...)`, `dotimes` steps with
+`unchecked-inc`, and generated locals carry the JVM's names (`G__N`,
+`pred__N`, `vec__N`, `stem__N__auto__`). The analyzer then lowers `case*` and
+`letfn*` through the shared special-form expansions, splices the top-level
+`do` of `declare` and drops its forward declarations, which intern nothing.
 
 ## 3. Analyzer
 

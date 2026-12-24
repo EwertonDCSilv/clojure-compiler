@@ -139,10 +139,12 @@ struct Expander {
 }
 
 impl Expander {
-    /// Fresh `__cljn_<prefix>_<n>` symbol name.
+    /// Fresh `__cljn_<prefix>_<n>` symbol name, without the trailing
+    /// underscores of a JVM gensym prefix.
     fn gensym(&mut self, prefix: &str) -> String {
         self.g += 1;
-        format!("__cljn_{prefix}_{}", self.g)
+        // A JVM gensym prefix such as `G__` ends in underscores (#1232).
+        format!("__cljn_{}_{}", prefix.trim_end_matches('_'), self.g)
     }
 
     /// Expands `f` and its subforms until no supported macro remains; quoted forms

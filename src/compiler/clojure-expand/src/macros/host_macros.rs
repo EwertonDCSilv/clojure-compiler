@@ -19,7 +19,7 @@
 //! A malformed call returns `None` and stays unexpanded, so the analyzer reports
 //! it as an unresolved call.
 
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -139,7 +139,7 @@ impl Builder<'_, '_> {
 
     /// A fresh generated local named after `prefix`.
     fn local(&mut self, prefix: &str) -> SForm {
-        let name = (self.gensym)(prefix);
+        let name = auto_gensym(self.gensym, prefix);
         self.sym(&name)
     }
 

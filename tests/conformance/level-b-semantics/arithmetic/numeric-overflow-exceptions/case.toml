@@ -1,0 +1,18 @@
+id = "b.arithmetic.numeric_overflow_exceptions"
+level = "B"
+area = "semantics/arithmetic"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Checked Long overflow and integer division by zero throw a catchable ArithmeticException with the JVM message (specs/NUMERIC_CONTRACT.md, #1200; bootstrap #1252)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1200"
+
+[expectations.bootstrap]
+status = "xfail"
+reason = "The bootstrap interpreter stops at `overflow em +` instead of throwing a catchable ArithmeticException."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1252"

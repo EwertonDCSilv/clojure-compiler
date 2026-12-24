@@ -7,8 +7,8 @@
 ;; macroexpansion time.
 ;;
 ;; Differences from Clojure/JVM 1.12.5, all explicit:
-;; - substitution walks lists, seqs, vectors, maps and sets, keeping their
-;;   metadata, and replaces symbols only (the JVM's `postwalk-replace` would also
+;; - substitution walks lists, seqs, vectors, records (keeping their type,
+;;   #1231), maps and sets, keeping their metadata, and replaces symbols only (the JVM's `postwalk-replace` would also
 ;;   replace a non-symbol form equal to a key, but the keys are symbols);
 ;; - a map keeps its entries but not its sorted or array type;
 ;; - `(do-template [] expr values...)` expands to `(do)` instead of not
@@ -24,6 +24,7 @@
                   (symbol? form) (if (contains? smap form) (get smap form) form)
                   (seq? form) (apply list (map walk form))
                   (vector? form) (vec (map walk form))
+                  (record? form) (reduce (fn [r [k v]] (assoc r (walk k) (walk v))) form form)
                   (map? form) (zipmap (map walk (keys form)) (map walk (vals form)))
                   (set? form) (apply hash-set (map walk form))
                   :else form)]

@@ -14,7 +14,7 @@ fn expanded(source: &str) -> Option<String> {
     let mut counter = 0;
     let mut gensym = |prefix: &str| {
         counter += 1;
-        format!("{prefix}__{counter}")
+        format!("{prefix}{counter}")
     };
     expand(&op.name, &items[1..], forms[0].span, &mut gensym).map(|f| f.node.to_string())
 }
@@ -66,11 +66,11 @@ fn and_or_bind_the_first_operand_once() {
     assert_eq!(expanded("(and x)").as_deref(), Some("x"));
     assert_eq!(
         expanded("(and (f) y)").as_deref(),
-        Some("(clojure.core/let [and__1 (f)] (if and__1 (clojure.core/and y) and__1))")
+        Some("(clojure.core/let [and__1__auto__ (f)] (if and__1__auto__ (clojure.core/and y) and__1__auto__))")
     );
     assert_eq!(
         expanded("(or (f) y)").as_deref(),
-        Some("(clojure.core/let [or__1 (f)] (if or__1 or__1 (clojure.core/or y)))")
+        Some("(clojure.core/let [or__1__auto__ (f)] (if or__1__auto__ or__1__auto__ (clojure.core/or y)))")
     );
 }
 
@@ -97,7 +97,7 @@ fn dissoc_nests_one_key_calls_and_keeps_the_primitive() {
 fn doto_threads_the_bound_object_and_returns_it() {
     assert_eq!(
         expanded("(doto (o) (f a) g)").as_deref(),
-        Some("(clojure.core/let [doto__1 (o)] (f doto__1 a) (g doto__1) doto__1)")
+        Some("(clojure.core/let [G__1 (o)] (f G__1 a) (g G__1) G__1)")
     );
     assert_eq!(expanded("(doto)"), None);
 }

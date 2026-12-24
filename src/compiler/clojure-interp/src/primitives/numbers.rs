@@ -9,7 +9,7 @@
 //! Integer comparison is exact; it does not round through doubles (#995).
 //! An inexact integer division fails, since ratios are unsupported. The
 //! promoting `+'`, `-'`, `*'`, `inc'` and `dec'` turn a long overflow into a
-//! BigInt instead (#1123).
+//! BigInt instead (#1123), and the `unchecked-` operators wrap it (#1200).
 
 use super::{install_fn, one, two};
 use crate::Interp;
@@ -18,6 +18,8 @@ use std::cmp::Ordering;
 
 #[path = "promoting.rs"]
 mod promoting;
+#[path = "unchecked.rs"]
+mod unchecked;
 
 /// Internal numeric classification for mixed long/BigInt/double arithmetic.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,34 +128,11 @@ pub(super) fn install(it: &mut Interp) {
     install_fn(it, "dec", |a| {
         Ok(num_val(sub(as_num(one(a)?)?, Num::I(1))?))
     });
-    install_fn(it, "quot", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x / y)
-            }
-        })
-    });
-    install_fn(it, "rem", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x % y)
-            }
-        })
-    });
-    install_fn(it, "mod", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x.rem_euclid(y))
-            }
-        })
-    });
+    install_fn(it, "quot", |a| int_binop(a, i128::wrapping_div));
+    install_fn(it, "rem", |a| int_binop(a, i128::wrapping_rem));
+    install_fn(it, "mod", |a| int_binop(a, clojure_mod));
     promoting::install(it);
+    unchecked::install(it);
     install_fn(it, "max", |a| fold_cmp(a, true));
     install_fn(it, "min", |a| fold_cmp(a, false));
     install_fn(it, "abs", |a| match as_num(one(a)?)? {
@@ -252,14 +231,43 @@ fn fold_arith(
     Ok(num_val(acc))
 }
 
-/// Applies `op` to the first two arguments, which must be integers.
-fn int_binop(a: &[Value], op: fn(i64, i64) -> Result<i64, String>) -> Result<Value, String> {
+/// Applies the integer division `op` to the first two arguments, longs or
+/// BigInts, in 128 bits: a BigInt operand gives a BigInt, two longs a long,
+/// truncated to 64 bits as Java's `Long.MIN_VALUE / -1` is (#1200).
+///
+/// # Errors
+///
+/// Fails for a non-integer operand, and with `divisão por zero` for a zero
+/// divisor.
+fn int_binop(a: &[Value], op: fn(i128, i128) -> i128) -> Result<Value, String> {
     two(a)?;
-    let (x, y) = match (&a[0], &a[1]) {
-        (Value::Int(x), Value::Int(y)) => (*x, *y),
-        _ => return Err("operação requer inteiros".into()),
+    let integer = |v: &Value| match v {
+        Value::Int(n) => Some(i128::from(*n)),
+        Value::BigInt(n) => Some(*n),
+        _ => None,
     };
-    Ok(Value::Int(op(x, y)?))
+    let (Some(x), Some(y)) = (integer(&a[0]), integer(&a[1])) else {
+        return Err("operação requer inteiros".into());
+    };
+    if y == 0 {
+        return Err("divisão por zero".into());
+    }
+    let result = op(x, y);
+    match (&a[0], &a[1]) {
+        (Value::Int(_), Value::Int(_)) => Ok(Value::Int(result as i64)),
+        _ => Ok(Value::BigInt(result)),
+    }
+}
+
+/// Clojure's `mod`: the remainder with the sign of the divisor, so
+/// `(mod 7 -2)` is -1 and `(mod -7 2)` is 1.
+fn clojure_mod(x: i128, y: i128) -> i128 {
+    let m = x.wrapping_rem(y);
+    if m == 0 || (x > 0) == (y > 0) {
+        m
+    } else {
+        m + y
+    }
 }
 
 /// `max` or `min`: compares with [`compare`] and returns the winning operand

@@ -190,6 +190,22 @@ Value cljn_bit_and(Value a, Value b) {
     return cljn_bits(MK_FIX(BITS_AND), a, b);
 }
 
+/*
+ * `(unchecked-inc x)` past the fixnum fast path (#1232): a Long or Byte `x`
+ * plus one in two's complement, so Long/MAX_VALUE wraps to Long/MIN_VALUE;
+ * any other number as `cljn_inc`. GC: allocates only the result (a box
+ * outside the fixnum range, or the `inc` result); `x` need not be rooted by
+ * the caller beyond the call. Throws as `cljn_inc` for a non-number.
+ * ABI: counterpart `unchecked_inc` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_unchecked_inc(Value x) {
+    Value n = num_unbyte(x);
+    if (!num_is_int64(n)) {
+        return cljn_inc(n);
+    }
+    return num_long(bits_signed(bits_compute(BITS_WRAPPING_ADD, (uint64_t)num_int64(n), 1)));
+}
+
 /* -- Coercions ------------------------------------------------------------ */
 
 /* Java's (long) narrowing of double `d`: NaN is 0 and a value past the Long

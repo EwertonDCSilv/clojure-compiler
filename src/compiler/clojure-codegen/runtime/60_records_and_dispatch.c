@@ -493,21 +493,28 @@ Value cljn_conj_bang(Value t, Value x);          /* fwd (70_transients.c) */
 Value cljn_assoc_bang(Value t, Value k, Value v); /* fwd */
 Value cljn_emptyp(Value v); /* fwd (80_core_operations.c) */
 
-/* Associate entry `e`, a `[k v]` vector, into hash, array or sorted map `coll`.
- * Another value is fatal. GC: the caller roots `coll` and `e`; allocates. */
+Value cljn_assoc(Value coll, Value k, Value v); /* fwd */
+
+/* Associate entry `e`, a `[k v]` vector, into hash, array or sorted map or
+ * record `coll` (#1231). Another value is fatal. GC: the caller roots `coll`
+ * and `e`, which keeps `k` and `v` reachable; allocates. */
 static Value map_conj_entry(Value coll, Value e) {
     if (obj_type(e) != T_VEC || ((PVec *)e)->count != 2) {
         die("conj em mapa requer [k v]");
     }
     Value k = pv_nth((PVec *)e, 0);
     Value v = pv_nth((PVec *)e, 1);
-    return obj_type(coll) == T_SMAP ? cljn_sorted_assoc(coll, k, v) : cljn_map_assoc(coll, k, v);
+    switch (obj_type(coll)) {
+        case T_SMAP: return cljn_sorted_assoc(coll, k, v);
+        case T_RECORD: return cljn_assoc(coll, k, v);
+        default: return cljn_map_assoc(coll, k, v);
+    }
 }
 
 /*
- * conj `x` onto map `coll` as APersistentMap.cons does (#957): a `[k v]` vector
- * adds one entry, nil returns `coll`, a map or record adds all its entries, and
- * any other value is read as a sequence of `[k v]` entries (realizing a lazy one).
+ * conj `x` onto map or record `coll` as APersistentMap.cons does (#957,
+ * #1231): a `[k v]` vector adds one entry, nil returns `coll`, a map or record
+ * adds all its entries, and any other value is read as a sequence of `[k v]` entries (realizing a lazy one).
  * Differs from the JVM: map entries are vectors natively, so a sequence of plain
  * pair vectors is accepted where the JVM throws ClassCastException.
  * GC: the caller roots `coll` and `x`; the accumulator and the remaining entries
@@ -557,7 +564,7 @@ Value cljn_conj(Value coll, Value x) {
             }
             die_cast("clojure.lang.IPersistentCollection", NULL, coll, "conj: coleção não suportada");
             return coll;
-        case T_MAP: case T_HMAP: case T_SMAP:
+        case T_MAP: case T_HMAP: case T_SMAP: case T_RECORD:
             return map_conj(coll, x);
         default:
             if (coll == EMPTY || coll == NIL) return cljn_cons(x, EMPTY);

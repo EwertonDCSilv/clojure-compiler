@@ -7,5 +7,5 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 15000
 gc_stress = false
-reason = "macroexpand-1 of 25 shared core macro calls, macroexpand and clojure.walk/macroexpand-all in a macro body return the JVM's forms, with generated names normalized (#1153)."
+reason = "macroexpand-1 of 44 shared core macro calls (case* tables, letfn*, declare, dotimes and the JVM names of generated locals), macroexpand and clojure.walk/macroexpand-all in a macro body return the JVM's forms, with generated names normalized (#1153, #1232)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1153"

@@ -48,7 +48,13 @@ pub struct AnalyzeOptions {
 pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program, Diagnostics> {
     let forms = &crate::core_aliases::canonicalize(forms);
     let forms = &crate::splice_top_level_do(forms);
-    let expanded = crate::expand_all(forms);
+    // A core macro may expand to a top-level `do` of definitions, as
+    // `(declare a b)` does (#1232): splice its forms too, and drop the forward
+    // declarations, which intern nothing natively.
+    let expanded: Vec<SForm> = crate::splice_top_level_do(&crate::expand_all(forms))
+        .into_iter()
+        .filter(|form| !crate::global_defs::is_forward_declaration(form))
+        .collect();
     let expanded = crate::go_blocks::rewrite_program(&expanded)?;
     analyze_expanded(&expanded, options)
 }

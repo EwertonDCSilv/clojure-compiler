@@ -334,8 +334,13 @@ Value cljn_seqp(Value x) {
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */
 Value cljn_vectorp(Value x) { int t = obj_type(x); return b2v(t == T_VEC || t == T_TVEC); }
-/* Return tagged boolean indicating whether `x` uses any native map representation. */
-Value cljn_mapp(Value x) { int t = obj_type(x); return b2v(t == T_MAP || t == T_HMAP || t == T_SMAP); }
+/* Return tagged boolean indicating whether `x` is a map: an array, hash or sorted
+ * map, or a record, which implements IPersistentMap (#1231). ABI: the tags of
+ * MAP_TYPES in clojure-codegen/src/constants.rs. Pure. */
+Value cljn_mapp(Value x) {
+    int t = obj_type(x);
+    return b2v(t == T_MAP || t == T_HMAP || t == T_SMAP || t == T_RECORD);
+}
 /* Return tagged boolean indicating whether `x` is an immutable byte sequence. */
 Value cljn_bytesp(Value x) { return b2v(obj_type(x) == T_BYTES); }
 /*

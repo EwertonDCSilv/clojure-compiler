@@ -8,19 +8,17 @@
 //! `clojure.core/__cljn-lazy-new`, #812), `when-first`, `as->` and `lazy-cat`
 //! (#999).
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
-//! is bound once to a generated local, and binding forms go through an inner
-//! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
-//! body of `comment` is never analyzed); `declare` can, because the native
-//! analyzer already resolves top-level names declared later in the namespace.
+//! is bound once to a generated local named as the JVM names it (`G__N`,
+//! `pred__N`, `temp__N__auto__`; #1232), and binding forms go through an inner
+//! `let`, so destructuring works. `(declare a b)` is `(do (def a) (def b))`;
+//! `comment` expands to `nil`, its body never analyzed. `case` delegates to
+//! [`super::case`].
 //!
 //! A malformed call returns `None` and stays unexpanded; the analyzer then reports
 //! it as an unresolved call. `condp` without a matching clause or default throws
-//! `(ex-info "No matching clause: <value>" {})`, mirroring the JVM message.
-//!
-//! `case` (issue #228) binds its expression once and compares it with `=` against
-//! each unevaluated (quoted) constant, a list test matching any of its elements;
-//! without a default it throws `No matching clause: <value>`. The JVM's constant-time
-//! hash dispatch is a linear `if` chain here, with the same results.
+//! `(java.lang.IllegalArgumentException. "No matching clause: <value>")`, the
+//! JVM's exception, and a `test :>> f` clause binds the predicate's result with
+//! `if-let`, as the JVM macro does.
 //!
 //! `(when-first [x xs] body...)` binds `(seq xs)` once and, when it is non-nil,
 //! binds `x` to its first item. `(as-> expr name form...)` is `(let [name expr
@@ -34,7 +32,7 @@
 //! code has no `pr-str`. Assertions are always enabled (no `*assert*`), and the
 //! thrown value is an `ex-info` rather than `java.lang.AssertionError`.
 
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -55,9 +53,10 @@ pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -
         "as->" => b.as_thread(args),
         "lazy-cat" => Some(b.lazy_cat(args)),
         // `comment` discards its body unanalyzed (issue #276).
-        "declare" | "comment" => Some(b.nil()),
+        "comment" => Some(b.nil()),
+        "declare" => Some(b.declare(args)),
         "assert" => b.assert(args),
-        "case" => b.case(args),
+        "case" => super::case::expand(args, span, &mut *b.gensym),
         "delay" => Some(b.thunk_call("__cljn-delay", args)),
         "lazy-seq" => Some(b.thunk_call("__cljn-lazy-new", args)),
         "future" => Some(b.thunk_call("future-call", args)),
@@ -120,7 +119,7 @@ impl Builder<'_, '_> {
         if clauses.len() % 2 != 0 {
             return None;
         }
-        let value = self.local("cond");
+        let value = self.gensym_local("G__");
         let steps = clauses
             .chunks_exact(2)
             .map(|clause| {
@@ -139,7 +138,7 @@ impl Builder<'_, '_> {
     /// `(some-> x form ...)`: thread `x` until a step yields nil.
     fn some_thread(&mut self, args: &[SForm], arrow: &str) -> Option<SForm> {
         let (start, forms) = args.split_first()?;
-        let value = self.local("some");
+        let value = self.gensym_local("G__");
         let steps = forms
             .iter()
             .map(|form| {
@@ -215,8 +214,8 @@ impl Builder<'_, '_> {
         let [pred, expr, clauses @ ..] = args else {
             return None;
         };
-        let pred_local = self.local("pred");
-        let expr_local = self.local("expr");
+        let pred_local = self.gensym_local("pred__");
+        let expr_local = self.gensym_local("expr__");
         let body = self.condp_clauses(clauses, &pred_local, &expr_local)?;
         let bindings = self.vector(vec![pred_local, pred.clone(), expr_local, expr.clone()]);
         Some(self.list(vec![self.core("let"), bindings, body]))
@@ -228,12 +227,12 @@ impl Builder<'_, '_> {
             [] => Some(self.no_matching_clause(expr)),
             [default] => Some(default.clone()),
             [test, marker, function, rest @ ..] if is_arrow_marker(marker) => {
-                let result = self.local("result");
+                let result = self.local("p");
                 let applied = self.list(vec![function.clone(), result.clone()]);
                 let otherwise = self.condp_clauses(rest, pred, expr)?;
                 let check = self.list(vec![pred.clone(), test.clone(), expr.clone()]);
-                let branch = self.list(vec![self.sym("if"), result.clone(), applied, otherwise]);
-                Some(self.let_one(result, check, branch))
+                let binding = self.vector(vec![result, check]);
+                Some(self.list(vec![self.core("if-let"), binding, applied, otherwise]))
             }
             [test, result, rest @ ..] => {
                 let otherwise = self.condp_clauses(rest, pred, expr)?;
@@ -280,49 +279,19 @@ impl Builder<'_, '_> {
         self.list(vec![make, self.list(thunk)])
     }
 
-    /// `(case e test result ... default?)` as a linear chain over one local.
-    fn case(&mut self, args: &[SForm]) -> Option<SForm> {
-        let (expr, clauses) = args.split_first()?;
-        let local = self.local("case");
-        let mut result = match clauses.chunks_exact(2).remainder() {
-            [default] => default.clone(),
-            _ => self.no_matching_clause(&local),
-        };
-        for pair in clauses.chunks_exact(2).rev() {
-            let test = self.case_test(&local, &pair[0]);
-            result = self.list(vec![self.sym("if"), test, pair[1].clone(), result]);
-        }
-        Some(self.let_one(local, expr.clone(), result))
-    }
-
-    /// `(= local 'constant)`, or an `or` of them for a list of alternatives.
-    fn case_test(&self, local: &SForm, constant: &SForm) -> SForm {
-        let equals = |item: &SForm| {
-            let quoted = self.list(vec![self.sym("quote"), item.clone()]);
-            self.list(vec![self.core("="), local.clone(), quoted])
-        };
-        match constant.node.strip_meta() {
-            Form::List(items) => {
-                let mut alternatives = vec![self.core("or")];
-                alternatives.extend(items.iter().map(equals));
-                self.list(alternatives)
-            }
-            _ => equals(constant),
-        }
-    }
-
     /// String literal at the expansion span.
     fn string(&self, text: &str) -> SForm {
         Spanned::new(Form::Str(text.into()), self.span)
     }
 
-    /// `(throw (ex-info (str "No matching clause: " expr) {}))`.
+    /// `(throw (java.lang.IllegalArgumentException. (str "No matching clause: "
+    /// expr)))`, the JVM's exception.
     fn no_matching_clause(&mut self, expr: &SForm) -> SForm {
         let message = Spanned::new(Form::Str("No matching clause: ".into()), self.span);
         let text = self.list(vec![self.core("str"), message, expr.clone()]);
-        let data = Spanned::new(Form::Map(Vec::new()), self.span);
-        let info = self.list(vec![self.core("ex-info"), text, data]);
-        self.list(vec![self.sym("throw"), info])
+        let class = self.sym("java.lang.IllegalArgumentException.");
+        let exception = self.list(vec![class, text]);
+        self.list(vec![self.sym("throw"), exception])
     }
 
     /// `(let [local value] body)`.
@@ -334,10 +303,33 @@ impl Builder<'_, '_> {
         ])
     }
 
-    /// A fresh generated local named after `prefix`.
-    fn local(&mut self, prefix: &str) -> SForm {
+    /// A fresh local named as the JVM auto-gensym `stem#`.
+    fn local(&mut self, stem: &str) -> SForm {
+        let name = auto_gensym(self.gensym, stem);
+        self.sym(&name)
+    }
+
+    /// A fresh local named as the JVM's `(gensym prefix)`.
+    fn gensym_local(&mut self, prefix: &str) -> SForm {
         let name = (self.gensym)(prefix);
         self.sym(&name)
+    }
+
+    /// `(declare a b)`: `(do (def a) (def b))`, one definition without a root
+    /// per name, each name carrying the JVM's `{:declared true}` metadata.
+    fn declare(&self, names: &[SForm]) -> SForm {
+        let defs = names.iter().map(|name| {
+            let flag = (
+                Spanned::new(Form::Keyword(Name::simple("declared")), name.span),
+                Spanned::new(Form::Bool(true), name.span),
+            );
+            let declared = Form::Meta {
+                meta: Box::new(Spanned::new(Form::Map(vec![flag]), name.span)),
+                form: Box::new(name.clone()),
+            };
+            self.list(vec![self.sym("def"), Spanned::new(declared, name.span)])
+        });
+        self.list(std::iter::once(self.sym("do")).chain(defs).collect())
     }
 
     /// Unqualified symbol at the expansion span: a special form or a local.

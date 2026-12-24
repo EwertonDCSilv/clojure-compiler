@@ -13,7 +13,7 @@ use clojure_diagnostics::Diagnostic;
 use clojure_expand::destructure;
 use clojure_expand::{
     is_core,
-    macros::{case_star, letfn, reify},
+    macros::{case, case_star, letfn, reify},
 };
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
@@ -303,6 +303,8 @@ impl<'a> Analyzer<'a> {
             "letfn*" => Err(letfn::star_error(args, span)),
             // INVARIANT: the expander rewrites every well-formed `case*`.
             "case*" => Err(case_star::error(args, span)),
+            // INVARIANT: the expander rewrites every well-formed `case` (#1202).
+            "case" => Err(case::error(args, span)),
             // A supported `reify` was already expanded (#462).
             "reify" => Err(unsupported(reify::unsupported_message(args), span)),
             "reify*" => Err(unsupported(reify::star_unsupported_message(args), span)),

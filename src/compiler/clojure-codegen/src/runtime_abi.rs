@@ -34,6 +34,8 @@ pub(crate) struct Runtime {
     pub(crate) p_get_keyword_or: FuncId,
     // Unary Value -> Value operations.
     pub(crate) inc: FuncId,
+    /// ABI: `cljn_unchecked_inc` in runtime/81_long_bits.c.
+    pub(crate) unchecked_inc: FuncId,
     pub(crate) dec: FuncId,
     pub(crate) not_: FuncId,
     pub(crate) nilp: FuncId,
@@ -470,6 +472,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         str_concat: bin(m, "cljn_str_concat"),
         str_concat3: ternary(m, "cljn_str_concat3"),
         inc: una(m, "cljn_inc"),
+        unchecked_inc: una(m, "cljn_unchecked_inc"),
         dec: una(m, "cljn_dec"),
         not_: una(m, "cljn_not"),
         nilp: una(m, "cljn_nilp"),

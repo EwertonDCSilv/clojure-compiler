@@ -14,7 +14,7 @@
 //! targets the method, because the `let*` wraps the whole body. A named `fn` whose
 //! body never uses its name keeps the plain unnamed form.
 
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use crate::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -50,8 +50,8 @@ pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -
     let core = |text: &str| Spanned::new(Form::Symbol(Name::qualified("clojure.core", text)), span);
     let list = |items: Vec<SForm>| Spanned::new(Form::List(items), span);
     let vector = |items: Vec<SForm>| Spanned::new(Form::Vector(items), span);
-    let cell = sym(&gensym("cell"));
-    let function = sym(&gensym("self"));
+    let cell = sym(&auto_gensym(gensym, "cell"));
+    let function = sym(&auto_gensym(gensym, "self"));
     let binding = vector(vec![first.clone(), list(vec![core("deref"), cell.clone()])]);
     // Wrap one method `[params] body...` so its body sees `name`.
     let wrap = |method: &[SForm]| -> Option<Vec<SForm>> {

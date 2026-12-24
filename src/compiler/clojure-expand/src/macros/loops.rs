@@ -6,9 +6,9 @@
 //!
 //! - `(dotimes [i n] body...)` evaluates `n` once, coerced with `long`, and runs
 //!   the body for `i` from 0 below it: `(let [n# (long n)] (loop [i 0] (when (<
-//!   i n#) body... (recur (inc i)))))`, with `clojure.core/` heads. The binding
-//!   name must be a symbol, as in Clojure (no destructuring). The JVM steps with
-//!   `unchecked-inc`; `inc` gives the same values below `Long/MAX_VALUE`.
+//!   i n#) body... (recur (unchecked-inc i)))))`, with `clojure.core/` heads, the
+//!   JVM's step (#1232). The binding name must be a symbol, as in Clojure (no
+//!   destructuring).
 //! - `(while test body...)` is `(clojure.core/loop [] (clojure.core/when test
 //!   body... (recur)))`.
 //!
@@ -16,8 +16,10 @@
 //! - `(areduce a idx ret init expr)` evaluates `a` once and loops `idx` over its
 //!   `alength`, rebinding `ret` to `expr` from `init`: `(let* [a# a l# (alength
 //!   a#)] (loop* [idx 0 ret init] (if (< idx l#) (recur (inc idx) expr) ret)))`.
+//!   The JVM steps with `unchecked-inc-int`, which has no native counterpart;
+//!   `inc` gives the same values below an array's length.
 //! - `(amap a idx ret expr)` binds `ret` to `(aclone a#)`, stores `expr` at each
-//!   `idx` with `aset` and returns `ret`.
+//!   `idx` with `aset`, stepping with `unchecked-inc`, and returns `ret`.
 //!
 //! The index and result names must be simple symbols. As on the JVM, `expr`
 //! sees the array through the caller's own `a` form, not through `a#`.
@@ -25,7 +27,7 @@
 //! A malformed call returns `None` and stays unexpanded, so the analyzer reports
 //! it as an unresolved call.
 
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -78,10 +80,10 @@ fn dotimes(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm>
     if !matches!(index.node.strip_meta(), Form::Symbol(n) if n.ns.is_none()) {
         return None;
     }
-    let limit = symbol(&gensym("dotimes"), span);
+    let limit = symbol(&auto_gensym(gensym, "n"), span);
     let coerced = list(vec![core("long", span), count.clone()], span);
     let test = list(vec![core("<", span), index.clone(), limit.clone()], span);
-    let next = list(vec![core("inc", span), index.clone()], span);
+    let next = list(vec![core("unchecked-inc", span), index.clone()], span);
     let step = list(vec![symbol("recur", span), next], span);
     let start = Spanned::new(Form::Int(0), span);
     let looped = list(
@@ -128,8 +130,8 @@ struct ArrayLoop {
 impl ArrayLoop {
     /// Binds array form `source` and its length to fresh locals.
     fn new(source: &SForm, span: Span, gensym: &mut Gensym<'_>) -> Self {
-        let array = symbol(&gensym("array"), span);
-        let length = symbol(&gensym("length"), span);
+        let array = symbol(&auto_gensym(gensym, "array"), span);
+        let length = symbol(&auto_gensym(gensym, "length"), span);
         let measured = list(vec![core("alength", span), array.clone()], span);
         let bindings = vec![array.clone(), source.clone(), length.clone(), measured];
         Self {
@@ -201,7 +203,7 @@ fn amap(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
         ],
         span,
     );
-    let next = list(vec![core("inc", span), index.clone()], span);
+    let next = list(vec![core("unchecked-inc", span), index.clone()], span);
     let step = list(vec![symbol("recur", span), next], span);
     let test = array.in_bounds(index, span);
     let body = list(vec![symbol("do", span), store, step], span);

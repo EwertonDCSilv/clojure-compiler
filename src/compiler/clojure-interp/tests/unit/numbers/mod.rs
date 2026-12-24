@@ -95,3 +95,24 @@ fn number_predicate_accepts_every_numeric_kind() {
         "[true true true false false]"
     );
 }
+
+#[test]
+fn integer_division_takes_bigints_and_clojure_signs() {
+    assert_eq!(printed("[(quot 7N 2) (rem 7N 2) (mod 7N 2)]"), "[3N 1N 1N]");
+    assert_eq!(
+        printed("[(mod 7 -2) (mod -7 2) (mod -7 -2) (mod 0 -2)]"),
+        "[-1 1 -1 0]"
+    );
+    assert_eq!(printed("[(quot -7 2) (rem -7 2) (rem 7 -2)]"), "[-3 -1 1]");
+    assert_eq!(printed("(quot Long/MIN_VALUE -1)"), "-9223372036854775808");
+    assert_eq!(failure("(mod 1 0)"), "divisão por zero");
+    assert_eq!(failure("(quot 1.5 1)"), "operação requer inteiros");
+}
+
+#[test]
+fn integer_p_accepts_longs_and_bigints_only() {
+    assert_eq!(
+        printed("[(integer? 1) (integer? 6N) (integer? 1.0) (integer? :a)]"),
+        "[true true false false]"
+    );
+}

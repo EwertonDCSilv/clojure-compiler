@@ -148,6 +148,67 @@ tags.
   sequential, not a seq, and `count` of it throws, as on the JVM. `reduce`
   of an eduction without an initial value throws `:unsupported-host-call`,
   where the JVM throws ClassCastException.
+- The numeric contract of the two engines is written down in
+  `specs/NUMERIC_CONTRACT.md` (#1200): result classes of `+ - * /` over
+  Long, Double, Ratio, BigInt and BigDecimal, Long overflow, the promoting and
+  unchecked operators, integer division and mixed equality, each row with
+  the engines that follow the JVM and the issue that owns a divergence
+  (#619, #939, #940, #958, #1252, #1253, #1254). The cases
+  `b.arithmetic.numeric_promotion_matrix`,
+  `b.arithmetic.numeric_overflow_exceptions` and
+  `b.arithmetic.numeric_tower_matrix` measure it. The build-time interpreter
+  gains `unchecked-add`, `unchecked-subtract`, `unchecked-multiply`,
+  `unchecked-dec`, `unchecked-negate` and `integer?`; its `quot`, `rem` and
+  `mod` take BigInts, `mod` takes the sign of the divisor (`(mod 7 -2)` was
+  1, now -1), and `(quot Long/MIN_VALUE -1)` is Long/MIN_VALUE instead of a
+  panic.
+- An unqualified special form in operator position (`def`, `if`, `do`,
+  `let*`, `fn*`, ...) stays the special form when the namespace defines a
+  macro of the same name, which is reached qualified (`ns/def`), as on the
+  JVM (#927). A `(def ...)` before a `(defmacro def ...)` no longer fails with
+  E0134, and one after it no longer calls the macro, so clojure.spec.alpha
+  and schema get past their `def` macros (spec.alpha now stops at its
+  top-level `(alias 'c 'clojure.core)`, #1255). The case
+  `b.special_forms.shadowed_special_forms` covers it.
+- `case` rejects a test constant that two clauses test, also inside a list
+  test, with E0117 at the repeated constant, as the JVM's `Duplicate case
+  test constant` at expansion (#1202); it used to keep the first clause.
+  The case `b.control_flow.case_duplicate_constant_error` covers it.
+- A record is a map in compiled code, as `IPersistentMap` on the JVM
+  (#1231): `map?` and `(instance? java.util.Map r)`, `Associative`,
+  `Counted`, `IObj` and the other interfaces every JVM record implements
+  are true for it, `(conj r [k v])` and `(conj r m)` return a record instead
+  of throwing ClassCastException, and `clojure.walk/stringify-keys`,
+  `clojure.template` and `clojure.data/diff` treat records as maps without
+  a `record?` special case. `(empty r)` stays nil, where the JVM throws.
+  The case `b.records_protocols.records_are_maps` covers it.
+- `hash` follows the JVM's `Util/hasheq` in both engines (#1201): compiled
+  BigDecimals hash as `stripTrailingZeros().hashCode()` (`(hash 1.5M)` was
+  1427, now 466), and the build-time interpreter gains `hash` with the
+  Murmur3 values of nil, booleans, longs, BigInts, doubles, characters,
+  strings, symbols, keywords, lists, vectors, maps, sets and seqs. Its sets
+  hold their items in the JVM hash order, so `#{1 2 3}` prints `#{1 3 2}`;
+  map and set literals whose keys are `=` at run time throw
+  `IllegalArgumentException` `Duplicate key: k`; and `(keyword "a/b")`,
+  `(keyword 'a/b)` and `(keyword "a" "b")` keep the namespace. The case
+  `b.collections.equality_hash_contract` checks that `=` values hash alike.
+- `macroexpand-1` of `case`, `letfn`, `declare`, `dotimes` and the macros
+  that bind generated locals returns the Clojure 1.12.5 form (#1232):
+  `case` expands to `(let [G__N e] (case* G__N shift mask default imap
+  switch-type test-type skip-check?))` with the JVM's dispatch table (the
+  `hashCode` of each constant, the same shift, mask and collision `condp`),
+  `letfn` to `letfn*` over named `fn`s, `(declare a b)` to `(do (def a)
+  (def b))`, and `dotimes` steps with `unchecked-inc`. Generated locals are
+  named as on the JVM: `G__N` (`case`, `doto`, `cond->`, `some->`),
+  `pred__N`/`expr__N` (`condp`), `vec__N`, `map__N` and `p__N`
+  (destructuring), and `stem__N__auto__` for auto-gensyms. `case` and `condp`
+  without a matching clause throw `java.lang.IllegalArgumentException` with
+  the JVM's message instead of an `ex-info`. A `case` constant whose JVM hash
+  is not reproduced (a ratio, a BigInt, a regex) keeps the linear `=`
+  chain. `unchecked-inc` is a primitive with the fixnum fast path of `inc`,
+  so `dotimes` loops keep their speed, and the build-time interpreter
+  defines it. The case `b.macros.macroexpand_core_macro_forms` covers 44
+  calls.
 - `(range)` is infinite in the build-time interpreter too (#1222), and
   `(mapcat f)` returns a transducer there; consumers of a prefix of
   `(range)`, `(repeat x)` and lazy `mapcat` or `sequence` over them end.
@@ -201,8 +262,8 @@ tags.
   `fn*`. `macroexpand-1` and `macroexpand` are also values, for `map` or
   `comp`, and the build-time `clojure.walk` has `macroexpand-all`.
   `b.macros.macroexpand_core_macro_shape` is active and
-  `b.macros.macroexpand_core_macro_forms` covers 25 forms; `case`, `letfn`,
-  `declare` and generated names still differ (#1232).
+  `b.macros.macroexpand_core_macro_forms` covers 25 forms; #1232 aligns `case`,
+  `letfn`, `declare` and generated names.
 - Macro bodies and helpers resolve core macro heads against their locals
   (#1151): a local or parameter named like a core macro, such as `when` or
   `->`, is called instead of expanded, as on the JVM. The interpreter expands
@@ -688,6 +749,24 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+
+- `make fuzz-macroexpand` (#1202), a differential fuzzing profile for core
+  macros beside `fuzz-reader`. A seeded grammar generates programs that
+  nest `let` destructuring, `if-let`, `cond`, `condp`, `case`, the
+  threading macros, `loop`, `letfn`, `dotimes`, `for` and `doseq`. Each
+  program runs on the pinned JVM Clojure, as a compiled program and on the
+  bootstrap interpreter. A divergent expression is shrunk and written under
+  `target/fuzz-macroexpand/` as a draft fixture, and `--replay <seed>`
+  reproduces a case. `make test-macro-fuzz` checks the generator and the
+  shrinker offline. Its first finding is the duplicate `case` constant
+  fixed above; 40 further cases (480 expressions) agree on the three
+  engines.
+- `compat-analysis` takes `"engine": "bootstrap"` (#1203). It then runs a
+  target unmasked on the build-time interpreter (`clojure-native run`) and
+  compares it with the JVM, so one configuration measures both engines.
+  `specs/UPSTREAM_PARITY_REPORT.md` records camel-snake-kebab, data.json,
+  slingshot and core.match at pinned commits on both engines, with each
+  remaining blocker mapped to an issue.
 
 - ADR-0030 (#1184) defines Bootstrap/AOT semantic parity: the `jvm`, `aot`
   and `bootstrap` engines, the `direct`, `macro-body` and `build-time`

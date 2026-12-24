@@ -18,8 +18,9 @@
 //! shadow; `recur` still targets the method, because the `let*` wraps its whole
 //! body after an optional condition map. Names no function mentions get no cell.
 //!
-//! The special form `(letfn* [name (fn name? ...) ...] body...)`, which the JVM
-//! `letfn` macro emits, goes through the same lowering (issue #728). A function
+//! `letfn` itself expands one step, as the JVM macro does, to the special form
+//! `(letfn* [f (clojure.core/fn f params body...) ...] body...)` (#1232), and
+//! `letfn*` goes through the lowering above (issue #728). A function
 //! name equal to its binding is dropped, because the cell already provides it; a
 //! different name stays on the `fn` and refers to the function itself.
 //!
@@ -27,7 +28,7 @@
 //! malformed `letfn*` is reported as E0115 by [`star_error`].
 
 use super::named_fn::mentions;
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -207,15 +208,16 @@ fn is_referenced(specs: &[FnSpec<'_>], name: &str) -> bool {
         .any(|m| m.iter().any(|f| mentions(f, name)))
 }
 
-/// Rewrites `(letfn [fnspecs...] body...)` or `(letfn* [name fn ...] body...)`,
-/// or returns `None` for another head or a malformed call.
+/// Rewrites `(letfn [fnspecs...] body...)` as the JVM's `letfn*` form, and
+/// lowers `(letfn* [name fn ...] body...)`; returns `None` for another head or
+/// a malformed call.
 pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let (bindings, body) = args.split_first()?;
     let Form::Vector(forms) = bindings.node.strip_meta() else {
         return None;
     };
     let specs = match head {
-        "letfn" => forms.iter().map(parse_spec).collect::<Option<Vec<_>>>()?,
+        "letfn" => return star_form(forms, body, span),
         "letfn*" if forms.len() % 2 == 0 => forms
             .chunks_exact(2)
             .map(|pair| parse_star_pair(&pair[0], &pair[1]))
@@ -225,13 +227,33 @@ pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -
     Some(lower(&specs, body, span, gensym))
 }
 
+/// `(letfn* [f (clojure.core/fn f params body...) ...] body...)`: each
+/// `fnspec` with `clojure.core/fn` in front, as the JVM `letfn` writes it, or
+/// `None` when a `fnspec` is malformed.
+fn star_form(fnspecs: &[SForm], body: &[SForm], span: Span) -> Option<SForm> {
+    let b = Builder { span };
+    let mut pairs = Vec::with_capacity(fnspecs.len() * 2);
+    for fnspec in fnspecs {
+        let spec = parse_spec(fnspec)?;
+        let Form::List(items) = fnspec.node.strip_meta() else {
+            return None;
+        };
+        pairs.push(spec.name.clone());
+        let function = std::iter::once(b.core("fn")).chain(items.iter().cloned());
+        pairs.push(Spanned::new(Form::List(function.collect()), fnspec.span));
+    }
+    let mut out = vec![b.sym("letfn*"), b.vector(pairs)];
+    out.extend(body.iter().cloned());
+    Some(b.list(out))
+}
+
 /// The `let*` that fills a cell for each referenced function before `body`.
 fn lower(specs: &[FnSpec<'_>], body: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> SForm {
     let b = Builder { span };
     let cells: Vec<(&FnSpec<'_>, SForm)> = specs
         .iter()
         .filter(|s| is_referenced(specs, s.text))
-        .map(|s| (s, b.sym(&gensym("cell"))))
+        .map(|s| (s, b.sym(&auto_gensym(gensym, "cell"))))
         .collect();
     let mut locals = Vec::new();
     for (_, cell) in &cells {

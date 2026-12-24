@@ -29,6 +29,7 @@ mod host_methods;
 mod inventory;
 mod lazy;
 mod lazy_steps;
+mod literals;
 mod loader;
 mod multimethods;
 mod namespace;
@@ -308,8 +309,8 @@ impl Interp {
     // -- Evaluation -------------------------------------------------------
 
     /// Evaluates `form` in `env`. Symbols resolve, collection literals evaluate their
-    /// items (sets drop duplicates), lists go through `eval_list`, and every other
-    /// form evaluates to itself.
+    /// items (`=` map keys or set items throw, see [`literals`]), lists go through
+    /// `eval_list`, and every other form evaluates to itself.
     fn eval(&mut self, form: &SForm, env: &Option<Rc<Scope>>) -> E {
         match &form.node {
             Form::Symbol(n) => self.resolve(n, env, form.span),
@@ -320,25 +321,8 @@ impl Interp {
                 }
                 Ok(Value::Vector(Rc::new(v)))
             }
-            Form::Set(items) => {
-                let mut v = Vec::with_capacity(items.len());
-                for it in items {
-                    let val = self.eval(it, env)?;
-                    if !v.contains(&val) {
-                        v.push(val);
-                    }
-                }
-                Ok(Value::Set(Rc::new(v)))
-            }
-            Form::Map(pairs) => {
-                let mut v = Vec::with_capacity(pairs.len());
-                for (k, val) in pairs {
-                    let kk = self.eval(k, env)?;
-                    let vv = self.eval(val, env)?;
-                    v.push((kk, vv));
-                }
-                Ok(Value::Map(Rc::new(v)))
-            }
+            Form::Set(items) => self.eval_set_literal(items, env, form.span),
+            Form::Map(pairs) => self.eval_map_literal(pairs, env, form.span),
             Form::Meta { meta, form } => self.eval_annotated(meta, form, env),
             Form::List(items) => self.eval_list(items, env, form.span),
             _ => Ok(form_to_value(form)),

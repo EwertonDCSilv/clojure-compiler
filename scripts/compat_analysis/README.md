@@ -27,6 +27,13 @@ probes, mains and logs) and `cache/` (probe results).
 | `run` | `runner` | Runs the masked build. Test namespaces use the compiler's own `clojure.test` (#1065), one test at a time, and restart after a crash. The same tests then run on the JVM with the real `clojure.test`. The tool compares the results per test, or compares program output after normalising function and object identities. | compiler, JVM |
 | `diff` | `differential` | Calls every core function the code base uses on a fixed pool of representative values, on both sides. Each divergence is classified as `wrong-value`, `native-throws`, `jvm-throws`, `native-abort`, `native-rejects` or `print-order`. | compiler, JVM |
 
+The configuration key `engine` selects the native side of `mask` and `run`.
+`aot`, the default, builds the target as described above. `bootstrap` (#1203)
+skips the masked build. It runs the unmasked entry on the build-time
+interpreter (`clojure-native run --source-path ...`) and compares it with the
+JVM in the same way. Run the configuration once per engine to measure
+Bootstrap/AOT parity on a library.
+
 `report` renders every stage. Known issue numbers come from
 `data/known-issues.json`. Each entry maps a diagnostic regex or rule name to a
 GitHub issue.

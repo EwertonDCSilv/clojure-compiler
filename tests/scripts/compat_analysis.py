@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "compat_analysis"))
 
 import catalog  # noqa: E402
+import cli  # noqa: E402
 import differential  # noqa: E402
 import lint  # noqa: E402
 import mask  # noqa: E402
@@ -306,6 +307,33 @@ class DifferentialTests(unittest.TestCase):
         cases = differential.make_cases([("count", 1)])
         self.assertEqual(len(cases), len(differential.VALUES + differential.FUNCTIONS))
         self.assertTrue(all(c.fn == "count" for c in cases))
+
+
+class EngineConfigTests(unittest.TestCase):
+    def config(self, extra: str) -> Path:
+        directory = Path(tempfile.mkdtemp())
+        path = directory / "target.json"
+        path.write_text('{"compiler": "cljn", "entries": ["a.core-test"]' + extra + "}")
+        return path
+
+    def test_engine_defaults_to_aot_and_accepts_bootstrap(self):
+        self.assertEqual(cli.load_config(self.config("")).engine, "aot")
+        self.assertEqual(cli.load_config(self.config(', "engine": "bootstrap"')).engine, "bootstrap")
+
+    def test_unknown_engine_stops_the_analysis(self):
+        with self.assertRaises(SystemExit):
+            cli.load_config(self.config(', "engine": "jit"'))
+
+    def test_bootstrap_target_runs_the_interpreter_unmasked(self):
+        work = Path(tempfile.mkdtemp())
+        entry = work / "main.clj"
+        entry.write_text('(ns main) (println "oi")')
+        cfg = cli.load_config(self.config(', "engine": "bootstrap"'))
+        cfg.compiler = Path("/bin/echo")
+        target = cli.Target("main", [work], ["main"], entry_file=entry)
+        suite = cli.build_and_run(cfg, target, None, work / "out", True, False)
+        self.assertTrue(suite.rounds[-1].ok)
+        self.assertIn(f"run {entry} --source-path {work}", suite.program.native_out)
 
 
 if __name__ == "__main__":

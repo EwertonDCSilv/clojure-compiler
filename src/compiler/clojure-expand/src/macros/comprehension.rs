@@ -17,7 +17,7 @@
 //! yield `[k v]` entries. A malformed binding vector returns `None` and stays
 //! unexpanded.
 
-use super::Gensym;
+use super::{auto_gensym, Gensym};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -132,7 +132,7 @@ impl Builder<'_, '_, '_> {
 
     /// A fresh local symbol named from `prefix`.
     fn fresh(&mut self, prefix: &str) -> SForm {
-        let name = (self.gensym)(prefix);
+        let name = auto_gensym(self.gensym, prefix);
         self.sym(&name)
     }
 
@@ -230,7 +230,7 @@ impl Builder<'_, '_, '_> {
     fn level(&mut self, levels: &[Level<'_>], init: SForm) -> SForm {
         // INVARIANT: `parse_levels` and `continuation` never pass an empty slice.
         let (level, inner) = levels.split_first().expect("parse_levels yields a level");
-        let name = (self.gensym)("acc");
+        let name = auto_gensym(self.gensym, "acc");
         let acc = self.sym(&name);
         let step = self.modifiers(&level.modifiers, inner, &acc);
         let params = Spanned::new(Form::Vector(vec![acc, level.pattern.clone()]), self.span);

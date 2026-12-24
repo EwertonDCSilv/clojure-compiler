@@ -309,7 +309,9 @@ impl Interp {
                 &list.iter().cloned().collect::<Vec<_>>(),
             )?)),
             Value::Vector(items) => Value::Vector(Rc::new(deep(self, items)?)),
-            Value::Set(items) => Value::Set(Rc::new(deep(self, items)?)),
+            Value::Set(items) => Value::Set(Rc::new(crate::primitives::in_hash_order(deep(
+                self, items,
+            )?))),
             Value::Map(pairs) => Value::Map(Rc::new(self.realize_pairs(pairs, span)?)),
             other => other.clone(),
         };

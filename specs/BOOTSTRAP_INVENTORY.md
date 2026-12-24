@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 210 | 334 | 190 | 20 | 144 | 197 |
+| `fn` | 551 | 218 | 334 | 198 | 20 | 136 | 197 |
 | `macro` | 79 | 51 | 47 | 40 | 11 | 7 | 21 |
-| `special` | 23 | 12 | 22 | 12 | 0 | 10 | 1 |
+| `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 281 | 410 | 244 | 37 | 166 | 255 |
+| **all** | 702 | 291 | 410 | 254 | 37 | 156 | 255 |
 
 ## Names
 
@@ -343,7 +343,7 @@ forms, so those show `-` there.
 | `get-validator` | fn | - | - |
 | `group-by` | fn | - | core |
 | `halt-when` | fn | - | - |
-| `hash` | fn | - | core |
+| `hash` | fn | value | core |
 | `hash-combine` | fn | - | - |
 | `hash-map` | fn | value | primitive |
 | `hash-ordered-coll` | fn | - | core |
@@ -370,7 +370,7 @@ forms, so those show `-` there.
 | `int` | fn | value | primitive |
 | `int-array` | fn | - | - |
 | `int?` | fn | value | primitive |
-| `integer?` | fn | - | core |
+| `integer?` | fn | value | core |
 | `interleave` | fn | - | core |
 | `intern` | fn | - | - |
 | `interpose` | fn | - | core |
@@ -660,26 +660,26 @@ forms, so those show `-` there.
 | `tree-seq` | fn | value | core |
 | `true?` | fn | value | core |
 | `type` | fn | - | core |
-| `unchecked-add` | fn | - | core |
+| `unchecked-add` | fn | value | core |
 | `unchecked-add-int` | fn | - | - |
 | `unchecked-byte` | fn | - | primitive |
 | `unchecked-char` | fn | - | - |
-| `unchecked-dec` | fn | - | core |
+| `unchecked-dec` | fn | value | core |
 | `unchecked-dec-int` | fn | - | - |
 | `unchecked-divide-int` | fn | - | - |
 | `unchecked-double` | fn | - | - |
 | `unchecked-float` | fn | - | - |
-| `unchecked-inc` | fn | - | core |
+| `unchecked-inc` | fn | value | primitive |
 | `unchecked-inc-int` | fn | - | - |
 | `unchecked-int` | fn | - | primitive |
 | `unchecked-long` | fn | - | primitive |
-| `unchecked-multiply` | fn | - | core |
+| `unchecked-multiply` | fn | value | core |
 | `unchecked-multiply-int` | fn | - | - |
-| `unchecked-negate` | fn | - | core |
+| `unchecked-negate` | fn | value | core |
 | `unchecked-negate-int` | fn | - | - |
 | `unchecked-remainder-int` | fn | - | - |
 | `unchecked-short` | fn | - | - |
-| `unchecked-subtract` | fn | - | core |
+| `unchecked-subtract` | fn | value | core |
 | `unchecked-subtract-int` | fn | - | - |
 | `underive` | fn | - | - |
 | `unquote` | var | - | - |
@@ -729,7 +729,7 @@ forms, so those show `-` there.
 | `zero?` | fn | value | core |
 | `zipmap` | fn | - | core |
 | `.` | special | - | special |
-| `case*` | special | - | special |
+| `case*` | special | macro | special |
 | `catch` | special | - | special |
 | `clojure.core/import*` | special | - | - |
 | `def` | special | head | special |
@@ -739,7 +739,7 @@ forms, so those show `-` there.
 | `fn*` | special | head | special |
 | `if` | special | head | special |
 | `let*` | special | head | special |
-| `letfn*` | special | - | special |
+| `letfn*` | special | macro | special |
 | `loop*` | special | head | special |
 | `monitor-enter` | special | - | special |
 | `monitor-exit` | special | - | special |
