@@ -1,7 +1,7 @@
 //! Collection natives that build-time macros call while they expand (#1070,
 //! #1071).
 //!
-//! `empty`, `sequential?`, `identical?` and `namespace` of `clojure.core`, and
+//! `empty`, `sequential?`, `identical?`, `peek` and `namespace` of `clojure.core`, and
 //! `union`, `difference` and `intersection` of `clojure.set`, stored under
 //! their qualified names as [`crate::strings`] stores `clojure.string`.
 //! Interpreter sets keep insertion order; the compiled program that receives a
@@ -9,7 +9,7 @@
 
 use super::install_fn;
 use crate::Interp;
-use clojure_value::{List, Value};
+use clojure_value::{List, NativeFn, Value};
 use std::rc::Rc;
 
 /// Installs the collection natives into `it`.
@@ -22,13 +22,17 @@ pub(super) fn install(it: &mut Interp) {
             Value::List(_) | Value::Vector(_)
         )))
     });
-    install_fn(it, "identical?", |a| match a {
+    let identical_fn = |a: &[Value]| match a {
         [x, y] => Ok(Value::Bool(identical(x, y))),
         _ => Err(format!(
             "identical?: esperava 2 argumentos, recebeu {}",
             a.len()
         )),
-    });
+    };
+    // It sees the metadata wrappers: `(with-meta v m)` is another object (#1196).
+    let native = NativeFn::keeping_meta("identical?", identical_fn);
+    it.define("identical?", Value::Native(native));
+    install_fn(it, "peek", |a| peek(single("peek", a)?));
     install_fn(it, "namespace", |a| match single("namespace", a)? {
         Value::Keyword(n) | Value::Symbol(n) => Ok(n.ns.as_deref().map_or(Value::Nil, Value::str)),
         other => Err(format!(
@@ -79,12 +83,36 @@ fn empty(value: &Value) -> Value {
     }
 }
 
-/// `identical?`: the same object on the JVM. Collections, strings, symbols,
+/// `peek`: the last element of a vector, the first of a list, or nil when
+/// empty or nil.
+///
+/// # Errors
+///
+/// Fails for another collection, as the JVM's `ClassCastException`.
+fn peek(coll: &Value) -> Result<Value, String> {
+    match coll {
+        Value::Nil => Ok(Value::Nil),
+        Value::Vector(items) => Ok(items.last().cloned().unwrap_or(Value::Nil)),
+        Value::List(list) => Ok(match &**list {
+            List::Cons { head, .. } => head.clone(),
+            List::Empty => Value::Nil,
+        }),
+        other => Err(format!(
+            "peek: esperava vetor ou lista, recebeu {}",
+            other.type_name()
+        )),
+    }
+}
+
+/// `identical?`: the same object on the JVM. A value with metadata is its
+/// own object, as `with-meta` copies it. Collections, strings, symbols,
 /// functions and references compare by allocation. Keywords are interned, and
 /// nil and booleans are singletons. Equal longs from -128 to 127 and ASCII
 /// characters are identical because the JVM caches their boxes.
-fn identical(x: &Value, y: &Value) -> bool {
+pub(crate) fn identical(x: &Value, y: &Value) -> bool {
     match (x, y) {
+        (Value::Meta(a), Value::Meta(b)) => Rc::ptr_eq(a, b),
+        (Value::Meta(_), _) | (_, Value::Meta(_)) => false,
         (Value::Nil, Value::Nil) => true,
         (Value::Bool(a), Value::Bool(b)) => a == b,
         (Value::Int(a), Value::Int(b)) => a == b && (-128..=127).contains(a),
@@ -100,6 +128,8 @@ fn identical(x: &Value, y: &Value) -> bool {
         (Value::Native(a), Value::Native(b)) => Rc::ptr_eq(a, b),
         (Value::Atom(a), Value::Atom(b)) => Rc::ptr_eq(a, b),
         (Value::Exception(a), Value::Exception(b)) => Rc::ptr_eq(a, b),
+        (Value::Var(a), Value::Var(b)) => Rc::ptr_eq(a, b),
+        (Value::Namespace(a), Value::Namespace(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }

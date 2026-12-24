@@ -31,7 +31,7 @@ use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
-use clojure_expand::namespace_decl::{libspec, Clause, Libspec};
+use clojure_expand::namespace_decl::{add_refer_clojure, libspec, Clause, CoreRefers, Libspec};
 use clojure_expand::{classify_head, Head, NsEnv, CORE_NS};
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
@@ -86,36 +86,6 @@ impl NamespaceRefers {
         }
     }
 
-    /// Records the `:rename {orig new}` pairs of a `(:refer-clojure ...)`
-    /// clause, whose target is `target`.
-    fn add_renames(&mut self, spec: &[SForm], target: &str) {
-        let renames = spec[1..]
-            .chunks_exact(2)
-            .find(|pair| keyword_is(&pair[0], "rename"))
-            .map(|pair| pair[1].node.strip_meta());
-        let Some(Form::Map(pairs)) = renames else {
-            return;
-        };
-        for (original, new) in pairs {
-            if let (Some(original), Some(new)) = (symbol_text(original), symbol_text(new)) {
-                self.names.remove(&original);
-                self.renames.insert(new, (target.to_string(), original));
-            }
-        }
-    }
-
-    /// Records the `:exclude [names]` of one `(:refer-clojure ...)` clause.
-    fn add_core_excludes(&mut self, clause: &[SForm]) {
-        let excludes = clause[1..]
-            .chunks_exact(2)
-            .find(|pair| keyword_is(&pair[0], "exclude"))
-            .map(|pair| pair[1].node.strip_meta());
-        if let Some(Form::Vector(names) | Form::List(names)) = excludes {
-            self.core_excludes
-                .extend(names.iter().filter_map(symbol_text));
-        }
-    }
-
     /// Records one `:import` spec: `pkg.Class`, or `(pkg A B)`/`[pkg A B]`.
     fn add_import(&mut self, spec: &SForm) {
         let classes: Vec<String> = match spec.node.strip_meta() {
@@ -155,8 +125,13 @@ impl NamespaceRefers {
             .first()
             .is_some_and(|head| keyword_is(head, "refer-clojure"))
         {
-            self.add_renames(clause, "clojure.core");
-            self.add_core_excludes(clause);
+            let mut core = CoreRefers::default();
+            add_refer_clojure(&mut core, clause);
+            self.core_excludes.extend(core.excludes);
+            for (original, new) in core.renames {
+                self.names.remove(&original);
+                self.renames.insert(new, (CORE_NS.to_string(), original));
+            }
             return;
         }
         let kind = match clause.first() {

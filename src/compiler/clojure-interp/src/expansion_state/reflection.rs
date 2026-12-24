@@ -1,7 +1,8 @@
 //! Forms that let a build-time macro inspect the build session (#874, #1071,
 //! #1073, #1227): `resolve`, `ns-aliases`, `ns-resolve`, `eval`,
-//! `macroexpand-1`, `macroexpand`, `instance?` and `class?`, and `require`
-//! (#1233), which records aliases and referrals.
+//! `macroexpand-1`, `macroexpand`, `instance?` and `class?`, `require`
+//! (#1233), which records aliases and referrals, `alias` (#1193), and
+//! `alter-var-root`, `find-ns`, `the-ns` and `requiring-resolve` (#1194).
 //!
 //! On the JVM these are functions. The interpreter dispatches them as special
 //! forms, because they read the interpreter's globals and bootstrap macros,
@@ -15,9 +16,10 @@
 //!   or full namespace, and the interpreter's bootstrap macros, whose
 //!   expansion can differ from the JVM's (`defn`, `if-not`, `cond`); any other
 //!   form returns unchanged;
-//! - `ns-resolve` and `resolve` return the global's value, since the bootstrap
-//!   has no Var objects, the qualified symbol of a function only the compiled
-//!   core defines ([`Interp::declare_compiled_core`]), or nil;
+//! - `ns-resolve`, `resolve` and `requiring-resolve` return the Var the
+//!   symbol names ([`crate::vars`]), an unbound Var for a function only the
+//!   compiled core defines ([`Interp::declare_compiled_core`]), or nil;
+//!   `find-ns` returns a namespace object, or nil for an unknown namespace;
 //! - `ns-aliases` returns the `:require ... :as` aliases of the namespace being
 //!   expanded, whatever namespace it is given, as a map from alias symbol to
 //!   namespace symbol, sorted by alias; namespaces are symbols here, so
@@ -39,10 +41,22 @@ use std::rc::Rc;
 mod classes;
 
 /// The names this module dispatches, unqualified or as `clojure.core/...`.
-const REFLECTIVE: [&str; 10] = [
+const REFLECTIVE: [&str; 22] = [
     "resolve",
+    "alter-meta!",
+    "binding",
+    "with-bindings",
+    "with-bindings*",
+    "with-local-vars",
+    "push-thread-bindings",
+    "pop-thread-bindings",
+    "var-set",
     "require",
     "alias",
+    "alter-var-root",
+    "find-ns",
+    "the-ns",
+    "requiring-resolve",
     "ns-aliases",
     "ns-resolve",
     "eval",
@@ -51,6 +65,15 @@ const REFLECTIVE: [&str; 10] = [
     "instance?",
     "class?",
 ];
+
+/// The name of namespace designator `value`: a symbol or a namespace object.
+fn namespace_name(value: &Value) -> Option<String> {
+    match value.unmeta() {
+        Value::Symbol(sym) => Some(sym.name.clone()),
+        Value::Namespace(ns) => Some(ns.name.to_string()),
+        _ => None,
+    }
+}
 
 /// Whether `name` is one of the reflective forms of this module.
 pub(crate) fn reflective(name: &str) -> bool {
@@ -122,8 +145,20 @@ impl Interp {
     ) -> E {
         match name {
             "resolve" => self.sf_resolve(args, env, span),
+            "alter-meta!" => self.sf_alter_meta(args, env, span),
+            "binding" => self.sf_binding(args, env, span),
+            "with-bindings" => self.sf_with_bindings(args, env, span),
+            "with-bindings*" => self.sf_with_bindings_call(args, env, span),
+            "with-local-vars" => self.sf_with_local_vars(args, env, span),
+            "push-thread-bindings" | "pop-thread-bindings" => {
+                self.sf_thread_bindings(name, args, env, span)
+            }
+            "var-set" => self.sf_var_set(args, env, span),
             "require" => self.sf_require(args, env, span),
             "alias" => self.sf_alias(args, env, span),
+            "alter-var-root" => self.sf_alter_var_root(args, env, span),
+            "find-ns" | "the-ns" => self.sf_find_ns(name, args, env, span),
+            "requiring-resolve" => self.sf_requiring_resolve(args, env, span),
             "ns-aliases" => self.ns_aliases(args, env, span),
             "ns-resolve" => self.ns_resolve(args, env, span),
             "eval" => {
@@ -148,29 +183,75 @@ impl Interp {
         }
     }
 
-    /// `(ns-resolve ns sym)`: the global `sym` names in namespace `ns`, a
-    /// symbol as `*ns*` is here, else its unqualified global, else nil.
+    /// `(ns-resolve ns sym)`: the Var `sym` names in namespace `ns`, a symbol
+    /// or a namespace object, or nil (see [`crate::vars`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns an arity error, an error for arguments of other types, or the
+    /// failure of an argument.
     fn ns_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let [ns, sym] = args else {
             return Err(EvalError::at("ns-resolve requer namespace e símbolo", span).into());
         };
-        let (Value::Symbol(ns), Value::Symbol(sym)) = (
-            self.eval(ns, env)?.unmeta().clone(),
-            self.eval(sym, env)?.unmeta().clone(),
-        ) else {
+        let ns = self.eval(ns, env)?;
+        let sym = self.eval(sym, env)?;
+        let (Some(ns), Value::Symbol(sym)) = (namespace_name(&ns), sym.unmeta()) else {
             return Err(EvalError::at("ns-resolve requer dois símbolos", span).into());
         };
-        let found = match sym.ns {
-            Some(_) => self.qualified_global(&sym),
-            None => self
-                .globals
-                .get(&format!("{}/{}", ns.name, sym.name))
-                .or_else(|| self.globals.get(&sym.name)),
+        Ok(self.resolve_var_in(&ns, sym).map_or(Value::Nil, Value::Var))
+    }
+
+    /// `(find-ns sym)`: the namespace object `sym` names, or nil when the
+    /// namespace is unknown; `(the-ns x)` throws instead of returning nil,
+    /// and also accepts a namespace object.
+    ///
+    /// # Errors
+    ///
+    /// Returns an arity or argument-type error, the failure of the argument,
+    /// or, for `the-ns`, the JVM's `No namespace: x found`.
+    fn sf_find_ns(&mut self, name: &str, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        let value = self.eval(one_arg(name, args, span)?, env)?;
+        let found = match (name, value.unmeta()) {
+            ("the-ns", Value::Namespace(ns)) => Some(Rc::clone(ns)),
+            (_, Value::Symbol(sym)) => self.find_namespace(&sym.name),
+            _ => return Err(EvalError::at(format!("{name} requer um símbolo"), span).into()),
         };
-        Ok(found
-            .cloned()
-            .or_else(|| self.compiled_core_symbol(&sym))
-            .unwrap_or(Value::Nil))
+        match (found, name) {
+            (Some(ns), _) => Ok(Value::Namespace(ns)),
+            (None, "the-ns") => Err(EvalError::at(
+                format!("No namespace: {} found", clojure_value::pr_str(&value)),
+                span,
+            )
+            .into()),
+            (None, _) => Ok(Value::Nil),
+        }
+    }
+
+    /// `(requiring-resolve sym)`: requires the namespace of the qualified
+    /// `sym`, then returns the Var it names, or nil.
+    ///
+    /// # Errors
+    ///
+    /// Fails for a symbol without namespace, and with the failure of loading
+    /// the namespace.
+    fn sf_requiring_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        let value = self.eval(one_arg("requiring-resolve", args, span)?, env)?;
+        let Value::Symbol(sym) = value.unmeta() else {
+            return Err(EvalError::at("requiring-resolve requer um símbolo", span).into());
+        };
+        let Some(ns) = sym.ns.clone() else {
+            let message = format!("Not a qualified symbol: {sym}");
+            return Err(EvalError::at(message, span).into());
+        };
+        let spec = clojure_expand::namespace_decl::Libspec {
+            lib: ns,
+            clause: clojure_expand::namespace_decl::Clause::Require,
+            aliases: Vec::new(),
+            refers: Default::default(),
+        };
+        self.load_libs(std::slice::from_ref(&spec))?;
+        Ok(self.resolve_var(sym).map_or(Value::Nil, Value::Var))
     }
 
     /// Declares the functions the compiled core defines (#874). The build
@@ -179,23 +260,6 @@ impl Interp {
     /// `ns-resolve` must find them, as `compile-if` macros test.
     pub fn declare_compiled_core(&mut self, names: impl Into<Rc<HashSet<String>>>) {
         self.compiled_core = names.into();
-    }
-
-    /// `clojure.core/name` when `name`, unqualified or qualified by
-    /// `clojure.core` or an alias of it, is a declared compiled-core function.
-    /// The bootstrap has no Var objects, so the symbol stands for the Var.
-    pub(crate) fn compiled_core_symbol(&self, name: &Name) -> Option<Value> {
-        let in_core = match name.ns.as_deref() {
-            None => true,
-            Some(qualifier) => {
-                self.aliases
-                    .get(qualifier)
-                    .map_or(qualifier, String::as_str)
-                    == "clojure.core"
-            }
-        };
-        (in_core && self.compiled_core.contains(&name.name))
-            .then(|| Value::symbol(Name::qualified("clojure.core", name.name.clone())))
     }
 
     /// The form that evaluating `arg` produces as data.

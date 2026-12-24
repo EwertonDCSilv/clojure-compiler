@@ -172,19 +172,26 @@ fn cmd_run(args: &[String]) -> ExitCode {
     // Script forms execute from top to bottom. `--main` adds an explicit
     // zero-argument call to `-main` after all top-level forms have run.
     if let Err(e) = it.eval_file(path, &text) {
-        print!("{}", it.take_output());
+        flush_streams(&it);
         report(&e);
         return ExitCode::FAILURE;
     }
     if args.iter().any(|a| a == "--main") {
         if let Err(e) = it.call_main() {
-            print!("{}", it.take_output());
+            flush_streams(&it);
             report(&e);
             return ExitCode::FAILURE;
         }
     }
-    print!("{}", it.take_output());
+    flush_streams(&it);
     ExitCode::SUCCESS
+}
+
+/// Writes the text the interpreted program printed to `*out*` and `*err*`
+/// to the process's standard output and standard error.
+fn flush_streams(it: &Interp) {
+    print!("{}", it.take_output());
+    eprint!("{}", it.take_errors());
 }
 
 /// The executable name `build` writes without `-o`: the stem of `path`, or `a`.

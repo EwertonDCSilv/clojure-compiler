@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 198 | 331 | 183 | 15 | 148 | 205 |
-| `macro` | 79 | 44 | 47 | 35 | 9 | 12 | 23 |
+| `fn` | 551 | 230 | 331 | 210 | 20 | 121 | 200 |
+| `macro` | 79 | 49 | 47 | 38 | 11 | 9 | 21 |
 | `special` | 23 | 12 | 22 | 12 | 0 | 10 | 1 |
-| `var` | 49 | 5 | 7 | 2 | 3 | 5 | 39 |
-| **all** | 702 | 259 | 407 | 232 | 27 | 175 | 268 |
+| `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
+| **all** | 702 | 299 | 407 | 262 | 37 | 145 | 258 |
 
 ## Names
 
@@ -65,14 +65,14 @@ forms, so those show `-` there.
 | `*data-readers*` | var | - | - |
 | `*default-data-reader-fn*` | var | - | - |
 | `*e` | var | - | - |
-| `*err*` | var | - | - |
+| `*err*` | var | value | - |
 | `*file*` | var | - | - |
-| `*flush-on-newline*` | var | - | - |
+| `*flush-on-newline*` | var | value | - |
 | `*fn-loader*` | var | - | - |
 | `*in*` | var | - | - |
 | `*math-context*` | var | - | - |
 | `*ns*` | var | value | core |
-| `*out*` | var | - | - |
+| `*out*` | var | value | - |
 | `*print-dup*` | var | - | - |
 | `*print-length*` | var | - | core |
 | `*print-level*` | var | - | core |
@@ -120,7 +120,7 @@ forms, so those show `-` there.
 | `aclone` | fn | - | core |
 | `add-classpath` | fn | - | - |
 | `add-tap` | fn | - | - |
-| `add-watch` | fn | - | core |
+| `add-watch` | fn | value | core |
 | `agent` | fn | - | - |
 | `agent-error` | fn | - | - |
 | `agent-errors` | fn | - | - |
@@ -129,8 +129,8 @@ forms, so those show `-` there.
 | `alias` | fn | head | core |
 | `all-ns` | fn | - | - |
 | `alter` | fn | - | - |
-| `alter-meta!` | fn | - | core |
-| `alter-var-root` | fn | - | core |
+| `alter-meta!` | fn | head | core |
+| `alter-var-root` | fn | head | core |
 | `amap` | macro | - | expander |
 | `ancestors` | fn | - | - |
 | `and` | macro | macro | expander |
@@ -180,7 +180,7 @@ forms, so those show `-` there.
 | `booleans` | fn | - | - |
 | `bound-fn` | macro | - | - |
 | `bound-fn*` | fn | - | - |
-| `bound?` | fn | - | core |
+| `bound?` | fn | value | core |
 | `bounded-count` | fn | - | - |
 | `butlast` | fn | value | core |
 | `byte` | fn | - | core |
@@ -214,7 +214,7 @@ forms, so those show `-` there.
 | `comp` | fn | value | core |
 | `comparator` | fn | - | - |
 | `compare` | fn | value | primitive |
-| `compare-and-set!` | fn | - | core |
+| `compare-and-set!` | fn | value | core |
 | `compile` | fn | - | - |
 | `complement` | fn | value | core |
 | `completing` | fn | - | core |
@@ -252,8 +252,8 @@ forms, so those show `-` there.
 | `defrecord` | macro | - | - |
 | `defstruct` | macro | - | - |
 | `deftype` | macro | - | - |
-| `delay` | macro | - | expander |
-| `delay?` | fn | - | core |
+| `delay` | macro | macro | expander |
+| `delay?` | fn | value | core |
 | `deliver` | fn | - | - |
 | `denominator` | fn | - | core |
 | `deref` | fn | value | core |
@@ -307,7 +307,7 @@ forms, so those show `-` there.
 | `filterv` | fn | value | core |
 | `find` | fn | - | core |
 | `find-keyword` | fn | - | - |
-| `find-ns` | fn | - | - |
+| `find-ns` | fn | head | - |
 | `find-protocol-impl` | fn | - | - |
 | `find-protocol-method` | fn | - | - |
 | `find-var` | fn | - | - |
@@ -317,21 +317,21 @@ forms, so those show `-` there.
 | `float-array` | fn | - | - |
 | `float?` | fn | - | primitive |
 | `floats` | fn | - | - |
-| `flush` | fn | - | primitive |
+| `flush` | fn | value | primitive |
 | `fn` | macro | head | expander |
 | `fn?` | fn | value | primitive |
 | `fnext` | fn | - | - |
 | `fnil` | fn | - | core |
 | `for` | macro | macro | expander |
-| `force` | fn | - | core |
+| `force` | fn | value | core |
 | `format` | fn | value | core |
 | `frequencies` | fn | - | core |
-| `future` | macro | - | expander |
-| `future-call` | fn | - | core |
+| `future` | macro | macro | expander |
+| `future-call` | fn | value | core |
 | `future-cancel` | fn | - | - |
 | `future-cancelled?` | fn | - | - |
-| `future-done?` | fn | - | core |
-| `future?` | fn | - | core |
+| `future-done?` | fn | value | core |
+| `future?` | fn | value | core |
 | `gen-class` | macro | - | - |
 | `gen-interface` | macro | - | - |
 | `gensym` | fn | value | core |
@@ -421,7 +421,7 @@ forms, so those show `-` there.
 | `max` | fn | value | core |
 | `max-key` | fn | - | core |
 | `memfn` | macro | - | expander |
-| `memoize` | fn | - | core |
+| `memoize` | fn | value | core |
 | `merge` | fn | value | core |
 | `merge-with` | fn | - | core |
 | `meta` | fn | value | core |
@@ -438,7 +438,7 @@ forms, so those show `-` there.
 | `nat-int?` | fn | - | core |
 | `neg-int?` | fn | - | core |
 | `neg?` | fn | value | core |
-| `newline` | fn | - | primitive |
+| `newline` | fn | value | primitive |
 | `next` | fn | value | core |
 | `nfirst` | fn | - | - |
 | `nil?` | fn | value | primitive |
@@ -480,12 +480,12 @@ forms, so those show `-` there.
 | `partitionv` | fn | - | - |
 | `partitionv-all` | fn | - | - |
 | `pcalls` | fn | - | - |
-| `peek` | fn | - | core |
+| `peek` | fn | value | core |
 | `persistent!` | fn | value | primitive |
 | `pmap` | fn | - | - |
 | `pop` | fn | value | core |
 | `pop!` | fn | value | - |
-| `pop-thread-bindings` | fn | - | - |
+| `pop-thread-bindings` | fn | head | - |
 | `pos-int?` | fn | - | core |
 | `pos?` | fn | value | core |
 | `pr` | fn | value | primitive |
@@ -510,7 +510,7 @@ forms, so those show `-` there.
 | `proxy-mappings` | fn | - | - |
 | `proxy-name` | fn | - | - |
 | `proxy-super` | macro | - | - |
-| `push-thread-bindings` | fn | - | - |
+| `push-thread-bindings` | fn | head | - |
 | `pvalues` | macro | - | - |
 | `qualified-ident?` | fn | - | core |
 | `qualified-keyword?` | fn | - | core |
@@ -537,7 +537,7 @@ forms, so those show `-` there.
 | `read-string` | fn | value | primitive |
 | `reader-conditional` | fn | - | core |
 | `reader-conditional?` | fn | - | core |
-| `realized?` | fn | - | core |
+| `realized?` | fn | value | core |
 | `record?` | fn | - | core |
 | `reduce` | fn | value | core |
 | `reduce-kv` | fn | - | core |
@@ -559,16 +559,16 @@ forms, so those show `-` there.
 | `remove-method` | fn | value | - |
 | `remove-ns` | fn | - | - |
 | `remove-tap` | fn | - | - |
-| `remove-watch` | fn | - | core |
+| `remove-watch` | fn | value | core |
 | `repeat` | fn | value | core |
 | `repeatedly` | fn | value | core |
 | `replace` | fn | - | - |
 | `replicate` | fn | - | - |
 | `require` | fn | head | - |
-| `requiring-resolve` | fn | - | - |
+| `requiring-resolve` | fn | head | - |
 | `reset!` | fn | value | core |
-| `reset-meta!` | fn | - | core |
-| `reset-vals!` | fn | - | core |
+| `reset-meta!` | fn | value | core |
+| `reset-vals!` | fn | value | core |
 | `resolve` | fn | head | - |
 | `rest` | fn | value | primitive |
 | `restart-agent` | fn | - | - |
@@ -637,7 +637,7 @@ forms, so those show `-` there.
 | `subvec` | fn | value | core |
 | `supers` | fn | - | - |
 | `swap!` | fn | value | core |
-| `swap-vals!` | fn | - | core |
+| `swap-vals!` | fn | value | core |
 | `symbol` | fn | value | primitive |
 | `symbol?` | fn | value | primitive |
 | `sync` | macro | - | - |
@@ -649,8 +649,8 @@ forms, so those show `-` there.
 | `take-while` | fn | - | core |
 | `tap>` | fn | - | core |
 | `test` | fn | - | - |
-| `the-ns` | fn | - | - |
-| `thread-bound?` | fn | - | core |
+| `the-ns` | fn | head | - |
+| `thread-bound?` | fn | value | core |
 | `time` | macro | - | expander |
 | `to-array` | fn | - | core |
 | `to-array-2d` | fn | - | - |
@@ -696,29 +696,29 @@ forms, so those show `-` there.
 | `uuid?` | fn | - | core |
 | `val` | fn | value | core |
 | `vals` | fn | value | primitive |
-| `var-get` | fn | - | core |
-| `var-set` | fn | - | core |
-| `var?` | fn | - | core |
+| `var-get` | fn | value | core |
+| `var-set` | fn | head | core |
+| `var?` | fn | value | core |
 | `vary-meta` | fn | value | core |
 | `vec` | fn | value | core |
 | `vector` | fn | value | primitive |
 | `vector-of` | fn | - | - |
 | `vector?` | fn | value | primitive |
-| `volatile!` | fn | - | core |
-| `volatile?` | fn | - | core |
-| `vreset!` | fn | - | core |
-| `vswap!` | macro | - | core |
+| `volatile!` | fn | value | core |
+| `volatile?` | fn | value | core |
+| `vreset!` | fn | value | core |
+| `vswap!` | macro | value | core |
 | `when` | macro | macro | expander |
 | `when-first` | macro | macro | expander |
 | `when-let` | macro | macro | expander |
 | `when-not` | macro | macro | expander |
 | `when-some` | macro | macro | expander |
 | `while` | macro | macro | expander |
-| `with-bindings` | macro | - | - |
-| `with-bindings*` | fn | - | core |
+| `with-bindings` | macro | head | - |
+| `with-bindings*` | fn | head | core |
 | `with-in-str` | macro | - | - |
 | `with-loading-context` | macro | - | - |
-| `with-local-vars` | macro | - | - |
+| `with-local-vars` | macro | head | - |
 | `with-meta` | fn | value | core |
 | `with-open` | macro | - | - |
 | `with-out-str` | macro | head | - |

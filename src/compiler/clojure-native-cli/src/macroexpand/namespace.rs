@@ -320,18 +320,24 @@ fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) 
 }
 
 /// `args` with each forwarding native of a function of `namespace`, the
-/// namespace `interp` evaluates, replaced by that function itself.
+/// namespace `interp` evaluates, replaced by that function itself, also when
+/// a Var holds the native.
 ///
 /// A macro namespace may resolve a helper of `namespace` and pass it back to
 /// another helper there, as camel-snake-kebab's `(convert-case (resolve
-/// first-fn) ...)` does. Calling the forwarding native from inside
-/// `namespace` would enter its running interpreter again (#1193); the
-/// function itself runs there directly.
+/// first-fn) ...)` does; `resolve` gives the Var (#1194). Calling the
+/// forwarding native from inside `namespace` would enter its running
+/// interpreter again (#1193); the function itself runs there directly.
 fn own_functions(interp: &Interp, namespace: &str, args: &[Value]) -> Vec<Value> {
     let prefix = format!("{namespace}/");
     let own = |arg: &Value| {
-        let Value::Native(native) = arg.unmeta() else {
-            return None;
+        let native = match arg.unmeta() {
+            Value::Native(native) => Rc::clone(native),
+            Value::Var(var) => match var.root.borrow().as_ref().map(Value::unmeta) {
+                Some(Value::Native(native)) => Rc::clone(native),
+                _ => return None,
+            },
+            _ => return None,
         };
         let name = native.name.strip_prefix(&prefix)?;
         let function = interp.get_global(name)?;

@@ -25,10 +25,13 @@ impl Value {
         }
     }
 
-    /// The metadata map of a symbol or collection, or nil when it has none.
+    /// The metadata map of a symbol, collection, Var or atom, or nil when
+    /// it has none.
     pub fn meta(&self) -> Value {
         match self {
             Value::Meta(annotated) => annotated.meta.clone(),
+            Value::Var(var) => var.meta.borrow().clone(),
+            Value::Atom(atom) => atom.meta.borrow().clone(),
             _ => Value::Nil,
         }
     }

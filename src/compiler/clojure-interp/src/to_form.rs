@@ -76,6 +76,19 @@ pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Resul
         Value::Exception(_) => {
             return Err("uma exceção não tem representação como forma".to_string())
         }
+        // A Var spliced into an expansion stands for itself, as `(var ns/name)`.
+        Value::Var(var) => Form::List(vec![
+            Spanned::new(Form::sym("var"), span),
+            Spanned::new(
+                Form::Symbol(Name::qualified(&*var.namespace.name, &*var.name)),
+                span,
+            ),
+        ]),
+        Value::Namespace(_) => {
+            return Err("um namespace não tem representação como forma".to_string())
+        }
+        Value::Writer(_) => return Err("um writer não tem representação como forma".to_string()),
+        Value::Delay(_) => return Err("um delay não tem representação como forma".to_string()),
     };
     Ok(Spanned::new(node, span))
 }
@@ -93,7 +106,7 @@ pub fn form_to_value(f: &SForm) -> Value {
 }
 
 /// The metadata map that reader metadata `meta` denotes.
-fn reader_meta(meta: &SForm) -> Value {
+pub(crate) fn reader_meta(meta: &SForm) -> Value {
     let entry = |key: &str, value: Value| {
         Value::Map(Rc::new(vec![(Value::keyword(Name::simple(key)), value)]))
     };

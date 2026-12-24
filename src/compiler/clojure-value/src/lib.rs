@@ -9,7 +9,6 @@
 //! belong to `clojure-codegen` and its C runtime.
 
 use clojure_syntax::{Name, SForm};
-use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,8 +18,12 @@ pub use clojure_syntax::Name as SymName;
 
 mod exception;
 mod meta;
+mod var;
+mod writer;
 pub use exception::Thrown;
 pub use meta::{unmeta_all, Annotated};
+pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
+pub use writer::Writer;
 
 /// Runtime value understood by the bootstrap interpreter.
 #[derive(Clone)]
@@ -66,9 +69,17 @@ pub enum Value {
     /// A symbol or collection carrying metadata (ADR-0028 G14, #994).
     Meta(Rc<Annotated>),
     /// A mutable reference cell created by `atom`, equal only to itself (#994).
-    Atom(Rc<RefCell<Value>>),
+    Atom(Rc<AtomCell>),
     /// An exception built by a constructor or `ex-info`, equal only to itself (#921).
     Exception(Rc<Thrown>),
+    /// A first-class Var, equal only to itself (#1194).
+    Var(Rc<Var>),
+    /// An output target, equal only to itself (#1195).
+    Writer(Rc<Writer>),
+    /// A delay or future, equal only to itself (#1237).
+    Delay(Rc<DelayCell>),
+    /// A namespace object, equal only to itself (#1194).
+    Namespace(Rc<Namespace>),
 }
 
 /// Persistent list built from immutable cons cells.
@@ -306,6 +317,10 @@ impl Value {
             Value::Meta(annotated) => annotated.value.type_name(),
             Value::Atom(_) => "atom",
             Value::Exception(_) => "exception",
+            Value::Var(_) => "var",
+            Value::Namespace(_) => "namespace",
+            Value::Writer(_) => "writer",
+            Value::Delay(_) => "delay",
         }
     }
 
@@ -324,7 +339,8 @@ impl Value {
 /// lists and vectors compare sequentially, and map or set insertion order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
-/// Metadata is ignored, and atoms and exceptions compare by identity.
+/// Metadata is ignored, and atoms, exceptions, Vars and namespaces compare by
+/// identity.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
@@ -353,6 +369,10 @@ impl PartialEq for Value {
             (Vector(a), List(b)) => a.iter().eq(b.iter()),
             (Atom(a), Atom(b)) => Rc::ptr_eq(a, b),
             (Exception(a), Exception(b)) => Rc::ptr_eq(a, b),
+            (Var(a), Var(b)) => Rc::ptr_eq(a, b),
+            (Namespace(a), Namespace(b)) => Rc::ptr_eq(a, b),
+            (Writer(a), Writer(b)) => Rc::ptr_eq(a, b),
+            (Delay(a), Delay(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -483,9 +503,14 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
             let _ = write!(out, "#<native {}>", n.name);
         }
         Value::Meta(annotated) => write_value(out, &annotated.value, readable),
+        Value::Atom(cell) if cell.kind == CellKind::Volatile => {
+            out.push_str("#<volatile ");
+            write_value(out, &cell.value.borrow(), readable);
+            out.push('>');
+        }
         Value::Atom(cell) => {
             out.push_str("#<atom ");
-            write_value(out, &cell.borrow(), readable);
+            write_value(out, &cell.value.borrow(), readable);
             out.push('>');
         }
         Value::Exception(thrown) if readable => {
@@ -493,6 +518,45 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
             write_value(out, &Value::str(thrown.describe().as_str()), true);
         }
         Value::Exception(thrown) => out.push_str(&thrown.describe()),
+        Value::Var(var) if var.is_anonymous() => out.push_str("#<Var: --unnamed-->"),
+        Value::Var(var) => {
+            let _ = write!(out, "#'{}", var.qualified_name());
+        }
+        Value::Namespace(namespace) if readable => {
+            let _ = write!(
+                out,
+                "#object[clojure.lang.Namespace \"{}\"]",
+                namespace.name
+            );
+        }
+        Value::Namespace(namespace) => out.push_str(&namespace.name),
+        Value::Writer(writer) => write_writer(out, writer, readable),
+        Value::Delay(cell) => write_delay(out, cell, readable),
+    }
+}
+
+/// Writes a delay or future as `#<delay value>`, or `#<delay :pending>`
+/// before a delay is realized.
+fn write_delay(out: &mut String, cell: &DelayCell, readable: bool) {
+    out.push_str(if cell.future { "#<future " } else { "#<delay " });
+    match &*cell.value.borrow() {
+        Some(value) => write_value(out, value, readable),
+        None => out.push_str(":pending"),
+    }
+    out.push('>');
+}
+
+/// Writes `writer` as `pr` (`readable`) or `str` prints it: a string
+/// writer's `str` is its text, as `StringWriter.toString` on the JVM, and any
+/// other form is `#object[class]`.
+fn write_writer(out: &mut String, writer: &Writer, readable: bool) {
+    match writer {
+        Writer::Buffer(text) if !readable => out.push_str(&text.borrow()),
+        _ => {
+            out.push_str("#object[");
+            out.push_str(writer.class_name());
+            out.push(']');
+        }
     }
 }
 

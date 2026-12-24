@@ -23,7 +23,9 @@ fn eval_err(source: &str) -> String {
 
 #[test]
 fn var_resolves_a_defined_global() {
-    assert_eq!(eval_ok("(def x 42) (var x)"), Value::Int(42));
+    assert_eq!(eval_ok("(def x 42) @(var x)"), Value::Int(42));
+    let var = eval_ok("(def x 42) (var x)");
+    assert_eq!(clojure_value::pr_str(&var), "#'user/x");
 }
 
 #[test]
@@ -129,8 +131,9 @@ fn def_requires_a_leading_symbol() {
 }
 
 #[test]
-fn def_without_an_initializer_defaults_to_nil() {
-    assert_eq!(eval_ok("(def x) x"), Value::Nil);
+fn def_without_an_initializer_leaves_the_var_unbound() {
+    assert_eq!(eval_ok("(def x) (bound? #'x)"), Value::Bool(false));
+    assert_eq!(eval_err("(def x) x"), "Var user/x is unbound.");
 }
 
 #[test]

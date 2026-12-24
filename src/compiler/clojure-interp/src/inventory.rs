@@ -40,7 +40,7 @@ impl Support {
 /// `expansion_state`.
 // INVARIANT: kept equal to the arms of the head `match` in `eval_list`; the
 // unit tests evaluate each one in operator position.
-pub(crate) const HEADS: [&str; 21] = [
+pub(crate) const HEADS: [&str; 20] = [
     "quote",
     "if",
     "do",
@@ -56,7 +56,6 @@ pub(crate) const HEADS: [&str; 21] = [
     "ns",
     "var",
     "apply",
-    "binding",
     "set!",
     "try",
     "throw",

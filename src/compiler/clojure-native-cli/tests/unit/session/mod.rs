@@ -43,7 +43,7 @@ fn interpreters_resolve_the_compiled_core() {
     let resolved = interp
         .eval_source("t", "(resolve 'clojure.core/only-compiled)")
         .unwrap();
-    assert_eq!(pr_str(&resolved), "clojure.core/only-compiled");
+    assert_eq!(pr_str(&resolved), "#'clojure.core/only-compiled");
     let mut plain = BuildSession::default().interpreter().unwrap();
     let missing = plain.eval_source("t", "(resolve 'only-compiled)").unwrap();
     assert_eq!(pr_str(&missing), "nil");

@@ -150,18 +150,72 @@ fn resolve_finds_functions_only_the_compiled_core_defines() {
     let resolve = |src| printed_with_compiled_core(&core, src);
     assert_eq!(
         resolve("(resolve 'clojure.core/hash-unordered-coll)"),
-        "clojure.core/hash-unordered-coll"
+        "#'clojure.core/hash-unordered-coll"
     );
     assert_eq!(
         resolve("(resolve 'hash-unordered-coll)"),
-        "clojure.core/hash-unordered-coll"
+        "#'clojure.core/hash-unordered-coll"
     );
     assert_eq!(
         resolve("(ns-resolve 'user 'hash-unordered-coll)"),
-        "clojure.core/hash-unordered-coll"
+        "#'clojure.core/hash-unordered-coll"
     );
     assert_eq!(resolve("(resolve 'clojure.core/missing-fn)"), "nil");
     assert_eq!(resolve("(resolve 'other.ns/hash-unordered-coll)"), "nil");
     assert_eq!(resolve("(some? (resolve 'inc))"), "true");
     assert_eq!(printed("(resolve 'hash-unordered-coll)"), "nil");
+}
+
+#[test]
+fn collection_operations_keep_the_collection_metadata() {
+    let v = "(def v (with-meta [1 2] {:k 1}))";
+    for (call, meta) in [
+        ("(conj v 3)", "{:k 1}"),
+        ("(assoc v 0 9)", "{:k 1}"),
+        ("(pop v)", "{:k 1}"),
+        ("(empty v)", "{:k 1}"),
+        ("(into v [3])", "{:k 1}"),
+        ("(dissoc (with-meta {:a 1} {:m 2}) :a)", "{:m 2}"),
+        ("(rest v)", "nil"),
+    ] {
+        assert_eq!(printed(&format!("{v} (meta {call})")), meta, "{call}");
+    }
+}
+
+#[test]
+fn a_value_with_metadata_is_not_identical_to_the_original() {
+    assert_eq!(
+        printed("(let [b [1] v (with-meta b {:a 1})] [(= b v) (identical? b v) (identical? v v)])"),
+        "[true false true]"
+    );
+}
+
+#[test]
+fn reader_metadata_of_a_literal_is_evaluated() {
+    assert_eq!(
+        printed("(let [t :local] [(meta ^{:tag t} [1]) (meta '^{:tag t} [1]) (meta ^:k {}) (meta ^:a ^:b #{})])"),
+        "[{:tag :local} {:tag t} {:k true} {:b true, :a true}]"
+    );
+}
+
+#[test]
+fn an_atom_carries_mutable_metadata() {
+    assert_eq!(
+        printed("(def a (atom 1 :meta {:k 1})) [(meta a) (meta (atom 2)) (reset-meta! a {:x 2}) (alter-meta! a assoc :y 3) (meta a) @a]"),
+        "[{:k 1} nil {:x 2} {:x 2, :y 3} {:x 2, :y 3} 1]"
+    );
+    assert!(eval("(atom 1 :validator pos?)").is_err());
+    assert!(eval("(reset-meta! [1] {})").is_err());
+}
+
+#[test]
+fn peek_and_pop_follow_the_collection_end() {
+    assert_eq!(
+        printed(
+            "[(peek [1 2]) (pop [1 2]) (peek '(1 2)) (pop '(1 2)) (peek []) (peek nil) (pop nil)]"
+        ),
+        "[2 [1] 1 (2) nil nil nil]"
+    );
+    assert!(eval("(pop [])").is_err());
+    assert!(eval("(peek #{1})").is_err());
 }

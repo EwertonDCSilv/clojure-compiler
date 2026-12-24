@@ -101,3 +101,22 @@ fn rename_maps_original_names_to_new_ones() {
     let spec = libspec(&form("[b :rename {x 1}]"), Clause::Use).unwrap();
     assert_eq!(spec.refers.renames, []);
 }
+
+#[test]
+fn refer_clojure_clauses_exclude_and_rename_core_names() {
+    let ns =
+        form("(ns a (:refer-clojure :exclude [filter] :rename {remove core-remove}) (:require b))");
+    let Form::List(items) = ns.node else {
+        panic!("not an ns form");
+    };
+    let core = super::core_refers(&items[2..]);
+    assert_eq!(core.excludes, names(&["filter"]));
+    assert_eq!(
+        core.renames,
+        [("remove".to_string(), "core-remove".to_string())]
+    );
+    let env = core.env();
+    assert!(env.shadows_core("filter") && env.shadows_core("remove"));
+    assert_eq!(env.renamed_core("core-remove"), Some("remove"));
+    assert!(!env.shadows_core("map"));
+}

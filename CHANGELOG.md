@@ -28,6 +28,49 @@ tags.
   covers it; a `reify` of a protocol in compiled code is still E0100 (#540).
   The macro-body conformance build now runs in the case's prepared work
   directory, and the parity baseline records 232 agreeing cases (220 before).
+- The build-time interpreter has first-class Vars (#1194): `(var x)`,
+  `#'x`, `def`, `resolve`, `ns-resolve` and `requiring-resolve` return one
+  interned Var per `ns/name`, which prints `#'ns/name`, is `identical?` to
+  itself, carries `{:ns ns :name name}` metadata with the name's metadata
+  and docstring, and supports `deref`, `var-get`, `var?`, `bound?`,
+  `alter-var-root` and calls. `find-ns` and `the-ns` return namespace
+  objects. `resolve` follows `(:refer-clojure :exclude/:rename)`, which the
+  analyzer and the interpreter now read through the shared ns grammar.
+  `(var x)` returned the value and `resolve` the value or a symbol before.
+  The parity baseline records 238 agreeing cases.
+- The build-time interpreter has thread bindings of Vars (#1195):
+  `binding`, `with-bindings`, `with-bindings*`, `with-local-vars` and
+  `push-thread-bindings`/`pop-thread-bindings` bind the Var, so `deref`,
+  `var-get`, a call of the Var, `set!`, `var-set` and `thread-bound?` see
+  the binding, and it ends with its form, also when the body throws.
+  Binding a Var that is not `^:dynamic` throws `IllegalStateException`, as
+  on the JVM. A `def` without an init leaves a new Var unbound and keeps a
+  bound one's root (it stored nil before). `print`, `println`, `pr`, `prn`
+  and `newline` write to `*out*`, so binding it to `*err*` or to a
+  `cljn.io/string-writer` redirects them, and `clojure-native run` writes
+  `*err*` to standard error; `with-out-str` binds `*out*`, and `flush` and
+  `*flush-on-newline*` exist. The parity baseline records 252 agreeing
+  cases. `b.macros.expansion_dynamic_bindings` covers `binding`,
+  `with-bindings`, `set!` and restoration after a caught exception in macro
+  bodies, completing #921's `try`/`binding` support.
+- Build-time values keep their metadata as on the JVM (#1196): `conj`,
+  `assoc`, `dissoc`, `disj`, `empty`, `pop`, `into` and `update` keep the
+  collection's metadata, a value given metadata is no longer `identical?` to
+  the original, `^{...}` on a vector, map or set literal is evaluated
+  (`^{:tag t} [1]` holds `t`'s value), and atoms carry metadata from
+  `(atom x :meta m)`, replaced by `reset-meta!` and `alter-meta!`, which also
+  work on Vars. `peek` is available, and `(pop nil)` is nil. The parity
+  baseline records 255 agreeing cases.
+- The build-time interpreter has the reference functions of ADR-0030 AD8
+  (#1237): `compare-and-set!` (by identity), `swap-vals!`, `reset-vals!`,
+  `add-watch`/`remove-watch` with notification after every change, volatiles
+  (`volatile!`, `vswap!`, `vreset!`, `volatile?`), `delay`, `force`,
+  `delay?`, `realized?`, `memoize`, and `future`, `future-call`, `future?`
+  and `future-done?`, whose body runs in the calling thread. An atom rejects
+  `:validator`. core.async channels and `go` remain a bootstrap gap (#1247).
+  The parity baseline records 258 agreeing cases, and the macro-body cases
+  `var_get`, `var_alter_root` and `coll_vector_stack` no longer expect a
+  bootstrap failure.
 - `clojure-native run` loads the namespaces a script requires (#1193): an
   `ns` or `require` of a namespace found under a `--source-path` root or the
   script's own directory (`app/text_util.clj` or `.cljc`) evaluates that file

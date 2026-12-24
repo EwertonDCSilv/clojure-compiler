@@ -7,7 +7,7 @@
 //! JVM's `(seq [1])` is not.
 
 use crate::exceptions;
-use clojure_value::Value;
+use clojure_value::{CellKind, Value};
 
 /// Whether `class`, a simple `java.lang` or fully qualified name, is known.
 pub(super) fn known(class: &str) -> bool {
@@ -42,9 +42,18 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.Symbol" => matches!(value, V::Symbol(_)),
         "clojure.lang.Named" => matches!(value, V::Keyword(_) | V::Symbol(_)),
         "java.util.regex.Pattern" => matches!(value, V::Regex(_)),
-        "clojure.lang.Atom" | "clojure.lang.IAtom" | "clojure.lang.IDeref" => {
-            matches!(value, V::Atom(_))
+        "clojure.lang.Atom" | "clojure.lang.IAtom" => {
+            matches!(value, V::Atom(cell) if cell.kind == CellKind::Atom)
         }
+        "clojure.lang.Volatile" => {
+            matches!(value, V::Atom(cell) if cell.kind == CellKind::Volatile)
+        }
+        "clojure.lang.IDeref" => matches!(value, V::Atom(_) | V::Var(_) | V::Delay(_)),
+        "clojure.lang.Delay" => matches!(value, V::Delay(cell) if !cell.future),
+        "clojure.lang.IPending" => matches!(value, V::Delay(_)),
+        "java.util.concurrent.Future" => matches!(value, V::Delay(cell) if cell.future),
+        "clojure.lang.Var" => matches!(value, V::Var(_)),
+        "clojure.lang.Namespace" => matches!(value, V::Namespace(_)),
         "clojure.lang.Fn" => matches!(value, V::Fn(_) | V::Native(_)),
         _ => return collection_instance(class, value),
     })
@@ -68,6 +77,7 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
             value,
             V::Fn(_)
                 | V::Native(_)
+                | V::Var(_)
                 | V::Keyword(_)
                 | V::Symbol(_)
                 | V::Map(_)
@@ -138,7 +148,13 @@ pub(super) fn class_name(value: &Value) -> String {
         V::Map(_) => "clojure.lang.PersistentArrayMap",
         V::Set(_) => "clojure.lang.PersistentHashSet",
         V::Fn(_) | V::Native(_) => "clojure.lang.AFunction",
+        V::Atom(cell) if cell.kind == CellKind::Volatile => "clojure.lang.Volatile",
         V::Atom(_) => "clojure.lang.Atom",
+        V::Delay(cell) if cell.future => "clojure.core$future_call$reify",
+        V::Delay(_) => "clojure.lang.Delay",
+        V::Var(_) => "clojure.lang.Var",
+        V::Namespace(_) => "clojure.lang.Namespace",
+        V::Writer(writer) => writer.class_name(),
         V::Exception(thrown) => return thrown.class.to_string(),
         V::Meta(annotated) => return class_name(&annotated.value),
     };

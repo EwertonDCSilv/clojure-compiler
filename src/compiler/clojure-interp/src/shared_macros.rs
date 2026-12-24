@@ -7,7 +7,7 @@
 //! [`clojure_expand::macros`] instead of a copy of its own; the list grows as
 //! the interpreter moves onto the shared engine (#1151): the conditionals,
 //! threading, `cond`/`and`/`or`, `condp`, `case`, `dotimes`, `while` and
-//! `letfn` and `assert` (#1154). The expansion is then evaluated like any other form, so it must use
+//! `letfn` and `assert` (#1154), `delay` and `future` (#1237). The expansion is then evaluated like any other form, so it must use
 //! only forms the interpreter evaluates: `case` becomes a `let` of the tested
 //! value and a chain of `if` over `=` against quoted constants, ending in the
 //! default or in `(throw (ex-info "No matching clause: ..." {}))`. `for` and
@@ -25,7 +25,9 @@ use clojure_span::Span;
 use clojure_syntax::SForm;
 
 /// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
-pub(crate) const SHARED_MACROS: [&str; 27] = [
+pub(crate) const SHARED_MACROS: [&str; 29] = [
+    "delay",
+    "future",
     "when",
     "when-not",
     "if-not",

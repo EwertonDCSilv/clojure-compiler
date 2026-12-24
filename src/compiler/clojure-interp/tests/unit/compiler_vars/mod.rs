@@ -34,7 +34,10 @@ fn set_changes_a_compiler_var_and_returns_the_value() {
 
 #[test]
 fn set_of_a_bound_global_lasts_until_the_binding_ends() {
-    assert_eq!(eval("(def d 0) [(binding [d 1] (set! d 2) d) d]"), "[2 0]");
+    assert_eq!(
+        eval("(def ^:dynamic d 0) [(binding [d 1] (set! d 2) d) d]"),
+        "[2 0]"
+    );
 }
 
 #[test]

@@ -24,6 +24,7 @@ mod partition;
 #[path = "primitives/symbols.rs"]
 mod symbols;
 
+pub(crate) use collections::identical;
 use numbers::{as_num, to_f, Num};
 
 /// Defines the native `name` in `it`.
@@ -158,32 +159,6 @@ pub(crate) fn install(it: &mut Interp) {
             a.iter().map(print_str).collect::<Vec<_>>().join(" "),
         ))
     });
-    let out = it.output.clone();
-    install_fn(it, "println", move |a| {
-        let line = a.iter().map(print_str).collect::<Vec<_>>().join(" ");
-        out.borrow_mut().push_str(&line);
-        out.borrow_mut().push('\n');
-        Ok(Value::Nil)
-    });
-    let out = it.output.clone();
-    install_fn(it, "print", move |a| {
-        let s = a.iter().map(print_str).collect::<Vec<_>>().join(" ");
-        out.borrow_mut().push_str(&s);
-        Ok(Value::Nil)
-    });
-    let out = it.output.clone();
-    install_fn(it, "prn", move |a| {
-        let line = a.iter().map(pr_str).collect::<Vec<_>>().join(" ");
-        out.borrow_mut().push_str(&line);
-        out.borrow_mut().push('\n');
-        Ok(Value::Nil)
-    });
-    let out = it.output.clone();
-    install_fn(it, "pr", move |a| {
-        let s = a.iter().map(pr_str).collect::<Vec<_>>().join(" ");
-        out.borrow_mut().push_str(&s);
-        Ok(Value::Nil)
-    });
 
     // -- Collection constructors -----------------------------------------
     install_element_fn(it, "list", |a| Ok(Value::List(List::from_vec(a.to_vec()))));
@@ -229,9 +204,11 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(hash_map_of(a))
     });
-    // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged.
+    // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged;
+    // a namespace object (#1194) gives its name.
     install_fn(it, "ns-name", |a| match one(a)? {
         Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
+        Value::Namespace(ns) => Ok(Value::symbol(clojure_syntax::Name::simple(&*ns.name))),
         other => Err(format!(
             "ns-name: esperava namespace, recebeu {}",
             other.type_name()

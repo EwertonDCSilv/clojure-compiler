@@ -60,28 +60,6 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: r/
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: clojure.core.reducers/
 
-# dynamic bindings
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	binding: var não encontrada
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	símbolo não resolvido: with-bindings
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	símbolo não resolvido: thread-bound?
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	símbolo não resolvido: bound?
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	símbolo não resolvido: with-local-vars
-
-# first-class Vars
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: var?
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	case=b.namespaces.no_ns_user_namespace
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: var-get
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: alter-var-root
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: find-ns
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: requiring-resolve
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	name requer keyword, símbolo ou string
-
-# metadata
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	atom requer 1 argumento(s), recebeu 3
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	símbolo não resolvido: pop
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	símbolo não resolvido: peek
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	case=c.clojure_core.vector_metadata
-
 # numeric contract
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	operação requer inteiros
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	símbolo não resolvido: byte
@@ -114,11 +92,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	nenhuma função de leitura
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: shout
 
-# futures, watches and channels
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1237	símbolo não resolvido: future
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1237	símbolo não resolvido: chan
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1237	símbolo não resolvido: add-watch
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1237	símbolo não resolvido: compare-and-set!
+# core.async channels and go
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1247	símbolo não resolvido: chan
 
 # stdlib namespaces
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: deftest
@@ -148,6 +123,9 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	program timed out
 
 # host interop and exceptions
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
+# reset-meta! of a non-reference must throw ClassCastException, read with `class`
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=c.clojure_core.reset_meta
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-inst-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-uuid-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida em catch

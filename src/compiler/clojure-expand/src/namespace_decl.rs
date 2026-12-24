@@ -12,10 +12,15 @@
 //! - `:rename {orig new}` makes `new` stand for the library's `orig`, which
 //!   is then no longer referred by its own name.
 //!
+//! [`core_refers`] reads the `(:refer-clojure :exclude [..] :rename {..})`
+//! clauses into the [`crate::NsEnv`] that decides what an unqualified name
+//! means instead of `clojure.core`.
+//!
 //! Prefix lists arrive flattened by [`crate::prefix_lists`]; a spec of another shape, such as
 //! a keyword flag, yields no libspec. Metadata on clauses and specs is
 //! ignored.
 
+use crate::NsEnv;
 use clojure_syntax::{Form, SForm};
 
 /// The `ns` clause a libspec comes from.
@@ -189,6 +194,68 @@ fn symbol_name(form: &SForm) -> Option<String> {
     match form.node.strip_meta() {
         Form::Symbol(name) => Some(name.name.clone()),
         _ => None,
+    }
+}
+
+/// The `clojure.core` names an `ns` form excludes or renames.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CoreRefers {
+    /// The `:exclude` names, in order.
+    pub excludes: Vec<String>,
+    /// The `:rename` pairs `(original, new)`, in order.
+    pub renames: Vec<(String, String)>,
+}
+
+impl CoreRefers {
+    /// The namespace mappings these exclusions and renames make.
+    pub fn env(&self) -> NsEnv {
+        let mut env = NsEnv::default();
+        self.excludes.iter().for_each(|name| env.exclude_core(name));
+        for (original, new) in &self.renames {
+            env.rename_core(original, new);
+        }
+        env
+    }
+}
+
+/// The exclusions and renames of the `(:refer-clojure ...)` clauses among
+/// `clauses`, the arguments of an `ns` form after its name.
+pub fn core_refers(clauses: &[SForm]) -> CoreRefers {
+    let mut core = CoreRefers::default();
+    for clause in clauses {
+        if let Form::List(items) = clause.node.strip_meta() {
+            add_refer_clojure(&mut core, items);
+        }
+    }
+    core
+}
+
+/// Adds the options of `clause`, the items of one `ns` clause, when it is a
+/// `(:refer-clojure ...)` clause.
+pub fn add_refer_clojure(core: &mut CoreRefers, clause: &[SForm]) {
+    let Some((head, options)) = clause.split_first() else {
+        return;
+    };
+    let refer_clojure = matches!(head.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "refer-clojure");
+    if !refer_clojure {
+        return;
+    }
+    for pair in options.chunks_exact(2) {
+        let Form::Keyword(key) = pair[0].node.strip_meta() else {
+            continue;
+        };
+        match (key.name.as_str(), pair[1].node.strip_meta()) {
+            ("exclude", Form::Vector(names) | Form::List(names)) => {
+                core.excludes.extend(names.iter().filter_map(symbol_name));
+            }
+            ("rename", Form::Map(pairs)) => {
+                core.renames
+                    .extend(pairs.iter().filter_map(|(original, new)| {
+                        Some((symbol_name(original)?, symbol_name(new)?))
+                    }))
+            }
+            _ => {}
+        }
     }
 }
 

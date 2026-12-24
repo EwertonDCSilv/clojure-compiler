@@ -26,7 +26,8 @@
 //! referrals of its libspecs to those of the current namespace.
 
 use crate::{value_to_form, EvalError, Interp, E};
-use clojure_expand::namespace_decl::{libspec, libspecs, Clause, Libspec};
+use clojure_expand::namespace_decl::{core_refers, libspec, libspecs, Clause, Libspec};
+use clojure_expand::NsEnv;
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
@@ -62,7 +63,10 @@ impl Interp {
             .filter(|spec| spec.clause == Clause::Require)
             .filter_map(|spec| Some((spec.first_alias()?.to_owned(), spec.lib.clone())))
             .collect();
-        self.referrals = Referrals::default();
+        self.referrals = Referrals {
+            core: core_refers(args.get(1..).unwrap_or_default()).env(),
+            ..Referrals::default()
+        };
         specs.iter().for_each(|spec| self.referrals.add(spec));
         self.load_libs(&specs)
     }
@@ -140,8 +144,9 @@ impl Interp {
     /// simple name and under `ns/name`, so a qualified or aliased reference
     /// reaches it after another namespace defines the same simple name.
     pub(crate) fn store_definition(&mut self, name: String, value: Value) {
-        self.globals
-            .insert(format!("{}/{name}", self.current_ns), value.clone());
+        let qualified = format!("{}/{name}", self.current_ns);
+        self.sync_var_root(&qualified, &value);
+        self.globals.insert(qualified, value.clone());
         self.globals.insert(name, value);
     }
 
@@ -215,6 +220,8 @@ pub(crate) struct Referrals {
     names: HashMap<String, (String, String)>,
     /// Namespaces referred with `:refer :all` or a `:use` without `:only`.
     all: Vec<String>,
+    /// The `(:refer-clojure ...)` exclusions and renames (#1194).
+    pub(crate) core: NsEnv,
 }
 
 impl Referrals {
@@ -233,13 +240,19 @@ impl Referrals {
     }
 
     /// The qualified names `ns/name` that the unqualified `name` may stand
-    /// for, the one referred or renamed by name first.
+    /// for, the one referred or renamed by name first, then a `clojure.core`
+    /// name that `(:refer-clojure :rename ...)` maps it to.
     pub(crate) fn targets<'r>(&'r self, name: &'r str) -> impl Iterator<Item = String> + 'r {
+        let core = self
+            .core
+            .renamed_core(name)
+            .map(|original| format!("{CORE_NS}/{original}"));
         self.names
             .get(name)
             .map(|(ns, original)| format!("{ns}/{original}"))
             .into_iter()
             .chain(self.all.iter().map(move |ns| format!("{ns}/{name}")))
+            .chain(core)
     }
 }
 

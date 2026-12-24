@@ -204,11 +204,93 @@
   [x f & args]
   (with-meta x (apply f (meta x) args)))
 
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn deref
+  "The value of `reference`: a Var's, an atom's or volatile's, or a delay's
+  or future's (#1237). A delay runs its function at the first deref and keeps
+  the value. The bootstrap's futures are realized when they are created, so
+  the timeout arity returns the value without waiting."
+  ([reference]
+   (let [thunk (__delay-thunk reference)]
+     (if thunk (__realize! reference (thunk)) (__deref reference))))
+  ([reference _timeout-ms _timeout-val] (deref reference)))
+
+(defn force
+  "The value of delay `x`, running it once; any other value is itself."
+  [x]
+  (if (delay? x) (deref x) x))
+
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn future-call
+  "A future of `(f)`. The bootstrap calls `f` in the calling thread, as
+  ADR-0030 AD8 allows, so the future is realized when it is returned."
+  [f]
+  (__future (f)))
+
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn __notify-watches
+  "Calls each watch of atom `a` with its key, `a`, `old` and `value`, in the
+  order they were added, as the JVM does after every change (#1237)."
+  [a old value]
+  (reduce (fn [_ watch] ((second watch) (first watch) a old value)) nil (__watches a))
+  nil)
+
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn reset!
+  "Sets atom `a` to `v`, notifies its watches and returns `v`."
+  [a v]
+  (let [old (deref a)]
+    (__reset! a v)
+    (__notify-watches a old v)
+    v))
+
 (defn swap!
   "Sets atom `a` to `(apply f @a args)` and returns the new value (#994). The
   bootstrap is single-threaded, so `f` runs exactly once."
   [a f & args]
   (reset! a (apply f (deref a) args)))
+
+(defn swap-vals!
+  "Sets atom `a` to `(apply f @a args)` and returns `[old new]`."
+  [a f & args]
+  (let [old (deref a)
+        value (apply f old args)]
+    (reset! a value)
+    [old value]))
+
+(defn reset-vals!
+  "Sets atom `a` to `v` and returns `[old v]`."
+  [a v]
+  (let [old (deref a)]
+    (reset! a v)
+    [old v]))
+
+#_{:clj-kondo/ignore [:unresolved-symbol]}
+(defn compare-and-set!
+  "Sets atom `a` to `value` when its value is `identical?` to `old`,
+  notifying its watches, and returns whether it did."
+  [a old value]
+  (if (__compare-and-set! a old value)
+    (do (__notify-watches a old value) true)
+    false))
+
+(defn vswap!
+  "Sets volatile `v` to `(apply f @v args)` and returns the new value. The JVM
+  defines it as a macro."
+  [v f & args]
+  (vreset! v (apply f (deref v) args)))
+
+(defn memoize
+  "A function that calls `f` once per distinct argument list and returns the
+  cached result afterwards."
+  [f]
+  (let [cache (atom {})]
+    (fn [& args]
+      (if (contains? (deref cache) args)
+        (get (deref cache) args)
+        (let [result (apply f args)]
+          (swap! cache assoc args result)
+          result)))))
 
 ;; Collection and function helpers of build-time macros (#1070, #1072). They
 ;; are eager: a JVM lazy sequence is a list here.
@@ -394,9 +476,10 @@
 
 (defn pop
   "Vector `coll` without its last element, or list `coll` without its first;
-  an empty one throws, as on the JVM."
+  nil for nil, and an empty one throws, as on the JVM."
   [coll]
   (cond
+    (nil? coll) nil
     (vector? coll) (if (empty? coll)
                      (throw (IllegalStateException. "Can't pop empty vector"))
                      (with-meta (vec (butlast coll)) (meta coll)))

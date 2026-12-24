@@ -1,9 +1,8 @@
 //! Unit tests for meta.rs.
 
 use super::*;
-use crate::{pr_str, Value};
+use crate::{pr_str, AtomCell, CellKind, Value};
 use clojure_syntax::Name;
-use std::cell::RefCell;
 use std::rc::Rc;
 
 fn map(key: &str) -> Value {
@@ -60,10 +59,11 @@ fn arguments_lose_metadata_only_when_one_carries_it() {
 
 #[test]
 fn atoms_are_equal_only_to_themselves() {
-    let cell = Rc::new(RefCell::new(Value::Int(1)));
+    let new_atom = || Rc::new(AtomCell::new(CellKind::Atom, Value::Int(1), Value::Nil));
+    let cell = new_atom();
     let atom = Value::Atom(cell.clone());
     assert_eq!(atom, Value::Atom(cell));
-    assert_ne!(atom, Value::Atom(Rc::new(RefCell::new(Value::Int(1)))));
+    assert_ne!(atom, Value::Atom(new_atom()));
     assert_eq!(pr_str(&atom), "#<atom 1>");
     assert_eq!(atom.type_name(), "atom");
 }

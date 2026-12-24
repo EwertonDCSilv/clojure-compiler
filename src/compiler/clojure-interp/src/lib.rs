@@ -17,6 +17,7 @@ use std::rc::Rc;
 mod callable_data;
 mod compiler_vars;
 mod core_regex;
+mod dynamic;
 mod exceptions;
 mod expansion_state;
 mod fn_method;
@@ -28,16 +29,19 @@ mod iteration;
 mod loader;
 mod multimethods;
 mod namespace;
+mod output;
 mod pattern;
 mod primitives;
 mod protocols;
 mod reading;
+mod references;
 mod resources;
 mod shared_macros;
 mod stack_guard;
 mod strings;
 mod to_form;
 mod try_form;
+mod vars;
 mod walk;
 pub use gensym::GensymCounter;
 pub use inventory::Support;
@@ -109,8 +113,8 @@ pub struct Interp {
     onces: std::collections::HashSet<String>,
     /// User macros `macroexpand` may call, by `name` and `ns/name` (#1114).
     user_macros: HashMap<String, Value>,
-    /// Globals that an enclosing `binding` binds, innermost last (#1223).
-    bound_vars: Vec<String>,
+    /// The thread-binding frames pushed and not yet popped (#1195).
+    frames: dynamic::Frames,
     /// Functions the compiled core defines, which `resolve` finds even when
     /// the interpreter does not define them (#874).
     compiled_core: Rc<std::collections::HashSet<String>>,
@@ -119,11 +123,15 @@ pub struct Interp {
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
     /// needs direct shared access.
     pub output: Rc<RefCell<String>>,
+    /// The text printed to `*err*`; see [`Self::take_errors`] (#1195).
+    errors: Rc<RefCell<String>>,
     gensym: GensymCounter,
     /// Stack budget of interpreted calls (#1126).
     stack: stack_guard::StackGuard,
     /// Source roots of required namespaces, and those loaded (#1193).
     loader: loader::SourceLoader,
+    /// Interned Vars and namespace objects (#1194).
+    vars: vars::Registry,
 }
 
 impl Default for Interp {
@@ -157,23 +165,29 @@ impl Interp {
             referrals: namespace::Referrals::default(),
             onces: std::collections::HashSet::new(),
             user_macros: HashMap::new(),
-            bound_vars: Vec::new(),
+            frames: dynamic::Frames::default(),
             compiled_core: Rc::default(),
             output: Rc::new(RefCell::new(String::new())),
+            errors: Rc::new(RefCell::new(String::new())),
             gensym: counter,
             stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
             loader: loader::SourceLoader::default(),
+            vars: vars::Registry::default(),
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
         host_methods::install(&mut it);
         expansion_state::install(&mut it);
+        references::install(&mut it);
         strings::install(&mut it);
         core_regex::install(&mut it);
         exceptions::install(&mut it);
         reading::install(&mut it);
         resources::install(&mut it);
         compiler_vars::install(&mut it);
+        vars::install(&mut it);
+        dynamic::install(&mut it);
+        output::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -188,6 +202,11 @@ impl Interp {
     /// Removes and returns all captured program output.
     pub fn take_output(&self) -> String {
         std::mem::take(&mut self.output.borrow_mut())
+    }
+
+    /// Removes and returns all text printed to `*err*`.
+    pub fn take_errors(&self) -> String {
+        std::mem::take(&mut self.errors.borrow_mut())
     }
 
     /// Clones the captured output without clearing it.
@@ -312,7 +331,7 @@ impl Interp {
                 }
                 Ok(Value::Map(Rc::new(v)))
             }
-            Form::Meta { form, .. } => self.eval(form, env),
+            Form::Meta { meta, form } => self.eval_annotated(meta, form, env),
             Form::List(items) => self.eval_list(items, env, form.span),
             _ => Ok(form_to_value(form)),
         }
@@ -331,10 +350,11 @@ impl Interp {
         if let Some(v) = self.global(n) {
             return Ok(v.clone());
         }
-        Err(Control::Err(EvalError::at(
-            format!("símbolo não resolvido: {n}"),
-            span,
-        )))
+        let message = match self.unbound_var(n) {
+            Some(var) => format!("Var {var} is unbound."),
+            None => format!("símbolo não resolvido: {n}"),
+        };
+        Err(Control::Err(EvalError::at(message, span)))
     }
 
     /// Evaluates a list. `()` is the empty list; a special-form or bootstrap-macro
@@ -365,8 +385,7 @@ impl Interp {
                     "ns" => return self.sf_ns(args),
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
-                    "binding" => return self.sf_binding(args, env, span),
-                    "with-out-str" => return self.sf_with_out_str(args, env),
+                    "with-out-str" => return self.sf_with_out_str(args, env, span),
                     "set!" => return self.sf_set(args, env, span),
                     "try" => return self.sf_try(args, env, span),
                     "throw" => return self.sf_throw(args, env, span),
@@ -487,20 +506,30 @@ impl Interp {
         })))
     }
 
-    /// `(def name init?)`: stores the value in the flat global table and returns the
-    /// name as a symbol, since the bootstrap has no Var objects.
-    /// `(def name init)` or `(def name "doc" init)`; a docstring is skipped.
+    /// `(def name init?)` or `(def name "doc" init)`: stores the value in the
+    /// flat global table and as the root of the namespace's Var, whose
+    /// metadata takes the name's metadata and the docstring, and returns the
+    /// Var (#1194). Without `init` the value is nil.
     fn sf_def(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
-        let name = match args.first().map(|f| f.node.strip_meta()) {
-            Some(Form::Symbol(n)) => n.name.clone(),
+        let (target, name) = match args.first().map(|f| (f, f.node.strip_meta())) {
+            Some((target, Form::Symbol(n))) => (target, n.name.clone()),
             _ => return Err(EvalError::at("def requer um símbolo", span).into()),
         };
-        let val = match args.get(if args.len() > 2 { 2 } else { 1 }) {
-            Some(init) => self.eval(init, env)?,
-            None => Value::Nil,
+        let doc = match args {
+            [_, doc, _] => match &doc.node {
+                Form::Str(text) => Some(text.as_str()),
+                _ => None,
+            },
+            _ => None,
         };
-        self.store_definition(name.clone(), val);
-        Ok(Value::symbol(Name::simple(name)))
+        let Some(init) = args.get(if args.len() > 2 { 2 } else { 1 }) else {
+            // Without an init a new Var stays unbound and a bound one keeps its root.
+            return Ok(Value::Var(self.define_var(target, &name, doc)));
+        };
+        let val = self.eval(init, env)?;
+        let var = self.define_var(target, &name, doc);
+        self.store_definition(name, val);
+        Ok(Value::Var(var))
     }
 
     /// `(loop [name init ...] body...)` with simple-symbol bindings; `recur` rebinds
@@ -580,20 +609,6 @@ impl Interp {
         Ok(Value::Nil)
     }
 
-    /// `(var x)`: the global's value itself, since the bootstrap has no Var objects.
-    fn sf_var(&self, args: &[SForm], span: Span) -> E {
-        // Bootstrap difference: (var x) returns the value directly because the
-        // interpreter does not model a first-class Var object.
-        match args.first().map(|f| f.node.strip_meta()) {
-            Some(Form::Symbol(n)) => self
-                .globals
-                .get(&n.name)
-                .cloned()
-                .ok_or_else(|| EvalError::at(format!("var não encontrada: {n}"), span).into()),
-            _ => Err(EvalError::at("var requer símbolo", span).into()),
-        }
-    }
-
     /// `(apply f args... coll)`: spreads the sequential last argument after the others.
     fn sf_apply(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         if args.len() < 2 {
@@ -635,6 +650,11 @@ impl Interp {
         match f {
             Value::Native(n) => expansion_state::call_native(n, &args)
                 .map_err(|msg| Control::Err(EvalError { msg, span })),
+            Value::Var(_) => {
+                let root =
+                    vars::var_value(f).map_err(|msg| Control::Err(EvalError { msg, span }))?;
+                self.invoke(&root, args, span)
+            }
             Value::Fn(_) if self.stack.exhausted() => Err(stack_guard::overflow(span)),
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
@@ -706,17 +726,19 @@ impl Interp {
                     .cloned()
                     .ok_or_else(|| Control::Err(EvalError::at("defn requer nome", span)))?;
                 let mut rest: Vec<SForm> = args[1..].to_vec();
-                // Docstrings and attribute maps are accepted syntactically but
-                // are not retained as first-class Var metadata in bootstrap.
-                if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
-                    rest.remove(0);
-                }
+                // A docstring becomes the Var's `:doc` (#1194); an attribute
+                // map is accepted syntactically but not retained.
+                let doc = (rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)))
+                    .then(|| rest.remove(0));
                 if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
                     rest.remove(0);
                 }
                 let mut fn_form = vec![sym("fn"), nm.clone()];
                 fn_form.extend(rest);
-                Ok(list(vec![sym("def"), nm, list(fn_form)]))
+                let mut def = vec![sym("def"), nm];
+                def.extend(doc);
+                def.push(list(fn_form));
+                Ok(list(def))
             }
             "for" | "doseq" => iteration::expand(name, args, span, &self.next_gensym(name))
                 .map_err(|msg| Control::Err(EvalError::at(msg, span))),
