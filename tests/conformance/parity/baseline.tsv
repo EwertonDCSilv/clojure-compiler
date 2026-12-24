@@ -511,7 +511,7 @@ c.clojure_core.fn_conditions	bootstrap-gap	pass	fail:run	fail:build	https://gith
 c.clojure_core.fnil	agree	pass	pass	pass	-	-
 c.clojure_core.format	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	format: conversão
 c.clojure_core.format_floating_point	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=c.clojure_core.format_floating_point
-c.clojure_core.frequencies	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+c.clojure_core.frequencies	agree	pass	pass	pass	-	-
 c.clojure_core.function_value_identity	agree	pass	pass	pass	-	-
 c.clojure_core.get	agree	pass	pass	pass	-	-
 c.clojure_core.get_in	agree	pass	pass	pass	-	-
@@ -529,12 +529,12 @@ c.clojure_core.iterate_lazy_prefixes	agree	pass	pass	pass	-	-
 c.clojure_core.juxt	agree	pass	pass	pass	-	-
 c.clojure_core.keep_distinct	agree	pass	pass	pass	-	-
 c.clojure_core.last	agree	pass	pass	pass	-	-
-c.clojure_core.lazy_concat_family	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
-c.clojure_core.lazy_concat_family_large	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+c.clojure_core.lazy_concat_family	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1285	program timed out
+c.clojure_core.lazy_concat_family_large	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1285	program timed out
 c.clojure_core.lazy_for	agree	pass	pass	pass	-	-
-c.clojure_core.lazy_for_large	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+c.clojure_core.lazy_for_large	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_sequence_functions	agree	pass	pass	pass	-	-
-c.clojure_core.lazy_sequence_functions_million_items	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+c.clojure_core.lazy_sequence_functions_million_items	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1285	program timed out
 c.clojure_core.list_metadata	agree	pass	pass	pass	-	-
 c.clojure_core.list_star	agree	pass	pass	pass	-	-
 c.clojure_core.long_array	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciável
@@ -623,7 +623,7 @@ c.clojure_core.seq_coercion_errors	bootstrap-gap	pass	fail:run	fail:build	https:
 c.clojure_core.seq_q	agree	pass	pass	pass	-	-
 c.clojure_core.sequence_eduction	agree	pass	pass	pass	-	-
 c.clojure_core.sequence_generators	agree	pass	pass	pass	-	-
-c.clojure_core.sequence_helpers	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+c.clojure_core.sequence_helpers	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1285	program timed out
 c.clojure_core.sequential_q	agree	pass	pass	pass	-	-
 c.clojure_core.set_from_collection	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	apply: último argumento deve ser
 c.clojure_core.slurp.boundary	agree	pass	pass	pass	-	-
@@ -720,7 +720,7 @@ c.clojure_string.ends-with_q	agree	pass	pass	pass	-	-
 c.clojure_string.includes_q	agree	pass	pass	pass	-	-
 c.clojure_string.index-of	agree	pass	pass	pass	-	-
 c.clojure_string.join	agree	pass	pass	pass	-	-
-c.clojure_string.join_linear	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+c.clojure_string.join_linear	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 c.clojure_string.lower-case	agree	pass	pass	pass	-	-
 c.clojure_string.replace	agree	pass	pass	pass	-	-
 c.clojure_string.replace_regex	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-

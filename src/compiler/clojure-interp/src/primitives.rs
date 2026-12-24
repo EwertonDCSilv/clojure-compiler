@@ -7,6 +7,7 @@
 
 use crate::Interp;
 use clojure_value::{pr_str, print_str, List, NativeFn, PMap, PSet, PVec, Value};
+use std::rc::Rc;
 
 #[path = "primitives/bits.rs"]
 mod bits;
@@ -201,7 +202,14 @@ pub(crate) fn install(it: &mut Interp) {
         )?)?)))
     });
     // `seq`/`concat` build the list values that syntax-quote output evaluates to.
+    // A non-empty list is its own seq, shared in O(1), as on the JVM.
     install_fn(it, "seq", |a| {
+        if let Value::List(list) = one(a)?.unmeta() {
+            return Ok(match list.count() {
+                0 => Value::Nil,
+                _ => Value::List(Rc::clone(list)),
+            });
+        }
         let items = seq_or_err(one(a)?)?;
         Ok(if items.is_empty() {
             Value::Nil
@@ -395,10 +403,15 @@ fn first(v: &Value) -> Value {
     }
 }
 
-/// The items after the first, as a list.
+/// The items after the first, as a list; a list's own tail, shared in O(1).
 fn rest(v: &Value) -> Value {
     let items: Vec<Value> = match v {
-        Value::List(l) => l.iter().skip(1).cloned().collect(),
+        Value::List(l) => {
+            return Value::List(match &**l {
+                List::Cons { tail, .. } => Rc::clone(tail),
+                List::Empty => List::empty(),
+            })
+        }
         Value::Vector(v) => v.iter().skip(1).cloned().collect(),
         Value::Set(s) => s.iter().skip(1).cloned().collect(),
         Value::Map(m) => m.iter().skip(1).map(map_entry).collect(),

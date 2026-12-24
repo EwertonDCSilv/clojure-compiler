@@ -112,7 +112,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1} #{2} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{2} #{3} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1285	program timed out
 
 # host interop and exceptions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace

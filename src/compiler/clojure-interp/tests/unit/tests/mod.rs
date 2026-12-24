@@ -316,3 +316,22 @@ fn interleave_takes_any_number_of_collections() {
         "[(1 :a :x 2 :b :y) ()]"
     );
 }
+
+/// `seq` and `rest` of a list share it instead of copying it, so walking a
+/// list with `seq` and `next` is linear (#1279), as on the JVM.
+#[test]
+fn seq_and_rest_of_a_list_share_its_cells() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(
+        printed(
+            "(let [l '(1 2 3)] [(identical? l (seq l)) (identical? (rest l) (next l)) \
+             (seq '()) (rest '(1)) (next '(1)) (rest '())])"
+        ),
+        "[true true nil () nil ()]"
+    );
+    let started = std::time::Instant::now();
+    assert_eq!(printed("(count (doall (range 5000)))"), "5000");
+    // Copying the list at every step took 1.6 s at this size in a release
+    // build; sharing it walks the seq in milliseconds.
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+}

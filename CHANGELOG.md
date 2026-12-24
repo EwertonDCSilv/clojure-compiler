@@ -1878,7 +1878,12 @@ tags.
   map workload in 12.11 ms against 6.06 ms. Hash maps and sets iterate in the
   trie order of the JVM and the compiled program without sorting; `hash-map`
   always builds a hash map and `array-map` an array map of any size, as on
-  the JVM.
+  the JVM. `seq` and `rest` of a list share its cells instead of copying
+  them, so walking a list with `seq` and `next`, as `dorun`, `count` of a
+  lazy seq and `reduce` do, is linear: `(doall (range 10000))` drops from
+  6.2 s to 0.1 s, and the `frequencies` and `lazy_for_large` conformance
+  cases now agree in the bootstrap (parity baseline 370 → 372 agreeing
+  cases). Four lazy-seq cases that still time out move to #1285.
 - Build faster with a warm runtime cache, and without the IR verifier in the
   release compiler (#1245). The runtime cache records which headers produced
   each object, so a warm build no longer preprocesses the whole runtime with
