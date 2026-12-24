@@ -515,6 +515,34 @@ tags.
 
 ### Added
 
+- ADR-0030 (#1184) defines Bootstrap/AOT semantic parity: the `jvm`, `aot`
+  and `bootstrap` engines, the `direct`, `macro-body` and `build-time`
+  contexts, the observables two runs must agree on, and the eight allowed
+  differences (AD1–AD8). Every other difference is a gap with an issue.
+- `specs/BOOTSTRAP_INVENTORY.md` (#1185) lists, for each of the 702
+  `clojure.core` names, how the bootstrap interpreter and the AOT pipeline
+  support it. `make bootstrap-inventory` regenerates it, and
+  `clojure-native-cli/tests/bootstrap_inventory.rs` fails when it is stale.
+- Conformance manifests can list `engines`, `contexts` and per-engine
+  `[expectations.<engine>]` (#1187). A manifest without them still runs on
+  AOT in the direct context; an allowed difference compares with
+  `expected.<engine>.stdout`.
+- The conformance runner runs the bootstrap engine (#1188): `clojure-native
+  run` in the `direct` context and a macro body in the `macro-body` context.
+  `report.json` (schema version 3) has one entry per engine and context, with
+  the failure phase, and failing runs are printed as
+  `FAIL <id> [<engine>/<context>, <phase>]`. 188 active cases now run on both
+  engines; `verify` took 164.0 s instead of 133.2 s.
+- `tests/conformance/parity/baseline.tsv` (#1186) classifies each of the 744
+  active `build-run` cases on JVM, AOT and the bootstrap engine: 188 agree,
+  199 differ only by ADR-0030 AD1 (no I/O in the bootstrap engine) and 357
+  are bootstrap gaps. `tests/conformance/parity/causes.tsv` links each
+  divergence to the issue of its first blocker. `make parity-baseline`
+  regenerates the file and `make parity-baseline-check` lists the rows that
+  changed.
+- The bootstrap interpreter evaluates `with-out-str` (#1188): the body's
+  output is returned as a string and kept out of the program's output, and
+  it is discarded when the body throws.
 - `clojure.zip` is embedded (#1216): `(:require [clojure.zip :as z])` failed
   with `namespace não encontrado no source-path`. All 28 functions of
   Clojure 1.12.5 are available, with the JVM's location layout, so

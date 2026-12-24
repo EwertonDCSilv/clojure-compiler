@@ -73,6 +73,12 @@ pub use host_classes::JdkEmulation;
 pub use top_level::{analyze, analyze_with, AnalyzeOptions};
 pub use top_level_do::{splice_top_level_do, top_level_do_body};
 
+/// Whether the analyzer compiles a call of `clojure.core/<name>` as a backend
+/// primitive rather than as a call of a compiled function (#1185).
+pub fn is_primitive(name: &str) -> bool {
+    primitives::prim_of(name).is_some()
+}
+
 #[cfg(test)]
 pub(crate) use clojure_diagnostics::Diagnostics;
 

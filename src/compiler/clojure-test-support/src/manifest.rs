@@ -6,6 +6,9 @@ use std::fs;
 use std::io::{self};
 use std::path::{Component, Path, PathBuf};
 
+mod parity;
+pub use parity::{Context, Engine, EngineExpectation, ALLOWED_DIFFERENCES};
+
 /// Progressive conformance tier assigned to a case.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum Level {
@@ -161,6 +164,15 @@ pub struct CaseManifest {
     /// Execution settings; defaults are used by non-executable cases.
     #[serde(default)]
     pub run: RunConfig,
+    /// Native engines that run the case; `["aot"]` when omitted (#1187).
+    #[serde(default)]
+    pub engines: Vec<Engine>,
+    /// Contexts the case is evaluated in; `["direct"]` when omitted (#1187).
+    #[serde(default)]
+    pub contexts: Vec<Context>,
+    /// Per-engine expectations that override `status` (#1187).
+    #[serde(default)]
+    pub expectations: BTreeMap<Engine, EngineExpectation>,
 }
 
 /// A discovered manifest together with its fixture directory.
@@ -468,6 +480,8 @@ pub(crate) fn validate_manifest(
     if !directory.join("input.clj").is_file() {
         return fail("input.clj is required");
     }
+    parity::validate(manifest, directory)
+        .map_err(|message| format!("{}: {message}", directory.join("case.toml").display()))?;
     if manifest.status == CaseStatus::Active && manifest.class == CaseClass::Unsupported {
         return fail("an active case cannot be classified as unsupported");
     }

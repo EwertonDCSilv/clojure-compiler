@@ -207,6 +207,75 @@ directory. The native build receives each root as `--source-path`, and the oracl
 appends them to its classpath after the case directory; the case's `reason` names
 any extra JVM jars the oracle classpath needs.
 
+## Engines and contexts
+
+ADR-0030 defines two native engines and the contexts they run a program in.
+A `build-run` case may list them (#1187):
+
+```toml
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+
+[expectations.bootstrap] # optional; overrides `status` for one engine
+status = "xfail"
+reason = "the interpreter has no lazy sequences"
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1198"
+difference = "AD7" # optional ADR-0030 allowed difference
+```
+
+A manifest without these fields runs on `aot` in the `direct` context, as
+before. Each engine and context is one run with its own report entry (#1188):
+
+- `aot`, `direct`: `clojure-native build`, then the executable. `aot` runs
+  only in the direct context.
+- `bootstrap`, `direct`: `clojure-native run input.clj`, the interpreter
+  running the program as a script, in the same prepared work directory.
+- `bootstrap`, `macro-body`: the program becomes the body of a macro,
+  wrapped in `with-out-str`; a one-line program prints the text that the
+  body printed while the build expanded it.
+
+A bootstrap run compares the exit status, standard output and the final work
+directory. Standard error is not compared, because native messages differ by
+engine (ADR-0030 AD3). An expectation that declares an allowed difference
+compares with `expected.<engine>.stdout`. The `build-time` context is
+rejected until the runner executes it.
+
+`report.json` (schema version 3) has one entry per run, with `engine`,
+`context` and, for a run that does not match, the `phase` where it stopped:
+`setup`, `build`, `run` or `compare`. Oracle reports use the engine `jvm`.
+A failing run is printed as `FAIL <id> [<engine>/<context>, <phase>]: ...`.
+`examples/generate_suite.rs` keeps the `engines` and `contexts` lines of a
+case it regenerates.
+
+## Divergence baseline
+
+`parity/baseline.tsv` classifies every active `build-run` case on the three
+engines of ADR-0030 (#1186). `make parity-baseline` runs each case on AOT
+(direct) and on the bootstrap engine (direct and macro-body), whatever its
+manifest lists, and rewrites the file; `make parity-baseline-check` reports
+the lines that changed. The JVM side is the committed expectation. Each
+row has the case's class, the outcome of each run (`pass`, `skipped` or
+`fail:<phase>`), and, for a divergence, its tracking and cause:
+
+| Class | Meaning |
+| --- | --- |
+| `agree` | JVM, AOT and bootstrap agree in every context |
+| `bootstrap-gap` | JVM and AOT agree; the bootstrap differs |
+| `allowed-difference` | a bootstrap gap caused by an ADR-0030 allowed difference |
+| `aot-gap` | the bootstrap agrees with the JVM; AOT does not |
+| `both-gap` | neither native engine agrees with the JVM |
+| `skipped` | the case does not target this platform |
+
+The cause is the first rule of `parity/causes.tsv` whose text occurs in the
+message of the first failing bootstrap run (else the AOT run). Each rule
+names the issue or allowed difference that owns the cause. A divergence that
+no rule matches makes the command fail, so every divergence is linked. The
+rule names the first blocker only: fixing it can reveal the next one, and
+the baseline then moves the case to the next rule. The command limits every
+process it starts to a 4 GiB address space, because the interpreter has no
+lazy sequences (#1198). It writes the survey's runs to
+`target/conformance/parity-survey.json`.
+
 ## Checksums
 
 `tests/conformance/checksums.sha256` covers every manifest, input, expectation, and

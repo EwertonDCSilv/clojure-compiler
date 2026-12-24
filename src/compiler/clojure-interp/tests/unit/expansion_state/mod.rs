@@ -108,3 +108,28 @@ fn metadata_round_trips_through_forms() {
     assert_eq!(pr_str(&form_to_value(&back).meta()), "{:m true}");
     assert!(value_to_form(&eval("(atom 1)").unwrap(), form.span).is_err());
 }
+
+#[test]
+fn with_out_str_returns_the_body_output_and_keeps_it_out_of_the_program() {
+    let mut it = Interp::with_core().expect("core deve carregar");
+    let value = it
+        .eval_source("test", "(print \"a\") (with-out-str (prn 1) (print \"b\"))")
+        .expect("deve avaliar");
+    assert_eq!(pr_str(&value), "\"1\\nb\"");
+    assert_eq!(it.take_output(), "a");
+    assert_eq!(printed("(with-out-str)"), "\"\"");
+}
+
+#[test]
+fn with_out_str_discards_the_body_output_when_the_body_throws() {
+    let mut it = Interp::with_core().expect("core deve carregar");
+    let caught = it
+        .eval_source(
+            "test",
+            "(try (with-out-str (print \"lost\") (throw (ex-info \"x\" {}))) \
+             (catch Exception e :caught))",
+        )
+        .expect("deve avaliar");
+    assert_eq!(pr_str(&caught), ":caught");
+    assert_eq!(it.take_output(), "");
+}

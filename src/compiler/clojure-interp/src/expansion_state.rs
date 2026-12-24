@@ -3,8 +3,8 @@
 //!
 //! Macros that compute while they expand use these: `with-meta`, `meta` (with
 //! `vary-meta` in the bootstrap core), `atom`, `deref`, `reset!` (with
-//! `swap!`), `*clojure-version*`, and the special forms `binding` and `resolve`,
-//! which need the interpreter's globals, as the reflective forms
+//! `swap!`), `*clojure-version*`, and the special forms `binding`, `with-out-str`
+//! (#1188) and `resolve`, which need the interpreter's state, as the reflective forms
 //! of the `reflection` submodule (`eval`, `macroexpand`, `ns-resolve`,
 //! `instance?`) do. Natives see plain values: [`call_native`] strips the
 //! metadata of their arguments unless the native reads or keeps it.
@@ -146,6 +146,18 @@ impl Interp {
             }
         }
         result
+    }
+
+    /// `(with-out-str body...)`: the text the body prints, as a string. The
+    /// body's output is kept out of the program's output, and is discarded
+    /// when the body fails, as the JVM's `StringWriter` binding of `*out*`.
+    pub(crate) fn sf_with_out_str(&mut self, body: &[SForm], env: &Option<Rc<Scope>>) -> E {
+        let mark = self.output.borrow().len();
+        let result = body
+            .iter()
+            .try_for_each(|form| self.eval(form, env).map(drop));
+        let printed = self.output.borrow_mut().split_off(mark);
+        result.map(|()| Value::Str(printed.into()))
     }
 
     /// `(resolve sym)`: the global `sym` names, or nil. The bootstrap has no Var

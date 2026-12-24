@@ -22,6 +22,7 @@ mod expansion_state;
 mod fn_method;
 mod gensym;
 mod host;
+mod inventory;
 mod iteration;
 mod multimethods;
 mod namespace;
@@ -35,6 +36,7 @@ mod to_form;
 mod try_form;
 mod walk;
 pub use gensym::GensymCounter;
+pub use inventory::Support;
 pub use to_form::{form_to_value, value_to_form, value_to_form_from, Origins};
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
@@ -356,6 +358,7 @@ impl Interp {
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
                     "binding" => return self.sf_binding(args, env, span),
+                    "with-out-str" => return self.sf_with_out_str(args, env),
                     "set!" => return self.sf_set(args, env, span),
                     "try" => return self.sf_try(args, env, span),
                     "throw" => return self.sf_throw(args, env, span),

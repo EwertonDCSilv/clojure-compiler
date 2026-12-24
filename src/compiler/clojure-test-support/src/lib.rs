@@ -14,36 +14,47 @@
 //! filtering), `execution` (process spawning and dispatch), `workspace`
 //! (isolated directories, symlinks, snapshots), `comparison` (structural
 //! source-form equality), `checksum` (fixture-integrity manifest),
-//! `report` (versioned reports), and `oracle` (the optional JVM check).
+//! `runs` (worker threads and per-engine classification), `engines` (the
+//! bootstrap engine and its contexts, ADR-0030), `baseline`
+//! (the Bootstrap × AOT × JVM divergence baseline), `report`
+//! (versioned reports), and `oracle` (the optional JVM check).
 //! Submodules share crate-internal helpers freely; only the historical public
 //! surface below is re-exported outside the crate.
 
 mod reader_coverage;
+mod runs;
 
 pub use reader_coverage::{
     load_reader_coverage, reader_coverage_summary, CapabilityCoverage, ReaderCoverageReport,
     ScenarioCoverage,
 };
 
+mod baseline;
 mod checksum;
 mod comparison;
+mod engines;
 mod execution;
 mod manifest;
 mod oracle;
 mod report;
 mod workspace;
 
+pub use baseline::{
+    parity_baseline, BaselineMode, BaselineOptions, BaselineOutcome, BASELINE_FILE, CAUSES_FILE,
+};
 pub use checksum::{checksum_entries, update_checksums, verify_checksums};
 pub use comparison::structurally_equal;
+pub use engines::Phase;
 pub use execution::{
     error_category, normalize_newlines, verify, CaseReport, ResultKind, Summary, VerifyOptions,
 };
 pub use manifest::{
     discover_cases, list_cases, parse_level, parse_status, Case, CaseClass, CaseManifest,
-    CaseStatus, Filters, Level, Oracle, RunConfig, SymlinkFixture, Target,
+    CaseStatus, Context, Engine, EngineExpectation, Filters, Level, Oracle, RunConfig,
+    SymlinkFixture, Target, ALLOWED_DIFFERENCES,
 };
 pub use oracle::{run_oracle, OracleMode, OracleOptions};
-pub use report::{blocking_case_lines, human_summary, VerifyReport};
+pub use report::{blocking_case_lines, human_summary, VerifyReport, REPORT_SCHEMA_VERSION};
 
 /// Maximum number of case workers accepted by [`verify`].
 pub const MAX_JOBS: usize = 4;

@@ -7,9 +7,9 @@
 //! `clojure_test_support`.
 
 use clojure_test_support::{
-    blocking_case_lines, human_summary, list_cases, load_reader_coverage, parse_level,
-    parse_status, reader_coverage_summary, run_oracle, verify, Filters, OracleMode, OracleOptions,
-    VerifyOptions, MAX_JOBS,
+    blocking_case_lines, human_summary, list_cases, load_reader_coverage, parity_baseline,
+    parse_level, parse_status, reader_coverage_summary, run_oracle, verify, BaselineMode,
+    BaselineOptions, Filters, OracleMode, OracleOptions, VerifyOptions, BASELINE_FILE, MAX_JOBS,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -153,8 +153,49 @@ fn run(args: Vec<String>) -> Result<bool, String> {
             }
             Ok(true)
         }
+        "parity-baseline" => run_parity_baseline(&args[1..]),
         other => Err(format!("unknown command `{other}`")),
     }
+}
+
+/// `parity-baseline --check|--write [paths] [--jobs N]`: measures the
+/// Bootstrap × AOT × JVM baseline and checks or writes it.
+///
+/// Returns whether the measured baseline equals the committed one; a write
+/// always succeeds.
+///
+/// # Errors
+///
+/// Returns a message for invalid options or a failed measurement.
+fn run_parity_baseline(args: &[String]) -> Result<bool, String> {
+    let mode = match args.first().map(String::as_str) {
+        Some("--check") => BaselineMode::Check,
+        Some("--write") => BaselineMode::Write,
+        _ => return Err("parity-baseline requires --check or --write".to_string()),
+    };
+    let common = parse_common(&args[1..])?;
+    let outcome = parity_baseline(&BaselineOptions {
+        root: common.root,
+        compiler: common.compiler,
+        report_directory: common.report_directory,
+        jobs: common.jobs,
+        mode,
+    })?;
+    for line in &outcome.changes {
+        println!("{line}");
+    }
+    let classes = outcome
+        .classes
+        .iter()
+        .map(|(class, count)| format!("{count} {class}"))
+        .collect::<Vec<_>>();
+    let verdict = if outcome.changes.is_empty() {
+        "PASS"
+    } else {
+        "FAIL"
+    };
+    println!("{verdict}: {BASELINE_FILE}: {}", classes.join(", "));
+    Ok(outcome.changes.is_empty())
 }
 
 /// Options of the `reader-coverage` command.
@@ -282,7 +323,8 @@ fn print_usage() {
            clojure-conformance list [filters]\n\
            clojure-conformance reader-coverage [--json] [--catalog PATH]\n\
            clojure-conformance oracle --check [filters] [--classpath PATH]\n\
-           clojure-conformance oracle --bless [filters] [--classpath PATH]\n\n\
+           clojure-conformance oracle --bless [filters] [--classpath PATH]\n\
+           clojure-conformance parity-baseline --check|--write [--jobs 1..4]\n\n\
          Filters:\n\
            --level A|B|C|D|E\n\
            --area TEXT\n\

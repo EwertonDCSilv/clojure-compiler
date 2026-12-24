@@ -165,6 +165,18 @@ casos em paralelo e grava:
 - `target/conformance/report.json`;
 - `target/conformance/report-summary.txt`.
 
+A `build-run` case can also run on the bootstrap interpreter, in the
+`direct` and `macro-body` contexts of
+[ADR-0030](adr/0030-bootstrap-aot-semantic-parity.md). The manifest lists the
+engines and contexts; each run has its own report entry with engine, context
+and failure phase. 188 active cases run on both engines; with them, the
+offline `verify` took 164.0 s instead of 133.2 s (4 jobs, #1188). The format
+is in [conformance/README.md](conformance/README.md#engines-and-contexts).
+`make parity-baseline` classifies every active `build-run` case on the three
+engines into `tests/conformance/parity/baseline.tsv` and links each
+divergence to its issue or allowed difference; `make parity-baseline-check`
+reports the rows that changed (#1186).
+
 Os checksums em `tests/conformance/checksums.sha256` tornam alterações acidentais nas
 fixtures bloqueantes, incluindo os arquivos internos de projetos. O contrato completo
 está em

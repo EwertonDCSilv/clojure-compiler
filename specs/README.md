@@ -235,8 +235,16 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   - `classify_head` recognizes special forms first, then lets locals and the
     namespace's exclusions, renames and definitions shadow core macros, as on
     the JVM (#1147);
-  - planned: one macro-expansion engine, destructuring and `macroexpand` for
-    the analyzer and the bootstrap interpreter (#1148–#1154).
+  - one macro-expansion engine, destructuring and `macroexpand` for the
+    analyzer and the bootstrap interpreter (#1148–#1154); the interpreter
+    keeps its own `for` and `doseq` until #1198 and #1199.
+- [0030](adr/0030-bootstrap-aot-semantic-parity.md) — **Proposed**: the
+  semantic parity contract between the bootstrap interpreter and the AOT
+  pipeline:
+  - engines (`jvm`, `aot`, `bootstrap`), contexts (`direct`, `macro-body`,
+    `build-time`) and the observables two runs must share;
+  - eight allowed differences, each with its reason; every other difference
+    is a gap with an issue (#1184–#1190).
 
 ## Resumo das decisões
 
