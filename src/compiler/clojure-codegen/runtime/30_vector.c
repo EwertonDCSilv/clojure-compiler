@@ -113,7 +113,7 @@ Value cljn_vec_of(const Value *items, int64_t n) {
 static int64_t pv_tailoff(PVec *v) { return v->count - v->tail_len; }
 /* Element `i` of `v`, from the tail or by descending the trie five index bits
  * per level. Precondition: 0 <= i < count. O(log32 n); does not allocate. */
-static Value pv_nth(PVec *v, int64_t i) {
+CLJN_INTERNAL Value pv_nth(PVec *v, int64_t i) {
     if (i >= pv_tailoff(v)) return ((VNode *)v->tail)->slots[i - pv_tailoff(v)];
     VNode *node = (VNode *)v->root;
     for (int64_t level = v->shift; level > 0; level -= VBITS)

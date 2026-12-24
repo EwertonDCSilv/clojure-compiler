@@ -4,17 +4,25 @@
 [Architecture guide](../../../docs/architecture.md) ·
 [Runtime specification](../../../specs/RUNTIME_SPEC.md)
 
-The native runtime is physically split by subsystem but remains one C translation unit.
-`clojure-codegen` concatenates the fragments with `include_str!`; `runtime_all.c` and the
-compatibility entry point `../runtime.c` provide the same ordering to C-native tools.
-This preserves the existing ABI, internal `static` visibility, and cross-subsystem
-optimization behavior.
+The native runtime is physically split by subsystem. `clojure-codegen` concatenates the
+fragments with `include_str!`; `runtime_all.c` and the compatibility entry point
+`../runtime.c` provide the same ordering to C-native tools, as one translation unit with
+internal `static` visibility.
+
+The default native build also compiles the runtime per module (#1210):
+`runtime_modules::module_source` gives each module of `runtime_modules::MODULES` its own
+translation unit, the shared fragments `00_types.c`, `01_abi.c` and `02_internal.c` followed
+by the module's fragments, under `CLJN_SPLIT_RUNTIME`. There the internal entry points of
+`02_internal.c`, marked `CLJN_INTERNAL`, are hidden globals. A function or object that one
+module defines and another uses belongs in `02_internal.c`; a codegen unit test checks this
+against `make runtime-inventory`, and `tests/runtime_c.rs` compiles every module on its own.
 
 The order is dependency-sensitive:
 
 | Module | Responsibility |
 | --- | --- |
 | `00_types.c` | headers, tagged values, object layouts and forward declarations |
+| `02_internal.c` | prototypes of the internal entry points one module uses from another, `static` in the single translation unit and hidden globals in the per-module build (#1210) |
 | `01_abi.c` | prototypes of the entry points and data objects generated code imports, generated from `abi.tsv` by `make runtime-abi` (#1209) |
 | `10_gc.c` | shadow stack, slab allocator, tracing and sweeping |
 | `20_values_and_functions.c` | strings, boxed 64-bit Longs (ADR-0026), cons cells, functions, calls and the weak keyword intern table |

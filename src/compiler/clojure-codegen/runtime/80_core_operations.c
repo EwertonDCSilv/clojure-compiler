@@ -19,7 +19,7 @@ static intptr_t need_fix(Value v, const char *op) {
     return FIX(v);
 }
 /* Box an IEEE-754 double. GC: allocates; heap operands stay rooted by the caller. */
-static Value mk_float(double d) {
+CLJN_INTERNAL Value mk_float(double d) {
     Float *f = (Float *)obj_alloc(sizeof(Float), T_FLOAT);
     f->d = d;
     return (Value)f;
@@ -33,7 +33,7 @@ Value cljn_float_from_bits(Value bits) {
 }
 /* Coerce a numeric Value to double, a BigInt correctly rounded (#911); a
  * non-number throws through throw_not_number (#1062, #602). */
-static double num_to_double(Value v, const char *op) {
+CLJN_INTERNAL double num_to_double(Value v, const char *op) {
     if (num_is_exact(v)) return exact_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
@@ -89,7 +89,7 @@ Value cljn_dec(Value a) {
 }
 
 /* TRUEV or FALSEV for the C truth value `b`. */
-static Value b2v(int b) { return b ? TRUEV : FALSEV; }
+CLJN_INTERNAL Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`: exact for rationals and BigDecimals (#912, #914), else as doubles. */
 Value cljn_lt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
 /* Return tagged boolean `a <= b`. */
@@ -660,7 +660,7 @@ Value cljn_count(Value v) {
  * The first `/` separates; a lone "/" has no namespace, and "ns//" names "/".
  * Pure; does not allocate. O(len).
  */
-static size_t named_slash(const Str *s) {
+CLJN_INTERNAL size_t named_slash(const Str *s) {
     if (s->len <= 1) {
         return s->len;
     }

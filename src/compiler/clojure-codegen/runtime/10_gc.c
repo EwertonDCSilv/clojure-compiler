@@ -85,7 +85,6 @@ static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
  * allocate on the GC heap and is idempotent.
  */
 typedef void (*GcRootMarker)(void);
-typedef void (*GcFinalizer)(Obj *o);
 #define GC_ROOT_MARKERS_MAX 8
 static GcRootMarker gc_root_markers[GC_ROOT_MARKERS_MAX];
 static int gc_root_marker_count = 0;
@@ -104,20 +103,20 @@ static void gc_register_roots(GcRootMarker mark) {
 }
 /* Finalize dead objects of `type` with `finalize`. A type has one owner: a
  * second registration replaces nothing and must name the same function. */
-static void gc_register_finalizer(int type, GcFinalizer finalize) {
+CLJN_INTERNAL void gc_register_finalizer(int type, GcFinalizer finalize) {
     if (!gc_module_finalizers[type]) gc_module_finalizers[type] = finalize;
     gc_finalizer_types[type] = 1; /* the sweep's one lookup sees it */
 }
 
 /* `malloc` that terminates the process with "erro: sem memória" on failure. The
  * caller owns the block; nothing is charged to the GC budget. */
-static void *xalloc(size_t n) {
+CLJN_INTERNAL void *xalloc(size_t n) {
     void *p = malloc(n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
     return p;
 }
 /* `realloc` with the fatal out-of-memory policy of xalloc. */
-static void *xrealloc(void *old, size_t n) {
+CLJN_INTERNAL void *xrealloc(void *old, size_t n) {
     void *p = realloc(old, n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
     return p;
@@ -128,7 +127,7 @@ static void *xrealloc(void *old, size_t n) {
  * Ownership: the owner's gc_sweep branch frees the buffer. Fatal on OOM.
  * GC: does not collect; the charge is checked at the next allocation safepoint.
  */
-static void *gc_owned_alloc(size_t n) {
+CLJN_INTERNAL void *gc_owned_alloc(size_t n) {
     alloc_bytes_since_gc += n;
     return xalloc(n);
 }
@@ -158,14 +157,16 @@ static GcBudget gc_budget_after(size_t live_objects, size_t live_bytes) {
 }
 /* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
  * errors that are not catchable Clojure exceptions. */
-static void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
+CLJN_INTERNAL void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
 /* T_* tag of heap object `v`, or 0 for an immediate or the null Value. Pure. */
-static int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
+CLJN_INTERNAL int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
 
 static int gc_off = -1;
 /* A bounded no-GC region protects unrooted intermediate objects in compound
  * runtime operations. Inputs remain rooted by generated callers. */
-static int gc_disabled = 0;
+/* The JVM bridge hooks, set by its constructor (declared in 00_types.c). */
+CLJN_INTERNAL JvmBridgeHooks jvm_hooks;
+CLJN_INTERNAL int gc_disabled = 0;
 
 /* Non-moving allocator: bump slabs plus free lists in 16-byte size classes.
  * Sweep recycles small dead objects; objects larger than SZC_MAX use direct
@@ -206,7 +207,7 @@ static void gc_init_env(void) {
  * region: collects in stress mode or when a budget is spent, unless collection
  * is off or a no-GC region is already active.
  * GC: every live Value must be rooted by the caller. */
-static void maybe_gc(void) {
+CLJN_INTERNAL void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
     if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget)) gc_collect();
@@ -216,7 +217,7 @@ static void maybe_gc(void) {
  * program startup (#577). Skipped when the collector is off or a no-GC region is
  * active. GC: a safepoint like any allocation; callers keep live values rooted.
  */
-static void gc_collect_at_phase_boundary(void) {
+CLJN_INTERNAL void gc_collect_at_phase_boundary(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
     gc_collect();
@@ -228,7 +229,7 @@ static void gc_collect_at_phase_boundary(void) {
  * and byte budgets. Fatal on OOM.
  * GC: a safepoint unless a no-GC region is active, so every live Value must be
  * rooted by the caller; the new object is unrooted on return. */
-static Obj *obj_alloc(size_t size, int type) {
+CLJN_INTERNAL Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
     if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget))) {
@@ -295,7 +296,7 @@ static int str_text_inline(const Str *s) {
  * GC: a safepoint like obj_alloc; the text is uninitialized and the object is
  * unrooted on return.
  */
-static Str *str_obj_alloc(int type, size_t len) {
+CLJN_INTERNAL Str *str_obj_alloc(int type, size_t len) {
     Str *s;
     if (len <= STR_INLINE_MAX) {
         s = (Str *)obj_alloc(sizeof(Str) + len, type);

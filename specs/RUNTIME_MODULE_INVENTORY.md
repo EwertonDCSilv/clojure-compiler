@@ -24,45 +24,46 @@ fragments outside it refer to, which a module boundary must expose or root.
 | --- | ---: | ---: | --- | --- |
 | `00_types.c` | 2 | 0 | — | — |
 | `01_abi.c` | 0 | 0 | — | — |
-| `10_gc.c` | 60 | 12 | `00_types.c` (1), `100_exceptions.c` (1), `102_stack_guard.c` (1), `20_values_and_functions.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `90_print.c` (1), `98_host_objects.c` (2) | libc.so.6 (10), libgcc (1) |
-| `20_values_and_functions.c` | 40 | 16 | `00_types.c` (1), `100_exceptions.c` (4), `10_gc.c` (10), `30_vector.c` (1), `40_hash_collections.c` (1), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (3), `80_core_operations.c` (4), `86_hasheq.c` (1), `95_strings.c` (1), `98_host_objects.c` (8) | libc.so.6 (10) |
+| `02_internal.c` | 5 | 0 | `90_print.c` (1) | — |
+| `10_gc.c` | 59 | 12 | `00_types.c` (1), `02_internal.c` (1), `100_exceptions.c` (1), `102_stack_guard.c` (1), `20_values_and_functions.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `90_print.c` (1), `98_host_objects.c` (2) | libc.so.6 (10), libgcc (1) |
+| `20_values_and_functions.c` | 40 | 16 | `00_types.c` (1), `02_internal.c` (1), `100_exceptions.c` (4), `10_gc.c` (9), `30_vector.c` (1), `40_hash_collections.c` (1), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (3), `80_core_operations.c` (4), `86_hasheq.c` (1), `95_strings.c` (1), `98_host_objects.c` (8) | libc.so.6 (10) |
 | `25_bigint.c` | 31 | 2 | `00_types.c` (1), `10_gc.c` (4), `20_values_and_functions.c` (7) | libc.so.6 (7) |
 | `26_bigint_division.c` | 12 | 0 | `00_types.c` (1), `10_gc.c` (1), `20_values_and_functions.c` (5), `25_bigint.c` (8) | libc.so.6 (4) |
 | `27_bigint_conversion.c` | 13 | 2 | `00_types.c` (1), `10_gc.c` (2), `20_values_and_functions.c` (4), `25_bigint.c` (10), `80_core_operations.c` (3) | libc.so.6 (7) |
-| `28_ratio.c` | 22 | 1 | `10_gc.c` (3), `20_values_and_functions.c` (3), `25_bigint.c` (20), `26_bigint_division.c` (1), `27_bigint_conversion.c` (2) | libc.so.6 (5) |
-| `29_bigdec.c` | 37 | 3 | `00_types.c` (1), `10_gc.c` (4), `20_values_and_functions.c` (2), `25_bigint.c` (11), `26_bigint_division.c` (1), `27_bigint_conversion.c` (2), `28_ratio.c` (14), `80_core_operations.c` (1) | libc.so.6 (8) |
-| `30_vector.c` | 21 | 8 | `10_gc.c` (5), `60_records_and_dispatch.c` (2) | libc.so.6 (1) |
+| `28_ratio.c` | 22 | 1 | `02_internal.c` (1), `10_gc.c` (2), `20_values_and_functions.c` (3), `25_bigint.c` (20), `26_bigint_division.c` (1), `27_bigint_conversion.c` (2) | libc.so.6 (5) |
+| `29_bigdec.c` | 37 | 3 | `00_types.c` (1), `02_internal.c` (1), `10_gc.c` (3), `20_values_and_functions.c` (2), `25_bigint.c` (11), `26_bigint_division.c` (1), `27_bigint_conversion.c` (2), `28_ratio.c` (14), `80_core_operations.c` (1) | libc.so.6 (8) |
+| `30_vector.c` | 21 | 8 | `02_internal.c` (1), `10_gc.c` (4), `60_records_and_dispatch.c` (2) | libc.so.6 (1) |
 | `40_hash_collections.c` | 19 | 1 | `00_types.c` (1), `10_gc.c` (7), `20_values_and_functions.c` (2), `29_bigdec.c` (1), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (2), `86_hasheq.c` (1), `90_print.c` (1), `98_host_objects.c` (1) | libc.so.6 (3), libgcc (1) |
-| `41_hash_sets.c` | 13 | 6 | `10_gc.c` (6), `40_hash_collections.c` (8), `80_core_operations.c` (2) | libc.so.6 (1) |
-| `42_hash_maps.c` | 24 | 9 | `100_exceptions.c` (1), `10_gc.c` (9), `20_values_and_functions.c` (1), `40_hash_collections.c` (9), `50_sorted_collections.c` (4), `80_core_operations.c` (4) | libc.so.6 (1), libgcc (1) |
-| `50_sorted_collections.c` | 40 | 12 | `00_types.c` (2), `100_exceptions.c` (1), `10_gc.c` (9), `20_values_and_functions.c` (1), `29_bigdec.c` (3), `30_vector.c` (3), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (1), `80_core_operations.c` (3) | libc.so.6 (2) |
+| `41_hash_sets.c` | 13 | 6 | `02_internal.c` (1), `10_gc.c` (5), `40_hash_collections.c` (8), `80_core_operations.c` (2) | libc.so.6 (1) |
+| `42_hash_maps.c` | 24 | 9 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `40_hash_collections.c` (9), `50_sorted_collections.c` (4), `80_core_operations.c` (4) | libc.so.6 (1), libgcc (1) |
+| `50_sorted_collections.c` | 40 | 12 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (3), `30_vector.c` (3), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (1), `80_core_operations.c` (3) | libc.so.6 (2) |
 | `60_records_and_dispatch.c` | 50 | 23 | `100_exceptions.c` (3), `105_class_hierarchy.c` (1), `10_gc.c` (13), `20_values_and_functions.c` (4), `30_vector.c` (3), `40_hash_collections.c` (3), `41_hash_sets.c` (4), `42_hash_maps.c` (7), `50_sorted_collections.c` (7), `70_transients.c` (2), `80_core_operations.c` (5), `95_strings.c` (2), `98_host_objects.c` (10) | libc.so.6 (6) |
-| `70_transients.c` | 6 | 5 | `100_exceptions.c` (1), `10_gc.c` (7), `30_vector.c` (7), `42_hash_maps.c` (1), `60_records_and_dispatch.c` (2) | libc.so.6 (3) |
+| `70_transients.c` | 6 | 5 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (6), `30_vector.c` (7), `42_hash_maps.c` (1), `60_records_and_dispatch.c` (2) | libc.so.6 (3) |
 | `80_core_operations.c` | 75 | 54 | `00_types.c` (2), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (6), `26_bigint_division.c` (2), `29_bigdec.c` (7), `30_vector.c` (1), `40_hash_collections.c` (2), `42_hash_maps.c` (4), `50_sorted_collections.c` (4), `60_records_and_dispatch.c` (5), `81_long_bits.c` (1), `95_strings.c` (3), `98_host_objects.c` (16) | libc.so.6 (5) |
 | `81_long_bits.c` | 24 | 7 | `00_types.c` (1), `10_gc.c` (2), `20_values_and_functions.c` (4), `25_bigint.c` (2), `26_bigint_division.c` (1), `27_bigint_conversion.c` (2), `29_bigdec.c` (3), `80_core_operations.c` (3) | libc.so.6 (2) |
 | `82_math.c` | 10 | 1 | `10_gc.c` (1), `20_values_and_functions.c` (1), `80_core_operations.c` (2) | libc.so.6 (3), libm.so.6 (9) |
-| `85_writers.c` | 28 | 17 | `10_gc.c` (11), `20_values_and_functions.c` (2), `30_vector.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (1) | libc.so.6 (12) |
+| `85_writers.c` | 27 | 17 | `02_internal.c` (2), `10_gc.c` (10), `20_values_and_functions.c` (2), `30_vector.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (1) | libc.so.6 (12) |
 | `86_hasheq.c` | 25 | 1 | `00_types.c` (1), `10_gc.c` (2), `25_bigint.c` (1), `40_hash_collections.c` (1), `85_writers.c` (1) | libc.so.6 (2) |
-| `90_print.c` | 51 | 10 | `00_types.c` (2), `100_exceptions.c` (1), `10_gc.c` (9), `20_values_and_functions.c` (1), `29_bigdec.c` (2), `30_vector.c` (2), `60_records_and_dispatch.c` (3), `80_core_operations.c` (2), `85_writers.c` (3), `95_strings.c` (1), `98_host_objects.c` (9) | libc.so.6 (6), libgcc (1) |
-| `95_strings.c` | 41 | 10 | `100_exceptions.c` (1), `10_gc.c` (7), `20_values_and_functions.c` (2), `29_bigdec.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `90_print.c` (3) | libc.so.6 (10) |
+| `90_print.c` | 50 | 10 | `00_types.c` (2), `02_internal.c` (2), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (2), `30_vector.c` (2), `60_records_and_dispatch.c` (3), `80_core_operations.c` (2), `85_writers.c` (3), `95_strings.c` (1), `98_host_objects.c` (9) | libc.so.6 (6), libgcc (1) |
+| `95_strings.c` | 41 | 10 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (7), `20_values_and_functions.c` (2), `29_bigdec.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `90_print.c` (2) | libc.so.6 (10) |
 | `97_string_builder.c` | 15 | 8 | `10_gc.c` (3), `20_values_and_functions.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `95_strings.c` (6) | libc.so.6 (5) |
-| `98_host_objects.c` | 52 | 8 | `00_types.c` (1), `100_exceptions.c` (2), `10_gc.c` (9), `20_values_and_functions.c` (3), `30_vector.c` (1), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (7), `90_print.c` (3), `99_lazy_filter.c` (2) | libc.so.6 (6) |
+| `98_host_objects.c` | 52 | 8 | `00_types.c` (1), `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (3), `30_vector.c` (1), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (7), `90_print.c` (3), `99_lazy_filter.c` (2) | libc.so.6 (6) |
 | `99_lazy_filter.c` | 4 | 1 | `100_exceptions.c` (1), `10_gc.c` (6), `20_values_and_functions.c` (3), `80_core_operations.c` (4) | — |
 | `99_regex_syntax.c` | 30 | 0 | `85_writers.c` (1) | libc.so.6 (3) |
 | `99_regex_parse.c` | 15 | 0 | `99_regex_syntax.c` (9) | libc.so.6 (1) |
 | `99_regex_program.c` | 13 | 1 | `10_gc.c` (5), `20_values_and_functions.c` (1), `85_writers.c` (1), `99_regex_parse.c` (1), `99_regex_syntax.c` (1) | libc.so.6 (5) |
-| `99_regex_match.c` | 28 | 4 | `10_gc.c` (5), `20_values_and_functions.c` (1), `30_vector.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `99_regex_syntax.c` (3) | libc.so.6 (6) |
-| `100_exceptions.c` | 24 | 6 | `102_stack_guard.c` (1), `10_gc.c` (6), `20_values_and_functions.c` (1), `90_print.c` (2), `98_host_objects.c` (1) | libc.so.6 (10) |
+| `99_regex_match.c` | 28 | 4 | `02_internal.c` (1), `10_gc.c` (4), `20_values_and_functions.c` (1), `30_vector.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `99_regex_syntax.c` (3) | libc.so.6 (6) |
+| `100_exceptions.c` | 22 | 6 | `02_internal.c` (3), `102_stack_guard.c` (1), `10_gc.c` (5), `20_values_and_functions.c` (1), `90_print.c` (2), `98_host_objects.c` (1) | libc.so.6 (10) |
 | `102_stack_guard.c` | 18 | 3 | `100_exceptions.c` (1), `10_gc.c` (2) | libc.so.6 (16) |
 | `105_class_hierarchy.c` | 10 | 2 | `10_gc.c` (1), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1) | libc.so.6 (3) |
-| `110_multimethods.c` | 11 | 3 | `100_exceptions.c` (1), `105_class_hierarchy.c` (1), `10_gc.c` (11), `20_values_and_functions.c` (3), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `90_print.c` (2) | libc.so.6 (6) |
+| `110_multimethods.c` | 11 | 3 | `02_internal.c` (1), `100_exceptions.c` (1), `105_class_hierarchy.c` (1), `10_gc.c` (10), `20_values_and_functions.c` (3), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `90_print.c` (2) | libc.so.6 (6) |
 | `120_test_introspection.c` | 2 | 2 | `10_gc.c` (2) | — |
-| `130_io.c` | 57 | 53 | `00_types.c` (1), `100_exceptions.c` (4), `10_gc.c` (13), `20_values_and_functions.c` (2), `30_vector.c` (1), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `85_writers.c` (9), `98_host_objects.c` (3) | libc.so.6 (38) |
-| `140_reader.c` | 40 | 5 | `100_exceptions.c` (2), `10_gc.c` (5), `20_values_and_functions.c` (5), `30_vector.c` (1), `41_hash_sets.c` (1), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (2), `85_writers.c` (1), `98_host_objects.c` (1), `99_regex_program.c` (1) | libc.so.6 (7) |
-| `150_http.c` | 24 | 2 | `100_exceptions.c` (1), `10_gc.c` (3), `20_values_and_functions.c` (3), `30_vector.c` (1), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (1), `90_print.c` (5) | libc.so.6 (4) |
+| `130_io.c` | 57 | 53 | `00_types.c` (1), `02_internal.c` (4), `100_exceptions.c` (2), `10_gc.c` (12), `20_values_and_functions.c` (2), `30_vector.c` (1), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `85_writers.c` (8), `98_host_objects.c` (3) | libc.so.6 (38) |
+| `140_reader.c` | 40 | 5 | `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (4), `20_values_and_functions.c` (5), `30_vector.c` (1), `41_hash_sets.c` (1), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (2), `85_writers.c` (1), `98_host_objects.c` (1), `99_regex_program.c` (1) | libc.so.6 (7) |
+| `150_http.c` | 24 | 2 | `02_internal.c` (2), `100_exceptions.c` (1), `10_gc.c` (2), `20_values_and_functions.c` (3), `30_vector.c` (1), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (1), `90_print.c` (4) | libc.so.6 (4) |
 | `155_http_connections.c` | 23 | 0 | `10_gc.c` (1), `150_http.c` (1) | libc.so.6 (13) |
-| `160_server.c` | 29 | 9 | `100_exceptions.c` (1), `10_gc.c` (6), `150_http.c` (2), `155_http_connections.c` (15), `20_values_and_functions.c` (2), `42_hash_maps.c` (2) | libc.so.6 (23) |
-| `170_process.c` | 23 | 3 | `10_gc.c` (5), `130_io.c` (1), `20_values_and_functions.c` (4), `30_vector.c` (1), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1) | libc.so.6 (27) |
+| `160_server.c` | 29 | 9 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (5), `150_http.c` (2), `155_http_connections.c` (15), `20_values_and_functions.c` (2), `42_hash_maps.c` (2) | libc.so.6 (23) |
+| `170_process.c` | 23 | 3 | `02_internal.c` (1), `10_gc.c` (4), `130_io.c` (1), `20_values_and_functions.c` (4), `30_vector.c` (1), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1) | libc.so.6 (27) |
 
 ## Platform symbols
 

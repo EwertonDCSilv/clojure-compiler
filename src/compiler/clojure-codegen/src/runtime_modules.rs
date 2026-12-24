@@ -26,8 +26,12 @@
 use std::fmt;
 
 mod link_plan;
+mod link_report;
+mod source;
 
 pub use link_plan::{link_plan, LinkPlan};
+pub use link_report::link_report;
+pub use source::{fragment_source, module_source, SHARED_FRAGMENTS};
 
 /// The ABI version of the runtime that this manifest describes. A module
 /// written for another version cannot be linked with it.
@@ -72,6 +76,7 @@ pub const MODULES: &[RuntimeModule] = &[
         fragments: &[
             "00_types.c",
             "01_abi.c",
+            "02_internal.c",
             "10_gc.c",
             "20_values_and_functions.c",
             "25_bigint.c",

@@ -86,8 +86,8 @@ use runtime_imports::RuntimeImports;
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
 /// Embeds the C runtime fragments, in the listed order, as the single
-/// `RUNTIME_C` translation unit, and in tests as `RUNTIME_MODULES` for
-/// per-fragment checks.
+/// `RUNTIME_C` translation unit with the `RUNTIME_FRAGMENTS` boundaries, and
+/// in tests as `RUNTIME_MODULES` for per-fragment checks.
 macro_rules! embed_runtime_modules {
     ($(($name:literal, $path:literal)),+ $(,)?) => {
         /// Amalgamated C runtime source compiled during the native link step.
@@ -97,6 +97,13 @@ macro_rules! embed_runtime_modules {
         /// translation unit, preserving internal visibility and cross-subsystem
         /// optimization.
         pub const RUNTIME_C: &str = concat!($(include_str!($path)),+);
+
+        /// The path and byte length of each fragment of [`RUNTIME_C`], in
+        /// order; [`runtime_modules::module_source`] slices a module's
+        /// translation unit out of it (#1210).
+        pub const RUNTIME_FRAGMENTS: &[(&str, usize)] = &[
+            $(($path, include_str!($path).len())),+
+        ];
 
         #[cfg(test)]
         const RUNTIME_MODULES: &[(&str, &str)] = &[
@@ -108,6 +115,7 @@ macro_rules! embed_runtime_modules {
 embed_runtime_modules!(
     ("types", "../runtime/00_types.c"),
     ("abi", "../runtime/01_abi.c"),
+    ("internal", "../runtime/02_internal.c"),
     ("gc", "../runtime/10_gc.c"),
     (
         "values-and-functions",

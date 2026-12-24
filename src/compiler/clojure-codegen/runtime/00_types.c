@@ -25,6 +25,26 @@
 #include <stddef.h>
 #include <setjmp.h>
 #include <unistd.h>
+#include <errno.h>
+
+/*
+ * Linkage of the runtime's internal entry points (#1210). The runtime is
+ * one translation unit of fragments, where an internal function or object
+ * shared between fragments is `static`. Built per module
+ * (CLJN_SPLIT_RUNTIME), each module is its own translation unit, and the
+ * internal entry points one module uses from another (02_internal.c) are
+ * hidden globals: visible to the other objects of the executable, never
+ * exported from it. CLJN_INTERNAL marks such a definition and its
+ * prototypes; CLJN_INTERNAL_DATA declares such an object without defining
+ * it in the split build.
+ */
+#ifdef CLJN_SPLIT_RUNTIME
+#define CLJN_INTERNAL __attribute__((visibility("hidden")))
+#define CLJN_INTERNAL_DATA extern __attribute__((visibility("hidden")))
+#else
+#define CLJN_INTERNAL static
+#define CLJN_INTERNAL_DATA static
+#endif
 
 typedef intptr_t Value;
 
@@ -191,7 +211,7 @@ typedef struct {
     Value (*items)(void *ref, long limit);
     int64_t (*relate)(int op, Value a, Value b);
 } JvmBridgeHooks;
-static JvmBridgeHooks jvm_hooks;
+CLJN_INTERNAL_DATA JvmBridgeHooks jvm_hooks; /* defined in 10_gc.c */
 /* Core operations call this on their failure path (#602): it throws the
  * catchable :jvm-unsupported-operation for a Java handle and returns for any
  * other value, which keeps its fatal diagnostic. Defined in 98_host_objects.c. */
@@ -295,4 +315,31 @@ _Static_assert(offsetof(PVec, shift) == offsetof(TVec, shift), "vector shift lay
 _Static_assert(offsetof(PVec, root) == offsetof(TVec, root), "vector root layout");
 _Static_assert(offsetof(PVec, tail) == offsetof(TVec, tail), "vector tail layout");
 _Static_assert(offsetof(PVec, tail_len) == offsetof(TVec, tail_len), "vector tail length layout");
-static Value pv_nth(PVec *v, int64_t i); /* fwd */
+CLJN_INTERNAL Value pv_nth(PVec *v, int64_t i); /* fwd */
+
+/* Types shared by the runtime modules (#1210). */
+typedef struct { char *p; size_t len, cap; } SB;
+
+typedef void (*GcFinalizer)(Obj *o);
+
+/* One active cljn_try frame, linked to the enclosing one. `env` is the longjmp
+ * target of cljn_throw; `saved_sp` and `saved_gc_disabled` restore the
+ * shadow-stack depth and the no-GC nesting when an exception unwinds to it. */
+typedef struct Handler {
+    jmp_buf env;
+    struct Handler *prev;
+    size_t saved_sp;
+    int saved_gc_disabled;
+} Handler;
+
+/* ABI: built-in dynamic Var IDs shared with the analyzer. VAR_PRINT_NS_MAPS is
+ * *print-namespace-maps* (#642). */
+enum {
+    VAR_OUT = 0,
+    VAR_ERR = 1,
+    VAR_FLUSH = 2,
+    VAR_IN = 3,
+    VAR_ARGS = 4,
+    VAR_PRINT_NS_MAPS = 5,
+    NDYNVAR = 6
+};

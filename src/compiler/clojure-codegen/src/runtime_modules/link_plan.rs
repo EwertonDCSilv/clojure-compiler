@@ -62,7 +62,7 @@ pub fn link_plan(symbols: &[String]) -> Result<LinkPlan, ResolveError> {
 }
 
 /// The module of each exported runtime symbol, from [`INVENTORY`].
-fn symbol_modules() -> &'static HashMap<&'static str, &'static str> {
+pub(super) fn symbol_modules() -> &'static HashMap<&'static str, &'static str> {
     static OWNERS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     OWNERS.get_or_init(|| exported_symbols(INVENTORY))
 }

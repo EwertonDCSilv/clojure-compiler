@@ -6,16 +6,15 @@
  * the current *out* Writer; string conversion copies the bytes into a GC object.
  * Ownership: every temporary SB buffer is freed by its caller.
  */
-typedef struct { char *p; size_t len, cap; } SB;
 /* Start an empty buffer with a 32-byte owned allocation. */
-static void sb_init(SB *b) { b->cap = 32; b->len = 0; b->p = xalloc(b->cap); }
+CLJN_INTERNAL void sb_init(SB *b) { b->cap = 32; b->len = 0; b->p = xalloc(b->cap); }
 /*
  * Ensure room for `extra` more bytes, growing the buffer at most once (#475).
  *
  * Capacity doubles until it fits, so repeated appends stay amortized O(1).
  * Ownership: the caller keeps owning `b->p`. Fatal on size overflow or OOM.
  */
-static void sb_reserve(SB *b, size_t extra) {
+CLJN_INTERNAL void sb_reserve(SB *b, size_t extra) {
     if (extra > SIZE_MAX - b->len) {
         die("sem memória");
     }
@@ -30,15 +29,8 @@ static void sb_reserve(SB *b, size_t extra) {
     b->p = xrealloc(b->p, cap);
     b->cap = cap;
 }
-/* Append one byte. */
-static inline void sb_putc(SB *b, char c) {
-    if (b->len == b->cap) {
-        sb_reserve(b, 1);
-    }
-    b->p[b->len++] = c;
-}
 /* Append `n` bytes from `s` with one capacity check and one memcpy. */
-static void sb_write(SB *b, const char *s, size_t n) {
+CLJN_INTERNAL void sb_write(SB *b, const char *s, size_t n) {
     if (n == 0) {
         return;
     }
@@ -47,7 +39,7 @@ static void sb_write(SB *b, const char *s, size_t n) {
     b->len += n;
 }
 /* Append the NUL-terminated string `s`. */
-static void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
+CLJN_INTERNAL void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
 
 /* Formatting styles of the printer (#350). A nested value is printed in
  * PRINT_READABLE under PRINT_STR, as the JVM prints collection elements for str. */

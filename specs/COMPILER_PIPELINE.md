@@ -348,6 +348,24 @@ not detected. Entries are published atomically in a private
 directory under the user cache (`CLJN_RUNTIME_CACHE_DIR` overrides the location;
 an empty value disables reuse). Explicit `CC` overrides, JVM bridge builds and
 unavailable cache/toolchain information use the ordinary source compilation.
+The default build compiles and caches one object per runtime module of the
+program's link plan (#1207) and links only those (#1210). Each module is its own
+translation unit: the shared fragments `00_types.c`, `01_abi.c` and
+`02_internal.c`, then the module's fragments, under `CLJN_SPLIT_RUNTIME`, which
+turns the internal entry points one module uses from another into hidden globals.
+A change to one module therefore recompiles that module only. Cached objects are
+compiled with `--param=inline-unit-growth=100`, because GCC bounds inlining by the
+unit's size and a module unit is smaller than the whole runtime. Concurrent builds
+that miss the same object wait on its lock while one of them compiles it. If a
+module object cannot be built or linked, the build links the whole runtime's
+cached object, then the source.
+A module enters the plan only through a runtime symbol that reachable code
+imports, so compiled-core code installed at startup must not reach an optional
+module for a program that does not use it (#1212, #1277). The startup hooks name
+classes without `.getName`, and the date print-methods are registered by the
+first GregorianCalendar or Timestamp constructor. The CLI suite bounds the size
+of `(println (+ 20 22))` and checks that it has no regex, network or core.async
+symbols.
 On Linux, Cranelift emits each function and data object in a separate section.
 The default native linker discards sections unreachable from the executable
 entry and its relocations; referenced callable values, Vars and runtime symbols

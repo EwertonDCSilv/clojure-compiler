@@ -6,11 +6,14 @@
 //! default, non-JVM runtime uses the cache; custom CC and JVM builds
 //! retain their original compilation path. Entries are published atomically in
 //! a private cache directory, and a cache failure falls back to a normal link.
+//! The default link caches one object per runtime module of the program's link
+//! plan and links only those ([`modules`], #1210).
 //! The default Linux link adds only the platform libraries of the program's
 //! link plan ([`clojure_codegen::runtime_modules::link_plan`], #1207): libm
 //! only when the program imports the math module.
 
 mod direct;
+mod modules;
 
 use clojure_codegen::runtime_modules::{link_plan, LinkPlan, SystemLibrary};
 use sha2::{Digest, Sha256};
@@ -25,6 +28,26 @@ const RUNTIME_FLAGS: &[&str] = &["-O3", "-ffunction-sections", "-fdata-sections"
 
 #[cfg(not(target_os = "linux"))]
 const RUNTIME_FLAGS: &[&str] = &["-O3"];
+
+/// Optimizer parameters for the cached runtime objects only (#1210).
+///
+/// GCC bounds inlining by a growth percentage of the translation unit, so the
+/// smaller unit of one module inlines less than the whole runtime does: hot
+/// sequence helpers such as `host_class_p` stayed out of line and Cormen
+/// quickselect ran 25% slower. Raising the growth limit restores the
+/// whole-runtime inlining for a module. Clang ignores the parameter. Neither
+/// the preprocessor runs nor the source-build fallback pass it, so a compiler
+/// that warns about it still uses the cache.
+#[cfg(target_os = "linux")]
+const OBJECT_FLAGS: &[&str] = &["--param=inline-unit-growth=100"];
+
+#[cfg(not(target_os = "linux"))]
+const OBJECT_FLAGS: &[&str] = &[];
+
+/// Every flag a cached runtime object is compiled with, as its keys hash them.
+fn object_flags() -> impl Iterator<Item = &'static str> {
+    RUNTIME_FLAGS.iter().chain(OBJECT_FLAGS).copied()
+}
 
 /// The inputs of one executable link.
 pub(crate) struct LinkJob<'a> {
@@ -54,13 +77,37 @@ pub(crate) fn link(cc: &str, job: &LinkJob) -> io::Result<ExitStatus> {
         link_plan(job.runtime_symbols).map_err(|error| io::Error::other(error.to_string()))?;
     let libraries = library_flags(strategy, &plan);
     if job.extra_args.is_empty() && std::env::var_os("CC").is_none() {
-        let cached_status = cached_runtime(cc, job.runtime)
-            .and_then(|cached| link_input(cc, &cached, job, strategy, &libraries).ok());
-        if let Some(status) = cached_status.filter(ExitStatus::success) {
+        if let Some(status) = link_cached(cc, job, &plan, strategy, &libraries) {
             return Ok(status);
         }
     }
-    link_input(cc, job.runtime, job, strategy, &libraries)
+    link_input(cc, &[job.runtime.to_path_buf()], job, strategy, &libraries)
+}
+
+/// Links with cached runtime objects: the plan's module objects (#1210),
+/// then, if those cannot be built or linked, the whole runtime's object.
+/// `None` when the cache is unavailable or both links fail.
+fn link_cached(
+    cc: &str,
+    job: &LinkJob,
+    plan: &LinkPlan,
+    strategy: LinkStrategy,
+    libraries: &[&str],
+) -> Option<ExitStatus> {
+    let directory = private_cache()?;
+    let toolchain = toolchain_identity(cc)?;
+    let mut object_for = |source: &Path| cached_object(cc, &directory, &toolchain, source);
+    let linked = |objects: &[PathBuf]| {
+        link_input(cc, objects, job, strategy, libraries)
+            .ok()
+            .filter(ExitStatus::success)
+    };
+    if let Some(status) = modules::module_objects(job.runtime, plan, &mut object_for)
+        .and_then(|objects| linked(&objects))
+    {
+        return Some(status);
+    }
+    linked(&[object_for(job.runtime)?])
 }
 
 /// How the host driver links the runtime into an executable.
@@ -95,10 +142,11 @@ fn library_flags(strategy: LinkStrategy, plan: &LinkPlan) -> Vec<&'static str> {
     }
 }
 
-/// Invokes the host driver with either C source or a precompiled runtime object.
+/// Invokes the host driver with the runtime as C source or as precompiled
+/// objects.
 fn link_input(
     cc: &str,
-    runtime: &Path,
+    runtime: &[PathBuf],
     job: &LinkJob,
     strategy: LinkStrategy,
     libraries: &[&str],
@@ -110,7 +158,7 @@ fn link_input(
     };
     command
         .arg(job.object)
-        .arg(runtime)
+        .args(runtime)
         .arg("-o")
         .arg(job.output)
         .args(job.extra_args)
@@ -203,7 +251,7 @@ fn toolchain_identity(cc: &str) -> Option<Vec<u8>> {
 fn cache_key(source: &[u8], toolchain: &[u8]) -> String {
     let mut hash = Sha256::new();
     hash.update(b"cljn-runtime-object-v2");
-    for flag in RUNTIME_FLAGS {
+    for flag in object_flags() {
         hash.update(flag.as_bytes());
         hash.update([0]);
     }
@@ -304,6 +352,7 @@ fn is_cached_object(path: &Path) -> bool {
 fn compile_object(cc: &str, source: &[u8], object: &Path) -> Option<()> {
     let mut child = Command::new(cc)
         .args(RUNTIME_FLAGS)
+        .args(OBJECT_FLAGS)
         .args(["-x", "cpp-output", "-c", "-", "-o"])
         .arg(object)
         .stdin(Stdio::piped())
@@ -318,32 +367,43 @@ fn compile_object(cc: &str, source: &[u8], object: &Path) -> Option<()> {
     (written.is_ok() && status.success()).then_some(())
 }
 
-/// Locate or atomically publish a runtime object. A current manifest for the
-/// raw source names the object without preprocessing; otherwise the source is
-/// preprocessed, compiled when its object is missing, and the manifest is
-/// recorded. Concurrent builds may compile the same input, but only one
-/// complete object becomes the entry.
-fn cached_runtime(cc: &str, source: &Path) -> Option<PathBuf> {
-    let directory = private_cache()?;
-    let toolchain = toolchain_identity(cc)?;
+/// Locate or atomically publish the object of runtime translation unit
+/// `source` in `directory`. A current manifest for the raw source names the
+/// object without preprocessing; otherwise the source is preprocessed,
+/// compiled when its object is missing, and the manifest is recorded. One of
+/// the concurrent builds that miss the same object compiles it while the
+/// others wait on its lock ([`modules::ObjectLock`]); only one complete
+/// object becomes the entry.
+fn cached_object(cc: &str, directory: &Path, toolchain: &[u8], source: &Path) -> Option<PathBuf> {
     let raw = std::fs::read(source).ok()?;
-    let manifest_key = direct::manifest_key(&raw, RUNTIME_FLAGS, &toolchain);
+    let flags: Vec<&str> = object_flags().collect();
+    let manifest_key = direct::manifest_key(&raw, &flags, toolchain);
     let manifest = directory.join(format!("{manifest_key}.manifest"));
-    if let Some(object) = recorded_object(&directory, &manifest) {
+    if let Some(object) = recorded_object(directory, &manifest) {
         return Some(object);
     }
     let started = unix_seconds()?;
-    let (preprocessed, headers) = preprocessed_source(cc, source, &directory)?;
-    let object_key = cache_key(&preprocessed, &toolchain);
+    let (preprocessed, headers) = preprocessed_source(cc, source, directory)?;
+    let object_key = cache_key(&preprocessed, toolchain);
     let object = directory.join(format!("{object_key}.o"));
     if !is_cached_object(&object) {
-        let temporary = tempfile::NamedTempFile::new_in(&directory).ok()?;
-        compile_object(cc, &preprocessed, temporary.path())?;
-        let _ = temporary.persist_noclobber(&object);
-        is_cached_object(&object).then_some(())?;
+        publish_object(cc, directory, &preprocessed, &object)?;
     }
     record_manifest(cc, &manifest, object_key, headers, started);
     Some(object)
+}
+
+/// Compiles `preprocessed` and publishes it as `object`, unless another
+/// process publishes it first while this one waits on the object's lock.
+fn publish_object(cc: &str, directory: &Path, preprocessed: &[u8], object: &Path) -> Option<()> {
+    if let Some(_lock) = modules::ObjectLock::acquire(object) {
+        if !is_cached_object(object) {
+            let temporary = tempfile::NamedTempFile::new_in(directory).ok()?;
+            compile_object(cc, preprocessed, temporary.path())?;
+            let _ = temporary.persist_noclobber(object);
+        }
+    }
+    is_cached_object(object).then_some(())
 }
 
 #[cfg(test)]

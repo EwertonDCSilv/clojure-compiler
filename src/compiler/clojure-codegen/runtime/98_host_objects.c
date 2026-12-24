@@ -545,7 +545,7 @@ static int host_iterate_p(Value v) {
 }
 
 /* Closure call implementation in 100_exceptions.c. */
-static Value call_fn0(Value f);
+CLJN_INTERNAL Value call_fn0(Value f);
 
 /* Whether `v` is a clojure.core.Eduction from the compiled core's `eduction`
  * (#885): slot 0 holds its transducer, slot 1 its source and slot 2 a thunk
@@ -683,14 +683,14 @@ static void java_unsupported_check(Value v, const char *op) {
 /* Whether `v` is an embedded resource: a java.net.URL host object whose slot 0
  * is its resource name and slot 1 its UTF-8 content string (#409), built by the
  * compiled core's `__cljn-resource`. Does not allocate. */
-static int host_url_p(Value v) {
+CLJN_INTERNAL int host_url_p(Value v) {
     return host_class_p(v, HOST_URL_CLASS);
 }
 
 /* The path string of `v` when it is a java.io.File host object (#431), whose
  * slot 0 is its normalized path, else `v` itself: `slurp` and `spit` accept a
  * File as clojure.java.io does (#970). Does not allocate. */
-static Value host_file_path_or_self(Value v) {
+CLJN_INTERNAL Value host_file_path_or_self(Value v) {
     return host_class_p(v, "java.io.File") ? ((HostObject *)v)->slots[0] : v;
 }
 
@@ -775,7 +775,7 @@ static Value java_items(Value coll, long limit, const char *op) {
  * GC: allocates the member payload; `handle` and the payload stay rooted on
  * the shadow stack across the bridge call. Requires the bridge hooks.
  */
-static Value java_close(Value handle) {
+CLJN_INTERNAL Value java_close(Value handle) {
     cljn_gc_push(handle);
     Value payload = cljn_str_from("close", 5);
     cljn_gc_push(payload);

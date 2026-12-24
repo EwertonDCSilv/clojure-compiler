@@ -102,3 +102,32 @@ fn only_modules_that_link_libm_use_its_symbols() {
         );
     }
 }
+
+#[test]
+fn every_cross_module_symbol_is_declared_for_the_per_module_build() {
+    let declared: String = crate::runtime_modules::SHARED_FRAGMENTS
+        .iter()
+        .map(|file| crate::runtime_modules::fragment_source(file).unwrap())
+        .collect();
+    let is_declared = |symbol: &str| {
+        declared.match_indices(symbol).any(|(at, _)| {
+            let before = declared[..at].chars().next_back();
+            let after = declared[at + symbol.len()..].chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                && matches!(after, Some('(' | '[' | ';'))
+        })
+    };
+    let mut missing = Vec::new();
+    for line in INVENTORY.lines() {
+        let ["require", from, to, symbol] = line.split('\t').collect::<Vec<_>>()[..] else {
+            continue;
+        };
+        if owner(from) != owner(to) && !is_declared(symbol) {
+            missing.push(format!("{from} → {to}: {symbol}"));
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "add to runtime/02_internal.c: {missing:?}"
+    );
+}

@@ -2754,12 +2754,16 @@
   [x]
   (= 'java.util.GregorianCalendar (__cljn-host-object-class x)))
 
+(declare install-calendar-print! install-timestamp-print!)
+
 (defn- new-calendar
   "A GregorianCalendar in UTC, the native default zone, with fields `fields`;
-  a field that is not an integer throws `:unsupported-host-call`."
+  a field that is not an integer throws `:unsupported-host-call`. Installs the
+  calendar's print-method first."
   [fields]
   (when-let [bad (first (remove integer? fields))]
     (host-unsupported "GregorianCalendar." bad))
+  (install-calendar-print!)
   (__cljn-host-object 'java.util.GregorianCalendar [fields (time-zone "UTC" 0) nil]))
 
 (defn __cljn-host-new-GregorianCalendar-3
@@ -2867,10 +2871,12 @@
 
 (defn __cljn-host-new-Timestamp-1
   "`(Timestamp. millis)`: the instant `millis`, its sub-second part as nanos.
-  Unlike the JVM, two Timestamps compare by identity."
+  Unlike the JVM, two Timestamps compare by identity. Installs the Timestamp's
+  print-method first."
   [millis]
   (if (integer? millis)
-    (__cljn-host-object 'java.sql.Timestamp [millis (* 1000000 (mod millis 1000))])
+    (do (install-timestamp-print!)
+        (__cljn-host-object 'java.sql.Timestamp [millis (* 1000000 (mod millis 1000))]))
     (host-unsupported "Timestamp." millis)))
 
 (defn __cljn-host-getNanos-0
@@ -3474,13 +3480,15 @@
   "Throws the JVM's clojure.lang.ArityException of passing `n` arguments to
   `target`: the JVM name string of a compiled function, or the keyword,
   symbol or collection called as a function, named by itself or by its class
-  (#1064). The runtime calls it as its arity hook; never returns."
+  (#1064). The runtime calls it as its arity hook; never returns. It names the
+  class with `name` rather than `.getName`, whose File arm needs the regex
+  module, so a program without regex does not link it (#1212)."
   [n target]
   (throw (host-throwable 'clojure.lang.ArityException
                          (str "Wrong number of args (" n ") passed to: "
                               (cond (string? target) target
                                     (keyword? target) target
-                                    :else (.getName (class target))))
+                                    :else (name (class target))))
                          nil nil)))
 
 (__cljn-arity-hook! throw-arity-error)
@@ -5907,18 +5915,37 @@
 
 ;; Calendars and Timestamps print as `#inst` literals, as clojure.instant prints
 ;; them on the JVM (#900). Native class values are symbols, so these methods do
-;; not depend on the emulated JDK classes.
-(defmethod print-method 'java.util.GregorianCalendar [c writer]
-  (let [text (format "%1$tFT%1$tT.%1$tL%1$tz" c)
-        colon-at (- (count text) 2)]
-    (write-to writer (str "#inst \"" (subs text 0 colon-at) ":" (subs text colon-at) "\""))))
+;; not depend on the emulated JDK classes. Their constructors install the methods
+;; when they make the first instance, so a program that never makes one does
+;; not link the date formatter (#1277); until then, `methods` does not list them.
 
-(defmethod print-method 'java.sql.Timestamp [ts writer]
-  (let [millis (inst-ms ts)
-        base (__cljn-host-new-SimpleDateFormat-1 "yyyy-MM-dd'T'HH:mm:ss")]
-    (__cljn-host-setTimeZone-1 base (__cljn-host-TimeZone-getTimeZone-1 "GMT"))
-    (write-to writer (str "#inst \"" (__cljn-host-format-1 base millis)
-                          (format ".%09d-00:00" (__cljn-host-getNanos-0 ts)) "\""))))
+(def ^:private calendar-print-installed (volatile! false))
+
+(defn- install-calendar-print!
+  "Registers the GregorianCalendar print-method once; returns nil."
+  []
+  (when-not @calendar-print-installed
+    (vreset! calendar-print-installed true)
+    (defmethod print-method 'java.util.GregorianCalendar [c writer]
+      (let [text (format "%1$tFT%1$tT.%1$tL%1$tz" c)
+            colon-at (- (count text) 2)]
+        (write-to writer (str "#inst \"" (subs text 0 colon-at) ":" (subs text colon-at) "\""))))
+    nil))
+
+(def ^:private timestamp-print-installed (volatile! false))
+
+(defn- install-timestamp-print!
+  "Registers the java.sql.Timestamp print-method once; returns nil."
+  []
+  (when-not @timestamp-print-installed
+    (vreset! timestamp-print-installed true)
+    (defmethod print-method 'java.sql.Timestamp [ts writer]
+      (let [millis (inst-ms ts)
+            base (__cljn-host-new-SimpleDateFormat-1 "yyyy-MM-dd'T'HH:mm:ss")]
+        (__cljn-host-setTimeZone-1 base (__cljn-host-TimeZone-getTimeZone-1 "GMT"))
+        (write-to writer (str "#inst \"" (__cljn-host-format-1 base millis)
+                              (format ".%09d-00:00" (__cljn-host-getNanos-0 ts)) "\""))))
+    nil))
 
 (defn- print-with-method
   "Returns the text `(print-method x w)` writes to a fresh string Writer."

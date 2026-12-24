@@ -307,7 +307,7 @@ Value cljn_set_no_method_hook(Value f) {
     return NIL;
 }
 
-static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
+CLJN_INTERNAL Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
 
 /* Throw the type error of `receiver` through the installed hook, which receives
  * `missing`, the JVM message up to the receiver's class name, and `receiver`.

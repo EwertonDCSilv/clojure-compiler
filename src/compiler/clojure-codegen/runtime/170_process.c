@@ -25,6 +25,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <time.h>
+extern char **environ; /* POSIX; also declared by 130_io.c */
 
 /* A growable byte buffer for one captured stream. */
 typedef struct {

@@ -784,6 +784,36 @@ tags.
   and the code generator declares its imports from the same table, so a
   signature changed on one side no longer compiles. Generated executables
   are byte-identical.
+- `clojure-native build --link-report FILE` writes which runtime modules
+  the executable links and why (#1211): `core` always, another module for
+  an imported symbol or for a linked module that requires it, and each
+  platform library with its module. The report is deterministic.
+- The native runtime builds per module (#1210). The default link compiles
+  and caches one object per module of the program's link plan and links
+  only those, so a change to one module recompiles that module only, and
+  `(println 1)` links `core` and `io` instead of the whole runtime. Each module is its own translation unit; `runtime/02_internal.c`
+  declares the internal entry points modules share, which stay `static` in
+  the single translation unit. Concurrent builds that miss the same object
+  wait on its lock, so each object is compiled once. Cached runtime objects
+  are compiled with `--param=inline-unit-growth=100`: GCC bounds inlining by
+  the size of the translation unit, and without it the smaller module units
+  left hot sequence helpers out of line (Cormen quickselect +25%).
+- A program that uses no regex, network or core.async links none of their
+  code (#1212, #1213, #1214). The regex engine is linked only for `re-*`,
+  `Pattern` or a function that uses them: the arity-error hook installed at
+  startup no longer reaches it through `.getName`. The HTTP and socket code
+  comes only with the `http` module, and futures and core.async are compiled
+  Clojure that a program pays for only when it calls them; the runtime has
+  no native threads. Measured against master `82c07e0c` in release builds,
+  regex adds 34.7 KB to an executable, HTTP 1.2 KB, and run-time RSS is
+  unchanged.
+- `clojure-native build` checks that `(println (+ 20 22))` stays within
+  333 656 bytes (#1277), the current size plus 5%. The print-methods of
+  GregorianCalendar and java.sql.Timestamp are now installed by the first
+  instance's constructor, so a program that makes neither no longer links the
+  date formatter: the executable drops from 426 KB on master to 318 KB.
+  Until such an instance exists, `methods` of `print-method` does not list
+  them.
 - `clojure_codegen::compile_program` returns the object, its metrics and the
   sorted runtime symbols it imports (#1207). `runtime_modules::link_plan`
   maps those symbols to the modules and platform libraries the executable

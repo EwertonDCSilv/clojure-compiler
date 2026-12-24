@@ -7,6 +7,7 @@
  */
 #include "00_types.c"
 #include "01_abi.c"
+#include "02_internal.c"
 #include "10_gc.c"
 #include "20_values_and_functions.c"
 #include "25_bigint.c"

@@ -33,12 +33,12 @@ static int num_is_long(Value v) {
     return obj_type(v) == T_LONG;
 }
 /* Whether `v` is a Long in either representation, a fixnum or a box. Pure. */
-static int num_is_int64(Value v) {
+CLJN_INTERNAL int num_is_int64(Value v) {
     return IS_FIX(v) || num_is_long(v);
 }
 /* The 64-bit value of fixnum or boxed Long `v`; the caller checks
  * `num_is_int64` first. Pure. */
-static int64_t num_int64(Value v) {
+CLJN_INTERNAL int64_t num_int64(Value v) {
     if (IS_FIX(v)) {
         return FIX(v);
     }
@@ -46,7 +46,7 @@ static int64_t num_int64(Value v) {
 }
 /* The Long `n`: a fixnum when it fits, otherwise a new box. GC: allocates
  * only outside the fixnum range. */
-static Value num_long(int64_t n) {
+CLJN_INTERNAL Value num_long(int64_t n) {
     if (n >= FIXNUM_MIN && n <= FIXNUM_MAX) {
         return MK_FIX(n);
     }
@@ -321,7 +321,7 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
     return (Value)((int64_t)fixed_argc + extra);
 }
 
-static Value b2v(int b); /* fwd */
+CLJN_INTERNAL Value b2v(int b); /* fwd */
 int cljn_equal_raw(Value a, Value b); /* fwd */
 int cljn_truthy(Value v); /* fwd */
 static MNode *mnode_alloc(int slots); /* fwd (HAMT) */
@@ -395,7 +395,7 @@ static uint32_t keyword_text_hasheq(const char *p, size_t n); /* fwd (86_hasheq.
 
 /* The live keyword whose text is `p[0..len)`, or 0 when none exists. Does not
  * allocate, so it serves lookups that must not create keywords. O(len) expected. */
-static Value kw_intern_find(const char *p, size_t len) {
+CLJN_INTERNAL Value kw_intern_find(const char *p, size_t len) {
     if (kw_table.cap == 0) return 0;
     uint32_t h = keyword_text_hasheq(p, len);
     size_t mask = kw_table.cap - 1;

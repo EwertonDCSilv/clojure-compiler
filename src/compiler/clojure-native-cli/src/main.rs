@@ -14,6 +14,7 @@ use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod build_reports;
 mod command_thread;
 mod data_readers;
 mod jdk_emulation;
@@ -61,7 +62,7 @@ fn print_usage() {
          \x20 clojure-native eval  <expr>                  Avalia uma expressão (interpretador)\n\
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
          \x20                                              [--source-path dir]...\n\
-         \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo]\n\
+         \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo] [--link-report arquivo]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
          \x20                                              [--emulated-jdk-classes | --no-emulated-jdk-classes]\n\
@@ -75,7 +76,8 @@ fn print_usage() {
          \x20 none | safe\n\
          \x20 Padrão: none; safe executa passes verificados e especialização de fixnum\n\
          \x20 --ir-experiment adr15 ativa o bundle isolado de valores/roots/ABI\n\
-         \x20 --ir-stats ARQUIVO grava métricas estruturais determinísticas\n",
+         \x20 --ir-stats ARQUIVO grava métricas estruturais determinísticas\n\
+         \x20 --link-report ARQUIVO grava os módulos do runtime ligados e o motivo\n",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -246,6 +248,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut ir_optimization = None;
     let mut ir_experiment = None;
     let mut ir_stats_path = None;
+    let mut link_report_path = None;
     let mut source_paths: Vec<std::path::PathBuf> = Vec::new();
     let mut resource_roots: Vec<std::path::PathBuf> = Vec::new();
     let mut i = 0;
@@ -309,12 +312,16 @@ fn cmd_build(args: &[String]) -> ExitCode {
                 }
                 i += 2;
             }
-            "--ir-stats" => {
+            flag @ ("--ir-stats" | "--link-report") => {
                 let Some(value) = args.get(i + 1) else {
-                    eprintln!("--ir-stats requer um caminho de saída");
+                    eprintln!("{flag} requer um caminho de saída");
                     return ExitCode::FAILURE;
                 };
-                ir_stats_path = Some(std::path::PathBuf::from(value));
+                let report = match flag {
+                    "--ir-stats" => &mut ir_stats_path,
+                    _ => &mut link_report_path,
+                };
+                *report = Some(std::path::PathBuf::from(value));
                 i += 2;
             }
             option if option.starts_with('-') => {
@@ -409,23 +416,15 @@ fn cmd_build(args: &[String]) -> ExitCode {
     };
     let (obj, optimization_stats) = (&compiled.object, &compiled.stats);
     if let Some(path) = ir_stats_path {
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            if let Err(error) = std::fs::create_dir_all(parent) {
-                eprintln!(
-                    "erro ao criar diretório do relatório de otimização {}: {error}",
-                    parent.display()
-                );
-                return ExitCode::FAILURE;
-            }
+        let stats = optimization_stats.to_json();
+        if build_reports::write(&path, &stats, "otimização").is_err() {
+            return ExitCode::FAILURE;
         }
-        if let Err(error) = std::fs::write(&path, optimization_stats.to_json()) {
-            eprintln!(
-                "erro ao escrever relatório de otimização {}: {error}",
-                path.display()
-            );
+    }
+    if let Some(path) = link_report_path {
+        let report = clojure_codegen::runtime_modules::link_report(&compiled.runtime_symbols)
+            .unwrap_or_else(|error| format!("# {error}\n"));
+        if build_reports::write(&path, &report, "link").is_err() {
             return ExitCode::FAILURE;
         }
     }

@@ -170,6 +170,27 @@ O experimento não integra o perfil `safe`: o primeiro gate completo preservou o
 checksums, mas registrou 1,0066 em wall e 1,0054 em CPU no agregado e ultrapassou o teto
 de estimativa pontual por caso.
 
+`--link-report ARQUIVO` grava um registro por linha, separado por tabulação, com os
+módulos do runtime ligados ao executável e o motivo de cada um (#1211). O `core` entra
+sempre; os demais entram por um símbolo importado pelo programa ou por exigência de
+outro módulo. O relatório também lista as bibliotecas de plataforma e a qual módulo
+cada uma pertence:
+
+```text
+# clojure-native link report v1: kind, name, reason, detail
+module	core	always
+module	math	symbol	cljn_math
+library	-lm	module	math
+```
+
+O relatório depende só dos símbolos importados, então o mesmo programa gera o mesmo
+relatório. Builds com `CC` explícito ou com `--jvm-interop` ligam o runtime inteiro.
+
+Um programa que não usa regex, rede ou core.async não liga o código deles (#1212,
+#1213, #1214): o motor de regex só entra com `re-*`, `Pattern` ou uma função que os
+use, e o servidor HTTP e os sockets só com o módulo `http`. `(println (+ 20 22))`
+gera cerca de 318 KB (#1277).
+
 Sem `-o`/`--output`, o nome de saída é o nome do arquivo sem a extensão. O binário
 produzido não requer JVM em tempo de execução, mas o build invoca o compilador C do
 sistema para o link final.

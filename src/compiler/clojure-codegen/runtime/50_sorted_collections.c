@@ -173,7 +173,7 @@ static Value tn_fixup(Value hv) {
     if (tn_red(h->left) && tn_red(h->right)) { hv = tn_flip(h); }
     return hv;
 }
-static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
+CLJN_INTERNAL Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
 /*
  * Order of `a` and `b` under comparator `cmp` (#1103): compare_raw when `cmp` is
  * NIL; otherwise its result, as clojure.lang.AFunction.compare reads it. A true
