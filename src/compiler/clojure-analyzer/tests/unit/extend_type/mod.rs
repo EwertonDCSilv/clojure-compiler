@@ -1,0 +1,72 @@
+//! Unit tests for extend_type.rs.
+
+use crate::ast::Ast;
+
+/// The dispatch keys the `RegisterMethod` forms of `source` register, in order.
+fn keys(source: &str) -> Vec<String> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let program = crate::analyze(&forms).expect("analyzes");
+    program
+        .main_body
+        .iter()
+        .filter_map(|ast| match ast {
+            Ast::RegisterMethod { key, .. } => Some(match key.as_ref() {
+                Ast::Int(code) => code.to_string(),
+                Ast::Symbol(class) => class.clone(),
+                other => format!("{other:?}"),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+const PROTOCOL: &str = "(defprotocol P (p [x]))";
+
+#[test]
+fn native_numbers_have_their_own_keys() {
+    let source = format!(
+        "{PROTOCOL} (extend-protocol P Double (p [x] 1) clojure.lang.Ratio (p [x] 2)
+                       clojure.lang.BigInt (p [x] 3) java.math.BigInteger (p [x] 4)
+                       java.math.BigDecimal (p [x] 5) java.util.UUID (p [x] 6))"
+    );
+    assert_eq!(
+        keys(&source),
+        ["1028", "1023", "1021", "1022", "1024", "java.util.UUID"]
+    );
+}
+
+#[test]
+fn an_interface_registers_every_native_type_that_implements_it() {
+    let source = format!(
+        "{PROTOCOL} (extend-protocol P clojure.lang.Named (p [x] 1)
+                       java.lang.CharSequence (p [x] 2) java.util.Collection (p [x] 3))"
+    );
+    assert_eq!(
+        keys(&source),
+        ["1004", "1012", "1001", "1013", "1002", "1005", "1007"]
+    );
+}
+
+#[test]
+fn a_class_without_native_values_registers_nothing_and_skips_its_body() {
+    // The bodies call members the registry lacks; they are never analyzed.
+    let source = format!(
+        "{PROTOCOL} (extend-protocol P java.lang.Short (p [x] (.shortValue x))
+                       java.time.Instant (p [x] (.toEpochMilli x)) Long (p [x] 9))"
+    );
+    assert_eq!(keys(&source), ["1000"]);
+}
+
+#[test]
+fn an_unknown_class_or_method_is_still_a_diagnostic() {
+    let forms =
+        clojure_reader::read_all(0, &format!("{PROTOCOL} (extend-type Missing P (q [x] x))"))
+            .expect("reader");
+    let diagnostics = crate::analyze(&forms).unwrap_err();
+    let messages: Vec<_> = diagnostics
+        .items
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(messages, ["método de protocolo desconhecido: q"]);
+}

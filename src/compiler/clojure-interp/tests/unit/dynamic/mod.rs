@@ -109,3 +109,22 @@ fn binding_an_unbound_var_makes_its_symbol_evaluate() {
     let source = "(def ^:dynamic *u*) [(binding [*u* 7] *u*) (bound? #'*u*)]";
     assert_eq!(printed(source).unwrap(), "[7 false]");
 }
+
+#[test]
+fn a_function_binds_and_sets_the_vars_of_its_own_namespace() {
+    // `binding`, `set!` and `var` resolve where the function was defined,
+    // not in the namespace current when it runs (#1257).
+    let source = "(ns c.d) (def ^:dynamic *line* nil) (def ^:dynamic *col*)
+                  (defn at [] *line*)
+                  (defn f [] (binding [*line* 7 *col* 3] (set! *col* 4) [(at) *col* (str (var *line*))]))
+                  (ns u) (c.d/f)";
+    assert_eq!(printed(source).unwrap(), "[7 4 \"#'c.d/*line*\"]");
+}
+
+#[test]
+fn a_function_still_binds_a_var_it_refers() {
+    let source = "(ns c.d) (def ^:dynamic *x* 1)
+                  (ns e.f (:require [c.d :refer [*x*]])) (defn g [] (binding [*x* 5] *x*))
+                  (ns u) (e.f/g)";
+    assert_eq!(printed(source).unwrap(), "5");
+}

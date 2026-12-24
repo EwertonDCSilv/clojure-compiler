@@ -1,0 +1,11 @@
+id = "e.java_interop.string_double_value_of"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "String/valueOf of numbers, characters, booleans, keywords, strings and collections, and its NullPointerException for nil; Double/valueOf of decimal text, padded text, doubles and the NaN text, with the NumberFormatException messages of malformed and empty text; and the .isInfinite of finite, infinite and NaN doubles, of nil and as a function literal (#1259). Printed doubles stay inside [1e-3, 1e7) (#619); an integer argument, for which the JVM's reflection finds no overload, is left out."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1259"

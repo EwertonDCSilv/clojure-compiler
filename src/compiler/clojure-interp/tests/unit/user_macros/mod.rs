@@ -80,3 +80,15 @@ fn a_special_form_wins_over_a_macro_of_its_name_unless_qualified() {
         "[3 [:macro :k 1] :a [:macro-if 2]]"
     );
 }
+
+#[test]
+fn macroexpand_of_data_sees_the_namespace_macros_but_core_code_does_not() {
+    // `macroexpand-1` is core code, yet it expands `twice` of the current
+    // namespace; the core's own `and` is not this namespace's `and` (#1255).
+    let source = "(ns a.b (:refer-clojure :exclude [and]))
+                  (defmacro twice [x] (list '+ x x))
+                  (defmacro and [& xs] :mine)
+                  [(macroexpand-1 '(twice 1)) (macroexpand-1 '(and 1 2))
+                   (clojure.core/and 1 2) (every? odd? [1 3])]";
+    assert_eq!(printed(source).unwrap(), "[(+ 1 1) :mine 2 true]");
+}

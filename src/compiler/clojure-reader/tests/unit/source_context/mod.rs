@@ -46,3 +46,20 @@ fn a_later_keyword_resolves_through_a_top_level_alias() {
         crate::read_source(0, "(alias 'st 'clojure.string) ::st/k", &resolver).expect("reader");
     assert_eq!(forms[1].node.to_string(), ":clojure.string/k");
 }
+
+#[test]
+fn a_use_libspec_gives_its_alias_and_only_names_as_require_does() {
+    // `:use [lib :as m :only [v]]` aliases `m` and refers `v` (#1256).
+    let resolver = Resolver::new("main");
+    let source = "(ns u (:use [a.b :as m :only [v]] (c [d :as cd]))) [::m/x `v ::cd/y]";
+    let forms = crate::read_source(0, source, &resolver).expect("reader");
+    assert_eq!(forms[1].node.to_string(), "[:a.b/x (quote a.b/v) :c.d/y]");
+}
+
+#[test]
+fn a_require_libspec_still_ignores_only() {
+    let resolver = Resolver::new("main");
+    let source = "(ns u (:require [a.b :as m :only [v]])) `v";
+    let forms = crate::read_source(0, source, &resolver).expect("reader");
+    assert_eq!(forms[1].node.to_string(), "(quote u/v)");
+}

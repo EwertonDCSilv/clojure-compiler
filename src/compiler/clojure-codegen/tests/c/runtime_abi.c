@@ -841,6 +841,7 @@ static int test_numeric_extremes(void) {
     cljn_gc_set(base + 1, nan);
     CHECK(cljn_max2(MK_FIX(3), half) == MK_FIX(3));
     CHECK(cljn_max2(MK_FIX(1), half) == half);
+    CHECK(FIX(cljn_type_key(half)) == 1028); /* java.lang.Double (#1260) */
     CHECK(cljn_min2(MK_FIX(3), half) == half);
     CHECK(cljn_min2(MK_FIX(1), half) == MK_FIX(1));
     CHECK(cljn_max2(MK_FIX(4), MK_FIX(4)) == MK_FIX(4));

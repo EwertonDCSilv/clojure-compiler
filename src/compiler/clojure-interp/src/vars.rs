@@ -140,8 +140,8 @@ impl Interp {
 
     /// The Var `symbol` names in namespace `ns`, as `ns-resolve` finds it:
     /// a qualified symbol through the current aliases, else a definition of
-    /// `ns`, the current namespace's referrals and core renames when `ns` is
-    /// current, then `clojure.core` unless the current namespace excludes it.
+    /// `ns`, the names `ns` refers and its core renames, then `clojure.core`
+    /// unless `ns` excludes it.
     pub(crate) fn resolve_var_in(&mut self, ns: &str, symbol: &Name) -> Option<Rc<Var>> {
         if let Some(qualifier) = symbol.ns.as_deref() {
             let target = self
@@ -156,16 +156,15 @@ impl Interp {
         if self.defines(ns, &symbol.name) {
             return Some(self.intern_var(ns, &symbol.name));
         }
-        if ns == self.current_ns {
-            let referred = self
-                .referrals
-                .targets(&symbol.name)
-                .find(|target| self.globals.contains_key(target));
-            if let Some((target_ns, name)) = referred.as_deref().and_then(|t| t.split_once('/')) {
-                return Some(self.intern_var(target_ns, name));
-            }
+        let referrals = self.referrals_of(ns);
+        let referred = referrals.and_then(|r| {
+            r.targets(&symbol.name)
+                .find(|target| self.globals.contains_key(target))
+        });
+        if let Some((target_ns, name)) = referred.as_deref().and_then(|t| t.split_once('/')) {
+            return Some(self.intern_var(target_ns, name));
         }
-        let excluded = ns == self.current_ns && self.referrals.core.shadows_core(&symbol.name);
+        let excluded = referrals.is_some_and(|r| r.core.shadows_core(&symbol.name));
         (!excluded && self.defines(CORE_NS, &symbol.name))
             .then(|| self.intern_var(CORE_NS, &symbol.name))
     }
@@ -186,6 +185,16 @@ impl Interp {
         self.resolve_var_in(&ns, symbol)
     }
 
+    /// The Var `symbol` names in the namespace of the code being evaluated:
+    /// the namespace a calling function was defined in, else the current
+    /// one. `var`, `binding` and `set!` resolve here, as the JVM resolves
+    /// them when it compiles the form, so a macro of `c.d` that binds
+    /// `c.d/*line*` works while another namespace is expanding (#1257).
+    pub(crate) fn resolve_code_var(&mut self, symbol: &Name) -> Option<Rc<Var>> {
+        let ns = self.code_ns().to_owned();
+        self.resolve_var_in(&ns, symbol)
+    }
+
     /// Whether the namespace `name` is known: current, the core, or one that
     /// defines a name.
     fn known_namespace(&self, name: &str) -> bool {
@@ -201,7 +210,8 @@ impl Interp {
             .then(|| self.namespace_object(name))
     }
 
-    /// `(var x)` and `#'x`: the Var `x` names in the current namespace.
+    /// `(var x)` and `#'x`: the Var `x` names in the code's namespace
+    /// ([`Interp::resolve_code_var`]).
     ///
     /// # Errors
     ///
@@ -211,7 +221,7 @@ impl Interp {
         let Some(Form::Symbol(symbol)) = args.first().map(|f| f.node.strip_meta()) else {
             return Err(EvalError::at("var requer símbolo", span).into());
         };
-        self.resolve_var(symbol)
+        self.resolve_code_var(symbol)
             .map(Value::Var)
             .ok_or_else(|| EvalError::at(format!("var não encontrada: {symbol}"), span).into())
     }

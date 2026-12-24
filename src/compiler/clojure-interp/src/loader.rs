@@ -204,6 +204,21 @@ impl Interp {
     }
 }
 
+impl Interp {
+    /// Evaluates the top-level `form` of a file read elsewhere, with its
+    /// symbols' alias qualifiers replaced by the current namespace's
+    /// aliases first, as [`Interp::eval_file`] does: a macro body of the
+    /// build then expands `c/and` after `(alias 'c 'clojure.core)` (#1255).
+    ///
+    /// # Errors
+    ///
+    /// Returns the evaluation failure, as [`Interp::eval_top`].
+    pub fn eval_top_with_aliases(&mut self, form: &SForm) -> Result<Value, EvalError> {
+        let form = qualify_aliases(form, &self.aliases);
+        self.eval_top(&form)
+    }
+}
+
 /// `form` with each symbol whose qualifier is a key of `aliases` qualified
 /// by its namespace instead, outside `quote` forms.
 pub(crate) fn qualify_aliases(form: &SForm, aliases: &HashMap<String, String>) -> SForm {

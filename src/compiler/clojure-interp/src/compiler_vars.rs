@@ -47,7 +47,7 @@ impl Interp {
         let Form::Symbol(name) = target.node.strip_meta() else {
             return Err(EvalError::at("set! requer um símbolo no bootstrap", target.span).into());
         };
-        let var = self.resolve_var(name);
+        let var = self.resolve_code_var(name);
         let compiler_var = COMPILER_VARS.iter().any(|(var, _)| *var == name.name);
         let value = self.eval(value, env)?;
         match var {

@@ -7,7 +7,8 @@
 //! every name unless `:only` lists them. Prefix lists arrive
 //! flattened by [`clojure_expand::prefix_lists`]; dynamic `require` calls are not
 //! recognized, so their macros are reachable only through the full namespace
-//! name.
+//! name. A top-level `(alias 'a 'ns)` call of the group adds its alias, as
+//! the JVM evaluates it before the forms after it (#1255).
 
 use super::definition::head_is;
 use clojure_expand::namespace_decl::{libspecs, Libspec};
@@ -24,20 +25,23 @@ pub(super) struct Refs {
 }
 
 impl Refs {
-    /// Reads the first `ns` declaration among `forms`; an absent one has no refs.
+    /// Reads the first `ns` declaration among `forms` and the aliases of
+    /// their top-level `(alias 'a 'ns)` calls (#1255); without either there
+    /// are no refs.
     pub(super) fn from_forms(forms: &[SForm]) -> Self {
         let mut refs = Self::default();
-        let Some(Form::List(items)) = forms
+        let declaration = forms
             .iter()
             .find(|form| head_is(form, &["ns"]))
-            .map(|form| form.node.strip_meta())
-        else {
-            return refs;
-        };
-        let clauses = items.get(2..).unwrap_or_default();
-        libspecs(clauses)
-            .into_iter()
-            .for_each(|spec| refs.add(spec));
+            .map(|form| form.node.strip_meta());
+        if let Some(Form::List(items)) = declaration {
+            let clauses = items.get(2..).unwrap_or_default();
+            libspecs(clauses)
+                .into_iter()
+                .for_each(|spec| refs.add(spec));
+        }
+        let top_level = forms.iter().flat_map(clojure_reader::top_level_aliases);
+        refs.aliases.extend(top_level);
         refs
     }
 
@@ -82,3 +86,7 @@ impl Refs {
         self.required.push(spec.lib);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/macroexpand/requires/mod.rs"]
+mod tests;

@@ -24,10 +24,12 @@
 use crate::fn_method::bind_params;
 use crate::namespace::Referrals;
 use crate::{Control, EvalError, Interp, E};
+use clojure_expand::NsEnv;
 use clojure_span::Span;
 use clojure_value::{Closure, Scope, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 /// The namespace of the core, whose entries an unqualified name falls back to.
 const CORE_NS: &str = "clojure.core";
@@ -47,7 +49,7 @@ pub(crate) struct CodeNamespaces {
 
 impl Interp {
     /// The name of the namespace the evaluated code resolves its names in.
-    fn code_ns(&self) -> &str {
+    pub(crate) fn code_ns(&self) -> &str {
         self.code_namespaces
             .active
             .as_deref()
@@ -97,11 +99,17 @@ impl Interp {
     }
 
     /// The referrals of namespace `ns`, if it declared any.
-    fn referrals_of(&self, ns: &str) -> Option<&Referrals> {
+    pub(crate) fn referrals_of(&self, ns: &str) -> Option<&Referrals> {
         if ns == self.current_ns {
             return Some(&self.referrals);
         }
         self.code_namespaces.referrals.get(ns)
+    }
+
+    /// The referrals of the current namespace, then of every other declared
+    /// one, the current one possibly twice.
+    pub(crate) fn all_referrals(&self) -> impl Iterator<Item = &Referrals> {
+        std::iter::once(&self.referrals).chain(self.code_namespaces.referrals.values())
     }
 
     /// Runs `body` with no calling closure's namespace active, so the
@@ -119,6 +127,17 @@ impl Interp {
     pub(crate) fn code_shadows_core(&self, name: &str) -> bool {
         self.referrals_of(self.code_ns())
             .is_some_and(|r| r.core.shadows_core(name))
+    }
+
+    /// The `:refer-clojure` mappings of the code namespace, which decide
+    /// whether an unqualified operator names a core form there; none for a
+    /// namespace without referrals, such as `clojure.core`. A core function
+    /// called while a namespace that excludes `and` is current still expands
+    /// `and` (#1255).
+    pub(crate) fn code_core_env(&self) -> &NsEnv {
+        static NONE: OnceLock<NsEnv> = OnceLock::new();
+        self.referrals_of(self.code_ns())
+            .map_or_else(|| NONE.get_or_init(NsEnv::default), |r| &r.core)
     }
 
     /// The fully qualified class the short name `class` stands for through an

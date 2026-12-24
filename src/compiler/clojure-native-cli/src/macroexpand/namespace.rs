@@ -10,10 +10,11 @@
 //! the interpreter that defined it, where its own references resolve. Data
 //! definitions are shared as values instead (#1113).
 
+use super::caller_classes::SharedCaller;
 use super::definition::{defined_var, head_is, protocol_vars};
 use crate::session::BuildSession;
 use clojure_interp::Interp;
-use clojure_syntax::SForm;
+use clojure_syntax::{Form, SForm};
 use clojure_value::{NativeFn, Value};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -23,6 +24,9 @@ use std::rc::Rc;
 pub(super) struct NamespaceMacros {
     /// Shared with the natives that other namespaces call it through.
     interp: Rc<RefCell<Interp>>,
+    /// The build's calling namespace and its classes, declared here before
+    /// a macro or forwarded function runs (#1259).
+    caller: SharedCaller,
     macros: HashMap<String, Value>,
     private: HashSet<String>,
     /// Definitions evaluated so far, each with whether it is private.
@@ -47,6 +51,7 @@ impl NamespaceMacros {
     pub(super) fn new(session: &BuildSession) -> Result<Self, String> {
         Ok(Self {
             interp: Rc::new(RefCell::new(session.interpreter()?)),
+            caller: session.caller(),
             macros: HashMap::new(),
             private: HashSet::new(),
             definitions: Vec::new(),
@@ -71,7 +76,9 @@ impl NamespaceMacros {
         function: &SForm,
     ) -> Result<(), String> {
         let mut interp = self.interp.borrow_mut();
-        let value = interp.eval_top(function).map_err(|error| error.msg)?;
+        let value = interp
+            .eval_top_with_aliases(function)
+            .map_err(|error| error.msg)?;
         interp.define_macro(name, value.clone());
         interp.define_macro(format!("{namespace}/{name}"), value.clone());
         drop(interp);
@@ -113,6 +120,7 @@ impl NamespaceMacros {
             .ok_or_else(|| format!("macro {name} não definida"))?;
         let mut interp = self.interp.borrow_mut();
         interp.set_namespace(caller);
+        self.caller.borrow().declare_in(&mut interp);
         interp.define("*file*", Value::str(file));
         interp
             .invoke_pub(&function, args)
@@ -131,7 +139,7 @@ impl NamespaceMacros {
     /// A definition the interpreter rejects is recorded with the reason
     /// instead of failing the build; the compiled program still receives it.
     pub(super) fn remember(&mut self, form: &SForm, name: String) {
-        match self.interp.borrow_mut().eval_top(form) {
+        match self.interp.borrow_mut().eval_top_with_aliases(form) {
             Ok(_) => {
                 if head_is(form, &["defmulti"]) {
                     self.multimethods
@@ -141,6 +149,26 @@ impl NamespaceMacros {
                 self.definitions.extend(protocol_vars(form));
             }
             Err(error) => self.skipped.push(format!("{name} ({})", error.msg)),
+        }
+    }
+
+    /// Declares the aliases a top-level `(alias 'a 'ns)` call `form` makes,
+    /// so later macro bodies resolve `a/name` (#1255).
+    pub(super) fn declare_aliases(&mut self, form: &SForm) {
+        for (alias, ns) in clojure_reader::top_level_aliases(form) {
+            self.interp.borrow_mut().declare_alias(&alias, &ns);
+        }
+    }
+
+    /// Declares the class of a top-level `defrecord` or `deftype` form, so
+    /// `resolve`, `class?` and `instance?` in later macro bodies see its name
+    /// (#1258). The type itself stays compiled code only.
+    pub(super) fn declare_type(&mut self, form: &SForm) {
+        let Form::List(items) = form.node.strip_meta() else {
+            return;
+        };
+        if let Some(Form::Symbol(name)) = items.get(1).map(|name| name.node.strip_meta()) {
+            self.interp.borrow_mut().declare_type_class(&name.name);
         }
     }
 
@@ -199,7 +227,7 @@ impl NamespaceMacros {
             .filter(|(name, _)| !self.private.contains(*name));
         for (name, function) in public {
             let qualified = format!("{namespace}/{name}");
-            let native = forwarding_call(&qualified, &self.interp, function.clone());
+            let native = forwarding_call(&qualified, &self.interp, &self.caller, function.clone());
             if referred(name) {
                 into.define_macro(name.as_str(), native.clone());
             }
@@ -217,7 +245,7 @@ impl NamespaceMacros {
             Some(value) if !matches!(value.unmeta(), Value::Fn(_) | Value::Native(_)) => {
                 value.clone()
             }
-            _ => forwarding_native(qualified, &self.interp, name),
+            _ => forwarding_native(qualified, &self.interp, &self.caller, name),
         }
     }
 
@@ -247,7 +275,10 @@ impl NamespaceMacros {
         let function = interp.eval_top(method).map_err(|error| error.msg)?;
         interp.define(hidden.as_str(), function);
         drop(interp);
-        Ok((value, forwarding_native(label, &self.interp, &hidden)))
+        Ok((
+            value,
+            forwarding_native(label, &self.interp, &self.caller, &hidden),
+        ))
     }
 
     /// Adds `method` for `dispatch` to this namespace's multimethod `name`,
@@ -292,8 +323,14 @@ impl NamespaceMacros {
 ///
 /// The native fails with the function's message, or when `interp` is already
 /// running, which acyclic requires rule out.
-fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) -> Value {
+fn forwarding_native(
+    qualified: &str,
+    interp: &Rc<RefCell<Interp>>,
+    caller: &SharedCaller,
+    name: &str,
+) -> Value {
     let interp = Rc::clone(interp);
+    let caller = Rc::clone(caller);
     let name = name.to_owned();
     let namespace = qualified
         .strip_suffix(&format!("/{name}"))
@@ -303,6 +340,7 @@ fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) 
         let mut interp = interp
             .try_borrow_mut()
             .map_err(|_| format!("chamada reentrante de {name} em build-time"))?;
+        caller.borrow().declare_in(&mut interp);
         let function = interp
             .get_global(&name)
             .cloned()
@@ -355,13 +393,20 @@ fn own_functions(interp: &Interp, namespace: &str, args: &[Value]) -> Vec<Value>
 ///
 /// The native fails with the function's message, or when `interp` is already
 /// running, which acyclic requires rule out.
-fn forwarding_call(qualified: &str, interp: &Rc<RefCell<Interp>>, function: Value) -> Value {
+fn forwarding_call(
+    qualified: &str,
+    interp: &Rc<RefCell<Interp>>,
+    caller: &SharedCaller,
+    function: Value,
+) -> Value {
     let interp = Rc::clone(interp);
+    let caller = Rc::clone(caller);
     let name = qualified.to_owned();
     let call = move |args: &[Value]| {
         let mut interp = interp
             .try_borrow_mut()
             .map_err(|_| format!("chamada reentrante de {name} em build-time"))?;
+        caller.borrow().declare_in(&mut interp);
         interp
             .invoke_pub(&function, args.to_vec())
             .map_err(|error| error.msg)

@@ -72,6 +72,7 @@ specs/COMPATIBILITY_SPEC.md	precisa ser carregado (require) antes do uso da tag
 specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
 specs/COMPATIBILITY_SPEC.md	case=b.macros.expansion_predicates
 specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
+specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
 # the macro-body wrapper's own `&form` and `&env` are locals where the
 # program's macros expand, so their `&env` lists them, as the JVM's would
 specs/COMPATIBILITY_SPEC.md	case=b.macros.macro_env_visible_locals

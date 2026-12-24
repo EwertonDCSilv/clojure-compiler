@@ -379,7 +379,7 @@ impl Interp {
             return self.eval(&expanded, env);
         }
         if let Form::Symbol(name) = head.node.strip_meta() {
-            if let Some(builtin) = core_head(name, env, &self.referrals.core) {
+            if let Some(builtin) = core_head(name, env, self.code_core_env()) {
                 if let Some(expanded) = self.expand_destructuring(builtin, args, span)? {
                     return self.eval(&expanded, env);
                 }
@@ -568,7 +568,7 @@ impl Interp {
     /// literal, after its destructuring expansion, takes `name` for printing
     /// and arity errors, as the JVM names it after its Var.
     fn eval_def_init(&mut self, init: &SForm, env: &Option<Rc<Scope>>, name: &str) -> E {
-        let Some(fn_args) = anonymous_fn_args(init, env, &self.referrals.core) else {
+        let Some(fn_args) = anonymous_fn_args(init, env, self.code_core_env()) else {
             return self.eval(init, env);
         };
         match self.expand_destructuring("fn", fn_args, init.span)? {

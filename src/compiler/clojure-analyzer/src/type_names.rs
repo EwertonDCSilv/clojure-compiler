@@ -41,13 +41,16 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// lookup (`cljn_lookup_protocol`) falls back from a record to the map key and
 /// from any non-nil value to the `Object` key (#462). `MapEntry`, `AMapEntry`,
 /// `IMapEntry` and `java.util.Map$Entry` share the key 1027 of the entries
-/// that maps produce, which fall back to the vector key (#1116).
+/// that maps produce, which fall back to the vector key (#1116). `Double`,
+/// `Ratio`, `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal` have
+/// the keys of their native numbers (ADR-0027, #1260).
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
-    if typename == "java.util.Map" {
-        return Some(1006); // every native map; a record falls back to it (#462)
-    }
-    if typename == "java.util.Map$Entry" {
-        return Some(1027); // map entries; they fall back to the vector key (#1116)
+    match typename {
+        "java.util.Map" => return Some(1006), // every native map; a record falls back to it (#462)
+        "java.util.Map$Entry" => return Some(1027), // map entries; they fall back to the vector key (#1116)
+        "java.math.BigInteger" | "BigInteger" => return Some(1022),
+        "java.math.BigDecimal" | "BigDecimal" => return Some(1024),
+        _ => {}
     }
     let short = NATIVE_PACKAGES
         .iter()
@@ -68,11 +71,51 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Boolean" | "Bool" => 1011,
         "Symbol" => 1012,
         "Byte" => 1019,
+        "BigInt" => 1021,
+        "Ratio" => 1023,
+        "Double" => 1028,
         // The default of every non-nil value without a more specific key (#462).
         "Object" => 1020,
         _ => return None,
     };
     Some(code)
+}
+
+/// The dispatch keys of the native types that implement JVM interface
+/// `typename` (#1260): keywords and symbols for `clojure.lang.Named`, strings
+/// and StringBuilders for `java.lang.CharSequence`, and lists and seqs,
+/// vectors (with their map entries) and sets for `java.util.Collection`;
+/// `None` for any other name. Maps are not Collections, as on the JVM.
+///
+/// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
+pub(crate) fn interface_codes(typename: &str) -> Option<&'static [i64]> {
+    match typename {
+        "clojure.lang.Named" | "Named" => Some(&[1004, 1012]),
+        "java.lang.CharSequence" | "CharSequence" => Some(&[1001, 1013]),
+        "java.util.Collection" | "Collection" => Some(&[1002, 1005, 1007]),
+        _ => None,
+    }
+}
+
+/// JDK classes that no native value is an instance of, so an `extend-type`
+/// of them can never dispatch and compiles to nothing (#1260): the boxed
+/// `Short` and `Float`, which native numbers never produce, and the
+/// `AtomicInteger`, `java.time.Instant` and `java.sql.Date` that the runtime
+/// does not emulate.
+const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 5] = [
+    "java.lang.Short",
+    "java.lang.Float",
+    "java.util.concurrent.atomic.AtomicInteger",
+    "java.time.Instant",
+    "java.sql.Date",
+];
+
+/// Whether `typename`, by fully qualified name or a `java.lang` short name,
+/// is one of [`CLASSES_WITHOUT_NATIVE_VALUES`].
+pub(crate) fn without_native_values(typename: &str) -> bool {
+    CLASSES_WITHOUT_NATIVE_VALUES
+        .iter()
+        .any(|class| *class == typename || class.strip_prefix("java.lang.") == Some(typename))
 }
 
 /// Registered classes whose instances are host objects of that class or of a
@@ -85,8 +128,11 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
 /// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
 /// falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 19] = [
+const HOST_OBJECT_CLASSES: [&str; 21] = [
     "clojure.lang.Var",
+    // The emulated UUID and Date of the compiled core (#896, #1260).
+    "java.util.UUID",
+    "java.util.Date",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
     "org.slf4j.Logger",

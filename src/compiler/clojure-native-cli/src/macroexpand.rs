@@ -39,6 +39,7 @@
 //! with E0130 and the JVM's `is not public` message.
 
 mod call_site;
+pub(crate) mod caller_classes;
 mod definition;
 mod foreign_methods;
 mod helpers;
@@ -144,6 +145,7 @@ impl Build<'_> {
             namespace: namespace.to_owned(),
             refs,
             own,
+            classes: Vec::new(),
             helpers: &mut self.helpers,
             registry: &mut self.registry,
             sources: self.sources,
@@ -214,6 +216,9 @@ struct GroupExpander<'r> {
     refs: Refs,
     /// This namespace's macros; `None` until it defines one.
     own: Option<NamespaceMacros>,
+    /// The records and imports of this namespace so far, which the macros
+    /// of other namespaces resolve in it (#1259).
+    classes: Vec<caller_classes::CallerClass>,
     /// Definitions of the build's namespaces without macros (#923).
     helpers: &'r mut Helpers,
     registry: &'r mut Registry,
@@ -299,9 +304,11 @@ impl GroupExpander<'_> {
         Ok(())
     }
 
-    /// Updates the interpreter after the top-level `form`: enters its namespace
-    /// or remembers its definition, so later macro bodies can use them.
+    /// Updates the interpreter after the top-level `form`: enters its namespace,
+    /// remembers its definition, declares its record or type class or the
+    /// aliases of its `alias` calls, so later macro bodies can use them.
     fn record(&mut self, form: &SForm) {
+        self.classes.extend(caller_classes::declared_classes(form));
         let Some(own) = self.own.as_mut() else {
             return;
         };
@@ -311,6 +318,10 @@ impl GroupExpander<'_> {
         if head_is(form, &DEFINITION_HEADS) {
             own.remember(form, definition_name(form));
         }
+        if head_is(form, &["defrecord", "deftype"]) {
+            own.declare_type(form);
+        }
+        own.declare_aliases(form);
     }
 
     /// One expansion step of `form` when its head names a macro, else `None`.
@@ -569,6 +580,8 @@ impl GroupExpander<'_> {
         if let Form::List(items) = &call.node {
             args.extend(items[1..].iter().map(|item| origins.value_of(item)));
         }
+        self.session
+            .set_caller(&self.namespace, self.classes.clone());
         let macros = match owner {
             Owner::Own => self.own.as_mut(),
             Owner::Foreign(target) => self.registry.get_mut(target),

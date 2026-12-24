@@ -2,7 +2,7 @@
 //!
 //! This source-file policy neither evaluates forms nor loads namespaces/classes.
 //! Literal aliases, named refers, imports and core exclusions/renames are visible
-//! to later forms. So is a top-level `(alias 'a 'ns.name)` call with quoted
+//! to later forms, from `:require` and from `:use` (`:as`, `:only`; #1256). So is a top-level `(alias 'a 'ns.name)` call with quoted
 //! symbols, also inside a top-level `do`, `try` (its body, `catch` and
 //! `finally`), `when` or `when-not` (#1127), as the JVM reads and evaluates a
 //! file form by form. Other dynamic declarations and `:refer :all` require
@@ -57,9 +57,12 @@ pub(super) fn after_form(
                 continue;
             }
             match kind.name.as_str() {
-                "require" => {
+                // A `:use` libspec gives its `:as` alias and its `:only`
+                // names as `:require` gives `:as` and `:refer` (#1256).
+                "require" | "use" => {
+                    let refers = Refers::of(&kind.name);
                     for spec in &parts[1..] {
-                        snapshot = require(spec, "", snapshot);
+                        snapshot = require(spec, ("", refers), snapshot);
                     }
                 }
                 "import" => {
@@ -178,24 +181,41 @@ fn is_prefix_vector(parts: &[SForm]) -> bool {
         .is_some_and(|second| !matches!(second.node.strip_meta(), Form::Keyword(_)))
 }
 
+/// The libspec option that names the referred vars of an `ns` clause:
+/// `:refer` in `:require`, `:only` in `:use`.
+#[derive(Clone, Copy)]
+struct Refers(&'static str);
+
+impl Refers {
+    /// The option of the clause named `clause` (`require` or `use`).
+    fn of(clause: &str) -> Self {
+        Refers(if clause == "use" { "only" } else { "refer" })
+    }
+}
+
 /// Records each libspec of prefix list `parts`, `(prefix lib...)` or
 /// `[prefix lib...]`, under the namespace `prefix` + `prefix.`.
-fn require_prefixed(parts: &[SForm], prefix: &str, mut resolver: Resolver) -> Resolver {
+fn require_prefixed(
+    parts: &[SForm],
+    (prefix, refers): (&str, Refers),
+    mut resolver: Resolver,
+) -> Resolver {
     if let Some(Form::Symbol(namespace)) = parts.first().map(|f| f.node.strip_meta()) {
         let prefix = format!("{prefix}{namespace}.");
         for spec in &parts[1..] {
-            resolver = require(spec, &prefix, resolver);
+            resolver = require(spec, (&prefix, refers), resolver);
         }
     }
     resolver
 }
 
-/// Records the aliases (`:as`, `:as-alias`) and referred names (`:refer`, with
-/// `:rename`) of a `:require` libspec, including prefix lists.
-fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
+/// Records the aliases (`:as`, `:as-alias`) and referred names (`:refer` or
+/// `:only` as `refers` says, with `:rename`) of a libspec, including prefix
+/// lists.
+fn require(form: &SForm, (prefix, refers): (&str, Refers), mut resolver: Resolver) -> Resolver {
     match form.node.strip_meta() {
         Form::Vector(parts) if is_prefix_vector(parts) => {
-            return require_prefixed(parts, prefix, resolver)
+            return require_prefixed(parts, (prefix, refers), resolver)
         }
         Form::Vector(parts) => {
             let Some(Form::Symbol(target)) = parts.first().map(|f| f.node.strip_meta()) else {
@@ -209,7 +229,7 @@ fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
                     }
                 }
             }
-            if let Some(Form::Vector(names)) = option(&parts[1..], "refer") {
+            if let Some(Form::Vector(names)) = option(&parts[1..], refers.0) {
                 for name in names {
                     let Form::Symbol(original) = name.node.strip_meta() else {
                         continue;
@@ -232,7 +252,7 @@ fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
                 }
             }
         }
-        Form::List(parts) => return require_prefixed(parts, prefix, resolver),
+        Form::List(parts) => return require_prefixed(parts, (prefix, refers), resolver),
         _ => {}
     }
     resolver

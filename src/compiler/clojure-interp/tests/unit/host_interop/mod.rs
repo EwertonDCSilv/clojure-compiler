@@ -94,8 +94,20 @@ fn class_names_are_their_class_name_symbols() {
 #[test]
 fn the_jvm_bridge_reports_no_java_handle() {
     assert_eq!(printed("(__cljn-jvm 5 \"x\" nil)").unwrap(), "false");
+    assert_eq!(printed("(__cljn-jvm 7 nil nil)").unwrap(), "false");
     assert_eq!(
         printed("(__cljn-jvm 0 \"java.util.Random\" [])").unwrap_err(),
         "ponte JVM indisponível no interpretador de bootstrap"
+    );
+}
+
+#[test]
+fn double_value_of_reads_decimal_text_without_big_decimal() {
+    let source = "[(Double/valueOf \" -2.25 \") (Double/valueOf 2.5) (Double/parseDouble \"1e3d\")
+                   (Double/isNaN (Double/valueOf \"NaN\")) (.isInfinite ##-Inf) (.isInfinite 1.0)
+                   (String/valueOf :k) (float? 1.5) (double? 1) (bytes? nil)]";
+    assert_eq!(
+        printed(source).unwrap(),
+        "[-2.25 2.5 1000.0 true true false \":k\" true false false]"
     );
 }

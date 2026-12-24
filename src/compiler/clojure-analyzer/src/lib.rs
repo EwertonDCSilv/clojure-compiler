@@ -20,6 +20,7 @@
 
 mod expand;
 mod extend_maps;
+mod extend_type;
 
 pub use expand::expand_all;
 

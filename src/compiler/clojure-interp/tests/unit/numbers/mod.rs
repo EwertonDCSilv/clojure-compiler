@@ -116,3 +116,12 @@ fn integer_p_accepts_longs_and_bigints_only() {
         "[true true false false]"
     );
 }
+
+#[test]
+fn every_comparison_with_nan_is_false_as_on_the_jvm() {
+    assert_eq!(
+        printed("[(== ##NaN ##NaN) (< ##NaN 1) (>= 1 ##NaN) (<= 1 2 ##NaN) (== 1 1.0)]"),
+        "[false false false false true]"
+    );
+    assert!(failure("(< 1 :a)").contains("keyword"));
+}

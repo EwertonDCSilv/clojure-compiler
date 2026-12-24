@@ -4,11 +4,16 @@
 use clojure_syntax::Name;
 use clojure_value::Value;
 
-/// Constructs a symbol from one string or symbol, or a namespace and name.
-/// Returns an error for unsupported arities or argument types.
+/// Constructs a symbol from one string, symbol, keyword or Var, as
+/// `clojure.core/symbol` since Clojure 1.10 (a keyword keeps its namespace, a
+/// Var gives its qualified name, as spec.alpha's `->sym` needs, #1255), or
+/// from a namespace and name. Returns an error for unsupported arities or
+/// argument types.
 pub(super) fn symbol(args: &[Value]) -> Result<Value, String> {
     let name = match args {
         [Value::Symbol(name)] => return Ok(Value::Symbol(name.clone())),
+        [Value::Keyword(name)] => name.as_ref().clone(),
+        [Value::Var(var)] => Name::qualified(&*var.namespace.name, &*var.name),
         [Value::Str(text)] => parsed_name(text),
         [Value::Str(namespace), Value::Str(name)] => {
             Name::qualified(namespace.as_ref(), name.as_ref())

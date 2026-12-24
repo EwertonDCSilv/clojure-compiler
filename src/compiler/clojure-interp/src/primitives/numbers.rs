@@ -305,11 +305,13 @@ pub(super) fn compare(a: Num, b: Num) -> Result<Ordering, String> {
     }
 }
 
-/// Whether `pred` holds for each adjacent pair, ordered by [`compare`].
+/// Whether `pred` holds for each adjacent pair, ordered by [`compare`]. A
+/// pair with a NaN, which [`compare`] cannot order, is false, as every JVM
+/// comparison with NaN is (#1259).
 fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
     for w in a.windows(2) {
-        let ord = compare(as_num(&w[0])?, as_num(&w[1])?)?;
-        if !pred(ord) {
+        let ordered = compare(as_num(&w[0])?, as_num(&w[1])?);
+        if !ordered.is_ok_and(pred) {
             return Ok(Value::Bool(false));
         }
     }

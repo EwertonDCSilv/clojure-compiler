@@ -67,10 +67,18 @@ impl Interp {
         };
         let local = |n: &str| env.as_ref().is_some_and(|scope| scope.lookup(n).is_some());
         let reserved = matches!(
-            clojure_expand::classify_head(head, &local, &self.referrals.core),
+            clojure_expand::classify_head(head, &local, self.code_core_env()),
             clojure_expand::Head::Special(_) | clojure_expand::Head::Local
         );
-        let Some(macro_fn) = (!reserved).then(|| self.user_macro(head)).flatten() else {
+        // The code of a `clojure.core` function sees no user macro
+        // unqualified, so a namespace that defines its own `and`, as
+        // clojure.spec.alpha does, leaves the core's `and` to the core
+        // (#1255). `macroexpand` of data still resolves in the current one.
+        let core_code = head.ns.is_none() && self.code_ns() == "clojure.core";
+        let Some(macro_fn) = (!reserved && !core_code)
+            .then(|| self.user_macro(head))
+            .flatten()
+        else {
             return Ok(None);
         };
         let form = Spanned::new(Form::List(items.to_vec()), span);

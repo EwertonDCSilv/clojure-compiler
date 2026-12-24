@@ -1851,8 +1851,8 @@
   to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
   1019 is the Byte key of cljn_type_key (#461), 1021 to 1024 are its BigInt,
   BigInteger, Ratio and BigDecimal keys (ADR-0027), 1025 is
-  CLASS_CODE_STRING_WRITER (#970), 1026 CLASS_CODE_CHARACTER (#1094) and 1027
-  the map entry key of cljn_type_key (#1116)."
+  CLASS_CODE_STRING_WRITER (#970), 1026 CLASS_CODE_CHARACTER (#1094), 1027
+  the map entry key of cljn_type_key (#1116) and 1028 its Double key (#1260)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1879,6 +1879,7 @@
     1025 'java.io.StringWriter
     1026 'java.lang.Character
     1027 'clojure.lang.MapEntry
+    1028 'java.lang.Double
     'java.lang.Object))
 
 (defn type
@@ -3772,7 +3773,8 @@
 
 (defn- decimal-text-double
   "The nearest double of decimal text `t` read as `new BigDecimal(t)`, -0.0
-  for a negative zero; nil when `t` is malformed."
+  for a negative zero; nil when `t` is malformed. The bootstrap interpreter,
+  which has no BigDecimal, defines this helper natively (#1259)."
   [t]
   (let [x (try (bigdec t) (catch NumberFormatException _ nil))]
     (cond
@@ -4059,6 +4061,37 @@
   [x]
   (let [n (double-test-operand "isInfinite" x)]
     (and (float? n) (or (== n ##Inf) (== n ##-Inf)))))
+
+(defn __cljn-host-isInfinite-0
+  "`(.isInfinite d)`: true when double `d` is positive or negative infinity,
+  as Double.isInfinite (#1259). nil throws NullPointerException; another
+  receiver, an integer included, throws `:unsupported-host-call`, where the
+  JVM's reflection finds no such method."
+  [d]
+  (cond
+    (float? d) (or (== d ##Inf) (== d ##-Inf))
+    (nil? d) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    :else (host-unsupported "isInfinite" d)))
+
+(defn __cljn-host-Double-valueOf-1
+  "`(Double/valueOf x)`: double `x` itself, or string `x` read as
+  `Double/parseDouble` does, throwing its NumberFormatException (#1259).
+  Another value, an integer included, throws `:unsupported-host-call`, where
+  the JVM's reflection finds no matching overload."
+  [x]
+  (cond
+    (float? x) x
+    (string? x) (__cljn-host-Double-parseDouble-1 x)
+    :else (host-unsupported "valueOf" x)))
+
+(defn __cljn-host-String-valueOf-1
+  "`(String/valueOf x)`: the text of `x` as `str` prints it (#1259). nil
+  throws NullPointerException, as the JVM's reflection picks the char[]
+  overload for it."
+  [x]
+  (if (nil? x)
+    (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    (str x)))
 
 (defn- math-op
   "Returns `java.lang.Math` operation `op` of `__cljn-math` (the MATH_* codes of
@@ -6408,6 +6441,25 @@
     (native-object-array? array) (object-array (padded-items array n nil))
     (native-long-array? array) (long-array-of (padded-items array n 0))
     :else (host-unsupported "copyOf" array)))
+
+(defn __cljn-host-Arrays-copyOfRange-3
+  "`(java.util.Arrays/copyOfRange array from to)`: a fresh native array of
+  the type of `array` holding its items from index `from` up to `to`, padded
+  with 0 or nil past its end (#1259). Eager, O(to - from). `from` above `to`
+  throws IllegalArgumentException \"from > to\"; `from` outside the array
+  throws the ArrayIndexOutOfBoundsException of `System/arraycopy`, as the
+  JVM's copy does. Another array or bound throws `:unsupported-host-call`."
+  [array from to]
+  (cond
+    (not (integer? from)) (host-unsupported "copyOfRange" from)
+    (not (integer? to)) (host-unsupported "copyOfRange" to)
+    (> from to) (throw (host-throwable 'java.lang.IllegalArgumentException
+                                       (str from " > " to) nil nil))
+    :else (let [length (- to from)
+                ;; copyOf of an empty copy is a blank array of the same type.
+                copy (__cljn-host-Arrays-copyOf-2 (__cljn-host-Arrays-copyOf-2 array 0) length)]
+            (__cljn-host-System-arraycopy-5 array from copy 0 (min (- (alength array) from) length))
+            copy)))
 
 (defn __cljn-host-System-identityHashCode-1
   "`(System/identityHashCode x)`: a nonnegative int stable for `x`, 0 for nil;

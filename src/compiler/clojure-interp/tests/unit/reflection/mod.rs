@@ -130,3 +130,44 @@ fn ns_aliases_lists_the_current_require_aliases_sorted() {
     let error = it.eval_source("t.clj", "(ns-aliases)").unwrap_err();
     assert_eq!(error.msg, "ns-aliases requer 1 argumento");
 }
+
+#[test]
+fn resolve_returns_the_class_of_a_declared_type_and_of_a_known_class() {
+    let mut interp = crate::test_support::with_core().expect("core");
+    interp.eval_source("t", "(ns my-app.core)").expect("ns");
+    interp.declare_type_class("Rec");
+    let value = interp
+        .eval_source("t", "[(resolve 'Rec) (resolve 'String) (resolve 'NoSuch) (class? (resolve 'Rec)) (class? (resolve 'String)) (class? (resolve 'inc)) (class? 'nothing)]")
+        .expect("resolve");
+    assert_eq!(
+        pr_str(&value),
+        "[my_app.core.Rec java.lang.String nil true true false false]"
+    );
+}
+
+#[test]
+fn a_declared_type_is_a_class_only_in_its_namespace() {
+    let mut interp = crate::test_support::with_core().expect("core");
+    interp.eval_source("t", "(ns a.b)").expect("ns");
+    interp.declare_type_class("Rec");
+    interp.eval_source("t", "(ns c.d)").expect("ns");
+    let value = interp.eval_source("t", "(resolve 'Rec)").expect("resolve");
+    assert_eq!(pr_str(&value), "nil");
+}
+
+#[test]
+fn a_function_of_another_namespace_resolves_a_type_of_the_current_one() {
+    let mut interp = crate::test_support::with_core().expect("core");
+    interp
+        .eval_source(
+            "t",
+            "(ns lib.k) (defn kind-of [s] (let [r (resolve s)] [r (class? r)]))",
+        )
+        .expect("lib");
+    interp.eval_source("t", "(ns my-app.core)").expect("ns");
+    interp.declare_type_class("Oops");
+    let value = interp
+        .eval_source("t", "(lib.k/kind-of 'Oops)")
+        .expect("call");
+    assert_eq!(pr_str(&value), "[my_app.core.Oops true]");
+}

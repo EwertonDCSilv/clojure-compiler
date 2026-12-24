@@ -71,3 +71,17 @@ fn an_ns_form_in_a_function_body_moves_the_rest_of_the_body() {
                   (def result (body)) (ns user) [result (m/f) (drop 1 [1 2])]";
     assert_eq!(printed(source).unwrap(), "[:m-drop :m-drop (2)]");
 }
+
+#[test]
+fn a_core_function_expands_and_while_a_namespace_excludes_it() {
+    // clojure.spec.alpha excludes `and` and defines its own (#1255).
+    let mut interp = crate::test_support::with_core().expect("core");
+    let source = "(ns r (:refer-clojure :exclude [and]) (:require [clojure.walk :as walk]))
+                  (defmacro and [& xs] :spec-and)
+                  [(walk/postwalk identity '{:a [1 {:b 2}]}) (and 1 2) (clojure.core/and 1 2)]";
+    let value = interp.eval_file("t.clj", source).expect("eval");
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        "[{:a [1 {:b 2}]} :spec-and 2]"
+    );
+}

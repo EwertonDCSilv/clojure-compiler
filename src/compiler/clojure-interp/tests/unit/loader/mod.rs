@@ -184,3 +184,26 @@ fn embedded_clojure_set_gives_the_jvm_results() {
         "[#{1 3 2} #{1 3} #{1 3} #{} #{1} nil (:b :a)]"
     );
 }
+
+#[test]
+fn a_form_evaluated_with_aliases_expands_an_aliased_core_macro() {
+    // The build evaluates a macro body after `(alias 'c 'clojure.core)`
+    // through this path (#1255).
+    let mut interp = crate::test_support::with_core().expect("core");
+    interp.eval_source("t", "(ns al)").expect("ns");
+    interp.declare_alias("c", "clojure.core");
+    let form = clojure_reader::read_all(0, "(defn m [x] (c/and x (c/inc x)))")
+        .expect("reader")
+        .remove(0);
+    interp.eval_top_with_aliases(&form).expect("defn");
+    let value = interp.eval_source("t", "(m 2)").expect("call");
+    assert_eq!(clojure_value::pr_str(&value), "3");
+    let plain = clojure_reader::read_all(0, "(defn n [x] (c/and x 1))")
+        .expect("reader")
+        .remove(0);
+    interp.eval_top(&plain).expect("defn");
+    assert!(
+        interp.eval_source("t", "(n 2)").is_err(),
+        "without the aliases c/and is unresolved"
+    );
+}

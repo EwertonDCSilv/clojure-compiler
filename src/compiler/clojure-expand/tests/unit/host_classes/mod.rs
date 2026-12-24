@@ -487,8 +487,14 @@ fn double_registers_range_constants_and_non_finite_tests() {
         let double = super::find_class("java.lang.Double", emulation).expect("registered");
         assert_eq!(
             double.statics,
-            &[("parseDouble", 1), ("isNaN", 1), ("isInfinite", 1)]
+            &[
+                ("parseDouble", 1),
+                ("valueOf", 1),
+                ("isNaN", 1),
+                ("isInfinite", 1)
+            ]
         );
+        assert_eq!(double.methods, &[("isInfinite", 0)]);
         assert!(double.fields.contains(&"MAX_VALUE") && double.fields.contains(&"MIN_VALUE"));
     }
 }
@@ -664,4 +670,15 @@ fn parsing_array_copy_and_is_array_members_are_registered() {
         throwable_class_name("NegativeArraySizeException"),
         Some("java.lang.NegativeArraySizeException")
     );
+}
+
+/// `String/valueOf`, `java.util.Arrays/copyOfRange` and `.isInfinite` are
+/// registered (#1259).
+#[test]
+fn value_of_copy_of_range_and_is_infinite_are_registered() {
+    let string = super::find_class("java.lang.String", JdkEmulation::Enabled).expect("registered");
+    assert!(string.statics.contains(&("valueOf", 1)));
+    let arrays = super::find_class("java.util.Arrays", JdkEmulation::Enabled).expect("registered");
+    assert!(arrays.statics.contains(&("copyOfRange", 3)));
+    assert!(has_instance_method("isInfinite", 0));
 }

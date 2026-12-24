@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_jdk_classes"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "extend-protocol over Double, Ratio, BigInt, BigInteger, BigDecimal, UUID and the interfaces Named, CharSequence, Map and Collection, with Object as the default, and extend over Short, Float, AtomicInteger, Instant and java.sql.Date, which no native value belongs to, as clojure.data.json extends its JSONWriter (#1260). The CharSequence method counts the str of a StringBuilder (#1293)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1260"

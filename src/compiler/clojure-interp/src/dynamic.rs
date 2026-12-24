@@ -259,11 +259,12 @@ impl Interp {
     }
 
     /// `(binding [sym value ...] body...)`: evaluates every value, then runs
-    /// the body inside a frame that binds the Var of each symbol.
+    /// the body inside a frame that binds the Var each symbol names in the
+    /// code's namespace ([`Interp::resolve_code_var`]).
     pub(crate) fn sf_binding(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let mut pairs = Vec::new();
         for (name, form) in binding_pairs("binding", args, span)? {
-            let Some(var) = self.resolve_var(name) else {
+            let Some(var) = self.resolve_code_var(name) else {
                 let message = format!("binding: var não encontrada: {name}");
                 return Err(EvalError::at(message, span).into());
             };

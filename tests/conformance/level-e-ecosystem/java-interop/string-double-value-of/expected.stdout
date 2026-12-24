@@ -1,0 +1,8 @@
+12 c true 1.5 :k s
+"[1 \"a\"]" "{:a 1}"
+:npe
+1.5 -2.25 2.5 1000.0 true
+For input string: "x" empty String
+true false true false
+:npe
+(false true)

@@ -153,7 +153,8 @@ impl Interp {
         Ok(meta)
     }
 
-    /// `(resolve sym)`: the Var `sym` names in the current namespace, or nil
+    /// `(resolve sym)`: the Var `sym` names in the current namespace, else
+    /// the class value it names ([`Interp::class_named`], #1258), or nil
     /// (see [`crate::vars`]). A function only the compiled core defines
     /// resolves to an unbound Var (see [`Interp::declare_compiled_core`]).
     pub(crate) fn sf_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
@@ -163,7 +164,10 @@ impl Interp {
         let Value::Symbol(name) = self.eval(form, env)?.unmeta().clone() else {
             return Err(EvalError::at("resolve requer um símbolo", span).into());
         };
-        Ok(self.resolve_var(&name).map_or(Value::Nil, Value::Var))
+        let var = self.resolve_var(&name).map(Value::Var);
+        Ok(var
+            .or_else(|| self.class_named(&name))
+            .unwrap_or(Value::Nil))
     }
 }
 

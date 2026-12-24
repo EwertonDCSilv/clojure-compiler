@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 220 | 335 | 200 | 20 | 135 | 196 |
+| `fn` | 551 | 223 | 335 | 203 | 20 | 132 | 196 |
 | `macro` | 79 | 53 | 47 | 42 | 11 | 5 | 21 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 295 | 411 | 258 | 37 | 153 | 254 |
+| **all** | 702 | 298 | 411 | 261 | 37 | 150 | 254 |
 
 ## Names
 
@@ -190,7 +190,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `byte` | fn | - | core |
 | `byte-array` | fn | - | core |
 | `bytes` | fn | - | primitive |
-| `bytes?` | fn | - | primitive |
+| `bytes?` | fn | value | primitive |
 | `case` | macro | macro | expander |
 | `cast` | fn | - | - |
 | `cat` | fn | - | core |
@@ -278,7 +278,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `doto` | macro | macro | expander |
 | `double` | fn | value | primitive |
 | `double-array` | fn | - | - |
-| `double?` | fn | - | core |
+| `double?` | fn | value | core |
 | `doubles` | fn | - | - |
 | `drop` | fn | - | core |
 | `drop-last` | fn | - | core |
@@ -319,7 +319,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `flatten` | fn | value | core |
 | `float` | fn | - | - |
 | `float-array` | fn | - | - |
-| `float?` | fn | - | primitive |
+| `float?` | fn | value | primitive |
 | `floats` | fn | - | - |
 | `flush` | fn | value | primitive |
 | `fn` | macro | head | expander |

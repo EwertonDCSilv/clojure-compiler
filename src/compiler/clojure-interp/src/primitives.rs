@@ -13,6 +13,8 @@ use std::rc::Rc;
 mod bits;
 #[path = "primitives/collections.rs"]
 mod collections;
+#[path = "primitives/decimal_text.rs"]
+mod decimal_text;
 #[path = "primitives/format.rs"]
 mod format;
 #[path = "primitives/hashing.rs"]
@@ -66,6 +68,7 @@ pub(crate) fn install(it: &mut Interp) {
     hashing::install(it);
     format::install(it);
     bits::install(it);
+    decimal_text::install(it);
     partition::install(it);
     collections::install(it);
     host_objects::install(it);
@@ -115,6 +118,13 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "int?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
     });
+    // Doubles are the interpreter's only floating-point class (#1259).
+    install_fn(it, "float?", |a| {
+        Ok(Value::Bool(matches!(one(a)?, Value::Float(_))))
+    });
+    install_fn(it, "double?", |a| {
+        Ok(Value::Bool(matches!(one(a)?, Value::Float(_))))
+    });
     // A Long or a BigInt, the interpreter's integer classes (#1200).
     install_fn(it, "integer?", |a| {
         Ok(Value::Bool(matches!(
@@ -131,6 +141,12 @@ pub(crate) fn install(it: &mut Interp) {
     });
     install_fn(it, "string?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Str(_))))
+    });
+    // The interpreter has no byte arrays yet (#1254), so the compiled core's
+    // array functions take their Object[] and long[] branches (#1259).
+    install_fn(it, "bytes?", |a| {
+        one(a)?;
+        Ok(Value::Bool(false))
     });
     install_fn(it, "char?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Char(_))))

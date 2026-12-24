@@ -35,14 +35,16 @@ use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{NativeFn, Scope, Value};
 use std::rc::Rc;
 
-/// The `__cljn-jvm` operations that test for a Java handle: `HandleP` and
-/// `HandleInstanceP` of the analyzer's `JvmOp`.
-const HANDLE_TESTS: [i64; 2] = [5, 6];
+/// The `__cljn-jvm` operations that answer false without a bridge:
+/// `HandleP` and `HandleInstanceP` of the analyzer's `JvmOp`, and the
+/// runtime's `JVM_OP_ENABLED_P` (7) that `to-array` asks (#1259).
+const NO_BRIDGE_TESTS: [i64; 3] = [5, 6, 7];
 
-/// Installs `__cljn-jvm` without a bridge: no value is a Java handle.
+/// Installs `__cljn-jvm` without a bridge: no value is a Java handle and the
+/// bridge is never enabled.
 pub(crate) fn install(it: &mut Interp) {
     let jvm = |args: &[Value]| match args.first() {
-        Some(Value::Int(op)) if HANDLE_TESTS.contains(op) => Ok(Value::Bool(false)),
+        Some(Value::Int(op)) if NO_BRIDGE_TESTS.contains(op) => Ok(Value::Bool(false)),
         _ => Err("ponte JVM indisponível no interpretador de bootstrap".to_string()),
     };
     it.define(

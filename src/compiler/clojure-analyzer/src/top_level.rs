@@ -117,6 +117,14 @@ pub(crate) fn analyze_expanded(
             cur_ns = ns;
             continue;
         }
+        // A top-level `(alias 'a 'ns)` call names `ns` for the later forms,
+        // as the JVM evaluates it before reading them (#1255).
+        for (alias, target) in clojure_reader::top_level_aliases(f) {
+            aliases
+                .entry(cur_ns.clone())
+                .or_default()
+                .insert(alias, target);
+        }
         if let Some(decl) = match_def(f) {
             if let Err(d) = globals.register(&cur_ns, decl, f.span) {
                 diags.push(d);
@@ -241,55 +249,9 @@ pub(crate) fn analyze_expanded(
                 });
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {
-            for (mname, decls) in impls {
-                // ABI: core capabilities use reserved negative IDs outside the
-                // positive program protocol-ID namespace (ADR-0008).
-                let mid = match core_capability_mid(&mname) {
-                    Some(cid) => cid,
-                    None => {
-                        let Some(&(mid, _)) = an.protos.get(&mname) else {
-                            diags.push(unsupported(
-                                format!("método de protocolo desconhecido: {mname}"),
-                                f.span,
-                            ));
-                            continue;
-                        };
-                        mid
-                    }
-                };
-                let Some(key) = key_for(&typename, an.records, an.deftypes) else {
-                    diags.push(unsupported(
-                        format!("tipo desconhecido em extend-type: {typename}"),
-                        f.span,
-                    ));
-                    continue;
-                };
-                match an.analyze_methods(&decls, true, f.span) {
-                    Ok((lmethods, lc, caps)) => {
-                        let lname = format!("__impl_{}", an.lam);
-                        an.lam += 1;
-                        let arity = lmethods[0].params.len();
-                        an.functions.push(Function {
-                            name: lname.clone(),
-                            methods: lmethods,
-                            local_count: lc,
-                            is_lambda: true,
-                            dispatch: Dispatch::None,
-                        });
-                        let make = Ast::MakeFn {
-                            lambda: lname,
-                            arity,
-                            captures: caps,
-                        };
-                        main_body.push(Ast::RegisterMethod {
-                            method_id: mid,
-                            key: Box::new(key),
-                            impl_fn: Box::new(make),
-                        });
-                    }
-                    Err(d) => diags.push(d),
-                }
-            }
+            let registrations =
+                crate::extend_type::extend_type(&mut an, &typename, impls, f.span, &mut diags);
+            main_body.extend(registrations);
         } else if let Some((name, df_form)) = match_defmulti(f) {
             let name = mangle(&an.cur_ns, &name);
             let mid = multis[&name];
@@ -448,7 +410,8 @@ pub(crate) fn form_ns(f: &SForm) -> Option<String> {
 /// The `alias -> target-namespace` pairs from a `(ns ... (:require [t :as a]))`
 /// form, read by the shared [`clojure_expand::namespace_decl`] grammar. A
 /// spec's last `:as` alias names its Vars; a spec without one, bare or with
-/// only `:as-alias`, contributes `t -> t` so `t/name` also resolves.
+/// only `:as-alias`, contributes `t -> t` so `t/name` also resolves. `:use`
+/// libspecs contribute the same way, as on the JVM (#1256).
 pub(crate) fn form_aliases(f: &SForm) -> Vec<(String, String)> {
     let Form::List(items) = f.node.strip_meta() else {
         return Vec::new();
@@ -456,7 +419,6 @@ pub(crate) fn form_aliases(f: &SForm) -> Vec<(String, String)> {
     let clauses = items.get(2..).unwrap_or_default();
     clojure_expand::namespace_decl::libspecs(clauses)
         .into_iter()
-        .filter(|spec| spec.clause == clojure_expand::namespace_decl::Clause::Require)
         .map(|spec| {
             (
                 spec.var_alias().unwrap_or(&spec.lib).to_owned(),

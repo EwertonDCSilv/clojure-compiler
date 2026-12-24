@@ -121,3 +121,35 @@ fn match_defmulti_skips_docstring_and_attribute_map() {
     );
     assert_eq!(multi_dispatch("(defmulti area)"), None);
 }
+
+#[test]
+fn form_aliases_take_use_libspecs_as_require_ones() {
+    // `:use [lib :as m]` aliases `m`, as on the JVM (#1256).
+    let form = clojure_reader::read_all(0, "(ns u (:require [x.y :as xy]) (:use [a.b :as m] c.d))")
+        .expect("reader")
+        .remove(0);
+    let pair = |alias: &str, ns: &str| (alias.to_owned(), ns.to_owned());
+    assert_eq!(
+        form_aliases(&form),
+        vec![pair("xy", "x.y"), pair("m", "a.b"), pair("c.d", "c.d")]
+    );
+}
+
+#[test]
+fn a_top_level_alias_call_resolves_qualified_calls_after_it() {
+    // `(alias 'u 'util)` names `util` for the later forms (#1255).
+    let forms = clojure_reader::read_all(
+        0,
+        "(ns util) (defn twice [x] (* 2 x)) (ns app) (alias 'u 'util) (u/twice 4)",
+    )
+    .expect("reader");
+    // The unit has no compiled core, so only `alias` itself is unresolved;
+    // `u/twice` resolves through the alias.
+    let diagnostics = analyze(&forms).expect_err("no core in a unit test");
+    let messages: Vec<&str> = diagnostics
+        .items
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(messages, ["função não resolvida: alias"]);
+}

@@ -9,6 +9,54 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `extend-type`, `extend-protocol` and `extend` accept the JDK classes that
+  clojure.data.json extends its `JSONWriter` over (#1260): `Double`,
+  `clojure.lang.Ratio`, `clojure.lang.BigInt`, `java.math.BigInteger`,
+  `java.math.BigDecimal`, `java.util.UUID` and `java.util.Date` dispatch on
+  their native values, `clojure.lang.Named`, `java.lang.CharSequence` and
+  `java.util.Collection` on every native type that implements them, and an
+  extension of `Short`, `Float`, `AtomicInteger`, `java.time.Instant` or
+  `java.sql.Date`, which no native value belongs to, compiles to nothing.
+  They used to stop the build with E0100. Doubles have their own protocol
+  dispatch key, so an `Object` extension still covers them.
+- `String/valueOf`, `Double/valueOf` and `.isInfinite` of one value, and
+  `java.util.Arrays/copyOfRange`, compile and run as on the JVM (#1259), with
+  the JVM's NullPointerException, NumberFormatException,
+  IllegalArgumentException and ArrayIndexOutOfBoundsException messages; they
+  used to be E0141. slingshot's throw context copies its stack with
+  `copyOfRange`. In the bootstrap interpreter, `Double/parseDouble` and
+  `Double/valueOf` read decimal text without BigDecimal, `float?`, `double?`
+  and `bytes?` exist, a comparison with NaN is false instead of an error,
+  and `to-array` sees the JVM bridge disabled; native
+  arrays there still wait for the host values of #1280.
+- A top-level `(alias 'c 'clojure.core)` call names its namespace for the
+  later forms in compiled code and in macro bodies (#1255), as
+  clojure.spec.alpha writes `c/and` and `c/fn`: the analyzer and the build's
+  macro interpreter read it, where `c/inc` used to be E0101 and `c/and` in a
+  macro E0130. In the build-time interpreter, a core function no longer sees
+  the `:refer-clojure :exclude` list or the same-named macros of the
+  namespace that calls it, and `symbol` of a Var or keyword names it, as in
+  Clojure 1.10+. The spec.alpha build now gets past `alpha.clj` and stops at
+  the run-time `require` of `gen/alpha.clj` (#1288).
+- An `:as` inside a `:use` libspec, `(:use [lib :as m])`, declares the alias
+  for `m/name` and `::m/k`, and `:use … :only` refers its names to the reader,
+  as on the JVM (#1256). core.match's `clojure.core.match.array` used to stop
+  with E0024 at `::m/array`.
+- `resolve` in a macro body returns the class of a record or type the
+  namespace defines (`defrecord`, `deftype`), of an `:import` and of a known
+  JDK class, as the qualified name symbol compiled code uses, and `class?`
+  recognizes that value (#1258). It resolves in the namespace that expands
+  the call, also in a helper of a third namespace that the macro calls, as
+  `resolve` reads `*ns*` on the JVM (#1259). slingshot's `try+` can tell a
+  class selector from a function this way; it used to treat a record as a
+  function (E0101). Its `throw+` still fails at run time on the empty stack
+  trace (#1292).
+- A macro body that binds, `set!`s or takes the `var` of a dynamic Var of
+  its own namespace works while another namespace expands it, as core.match's
+  `match` binds `*line*` (#1257): the build-time interpreter resolves those
+  forms in the namespace the function was defined in, as the JVM does when it
+  compiles them, where it used to fail with E0130 `binding: var não
+  encontrada`. `clojure-native run` behaves the same.
 - `compare`, `sort` and the sorted collections of compiled programs order
   text as the JVM does (#1243). Strings compare by UTF-16 code units and
   return `String.compareTo`'s value (`(compare "a" "c")` is `-2`, and `"😀"`

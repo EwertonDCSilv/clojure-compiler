@@ -134,6 +134,40 @@ impl Interp {
         Ok(Value::Nil)
     }
 
+    /// Makes `alias` name namespace `ns` in the current namespace, as a
+    /// top-level `(alias 'alias 'ns)` call of the compiled file does for
+    /// its later forms, macro bodies included (#1255).
+    pub fn declare_alias(&mut self, alias: &str, ns: &str) {
+        self.aliases.insert(alias.to_owned(), ns.to_owned());
+    }
+
+    /// Declares the record or type `name` that a top-level `defrecord` or
+    /// `deftype` of the current namespace defines: like an `:import`, `name`
+    /// then stands for the class `<ns>.<name>`, the namespace's hyphens
+    /// munged to underscores as on the JVM, for `resolve`, `class?` and
+    /// `instance?` (#1258). The record itself is not built here.
+    pub fn declare_type_class(&mut self, name: &str) {
+        let class = format!("{}.{name}", self.current_ns.replace('-', "_"));
+        self.declare_class(name, class);
+    }
+
+    /// Declares the fully qualified `class` an `:import` of the current
+    /// namespace names, so its short name stands for it in `resolve`,
+    /// `class?` and `instance?`, as [`Interp::declare_type_class`] does for a
+    /// record (#1259).
+    pub fn declare_import(&mut self, class: &str) {
+        self.declare_class(short_class_name(class), class.to_owned());
+    }
+
+    /// Makes `short` stand for `class` in the current namespace; declaring
+    /// the same class again changes nothing.
+    fn declare_class(&mut self, short: &str, class: String) {
+        if self.referrals.imports.get(short) != Some(&class) {
+            self.referrals.imports.insert(short.to_owned(), class);
+            self.record_referrals();
+        }
+    }
+
     /// Records every unqualified global of the loaded bootstrap core also under
     /// `clojure.core/<name>`.
     ///

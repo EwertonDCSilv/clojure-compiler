@@ -26,3 +26,20 @@ fn keyword_of_another_value_is_nil_and_bad_pairs_fail() {
     assert!(keyword(&[Value::Int(1), Value::str("b")]).is_err());
     assert!(keyword(&[]).is_err());
 }
+
+#[test]
+fn symbol_of_a_keyword_or_a_var_names_it_as_clojure_1_10_does() {
+    // spec.alpha's `->sym` calls `(symbol var)` (#1255).
+    let mut interp = crate::test_support::with_core().expect("core");
+    let value = interp
+        .eval_file(
+            "t.clj",
+            "(ns a.b) (def x 1) [(symbol #'x) (symbol :k/v) (symbol :w) (symbol 'q)]",
+        )
+        .expect("eval");
+    assert_eq!(pr_str(&value), "[a.b/x k/v w q]");
+    assert_eq!(
+        super::symbol(&[Value::Int(1)]).unwrap_err(),
+        "symbol requer string ou símbolo"
+    );
+}

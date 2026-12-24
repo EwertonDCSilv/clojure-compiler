@@ -31,6 +31,7 @@
 //!   classes in [`classes`], because the interpreter has no class values.
 
 use crate::{form_to_value, Control, EvalError, Interp, E};
+use clojure_expand::class_values::qualified_class;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{NativeFn, Scope, Value};
@@ -383,15 +384,52 @@ impl Interp {
             })
     }
 
-    /// `(class? x)`: true for a known class name written as a symbol; any
-    /// other argument is evaluated, and no interpreter value is a class.
+    /// `(class? x)`: true for a known class name written as a symbol, and
+    /// for a value that is a class value: the name symbol of a known class
+    /// or of a record or type of the code's namespace, as `resolve` and
+    /// `class` return it (#1258). As in compiled code, a quoted class name
+    /// counts too, unlike the JVM.
     fn class_p(&mut self, arg: &SForm, env: &Option<Rc<Scope>>) -> E {
         if let Form::Symbol(name) = arg.node.strip_meta() {
             if classes::known(&name.to_string()) {
                 return Ok(Value::Bool(true));
             }
         }
-        self.eval(arg, env).map(|_| Value::Bool(false))
+        let value = self.eval(arg, env)?;
+        let class = match value.unmeta() {
+            // Class values are fully qualified, so `'Long` is not one.
+            Value::Symbol(name) if name.ns.is_none() && name.name.contains('.') => {
+                classes::known(&name.name) || self.declares_class(&name.name)
+            }
+            _ => false,
+        };
+        Ok(Value::Bool(class))
+    }
+
+    /// The class value the unqualified `name` denotes for `resolve`, the
+    /// qualified name symbol compiled code uses
+    /// ([`clojure_expand::class_values`]): a record or type of the current
+    /// namespace or one of its `:import`s, as `(ns-resolve *ns* name)` finds
+    /// it, else a known class; `None` for any other name (#1258, #1259).
+    pub(crate) fn class_named(&self, name: &Name) -> Option<Value> {
+        if name.ns.is_some() {
+            return None;
+        }
+        let imported = self.referrals.imports.get(&name.name);
+        let full = match imported {
+            Some(full) => full.clone(),
+            None if classes::known(&name.name) => qualified_class(&name.name),
+            None => return None,
+        };
+        Some(Value::symbol(Name::simple(&full)))
+    }
+
+    /// Whether `class`, a fully qualified name, is a record or type that a
+    /// namespace declares or a class it imports: a class exists whichever
+    /// namespace asks.
+    fn declares_class(&self, class: &str) -> bool {
+        self.all_referrals()
+            .any(|referrals| referrals.imports.values().any(|full| full == class))
     }
 }
 

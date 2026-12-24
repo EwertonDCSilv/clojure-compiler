@@ -62,11 +62,12 @@ const DEFAULT_IMPORTS: &[&str] = &[
 ];
 
 /// `java.lang.String`: UTF-16 indexed members over native strings (ADR-0021 §5).
-/// `(String. bytes)` and `(String. bytes charset)` decode UTF-8 (#452).
+/// `(String. bytes)` and `(String. bytes charset)` decode UTF-8 (#452), and
+/// `String/valueOf` prints one value as `str` does (#1259).
 const STRING: HostClass = HostClass {
     name: "java.lang.String",
     constructors: &[1, 2],
-    statics: &[],
+    statics: &[("valueOf", 1)],
     fields: &[],
     methods: &[
         ("length", 0),
@@ -221,12 +222,18 @@ const BYTE: HostClass = HostClass {
 };
 
 /// Non-finite `java.lang.Double` constants used by tools.reader (#816), and the
-/// range constants and non-finite tests of rewrite-clj and test.check (#992).
+/// range constants and non-finite tests of rewrite-clj and test.check (#992),
+/// and the `valueOf` and `.isInfinite` of slingshot and data.json (#1259).
 const DOUBLE: HostClass = HostClass {
     name: "java.lang.Double",
     constructors: &[],
     // `parseDouble` reads decimal text through BigDecimal (#917).
-    statics: &[("parseDouble", 1), ("isNaN", 1), ("isInfinite", 1)],
+    statics: &[
+        ("parseDouble", 1),
+        ("valueOf", 1),
+        ("isNaN", 1),
+        ("isInfinite", 1),
+    ],
     fields: &[
         "POSITIVE_INFINITY",
         "NEGATIVE_INFINITY",
@@ -234,7 +241,7 @@ const DOUBLE: HostClass = HostClass {
         "MAX_VALUE",
         "MIN_VALUE",
     ],
-    methods: &[],
+    methods: &[("isInfinite", 0)],
     superclass: None,
     constructor_family: None,
 };

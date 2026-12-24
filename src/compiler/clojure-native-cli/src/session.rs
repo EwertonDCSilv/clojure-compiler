@@ -18,6 +18,7 @@
 //! [`script_interpreter`], which also loads the namespaces the script
 //! requires from its source roots.
 
+use crate::macroexpand::caller_classes::{CallerClass, CallerContext, SharedCaller};
 use clojure_interp::{CompiledDefinitions, GensymCounter, Interp};
 use clojure_syntax::{Form, SForm};
 use std::cell::RefCell;
@@ -45,6 +46,10 @@ pub(crate) struct BuildSession {
     /// The source roots and the namespaces the build loaded from them, once
     /// the build declares them ([`BuildSession::declare_project`]).
     project: RefCell<Option<Project>>,
+    /// The namespace whose macro call is expanding and its classes, which
+    /// every interpreter of the build declares before a macro or a forwarded
+    /// function runs (#1259).
+    caller: SharedCaller,
 }
 
 /// The source roots of a build and the namespaces it loaded from them.
@@ -73,7 +78,22 @@ impl BuildSession {
             definitions: Rc::new(CompiledDefinitions::new(core)),
             builtins: Rc::new(interpreted_builtins()),
             project: RefCell::new(None),
+            caller: SharedCaller::default(),
         }
+    }
+
+    /// The build's shared caller context, for one namespace's interpreter.
+    pub(crate) fn caller(&self) -> SharedCaller {
+        Rc::clone(&self.caller)
+    }
+
+    /// Records `namespace` and its `classes` as the caller of the macro call
+    /// about to expand.
+    pub(crate) fn set_caller(&self, namespace: &str, classes: Vec<CallerClass>) {
+        *self.caller.borrow_mut() = CallerContext {
+            namespace: namespace.to_owned(),
+            classes,
+        };
     }
 
     /// Makes the interpreters created from now on load a namespace that a
