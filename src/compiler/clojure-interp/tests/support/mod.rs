@@ -1,12 +1,15 @@
-//! The interpreter the tests evaluate in: the bootstrap core and the tranche
-//! of the compiled core, as the CLI's build session builds it (#1197, #1198).
+//! The interpreter the tests evaluate in: the bootstrap core, the tranche of
+//! the compiled core and its on-demand definitions, as the CLI's build
+//! session builds it (#1197, #1198, #1235).
 
-use clojure_interp::Interp;
+use clojure_interp::{CompiledDefinitions, Interp};
+use std::rc::Rc;
 
 /// The compiled core the CLI embeds.
 const CORE_COMPILED: &str = include_str!("../../../clojure-native-cli/src/core_compiled.clj");
 
-/// A fresh interpreter with the bootstrap core and the compiled tranche.
+/// A fresh interpreter with the bootstrap core, the compiled tranche and the
+/// compiled core's on-demand definitions.
 ///
 /// # Errors
 ///
@@ -18,5 +21,6 @@ pub fn with_core() -> Result<Interp, String> {
     interp
         .load_compiled_tranche(&forms)
         .map_err(|error| error.msg)?;
+    interp.declare_compiled_definitions(Rc::new(CompiledDefinitions::new(&forms)));
     Ok(interp)
 }

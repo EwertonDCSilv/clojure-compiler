@@ -58,22 +58,16 @@ fn every_registered_member_has_a_compiled_core_function() {
             assert!(CORE.contains(&definition), "missing {definition}");
         }
         for (member, arity) in class.statics {
-            let definition = format!(
-                "(defn __cljn-host-{}-{member}-{arity}\n",
-                class.short_name()
-            );
+            let definition = format!("(defn {}\n", static_function(class, member, *arity));
             assert!(CORE.contains(&definition), "missing {definition}");
         }
         for field in class.fields {
-            let definition = format!(
-                "(defn {}\n",
-                crate::interop::static_field_function(class, field)
-            );
+            let definition = format!("(defn {}\n", static_field_function(class, field));
             assert!(CORE.contains(&definition), "missing {definition}");
         }
-        let owner = class.constructor_family.unwrap_or(class.short_name());
         for arity in class.constructors {
-            let definition = format!("(defn __cljn-host-new-{owner}-{arity}\n");
+            let (function, _) = constructor_function(class, *arity);
+            let definition = format!("(defn {function}\n");
             assert!(CORE.contains(&definition), "missing {definition}");
         }
     }
@@ -441,11 +435,6 @@ fn core_classes_resolve_whatever_the_jdk_emulation() {
         assert_eq!(string, Some("java.lang.String"), "{emulation:?}");
         assert!(super::has_instance_method("length", 0, emulation));
     }
-    assert_eq!(
-        crate::AnalyzeOptions::default().jdk_emulation,
-        JdkEmulation::Enabled,
-        "emulation is on by default (#893)"
-    );
 }
 
 #[test]

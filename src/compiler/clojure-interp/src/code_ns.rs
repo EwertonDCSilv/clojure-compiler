@@ -104,6 +104,32 @@ impl Interp {
         self.code_namespaces.referrals.get(ns)
     }
 
+    /// Runs `body` with no calling closure's namespace active, so the
+    /// functions it defines belong to the current namespace, then restores
+    /// the caller's.
+    pub(crate) fn outside_closures<T>(&mut self, body: impl FnOnce(&mut Self) -> T) -> T {
+        let caller = self.code_namespaces.active.take();
+        let result = body(self);
+        self.code_namespaces.active = caller;
+        result
+    }
+
+    /// Whether `(:refer-clojure ...)` hides core name `name` in the code
+    /// namespace.
+    pub(crate) fn code_shadows_core(&self, name: &str) -> bool {
+        self.referrals_of(self.code_ns())
+            .is_some_and(|r| r.core.shadows_core(name))
+    }
+
+    /// The fully qualified class the short name `class` stands for through an
+    /// `:import` of the code namespace (#1235).
+    pub(crate) fn imported_class(&self, class: &str) -> Option<&str> {
+        self.referrals_of(self.code_ns())?
+            .imports
+            .get(class)
+            .map(String::as_str)
+    }
+
     /// The global the unqualified `name` denotes in the code namespace, in
     /// the order the module documentation gives.
     pub(crate) fn unqualified_global(&self, name: &str) -> Option<&Value> {

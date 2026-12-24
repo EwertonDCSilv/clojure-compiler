@@ -239,6 +239,22 @@ impl Scope {
         }
         self.parent.as_ref().and_then(|p| p.lookup(name))
     }
+
+    /// Every distinct name visible from this frame, innermost first: the
+    /// locals a macro's `&env` maps (#1234).
+    pub fn names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = Vec::new();
+        let mut frame = Some(self);
+        while let Some(scope) = frame {
+            for (name, _) in scope.bindings.iter().rev() {
+                if !names.contains(&name.as_str()) {
+                    names.push(name);
+                }
+            }
+            frame = scope.parent.as_deref();
+        }
+        names
+    }
 }
 
 impl Value {

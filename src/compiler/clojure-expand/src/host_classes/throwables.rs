@@ -14,7 +14,7 @@ use super::HostClass;
 
 /// A class of the Throwable family (#325): constructors `()`, `(message)` or
 /// `(cause)`, and `(message cause)`; the members are inherited from `Throwable`.
-pub(super) const fn throwable_class(name: &'static str, superclass: &'static str) -> HostClass {
+pub const fn throwable_class(name: &'static str, superclass: &'static str) -> HostClass {
     HostClass {
         name,
         constructors: &[0, 1, 2],
@@ -94,7 +94,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 25] = [
+pub static CLASSES: [HostClass; 25] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),

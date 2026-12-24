@@ -11,28 +11,28 @@
 
 /// One supported host class.
 #[derive(Debug)]
-pub(crate) struct HostClass {
+pub struct HostClass {
     /// Fully qualified class name, e.g. `java.lang.String`.
-    pub(crate) name: &'static str,
+    pub name: &'static str,
     /// Supported constructor argument counts.
-    pub(crate) constructors: &'static [usize],
+    pub constructors: &'static [usize],
     /// Supported static members as `(name, argument count)`.
-    pub(crate) statics: &'static [(&'static str, usize)],
+    pub statics: &'static [(&'static str, usize)],
     /// Supported static fields, read as `Class/FIELD` in value position (#360).
-    pub(crate) fields: &'static [&'static str],
+    pub fields: &'static [&'static str],
     /// Supported instance methods as `(name, argument count without the receiver)`.
-    pub(crate) methods: &'static [(&'static str, usize)],
+    pub methods: &'static [(&'static str, usize)],
     /// The registered superclass by fully qualified name, or `None` for a root.
-    pub(crate) superclass: Option<&'static str>,
+    pub superclass: Option<&'static str>,
     /// Constructor family shared by several classes: `Some(family)` lowers
     /// `(Class. args)` to `__cljn-host-new-<family>-<n>` with the class name
     /// symbol as first argument; `None` gives each class its own functions.
-    pub(crate) constructor_family: Option<&'static str>,
+    pub constructor_family: Option<&'static str>,
 }
 
 impl HostClass {
     /// The class name without its package, e.g. `String`.
-    pub(crate) fn short_name(&self) -> &'static str {
+    pub fn short_name(&self) -> &'static str {
         self.name.rsplit('.').next().unwrap_or(self.name)
     }
 
@@ -465,53 +465,6 @@ const VAR: HostClass = HostClass {
     constructor_family: None,
 };
 
-/// `org.slf4j.Logger` (#367): the native slf4j provider's logger, which mirrors
-/// the pinned reference provider slf4j-simple 2.0.17 (see the compiled core).
-const SLF4J_LOGGER: HostClass = HostClass {
-    name: "org.slf4j.Logger",
-    constructors: &[],
-    statics: &[],
-    fields: &[],
-    methods: &[
-        ("getName", 0),
-        ("isTraceEnabled", 0),
-        ("isDebugEnabled", 0),
-        ("isInfoEnabled", 0),
-        ("isWarnEnabled", 0),
-        ("isErrorEnabled", 0),
-        ("trace", 1),
-        ("trace", 2),
-        ("debug", 1),
-        ("debug", 2),
-        ("info", 1),
-        ("info", 2),
-        ("warn", 1),
-        ("warn", 2),
-        ("error", 1),
-        ("error", 2),
-    ],
-    superclass: None,
-    constructor_family: None,
-};
-
-/// `org.slf4j.spi.MDCAdapter` (#367): the no-op adapter of slf4j-simple.
-const SLF4J_MDC_ADAPTER: HostClass = HostClass {
-    name: "org.slf4j.spi.MDCAdapter",
-    constructors: &[],
-    statics: &[],
-    fields: &[],
-    methods: &[
-        ("get", 1),
-        ("put", 2),
-        ("remove", 1),
-        ("clear", 0),
-        ("setContextMap", 1),
-        ("getCopyOfContextMap", 0),
-    ],
-    superclass: None,
-    constructor_family: None,
-};
-
 /// `java.util.regex.Pattern` (ADR-0022 §6, #372): compiled regular expressions
 /// of the native engine; `compile` takes no flags.
 /// `java.io.Writer` (#391): the native writers (`*out*`, `*err*`, string and
@@ -581,7 +534,7 @@ const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel"
 
 /// Every registered class outside the Throwable family, `java.io`, `java.nio`
 /// and the `java.util` codec classes; see [`registry`].
-pub(crate) const REGISTRY: &[HostClass] = &[
+pub const REGISTRY: &[HostClass] = &[
     STRING,
     STRING_BUILDER,
     ATOMIC_LONG,
@@ -612,8 +565,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     VAR,
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.
     marker_class("clojure.lang.Namespace", None),
-    SLF4J_LOGGER,
-    SLF4J_MDC_ADAPTER,
+    slf4j::SLF4J_LOGGER,
+    slf4j::SLF4J_MDC_ADAPTER,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
     WRITER,
@@ -687,7 +640,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
 /// the `java.nio` buffers, channels and charsets (#422, #452), the `java.util`
 /// codec classes (#452, #453) and the emulated JDK classes (#893), whatever the
 /// [`JdkEmulation`] of the build.
-pub(crate) fn registry() -> impl Iterator<Item = &'static HostClass> {
+pub fn registry() -> impl Iterator<Item = &'static HostClass> {
     throwables::CLASSES
         .iter()
         .chain(REGISTRY.iter())
@@ -710,14 +663,14 @@ fn find_registered(name: &str) -> Option<&'static HostClass> {
 
 /// The registered class named `name` that resolves under `emulation`, by fully
 /// qualified name or, for implicitly imported packages, by short name.
-pub(crate) fn find_class(name: &str, emulation: JdkEmulation) -> Option<&'static HostClass> {
+pub fn find_class(name: &str, emulation: JdkEmulation) -> Option<&'static HostClass> {
     available(emulation).find(|class| class.is_named(name))
 }
 
 /// Whether some registered class that resolves under `emulation` defines
 /// instance method `method` with `arity` arguments; dispatch among those
 /// classes happens at run time.
-pub(crate) fn has_instance_method(method: &str, arity: usize, emulation: JdkEmulation) -> bool {
+pub fn has_instance_method(method: &str, arity: usize, emulation: JdkEmulation) -> bool {
     available(emulation).any(|class| class.methods.contains(&(method, arity)))
 }
 
@@ -726,10 +679,28 @@ pub(crate) fn has_instance_method(method: &str, arity: usize, emulation: JdkEmul
 /// Instances of these classes are host objects whose dispatch key is that
 /// name, so `extend-type` on one reaches its subclasses through the runtime's
 /// class hierarchy table.
-pub(crate) fn throwable_class_name(name: &str) -> Option<&'static str> {
+pub fn throwable_class_name(name: &str) -> Option<&'static str> {
     find_registered(name)
         .filter(|class| inherits_from(class, "java.lang.Throwable"))
         .map(|class| class.name)
+}
+
+/// The fully qualified names of the registered classes of the Throwable
+/// family, `java.lang.Throwable` first, in registry order, whatever the
+/// [`JdkEmulation`]: the classes the bootstrap interpreter throws and catches
+/// (#1235).
+pub fn throwable_classes() -> impl Iterator<Item = &'static str> {
+    registry()
+        .filter(|class| inherits_from(class, "java.lang.Throwable"))
+        .map(|class| class.name)
+}
+
+/// The fully qualified name of the superclass of the registered class `name`
+/// names, by full or implicitly imported short name; `None` for a root or an
+/// unregistered class.
+pub fn superclass_name(name: &str) -> Option<&'static str> {
+    let superclass = find_registered(name)?.superclass?;
+    find_registered(superclass).map(|class| class.name)
 }
 
 /// Whether registered class `class` is `ancestor` or inherits from it, both by
@@ -747,7 +718,7 @@ fn inherits_from(class: &HostClass, ancestor: &str) -> bool {
 
 /// The fully qualified names of the registered classes that are `class` or
 /// inherit from it, in registry order: the classes a `catch` of `class` matches.
-pub(crate) fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
+pub fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
     registry()
         .filter(|c| inherits_from(c, class.name))
         .map(|c| c.name)
@@ -756,13 +727,39 @@ pub(crate) fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
 
 /// The compiled-core function implementing a registered member: instance methods
 /// are `__cljn-host-<method>-<arity>`, shared by every class that defines them.
-pub(crate) fn member_function(method: &str, arity: usize) -> String {
+pub fn member_function(method: &str, arity: usize) -> String {
     format!("__cljn-host-{method}-{arity}")
+}
+
+/// The compiled-core function that returns static field `field` of `host`:
+/// `__cljn-host-<Class>-<field>`, called without arguments (#360).
+pub fn static_field_function(host: &HostClass, field: &str) -> String {
+    format!("__cljn-host-{}-{field}", host.short_name())
+}
+
+/// The compiled-core function of the static member `member` of `host` with
+/// `arity` arguments: `__cljn-host-<Class>-<member>-<arity>`.
+pub fn static_function(host: &HostClass, member: &str, arity: usize) -> String {
+    format!("__cljn-host-{}-{member}-{arity}", host.short_name())
+}
+
+/// The compiled-core function of the constructor of `host` with `arity`
+/// arguments, and whether the call passes the quoted class name first: a
+/// constructor family's `__cljn-host-new-<family>-<arity>` does, the class's
+/// own `__cljn-host-new-<Class>-<arity>` does not.
+pub fn constructor_function(host: &HostClass, arity: usize) -> (String, bool) {
+    match host.constructor_family {
+        Some(family) => (format!("__cljn-host-new-{family}-{arity}"), true),
+        None => (
+            format!("__cljn-host-new-{}-{arity}", host.short_name()),
+            false,
+        ),
+    }
 }
 
 #[path = "host_classes/emulated_jdk.rs"]
 mod emulated_jdk;
-pub(crate) use emulated_jdk::admits_constructor;
+pub use emulated_jdk::admits_constructor;
 pub use emulated_jdk::JdkEmulation;
 #[path = "host_classes/java_io.rs"]
 mod java_io;
@@ -770,6 +767,8 @@ mod java_io;
 mod java_nio;
 #[path = "host_classes/java_util.rs"]
 mod java_util;
+#[path = "host_classes/slf4j.rs"]
+mod slf4j;
 #[path = "host_classes/throwables.rs"]
 mod throwables;
 use throwables::throwable_class;

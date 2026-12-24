@@ -120,3 +120,39 @@ fn refer_clojure_clauses_exclude_and_rename_core_names() {
     assert_eq!(env.renamed_core("core-remove"), Some("remove"));
     assert!(!env.shadows_core("map"));
 }
+
+#[test]
+fn an_import_spec_names_its_fully_qualified_classes() {
+    assert_eq!(
+        super::import_classes(&form("java.util.UUID")),
+        ["java.util.UUID"]
+    );
+    assert_eq!(
+        super::import_classes(&form("[java.util UUID Date]")),
+        ["java.util.UUID", "java.util.Date"]
+    );
+    assert_eq!(
+        super::import_classes(&form("(java.io File)")),
+        ["java.io.File"]
+    );
+    assert!(super::import_classes(&form(":reload")).is_empty());
+    assert_eq!(super::short_class_name("java.util.UUID"), "UUID");
+}
+
+#[test]
+fn ns_imports_collects_every_import_clause_in_order() {
+    let ns = form("(ns a (:require [b :as c]) (:import java.util.UUID (java.io File Reader)) (:import [java.net URI]))");
+    let Form::List(items) = ns.node else {
+        panic!("not a list");
+    };
+    assert_eq!(
+        super::ns_imports(&items[2..]),
+        [
+            "java.util.UUID",
+            "java.io.File",
+            "java.io.Reader",
+            "java.net.URI"
+        ]
+    );
+    assert!(super::ns_imports(&items[2..3]).is_empty());
+}

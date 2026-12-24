@@ -1,7 +1,7 @@
 //! Unit tests for class_names.rs.
 
 use super::*;
-use clojure_span::Span;
+use clojure_syntax::Form;
 
 fn forms(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
@@ -53,33 +53,4 @@ fn emulated_classes_are_absent_without_emulation() {
     let table = entries("", JdkEmulation::Disabled);
     assert!(!table.contains_key("\"java.util.Date\""));
     assert!(table.contains_key("\"java.lang.String\""));
-}
-
-#[test]
-fn class_and_reflector_statics_receive_their_tables() {
-    let found = |name: &str| find_class(name, JdkEmulation::Enabled).expect("registered");
-    let span = Span::point(0, 0);
-    let text = |args: Vec<SForm>| args.iter().map(|a| a.node.to_string()).collect::<Vec<_>>();
-    assert_eq!(
-        text(static_extra_args(found("java.lang.Class"), "forName", span)),
-        ["(clojure.core/__cljn-class-names)"]
-    );
-    assert_eq!(
-        text(static_extra_args(
-            found("clojure.lang.Reflector"),
-            "invokeConstructor",
-            span
-        )),
-        ["(clojure.core/__cljn-constructor-table)"]
-    );
-    assert!(static_extra_args(found("java.lang.Class"), "getName", span).is_empty());
-    assert!(static_extra_args(found("java.lang.String"), "forName", span).is_empty());
-}
-
-#[test]
-fn only_get_constructors_receives_the_constructor_table() {
-    let span = Span::point(0, 0);
-    assert_eq!(instance_extra_args("getConstructors", 0, span).len(), 1);
-    assert!(instance_extra_args("getConstructors", 1, span).is_empty());
-    assert!(instance_extra_args("getName", 0, span).is_empty());
 }

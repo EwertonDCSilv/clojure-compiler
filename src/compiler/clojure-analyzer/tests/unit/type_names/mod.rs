@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::host_classes::{HostClass, JdkEmulation};
+use clojure_expand::class_values::JVM_ONLY_SEQ_CLASSES;
 
 /// The registered class `name` with JDK emulation enabled, as default builds
 /// resolve classes (#893).

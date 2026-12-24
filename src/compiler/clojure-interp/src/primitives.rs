@@ -25,6 +25,10 @@ mod numbers;
 mod ordering;
 #[path = "primitives/partition.rs"]
 mod partition;
+#[path = "primitives/runtime_math.rs"]
+mod runtime_math;
+#[path = "primitives/runtime_strings.rs"]
+mod runtime_strings;
 #[path = "primitives/symbols.rs"]
 mod symbols;
 
@@ -62,6 +66,8 @@ pub(crate) fn install(it: &mut Interp) {
     partition::install(it);
     collections::install(it);
     host_objects::install(it);
+    runtime_strings::install(it);
+    runtime_math::install(it);
     ordering::install(it);
 
     // -- Comparison -------------------------------------------------------
@@ -121,6 +127,9 @@ pub(crate) fn install(it: &mut Interp) {
     });
     install_fn(it, "string?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Str(_))))
+    });
+    install_fn(it, "char?", |a| {
+        Ok(Value::Bool(matches!(one(a)?, Value::Char(_))))
     });
     install_fn(it, "keyword?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Keyword(_))))

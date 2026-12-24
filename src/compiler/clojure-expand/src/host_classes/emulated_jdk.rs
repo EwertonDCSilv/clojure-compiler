@@ -27,7 +27,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 20] = [
+pub const CLASSES: [HostClass; 20] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -228,12 +228,12 @@ const CONSTRUCTORS: [(&str, usize); 1] = [
 
 /// Whether registered class `class` may resolve under `emulation`: a class of
 /// [`CLASSES`] only when emulation is enabled, any other class always.
-pub(super) fn admits(class: &HostClass, emulation: JdkEmulation) -> bool {
+pub fn admits(class: &HostClass, emulation: JdkEmulation) -> bool {
     emulation == JdkEmulation::Enabled || !CLASSES.iter().any(|c| c.name == class.name)
 }
 
 /// Whether the `arity` constructor of registered class `class` may resolve
 /// under `emulation`: one of [`CONSTRUCTORS`] only when emulation is enabled.
-pub(crate) fn admits_constructor(class: &HostClass, arity: usize, emulation: JdkEmulation) -> bool {
+pub fn admits_constructor(class: &HostClass, arity: usize, emulation: JdkEmulation) -> bool {
     emulation == JdkEmulation::Enabled || !CONSTRUCTORS.contains(&(class.name, arity))
 }

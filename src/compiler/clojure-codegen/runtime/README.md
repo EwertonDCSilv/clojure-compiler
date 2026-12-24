@@ -16,6 +16,9 @@ by the module's fragments, under `CLJN_SPLIT_RUNTIME`. There the internal entry 
 `02_internal.c`, marked `CLJN_INTERNAL`, are hidden globals. A function or object that one
 module defines and another uses belongs in `02_internal.c`; a codegen unit test checks this
 against `make runtime-inventory`, and `tests/runtime_c.rs` compiles every module on its own.
+`make runtime-modules-check` runs these checks with the link-report, symbol and
+executable-size contracts of `clojure-native-cli/tests/link_report.rs`; it is the
+promotion gate of the module model and a stage of `make pre-release-check` (#1215).
 
 The order is dependency-sensitive:
 

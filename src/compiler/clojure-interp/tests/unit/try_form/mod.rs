@@ -18,7 +18,9 @@ fn parts_of(source: &str) -> Result<(usize, Vec<&'static str>, bool), String> {
 
 #[test]
 fn a_try_splits_into_body_catches_and_finally() {
-    let parts = parts_of("(try a b (catch Exception e c) (catch ExceptionInfo e d) (finally f))");
+    let parts = parts_of(
+        "(try a b (catch Exception e c) (catch clojure.lang.ExceptionInfo e d) (finally f))",
+    );
     assert_eq!(
         parts,
         Ok((

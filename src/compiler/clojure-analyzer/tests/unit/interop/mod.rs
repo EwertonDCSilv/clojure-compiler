@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::host_classes::JdkEmulation;
+use clojure_syntax::Form;
 
 /// The registered class `name` with JDK emulation enabled, as default builds
 /// resolve classes (#893).
@@ -22,40 +23,14 @@ fn lowered(source: &str) -> Result<String, String> {
         panic!("no operator");
     };
     let operator = classify(op.ns.as_deref(), &op.name).expect("interop");
-    let resolve = Resolvers {
+    let lowering = Lowering {
         host: &find_class,
-        java: None,
         emulation: JdkEmulation::Enabled,
+        unregistered: &RegistryOnly,
     };
-    lower(operator, &items[1..], forms[0].span, &resolve)
+    lower(operator, &items[1..], forms[0].span, &lowering)
         .map(|form| form.node.to_string())
         .map_err(|d| format!("{} {}", d.code, d.message))
-}
-
-#[test]
-fn operators_are_classified_by_shape() {
-    assert_eq!(
-        classify(None, ".length"),
-        Some(Operator::Instance("length"))
-    );
-    assert_eq!(classify(None, "."), Some(Operator::Dot));
-    assert_eq!(classify(None, ".."), Some(Operator::DotDot));
-    assert_eq!(classify(None, "new"), Some(Operator::New));
-    assert_eq!(
-        classify(None, "StringBuilder."),
-        Some(Operator::Constructor("StringBuilder"))
-    );
-    assert_eq!(
-        classify(Some("Math"), "floorDiv"),
-        Some(Operator::Static("Math", "floorDiv"))
-    );
-    assert_eq!(
-        classify(Some("java.util.UUID"), "randomUUID"),
-        Some(Operator::Static("java.util.UUID", "randomUUID"))
-    );
-    assert_eq!(classify(Some("str"), "join"), None);
-    assert_eq!(classify(None, "foo."), None);
-    assert_eq!(classify(None, "length"), None);
 }
 
 #[test]
@@ -231,10 +206,11 @@ fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
     // `--jvm-interop` disables the emulated JDK classes by default (#893), so
     // the emulated SimpleDateFormat (#898) goes to the bridge.
     let host = |name: &str| crate::host_classes::find_class(name, JdkEmulation::Disabled);
-    let resolve = Resolvers {
+    let bridge = JvmBridge { java: &java };
+    let resolve = Lowering {
         host: &host,
-        java: Some(&java),
         emulation: JdkEmulation::Disabled,
+        unregistered: &bridge,
     };
     let lowered: Vec<String> = forms
         .iter()

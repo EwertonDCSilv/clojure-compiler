@@ -38,32 +38,6 @@ fn identical_follows_jvm_object_identity() {
 }
 
 #[test]
-fn set_operations_keep_the_jvm_hash_order() {
-    let union = "(clojure.set/union #{3 1} nil #{2 1})";
-    assert_eq!(printed(union), "#{1 3 2}");
-    assert_eq!(
-        printed("(clojure.set/difference #{1 2 3} #{2} #{9})"),
-        "#{1 3}"
-    );
-    assert_eq!(
-        printed("(clojure.set/intersection #{3 2 1} #{1 3})"),
-        "#{1 3}"
-    );
-    assert_eq!(
-        printed("[(clojure.set/union) (clojure.set/difference #{1})]"),
-        "[#{} #{1}]"
-    );
-}
-
-#[test]
-fn set_operations_reject_non_sets_and_missing_arguments() {
-    let error = keep_of_first("difference", &[], |_, _| true).unwrap_err();
-    assert!(error.contains("ao menos 1"), "{error}");
-    let error = set_items("union", &Value::Int(1)).unwrap_err();
-    assert!(error.contains("esperava conjunto"), "{error}");
-}
-
-#[test]
 fn namespace_and_sequential_inspect_names_and_collections() {
     assert_eq!(
         printed("[(namespace :a/b) (namespace 'c) (sequential? '(1)) (sequential? #{})]"),

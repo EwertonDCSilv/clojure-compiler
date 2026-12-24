@@ -79,7 +79,7 @@ const READER: &str = "java.io.Reader";
 const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 17] = [
+pub static CLASSES: [HostClass; 17] = [
     stream_class(
         INPUT_STREAM,
         &[],

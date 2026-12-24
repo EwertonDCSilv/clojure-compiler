@@ -251,6 +251,15 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
     `build-time`) and the observables two runs must share;
   - eight allowed differences, each with its reason; every other difference
     is a gap with an issue (#1184–#1190).
+- [0031](adr/0031-bootstrap-on-the-c-runtime-values.md) — **Proposed**: the
+  bootstrap interpreter keeps its own value model and does not compute with the
+  C runtime's values (#1204):
+  - a measured PoC found the value layer to be 70% of the interpreter's time,
+    with quadratic `conj` and `assoc`, against persistent structures 240×
+    faster in the runtime;
+  - adoption would need an unsafe boundary, non-LIFO roots, trampolines for
+    `longjmp` and `die()`, and a C compiler for `cargo build`, so persistent
+    collections in safe Rust (#1279) are adopted instead.
 
 ## Resumo das decisões
 

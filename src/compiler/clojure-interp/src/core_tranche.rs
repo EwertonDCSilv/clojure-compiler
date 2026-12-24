@@ -105,18 +105,23 @@ impl Interp {
         tranche_forms(core, |name| self.support(name) != Support::Absent)
     }
 
-    /// Evaluates `forms` in `clojure.core`, then returns to the current
-    /// namespace.
+    /// Evaluates `forms` in `clojure.core`, outside any calling function's
+    /// namespace, then returns to the current namespace and caller.
     ///
     /// # Errors
     ///
     /// Returns the first evaluation failure; the namespace is restored.
     pub fn load_core_forms(&mut self, forms: &[SForm]) -> Result<(), EvalError> {
         let namespace = self.current_ns.clone();
+        // INVARIANT: no calling closure's namespace is active while the forms
+        // load, so their functions belong to `clojure.core` even when an
+        // on-demand load runs inside a user function (#1235).
         self.set_namespace("clojure.core");
-        let result = forms
-            .iter()
-            .try_for_each(|form| self.eval_top(form).map(drop));
+        let result = self.outside_closures(|it| {
+            forms
+                .iter()
+                .try_for_each(|form| it.eval_top(form).map(drop))
+        });
         self.set_namespace(&namespace);
         result
     }
@@ -134,10 +139,26 @@ pub(crate) fn tranche_forms(core: &[SForm], defined: impl Fn(&str) -> bool) -> V
         .iter()
         .filter_map(|form| defined_name(form).map(|name| (name, form)))
         .collect();
+    let lookup = |name: &str| definitions.get(name).copied();
+    let reached = reached_definitions(lookup, TRANCHE, defined);
+    core.iter()
+        .filter(|form| defined_name(form).is_some_and(|name| reached.contains(name)))
+        .cloned()
+        .collect()
+}
+
+/// The names of the definitions `roots` reach: each root `lookup` finds, and
+/// each name its definition mentions, at any depth, that `lookup` finds and
+/// `defined` reports the interpreter lacks, then theirs, and so on.
+pub(crate) fn reached_definitions<'c>(
+    lookup: impl Fn(&str) -> Option<&'c SForm>,
+    roots: impl IntoIterator<Item = &'c str>,
+    defined: impl Fn(&str) -> bool,
+) -> HashSet<&'c str> {
     let mut reached: HashSet<&str> = HashSet::new();
-    let mut pending: Vec<&str> = TRANCHE.to_vec();
+    let mut pending: Vec<&str> = roots.into_iter().collect();
     while let Some(name) = pending.pop() {
-        let Some(form) = definitions.get(name) else {
+        let Some(form) = lookup(name) else {
             continue;
         };
         if !reached.insert(name) {
@@ -148,17 +169,14 @@ pub(crate) fn tranche_forms(core: &[SForm], defined: impl Fn(&str) -> bool) -> V
         pending.extend(
             symbols
                 .into_iter()
-                .filter(|symbol| definitions.contains_key(symbol) && !defined(symbol)),
+                .filter(|symbol| lookup(symbol).is_some() && !defined(symbol)),
         );
     }
-    core.iter()
-        .filter(|form| defined_name(form).is_some_and(|name| reached.contains(name)))
-        .cloned()
-        .collect()
+    reached
 }
 
 /// The name a top-level `def`, `defn`, `defn-` or `defonce` form defines.
-fn defined_name(form: &SForm) -> Option<&str> {
+pub(crate) fn defined_name(form: &SForm) -> Option<&str> {
     let Form::List(items) = &form.node else {
         return None;
     };

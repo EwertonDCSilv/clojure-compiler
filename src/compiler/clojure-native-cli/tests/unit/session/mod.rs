@@ -82,3 +82,11 @@ fn script_roots_are_the_flagged_paths_then_the_entry_directory() {
     );
     assert_eq!(script_source_roots("main.clj", &[]), [PathBuf::from("")]);
 }
+
+#[test]
+fn interpreted_builtins_are_the_clojure_namespaces_only() {
+    let builtins = super::interpreted_builtins();
+    assert!(builtins.contains_key("clojure.string"));
+    assert!(!builtins.contains_key("cljn.io"));
+    assert!(builtins.keys().all(|name| name.starts_with("clojure.")));
+}

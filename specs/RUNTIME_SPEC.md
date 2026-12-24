@@ -5,10 +5,12 @@ compilado, o runtime é C embutido em `clojure-codegen` e exposto ao objeto Cran
 ABI C. Os crates Rust `clojure-value` e `clojure-interp` mantêm a representação do
 interpretador de bootstrap; eles não são a representação ABI do executável nativo.
 
-Os subsistemas C ficam em arquivos separados sob `clojure-codegen/runtime/`, mas são
-concatenados na ordem declarada pelo codegen e compilados como uma única unidade de
-tradução. `clojure-codegen/runtime.c` permanece como entrada compatível para ferramentas
-C diretas.
+Os subsistemas C ficam em arquivos separados sob `clojure-codegen/runtime/`, concatenados
+na ordem declarada pelo codegen. O build padrão compila cada módulo do runtime como unidade
+de tradução própria e liga só os módulos do plano de link (#1210); `CC` explícito, a ponte
+JVM e o fallback compilam uma única unidade. O modelo de módulos e o gate de promoção estão
+em [ARCHITECTURE](ARCHITECTURE.md#módulos-do-runtime). `clojure-codegen/runtime.c`
+permanece como entrada compatível para ferramentas C diretas.
 
 ## Representação atual
 

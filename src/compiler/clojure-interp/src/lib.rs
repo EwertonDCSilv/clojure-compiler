@@ -17,6 +17,7 @@ use std::rc::Rc;
 mod callable_data;
 mod code_ns;
 mod compiler_vars;
+mod core_on_demand;
 mod core_regex;
 mod core_tranche;
 mod dynamic;
@@ -25,6 +26,7 @@ mod expansion_state;
 mod fn_method;
 mod gensym;
 mod host;
+mod host_interop;
 mod host_methods;
 mod inventory;
 mod lazy;
@@ -45,8 +47,10 @@ mod stack_guard;
 mod strings;
 mod to_form;
 mod try_form;
+mod user_macros;
 mod vars;
 mod walk;
+pub use core_on_demand::CompiledDefinitions;
 pub use gensym::GensymCounter;
 pub use inventory::Support;
 pub use to_form::{form_to_value, value_to_form, value_to_form_from, Origins};
@@ -122,6 +126,8 @@ pub struct Interp {
     /// Functions the compiled core defines, which `resolve` finds even when
     /// the interpreter does not define them (#874).
     compiled_core: Rc<std::collections::HashSet<String>>,
+    /// The compiled-core definitions loaded on first use (#1235).
+    compiled_definitions: Rc<CompiledDefinitions>,
     /// Output buffer shared with the installed `print` and `println` primitives.
     ///
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
@@ -172,6 +178,7 @@ impl Interp {
             user_macros: HashMap::new(),
             frames: dynamic::Frames::default(),
             compiled_core: Rc::default(),
+            compiled_definitions: Rc::default(),
             output: Rc::new(RefCell::new(String::new())),
             errors: Rc::new(RefCell::new(String::new())),
             gensym: counter,
@@ -183,6 +190,7 @@ impl Interp {
         primitives::install(&mut it);
         host::install_natives(&mut it);
         host_methods::install(&mut it);
+        host_interop::install(&mut it);
         expansion_state::install(&mut it);
         references::install(&mut it);
         strings::install(&mut it);
@@ -313,7 +321,7 @@ impl Interp {
     /// `eval_list`, and every other form evaluates to itself.
     fn eval(&mut self, form: &SForm, env: &Option<Rc<Scope>>) -> E {
         match &form.node {
-            Form::Symbol(n) => self.resolve(n, env, form.span),
+            Form::Symbol(n) => self.resolve_symbol(n, env, form.span),
             Form::Vector(items) => {
                 let mut v = Vec::with_capacity(items.len());
                 for it in items {
@@ -357,10 +365,13 @@ impl Interp {
             return Ok(Value::List(List::empty()));
         };
 
-        // Symbols in operator position select special forms and bootstrap
-        // macros before ordinary value evaluation.
+        // A user macro the code defined expands first, unless a local shadows
+        // it (#1234); then special forms and bootstrap macros.
+        if let Some(expanded) = self.expand_user_call(items, env, span)? {
+            return self.eval(&expanded, env);
+        }
         if let Form::Symbol(name) = head.node.strip_meta() {
-            if let Some(builtin) = core_head(name, env) {
+            if let Some(builtin) = core_head(name, env, &self.referrals.core) {
                 if let Some(expanded) = self.expand_destructuring(builtin, args, span)? {
                     return self.eval(&expanded, env);
                 }
@@ -372,6 +383,7 @@ impl Interp {
                     "fn*" | "fn" => return self.sf_fn(args, env, span),
                     "def" => return self.sf_def(args, env, span),
                     "defonce" => return self.sf_defonce(args, env, span),
+                    "defmacro" => return self.sf_defmacro(items, span),
                     "loop*" | "loop" => return self.sf_loop(args, env, span),
                     "recur" => return self.sf_recur(args, env),
                     "ns" => return self.sf_ns(args),
@@ -392,7 +404,11 @@ impl Interp {
             }
         }
 
-        // Ordinary calls evaluate the callee and every argument eagerly.
+        // Java interop lowers to compiled-core calls (#1235); ordinary calls
+        // evaluate the callee and every argument eagerly.
+        if let Some(lowered) = self.lower_interop(items, env, span)? {
+            return self.eval(&lowered, env);
+        }
         let f = self.eval(head, env)?;
         let mut argv = Vec::with_capacity(args.len());
         for a in args {
@@ -544,7 +560,7 @@ impl Interp {
     /// literal, after its destructuring expansion, takes `name` for printing
     /// and arity errors, as the JVM names it after its Var.
     fn eval_def_init(&mut self, init: &SForm, env: &Option<Rc<Scope>>, name: &str) -> E {
-        let Some(fn_args) = anonymous_fn_args(init, env) else {
+        let Some(fn_args) = anonymous_fn_args(init, env, &self.referrals.core) else {
             return self.eval(init, env);
         };
         match self.expand_destructuring("fn", fn_args, init.span)? {
@@ -758,13 +774,17 @@ pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
 }
 
 /// The `clojure.core` form, macro or function the operator `name` names, or
-/// `None` when it names none or a local of `env` shadows it, as
-/// [`clojure_expand::classify_head`] decides for the analyzer (#1151).
-fn core_head<'n>(name: &'n Name, env: &Option<Rc<Scope>>) -> Option<&'n str> {
+/// `None` when it names none, a local of `env` shadows it or the namespace's
+/// `(:refer-clojure :exclude …)` in `ns` excludes it, as
+/// [`clojure_expand::classify_head`] decides for the analyzer (#1151, #1234).
+fn core_head<'n>(
+    name: &'n Name,
+    env: &Option<Rc<Scope>>,
+    ns: &clojure_expand::NsEnv,
+) -> Option<&'n str> {
     let local = |n: &str| env.as_ref().is_some_and(|scope| scope.lookup(n).is_some());
-    let ns = clojure_expand::NsEnv::default();
-    match clojure_expand::classify_head(name, &local, &ns) {
-        clojure_expand::Head::Local => None,
+    match clojure_expand::classify_head(name, &local, ns) {
+        clojure_expand::Head::Local | clojure_expand::Head::Namespace => None,
         _ => clojure_expand::builtin_name(name),
     }
 }
@@ -772,7 +792,11 @@ fn core_head<'n>(name: &'n Name, env: &Option<Rc<Scope>>) -> Option<&'n str> {
 /// The arguments of `form` when it is an anonymous `(fn ...)` or `(fn* ...)`
 /// literal: a list whose head resolves to the special form and whose first
 /// argument is not a name.
-fn anonymous_fn_args<'f>(form: &'f SForm, env: &Option<Rc<Scope>>) -> Option<&'f [SForm]> {
+fn anonymous_fn_args<'f>(
+    form: &'f SForm,
+    env: &Option<Rc<Scope>>,
+    ns: &clojure_expand::NsEnv,
+) -> Option<&'f [SForm]> {
     let Form::List(items) = &form.node else {
         return None;
     };
@@ -784,7 +808,7 @@ fn anonymous_fn_args<'f>(form: &'f SForm, env: &Option<Rc<Scope>>) -> Option<&'f
         args.first().map(|a| a.node.strip_meta()),
         Some(Form::Symbol(_))
     );
-    (matches!(core_head(name, env), Some("fn" | "fn*")) && !named).then_some(args)
+    (matches!(core_head(name, env, ns), Some("fn" | "fn*")) && !named).then_some(args)
 }
 
 /// The simple symbol a `let*` or `loop*` binding names, or the analyzer's

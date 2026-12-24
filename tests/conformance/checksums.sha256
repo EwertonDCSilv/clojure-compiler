@@ -1252,7 +1252,7 @@ e5d7d7ed6552a7ee458c86a315a1056639bc25b0366b98e84fb3b8984cb26ff2  level-b-semant
 64b9fb397a698da93ea5fb4f1a98eecd14df6c2b91bd16c95235f2367fbb3a70  level-b-semantics/macro-body/string-regex/case.toml
 60d37aa57a73ade33ed4d49e01ec701b3b05c4e042169705156f51fc9f149c37  level-b-semantics/macro-body/string-regex/expected.stdout
 1f4fd454ba79d1ea3f6e3952ea17985f0f830d98d9ff904637e542f6afd70eb7  level-b-semantics/macro-body/string-regex/input.clj
-b82f77ca85a49d082ca002786334da9cc6a2637aa385d1c5ff7af41c90882b84  level-b-semantics/macro-body/string-str-subs/case.toml
+31fc875ac8e7fc224d640ea6ac58ee0bbba61712df8bb5f61b08cd2a9dd886bc  level-b-semantics/macro-body/string-str-subs/case.toml
 d0fe3e89eeded605cad4d2f4e9920538954476bda2cd88c96e1f22a403f50cfd  level-b-semantics/macro-body/string-str-subs/expected.stdout
 03ad797f04c7724bb1a965d5876afa7b15677059870d90010d7f797d8194c34f  level-b-semantics/macro-body/string-str-subs/input.clj
 78df45528e4ad50d568891c3bf4411e08cbb63f9564fd99be1597342c2465623  level-b-semantics/macro-body/top-level-require/case.toml
@@ -1411,7 +1411,7 @@ ebb9429024d6a0fa886ec2fceec8348cef4f6f8ba9a070d26d0e51df2da204c6  level-b-semant
 7e65f33f80db262eb23b69ce47d0d00eb20015fef548ccf4e08f81ecc5c95f54  level-b-semantics/macros/macroexpand-core-macro-shape/case.toml
 ea2fbc3e703601a96084d9462e5bdf00fbd007e37da56cfa640b6251a6db037c  level-b-semantics/macros/macroexpand-core-macro-shape/expected.stdout
 dfa008aa306ba795661f50b55ba1b6adc3ab6a013ef558487b4de008b6726b7b  level-b-semantics/macros/macroexpand-core-macro-shape/input.clj
-0e46edb8328a77cd1ae9cefac6491a8b19d4a90dff80cffb7783bebe319af41e  level-b-semantics/macros/macroexpand-generated-names/case.toml
+499a5ed7513abfef8aba02662b59071b0e62cbdb9d1304d0ca9f75d37ca5f5c9  level-b-semantics/macros/macroexpand-generated-names/case.toml
 dfd169311174179f99eeeeec0a6f9745b030102c553adee56c35ee8b6376d1d5  level-b-semantics/macros/macroexpand-generated-names/expected.stdout
 6c33b3f3c2356e25936f297b9fc55fa389211604371166a872bbe14c31e1fd77  level-b-semantics/macros/macroexpand-generated-names/input.clj
 4a3e1aa217fec2509dcd263e45e1e445c7ded90def38e7dd5c2447b42c1d616d  level-b-semantics/macros/macroexpand-user-macros/app/macros.clj
@@ -1626,7 +1626,7 @@ f53ca9a1d789920b73dc2ad62d59298293c073862b0905fb7bbd9e0f1b86c6bc  level-b-semant
 94fcc5629ea9e2f3c92e3f3f12a277e4f42d6f9cf9a5780cfcfd772cd6e1df20  level-b-semantics/special-forms/set-compiler-flags/case.toml
 4c3a680599ad19f4bdf1878b4cef66224317605be252d054fd6b642b10720f55  level-b-semantics/special-forms/set-compiler-flags/expected.stdout
 4e08e61ba26c314fa2e725678a983bb5ae5089ded1cc7a9fd9adbb336d8e5db4  level-b-semantics/special-forms/set-compiler-flags/input.clj
-b43f23095ce9c30419679e5d544270f5660ab0fccdb592ae4ce18decd116ceeb  level-b-semantics/special-forms/shadowed-special-forms/case.toml
+01b6984eebd7677a8d8e652d2a272a0ab69b3769747d4197c733f5129706948e  level-b-semantics/special-forms/shadowed-special-forms/case.toml
 e3d2962e6fde36187fc8d3f79573189f58b940aba242188861b5e5c7f6bbe637  level-b-semantics/special-forms/shadowed-special-forms/expected.stdout
 a62658e812eb9b19baa7eae42bfdd43e24e8d6ad601d119dc6b0cb1389092048  level-b-semantics/special-forms/shadowed-special-forms/input.clj
 9658f7d299d37e4277ed22acd374d77c11e5cb858fc9bffc985c99e512b82edf  level-b-semantics/special-forms/thread-bound-vars/case.toml

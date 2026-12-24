@@ -10,6 +10,8 @@
 //!
 //! It provides:
 //!
+//! - [`class_values`]: the value of a JVM class name written in code, the
+//!   symbol `class` returns, and the built-in type predicates (#1235);
 //! - [`core_names`]: how a `clojure.core`-qualified or unqualified symbol
 //!   spells a built-in form, macro or function;
 //! - [`head`]: [`classify_head`], what an operator symbol names given the
@@ -19,9 +21,17 @@
 //! - [`macros`]: the core-macro expanders: conditionals, threading, loops,
 //!   `for`/`doseq`, `letfn`, named `fn`, `case*`, `reify`, `proxy` and the
 //!   host macros (#1148, #1149);
+//! - [`defmacro`]: the `defmacro` grammar and the `&form`/`&env` arity of a
+//!   macro function (#1234);
+//! - [`host_classes`]: the registry of the host classes compiled code
+//!   emulates, their members and the compiled-core functions that implement
+//!   them (ADR-0021, #1235);
+//! - [`interop_call`]: the Java interop call forms and their lowering through
+//!   that registry, which both engines apply (#1235);
 //! - [`destructure`]: the vector and map binding patterns of `let`, `loop`,
 //!   `fn` and `defn`, rewritten into simple-symbol bindings (#1150);
-//! - [`namespace_decl`]: the `:require` and `:use` libspecs of an `ns` form,
+//! - [`namespace_decl`]: the `:require` and `:use` libspecs and the
+//!   `:import` classes of an `ns` form,
 //!   read once by the analyzer, the interpreter and the CLI (#1193);
 //! - [`prefix_lists`]: `ns` prefix lists flattened into libspecs right after
 //!   reading (#872);
@@ -30,9 +40,13 @@
 //! **Planned** (ADR-0029): one macro-expansion engine for both engines
 //! (#1151 to #1153).
 
+pub mod class_values;
 pub mod core_names;
+pub mod defmacro;
 pub mod destructure;
 pub mod head;
+pub mod host_classes;
+pub mod interop_call;
 pub mod macros;
 pub mod namespace_decl;
 pub mod prefix_lists;

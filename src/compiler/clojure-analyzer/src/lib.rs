@@ -12,8 +12,9 @@
 //! `defrecord`/`defprotocol`/`extend-type`/`defmulti`/`defmethod`), `analysis`
 //! (scopes, captures, and the expression analyzer -- the cohesive core, not
 //! split further), `optimizations` (the transient-accumulator rewrite),
-//! `primitives` (the primitive name table and arity checks), and `host_classes`/
-//! `interop` (the ADR-0021 host-class registry and Java interop lowering). Submodules share
+//! `primitives` (the primitive name table and arity checks), and `interop`
+//! (Java interop through the ADR-0021 host-class registry and its lowering,
+//! which live in `clojure_expand` and the bootstrap interpreter shares). Submodules share
 //! crate-internal helpers freely; only the historical public surface below is
 //! re-exported outside the crate.
 
@@ -34,7 +35,7 @@ mod defonce;
 mod deftypes;
 mod global_defs;
 mod go_blocks;
-mod host_classes;
+use clojure_expand::host_classes;
 mod indexed_methods;
 mod int_literal;
 mod interop;

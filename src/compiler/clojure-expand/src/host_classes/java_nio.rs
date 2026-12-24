@@ -24,7 +24,7 @@ const READABLE_CHANNEL: &str = "java.nio.channels.ReadableByteChannel";
 const CHARSET: &str = "java.nio.charset.Charset";
 
 /// The `java.nio` classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 10] = [
+pub static CLASSES: [HostClass; 10] = [
     HostClass {
         name: BYTE_BUFFER,
         constructors: &[],

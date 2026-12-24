@@ -14,8 +14,13 @@ fragment. They complement [Runtime safety](runtime-safety.md),
 [MEMORY_MODEL](../../specs/MEMORY_MODEL.md), and the
 [runtime module guide](../../src/compiler/clojure-codegen/runtime/README.md).
 
-The runtime remains **one translation unit**: fragments are concatenated in a fixed
-order. Splitting a file creates neither a new ABI nor a standalone library.
+Fragments are concatenated in a fixed order. The amalgamation (`runtime_all.c`,
+`CC` builds, the JVM bridge) is one translation unit; the default build compiles
+each module of `runtime_modules::MODULES` as its own unit under
+`CLJN_SPLIT_RUNTIME` (#1210). Splitting a file creates neither a new ABI nor a
+standalone library. A helper one module uses from another is declared
+`CLJN_INTERNAL` in `02_internal.c`, never added to the ABI; keep `core` free of
+references to optional modules (`make runtime-modules-check`).
 
 ## Function size and shape
 

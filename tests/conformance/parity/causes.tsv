@@ -8,8 +8,12 @@
 
 # I/O, environment and process effects (ADR-0030 AD1)
 ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
+ADR-0030 AD1	case=c.clojure_java_browse.open_url_script
+ADR-0030 AD1	classe desconhecida no bootstrap: java.io.File
 ADR-0030 AD1	cljn.io/
 ADR-0030 AD1	cljn.process/
+ADR-0030 AD1	símbolo não resolvido: __cljn-process-
+ADR-0030 AD1	símbolo não resolvido: byte-output-stream
 ADR-0030 AD1	classe desconhecida em catch: cljn.io/IOException
 ADR-0030 AD1	símbolo não resolvido: spit
 ADR-0030 AD1	símbolo não resolvido: slurp
@@ -30,7 +34,7 @@ ADR-0030 AD1	símbolo não resolvido: PipedInputStream.
 
 # defmacro in interpreted code
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1234	símbolo não resolvido: defmacro
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1234	símbolo não resolvido: macros/deftime
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: macros/deftime
 
 # protocols, records, types, reify and proxy
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defprotocol
@@ -62,6 +66,14 @@ specs/COMPATIBILITY_SPEC.md	case=b.macro_body.top_level_require
 # an auto-resolved keyword of an alias that the macro-body wrapper's
 # inner ns declares, which no reader can resolve while it reads the wrapper
 specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
+# syntax-quote and `::k` in a program whose inner ns form the macro-body
+# wrapper reads in `user`: the reader resolves them before that ns runs
+specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
+specs/COMPATIBILITY_SPEC.md	case=b.macros.expansion_predicates
+specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
+# the macro-body wrapper's own `&form` and `&env` are locals where the
+# program's macros expand, so their `&env` lists them, as the JVM's would
+specs/COMPATIBILITY_SPEC.md	case=b.macros.macro_env_visible_locals
 
 # special forms case*, letfn* and deftype*
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: case*
@@ -100,10 +112,11 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1} #{2} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{2} #{3} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	program timed out
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1279	program timed out
 
 # host interop and exceptions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida no bootstrap: Var
 # reset-meta! of a non-reference must throw ClassCastException, read with `class`
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=c.clojure_core.reset_meta
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-inst-literal
@@ -142,8 +155,43 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeE
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	caught:value!
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	:validated
 
+# host interop the registry lacks, in both engines (#1235)
+specs/adr/0021-native-host-class-registry.md	classe do host não suportada: 
+specs/adr/0021-native-host-class-registry.md	membro do host não suportado: Character/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não suportado: .isNaN
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
+
+# host-object values the interpreter's primitives do not treat yet (#1280)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_normal
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_boundary
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_boundary
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reader_conditional
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reduce_vector_edges
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.official_reader.instants
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.string_starts_ends_with
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	recebeu host-object
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class: org.slf4j
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe desconhecida no bootstrap: 
+
+# interpreter errors that are not the JVM's exceptions yet (#1282)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.exceptions.arity_exception
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.wrong_receiver_errors
+
+# `binding` of a dynamic var another namespace defines (#1257)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 
+
+# runtime primitives the interpreter does not provide yet (#1281)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
+
+# interpreter strings indexed by char, not by UTF-16 unit (#1283)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_utf16_units
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_sequences
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_members
+
 # missing or divergent clojure.core functions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=c.clojure_core.format_floating_point
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword como fn requer
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos

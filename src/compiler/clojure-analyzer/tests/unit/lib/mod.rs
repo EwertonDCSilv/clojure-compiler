@@ -354,3 +354,12 @@ fn an_unsupported_deftype_star_is_e0100() {
         .message
         .starts_with("deftype* não suportado"));
 }
+
+#[test]
+fn jdk_emulation_is_on_by_default() {
+    assert_eq!(
+        AnalyzeOptions::default().jdk_emulation,
+        JdkEmulation::Enabled,
+        "emulation is on by default (#893)"
+    );
+}

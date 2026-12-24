@@ -14,7 +14,8 @@
 //!
 //! [`core_refers`] reads the `(:refer-clojure :exclude [..] :rename {..})`
 //! clauses into the [`crate::NsEnv`] that decides what an unqualified name
-//! means instead of `clojure.core`.
+//! means instead of `clojure.core`, and [`import_classes`] reads one
+//! `:import` spec (#1235).
 //!
 //! Prefix lists arrive flattened by [`crate::prefix_lists`]; a spec of another shape, such as
 //! a keyword flag, yields no libspec. Metadata on clauses and specs is
@@ -195,6 +196,56 @@ fn symbol_name(form: &SForm) -> Option<String> {
         Form::Symbol(name) => Some(name.name.clone()),
         _ => None,
     }
+}
+
+/// The fully qualified classes one `:import` spec names: `pkg.Class`, or
+/// `(pkg A B)` and `[pkg A B]` for `pkg.A` and `pkg.B`. Any other shape
+/// names none.
+pub fn import_classes(spec: &SForm) -> Vec<String> {
+    let text = |form: &SForm| match form.node.strip_meta() {
+        Form::Symbol(name) => Some(name.to_string()),
+        _ => None,
+    };
+    match spec.node.strip_meta() {
+        Form::Symbol(_) => text(spec).into_iter().collect(),
+        Form::List(items) | Form::Vector(items) => {
+            let Some((package, names)) = items.split_first() else {
+                return Vec::new();
+            };
+            let Some(package) = text(package) else {
+                return Vec::new();
+            };
+            names
+                .iter()
+                .filter_map(text)
+                .map(|name| format!("{package}.{name}"))
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The fully qualified classes of every `(:import ...)` clause among
+/// `clauses`, the arguments of an `ns` form after its name, in order.
+pub fn ns_imports(clauses: &[SForm]) -> Vec<String> {
+    clauses
+        .iter()
+        .filter_map(|clause| match clause.node.strip_meta() {
+            Form::List(items) => Some(items.as_slice()),
+            _ => None,
+        })
+        .filter_map(|items| items.split_first())
+        .filter(|(head, _)| {
+            matches!(head.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "import")
+        })
+        .flat_map(|(_, specs)| specs.iter().flat_map(import_classes))
+        .collect()
+}
+
+/// The class name `class` stands for without its package, as an `:import`
+/// makes it resolvable.
+pub fn short_class_name(class: &str) -> &str {
+    class.rsplit('.').next().unwrap_or(class)
 }
 
 /// The `clojure.core` names an `ns` form excludes or renames.

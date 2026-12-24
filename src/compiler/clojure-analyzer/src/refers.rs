@@ -61,14 +61,6 @@ fn keyword_is(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == name)
 }
 
-/// Text of a symbol form, namespace included.
-fn symbol_text(form: &SForm) -> Option<String> {
-    match form.node.strip_meta() {
-        Form::Symbol(s) => Some(s.to_string()),
-        _ => None,
-    }
-}
-
 impl NamespaceRefers {
     /// Records the referred, renamed and wholesale-referred names of one
     /// libspec, parsed by the grammar the interpreter and the CLI share.
@@ -86,27 +78,10 @@ impl NamespaceRefers {
         }
     }
 
-    /// Records one `:import` spec: `pkg.Class`, or `(pkg A B)`/`[pkg A B]`.
+    /// Records one `:import` spec, read by the shared `ns` grammar.
     fn add_import(&mut self, spec: &SForm) {
-        let classes: Vec<String> = match spec.node.strip_meta() {
-            Form::Symbol(_) => symbol_text(spec).into_iter().collect(),
-            Form::List(items) | Form::Vector(items) => {
-                let Some((package, names)) = items.split_first() else {
-                    return;
-                };
-                let Some(package) = symbol_text(package) else {
-                    return;
-                };
-                names
-                    .iter()
-                    .filter_map(symbol_text)
-                    .map(|name| format!("{package}.{name}"))
-                    .collect()
-            }
-            _ => return,
-        };
-        for class in classes {
-            let short = class.rsplit('.').next().unwrap_or(&class).to_string();
+        for class in clojure_expand::namespace_decl::import_classes(spec) {
+            let short = clojure_expand::namespace_decl::short_class_name(&class).to_string();
             self.imports.insert(short, class);
         }
     }

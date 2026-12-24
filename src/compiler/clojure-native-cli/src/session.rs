@@ -8,16 +8,19 @@
 //! a `clojure.core` function the bootstrap does not define (#874), and the
 //! `--resource-path` roots that a build-time `io/resource` searches (#1228).
 //! Each also evaluates the compiled core's tranche (#1197, see
-//! `clojure_interp`'s `core_tranche` module), which the session selects once.
+//! `clojure_interp`'s `core_tranche` module), which the session selects once,
+//! and loads any other compiled-core definition on first use from the index
+//! the session builds once (#1235), and the embedded `src/stdlib/`
+//! namespaces its code requires (#1236).
 //! [`BuildSession::interpreter`] is the one place that creates them.
 //!
 //! `clojure-native run` takes its interpreter from a session too, through
 //! [`script_interpreter`], which also loads the namespaces the script
 //! requires from its source roots.
 
-use clojure_interp::{GensymCounter, Interp};
+use clojure_interp::{CompiledDefinitions, GensymCounter, Interp};
 use clojure_syntax::{Form, SForm};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -32,6 +35,12 @@ pub(crate) struct BuildSession {
     resource_roots: Vec<PathBuf>,
     /// The compiled-core definitions each interpreter evaluates (#1197).
     tranche: Rc<Vec<SForm>>,
+    /// The compiled-core definitions an interpreter loads on first use (#1235).
+    definitions: Rc<CompiledDefinitions>,
+    /// The embedded `clojure.*` namespaces a `require` loads, by name
+    /// (#1236). The `cljn.*` native I/O namespaces stay out: their bodies
+    /// call runtime I/O the interpreter does not provide (ADR-0030 AD1).
+    builtins: Rc<HashMap<&'static str, &'static str>>,
 }
 
 impl BuildSession {
@@ -50,12 +59,15 @@ impl BuildSession {
             compiled_core: Rc::new(public_definitions(core)),
             resource_roots,
             tranche: Rc::new(tranche),
+            definitions: Rc::new(CompiledDefinitions::new(core)),
+            builtins: Rc::new(interpreted_builtins()),
         }
     }
 
     /// Creates a build-time interpreter with the bootstrap core and the
     /// compiled core's tranche, the build's gensym counter, the compiled
-    /// core's names, the resource roots and the command's stack budget.
+    /// core's names and on-demand definitions, the embedded namespaces, the
+    /// resource roots and the command's stack budget.
     ///
     /// # Errors
     ///
@@ -65,9 +77,21 @@ impl BuildSession {
         let mut interp = Interp::with_core_and_gensym(self.gensym.clone())?;
         interp.load_core_forms(&self.tranche).map_err(|e| e.msg)?;
         interp.declare_compiled_core(Rc::clone(&self.compiled_core));
+        interp.declare_compiled_definitions(Rc::clone(&self.definitions));
+        interp.declare_builtin_namespaces(Rc::clone(&self.builtins));
         interp.declare_resource_roots(self.resource_roots.clone());
         Ok(crate::command_thread::budgeted(interp))
     }
+}
+
+/// The embedded namespaces the build-time interpreter loads from source: the
+/// `clojure.*` ones, which need no native runtime I/O.
+fn interpreted_builtins() -> HashMap<&'static str, &'static str> {
+    crate::project::BUILTIN_MODULES
+        .iter()
+        .copied()
+        .filter(|(name, _)| name.starts_with("clojure."))
+        .collect()
 }
 
 /// The session of a command that only interprets, `run` or `eval`: the

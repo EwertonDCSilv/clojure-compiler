@@ -10,6 +10,16 @@
 //! interpreter provides, such as `clojure.string`. Without roots, as in the
 //! build's macro interpreters, whose namespaces the CLI loads, nothing loads.
 //!
+//! The compiler's embedded namespaces, which an embedder declares with
+//! [`Interp::declare_builtin_namespaces`], load the same way and ahead of the
+//! roots, as the build resolves them (ADR-0013 §8, #1236), and also on a
+//! qualified reference such as `clojure.edn/read-string`: `clojure.set`,
+//! `clojure.test` and the other `src/stdlib/` sources run in the interpreter
+//! instead of interpreter copies. A definition of a name the interpreter
+//! already defines in that namespace is skipped, so its own
+//! `clojure.string/join` or `clojure.walk/postwalk` stays and the embedded
+//! source only adds the rest.
+//!
 //! [`Interp::eval_file`] reads a file with its static `ns` aliases, so an
 //! auto-resolved keyword such as `::t/kind` resolves, flattens its prefix
 //! lists as the build does ([`clojure_expand::prefix_lists`]), and qualifies each
@@ -20,19 +30,23 @@
 //! their symbols. Loading saves and restores the requiring namespace, its
 //! aliases and its referrals.
 
+use crate::core_tranche::defined_name;
 use crate::{EvalError, Interp};
 use clojure_expand::namespace_decl::Libspec;
 use clojure_reader::Resolver;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::rc::Rc;
 
-/// The source roots and the namespaces loaded from them.
+/// The source roots, the embedded namespaces and the namespaces loaded.
 #[derive(Default)]
 pub(crate) struct SourceLoader {
     /// Directories searched in order.
     roots: Vec<PathBuf>,
+    /// The compiler's embedded namespaces, name to source (#1236).
+    builtins: Rc<HashMap<&'static str, &'static str>>,
     /// Namespaces already loaded or being loaded.
     loaded: HashSet<String>,
 }
@@ -47,6 +61,13 @@ impl Interp {
         self.loader.roots = roots;
     }
 
+    /// Makes `ns` and `require` load the compiler's embedded namespaces,
+    /// `sources` by name, ahead of any source root, as the build resolves
+    /// them (ADR-0013 §8, #1236), and a qualified reference to one load it.
+    pub fn declare_builtin_namespaces(&mut self, sources: Rc<HashMap<&'static str, &'static str>>) {
+        self.loader.builtins = sources;
+    }
+
     /// Reads `text`, the source file `name`, with its static `ns` aliases
     /// and evaluates its forms in order, returning the last value.
     ///
@@ -55,13 +76,26 @@ impl Interp {
     /// Returns the first read error, prefixed by `name`, or the first
     /// evaluation failure.
     pub fn eval_file(&mut self, name: &str, text: &str) -> Result<Value, EvalError> {
+        self.eval_file_keeping(name, text, &HashSet::new())
+    }
+
+    /// Evaluates `text`, the source `name`, as [`Interp::eval_file`], except
+    /// the top-level definitions of the names in `kept`, which keep their
+    /// current values.
+    fn eval_file_keeping(
+        &mut self,
+        name: &str,
+        text: &str,
+        kept: &HashSet<String>,
+    ) -> Result<Value, EvalError> {
         let resolver = Resolver::new(self.current_ns.clone()).with_clojure_core();
         let forms = clojure_reader::read_source(0, text, &resolver)
             .map_err(|diagnostics| crate::read_error(name, diagnostics))?;
         let forms = clojure_expand::prefix_lists::flatten(forms)
             .map_err(|diagnostic| crate::read_error(name, diagnostic.into()))?;
         let mut last = Value::Nil;
-        for form in &forms {
+        let replaced = |form: &SForm| defined_name(form).is_some_and(|name| kept.contains(name));
+        for form in forms.iter().filter(|form| !replaced(form)) {
             last = self.eval_top(&qualify_aliases(form, &self.aliases))?;
         }
         Ok(last)
@@ -75,28 +109,80 @@ impl Interp {
     /// Returns the failure to read or evaluate a namespace's file.
     pub(crate) fn load_libs(&mut self, specs: &[Libspec]) -> Result<(), EvalError> {
         for spec in specs {
-            if self.loader.loaded.contains(&spec.lib) {
-                continue;
-            }
-            let Some(path) = lib_file(&self.loader.roots, &spec.lib) else {
-                continue;
-            };
-            self.loader.loaded.insert(spec.lib.clone());
-            self.load_file(&path)?;
+            self.load_namespace(&spec.lib)?;
         }
         Ok(())
     }
 
-    /// Evaluates the file at `path`, then restores the current namespace,
-    /// its aliases and its referrals.
-    fn load_file(&mut self, path: &Path) -> Result<(), EvalError> {
+    /// Loads namespace `lib` unless it is loaded or has no source; returns
+    /// whether it loaded. The definitions of names the interpreter already
+    /// defines in `lib`, such as its own `clojure.string/join`, are skipped,
+    /// so an embedded namespace only adds the names the interpreter lacks.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure to read or evaluate the namespace's source.
+    pub(crate) fn load_namespace(&mut self, lib: &str) -> Result<bool, EvalError> {
+        if self.loader.loaded.contains(lib) {
+            return Ok(false);
+        }
+        let Some((name, text)) = self.lib_source(lib)? else {
+            return Ok(false);
+        };
+        self.loader.loaded.insert(lib.to_owned());
+        let kept = self.names_defined_in(lib);
+        self.load_source(&name, &text, &kept)?;
+        Ok(true)
+    }
+
+    /// Whether `lib` is one of the compiler's embedded namespaces.
+    pub(crate) fn is_builtin_namespace(&self, lib: &str) -> bool {
+        self.loader.builtins.contains_key(lib)
+    }
+
+    /// The names the interpreter defines as `lib/name`.
+    fn names_defined_in(&self, lib: &str) -> HashSet<String> {
+        let prefix = format!("{lib}/");
+        self.globals
+            .keys()
+            .filter_map(|key| key.strip_prefix(&prefix))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The name and text of the source of namespace `lib`: its embedded
+    /// source, else its file in the first source root that holds one, or
+    /// `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure to read the file.
+    fn lib_source(&self, lib: &str) -> Result<Option<(String, String)>, EvalError> {
+        if let Some(text) = self.loader.builtins.get(lib) {
+            return Ok(Some((format!("<{lib}>"), (*text).to_owned())));
+        }
+        let Some(path) = lib_file(&self.loader.roots, lib) else {
+            return Ok(None);
+        };
         let name = path.display().to_string();
-        let text = std::fs::read_to_string(path)
+        let text = std::fs::read_to_string(&path)
             .map_err(|error| EvalError::new(format!("{name}: não foi possível ler: {error}")))?;
+        Ok(Some((name, text)))
+    }
+
+    /// Evaluates `text`, the source `name`, except the definitions of
+    /// `kept`, then restores the current namespace, its aliases and its
+    /// referrals.
+    fn load_source(
+        &mut self,
+        name: &str,
+        text: &str,
+        kept: &HashSet<String>,
+    ) -> Result<(), EvalError> {
         let namespace = self.current_ns.clone();
         let aliases = std::mem::take(&mut self.aliases);
         let referrals = std::mem::take(&mut self.referrals);
-        let result = self.as_top_level(|it| it.eval_file(&name, &text));
+        let result = self.as_top_level(|it| it.eval_file_keeping(name, text, kept));
         self.set_namespace(&namespace);
         self.aliases = aliases;
         self.referrals = referrals;

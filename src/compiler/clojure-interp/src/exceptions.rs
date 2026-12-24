@@ -1,9 +1,9 @@
 //! Exception classes, constructors and `ex-*` functions of the build-time
 //! interpreter (#921).
 //!
-//! The interpreter knows the JVM `Throwable` classes in [`PARENTS`], the
-//! ones the analyzer's host-class registry knows (#1123), and their
-//! superclass chain, which `catch` uses to match. `(C.)`, `(C. msg)` and
+//! The interpreter knows the JVM `Throwable` classes of the host-class
+//! registry the analyzer uses (`clojure_expand::host_classes`, #1123,
+//! #1235) and their superclass chain, which `catch` uses to match. `(C.)`, `(C. msg)` and
 //! `(C. msg cause)` build a [`Thrown`] for each class, under its short and its
 //! fully qualified name; `ex-info` builds a `clojure.lang.ExceptionInfo` with
 //! data. An error raised by the interpreter itself, such as an unresolved
@@ -11,88 +11,22 @@
 //! `java.lang.RuntimeException` with the interpreter's message.
 
 use crate::Interp;
+use clojure_expand::host_classes::{superclass_name, throwable_class_name, throwable_classes};
 use clojure_value::{NativeFn, Thrown, Value};
 use std::rc::Rc;
-
-/// Each known class with its direct superclass; `java.lang.Throwable` is the root.
-const PARENTS: &[(&str, &str)] = &[
-    ("java.lang.Exception", "java.lang.Throwable"),
-    ("java.lang.Error", "java.lang.Throwable"),
-    ("java.lang.AssertionError", "java.lang.Error"),
-    ("java.lang.RuntimeException", "java.lang.Exception"),
-    ("clojure.lang.ExceptionInfo", "java.lang.RuntimeException"),
-    (
-        "java.lang.IllegalArgumentException",
-        "java.lang.RuntimeException",
-    ),
-    (
-        "java.lang.NumberFormatException",
-        "java.lang.IllegalArgumentException",
-    ),
-    (
-        "java.lang.IllegalStateException",
-        "java.lang.RuntimeException",
-    ),
-    (
-        "java.lang.ArithmeticException",
-        "java.lang.RuntimeException",
-    ),
-    ("java.lang.ClassCastException", "java.lang.RuntimeException"),
-    (
-        "java.lang.NullPointerException",
-        "java.lang.RuntimeException",
-    ),
-    (
-        "java.lang.UnsupportedOperationException",
-        "java.lang.RuntimeException",
-    ),
-    (
-        "java.lang.IndexOutOfBoundsException",
-        "java.lang.RuntimeException",
-    ),
-    (
-        "java.lang.StringIndexOutOfBoundsException",
-        "java.lang.IndexOutOfBoundsException",
-    ),
-    (
-        "java.lang.ArrayIndexOutOfBoundsException",
-        "java.lang.IndexOutOfBoundsException",
-    ),
-    (
-        "java.lang.ArrayStoreException",
-        "java.lang.RuntimeException",
-    ),
-    ("java.lang.VirtualMachineError", "java.lang.Error"),
-    (
-        "java.lang.StackOverflowError",
-        "java.lang.VirtualMachineError",
-    ),
-    (
-        "java.lang.ReflectiveOperationException",
-        "java.lang.Exception",
-    ),
-    (
-        "java.lang.ClassNotFoundException",
-        "java.lang.ReflectiveOperationException",
-    ),
-    (
-        "java.util.concurrent.ExecutionException",
-        "java.lang.Exception",
-    ),
-];
 
 /// The class an interpreter error is caught as.
 pub(crate) const RUNTIME_EXCEPTION: &str = "java.lang.RuntimeException";
 
-/// Every known class name: the root and each entry of [`PARENTS`].
+/// Every known class name: the registry's Throwable family.
 fn known_classes() -> impl Iterator<Item = &'static str> {
-    std::iter::once("java.lang.Throwable").chain(PARENTS.iter().map(|(class, _)| *class))
+    throwable_classes()
 }
 
 /// The fully qualified name of the class `written` names, by its full or its
 /// short name, or `None` for an unknown class.
 pub(crate) fn resolve_class(written: &str) -> Option<&'static str> {
-    known_classes().find(|class| *class == written || short_name(class) == written)
+    throwable_class_name(written)
 }
 
 /// The class name without its package.
@@ -111,14 +45,10 @@ pub(crate) fn depth(class: &str) -> usize {
     ancestry(class).count() - 1
 }
 
-/// `class` followed by its superclasses, up to the root of [`PARENTS`].
+/// `class` followed by its registered superclasses, up to
+/// `java.lang.Throwable`.
 fn ancestry(class: &str) -> impl Iterator<Item = &str> {
-    std::iter::successors(Some(class), |name| {
-        PARENTS
-            .iter()
-            .find(|(child, _)| child == name)
-            .map(|(_, parent)| *parent)
-    })
+    std::iter::successors(Some(class), |name| superclass_name(name))
 }
 
 /// A new exception value of `class` with `message`, `data` and `cause`.
@@ -134,7 +64,10 @@ pub(crate) fn exception(class: &str, message: Option<&str>, data: Value, cause: 
 /// Installs the constructors of every known class and the `ex-*` functions.
 pub(crate) fn install(it: &mut Interp) {
     for class in known_classes().filter(|class| *class != "clojure.lang.ExceptionInfo") {
-        for name in [class, short_name(class)] {
+        // A short name constructs only where it names the class, as the
+        // implicit `java.lang` import makes it.
+        let short = Some(short_name(class)).filter(|name| resolve_class(name) == Some(class));
+        for name in std::iter::once(class).chain(short) {
             let constructor = format!("{name}.");
             let native = NativeFn::new(constructor.clone(), move |args| construct(class, args));
             it.define(constructor, Value::Native(native));
@@ -157,10 +90,12 @@ fn define(it: &mut Interp, name: &str, f: impl Fn(&[Value]) -> Result<Value, Str
     it.define(name, Value::Native(NativeFn::new(name, f)));
 }
 
-/// `(C.)`, `(C. msg)` or `(C. msg cause)` for the known class `class`.
+/// `(C.)`, `(C. msg)`, `(C. cause)` or `(C. msg cause)` for the known class
+/// `class`; a cause alone gives the message `cause.toString()`, as on the JVM.
 fn construct(class: &'static str, args: &[Value]) -> Result<Value, String> {
     let (message, cause) = match args {
         [] => (None, Value::Nil),
+        [cause @ Value::Exception(thrown)] => (Some(describe(thrown)), cause.clone()),
         [message] => (message_arg(class, message)?, Value::Nil),
         [message, cause] => (message_arg(class, message)?, cause_arg(class, cause)?),
         _ => return Err(format!("{class}: aridade não suportada ({})", args.len())),
@@ -203,6 +138,14 @@ fn cause_arg(who: &str, value: &Value) -> Result<Value, String> {
             "{who}: a causa precisa ser uma exceção, não {}",
             other.type_name()
         )),
+    }
+}
+
+/// `Throwable.toString()` of `thrown`: its class, then `: message` if any.
+fn describe(thrown: &Thrown) -> String {
+    match &thrown.message {
+        Some(message) => format!("{}: {message}", thrown.class),
+        None => thrown.class.to_string(),
     }
 }
 

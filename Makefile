@@ -52,7 +52,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory coverage \
-	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-inventory runtime-inventory-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
+	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -89,6 +89,7 @@ help:
 		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv" \
 		"  runtime-inventory        Regera specs/RUNTIME_MODULE_INVENTORY.md e config/runtime-inventory.tsv" \
 		"  runtime-inventory-check  Falha quando o inventário do runtime C está desatualizado" \
+		"  runtime-modules-check    Gate de promoção do runtime modular (inventário, módulos, relatório de link)" \
 		"  parity-baseline          Regera tests/conformance/parity/baseline.tsv" \
 		"  parity-baseline-check    Falha em divergência nova Bootstrap × AOT × JVM" \
 		"  parity-report            Relatório de paridade (JSON, texto e CSV)" \
@@ -370,6 +371,13 @@ runtime-inventory:
 
 runtime-inventory-check:
 	python3 scripts/runtime-inventory.py --check
+
+# Promotion gate of the modular runtime (#1215): the inventory is current,
+# every module builds and links on its own, and the link-report, symbol and
+# executable-size contracts of tests/link_report.rs hold.
+runtime-modules-check: runtime-inventory-check
+	$(CARGO) test -q -p clojure-codegen --test runtime_c every_runtime_module_compiles_and_links_on_its_own
+	$(CARGO) test -q -p clojure-native-cli --test link_report
 
 compatibility-list:
 	scripts/conformance.sh list $(CONFORMANCE_ARGS)

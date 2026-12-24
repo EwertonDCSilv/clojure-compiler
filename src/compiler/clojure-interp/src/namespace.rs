@@ -22,11 +22,17 @@
 //! referred `lib/name` entry, so `(:require [clojure.string :refer [join]])`
 //! makes `join` reach the interpreter's `clojure.string/join`.
 //!
+//! Its `(:import ...)` clauses make the short names of their classes resolve
+//! to the registered host classes in interop calls (#1235, see
+//! [`crate::host_interop`]).
+//!
 //! A `require` call outside the `ns` form (#1233) adds the aliases and
 //! referrals of its libspecs to those of the current namespace.
 
 use crate::{EvalError, Interp, E};
-use clojure_expand::namespace_decl::{core_refers, libspec, libspecs, Clause, Libspec};
+use clojure_expand::namespace_decl::{
+    core_refers, libspec, libspecs, short_class_name, Clause, Libspec,
+};
 use clojure_expand::NsEnv;
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
@@ -35,7 +41,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 /// The namespace of the bootstrap core.
-const CORE_NS: &str = "clojure.core";
+pub(crate) const CORE_NS: &str = "clojure.core";
 
 impl Interp {
     /// Makes `ns` the current namespace: `*ns*` evaluates to its symbol.
@@ -65,8 +71,10 @@ impl Interp {
             .filter(|spec| spec.clause == Clause::Require)
             .filter_map(|spec| Some((spec.first_alias()?.to_owned(), spec.lib.clone())))
             .collect();
+        let clauses = args.get(1..).unwrap_or_default();
         self.referrals = Referrals {
-            core: core_refers(args.get(1..).unwrap_or_default()).env(),
+            core: core_refers(clauses).env(),
+            imports: imports(clauses),
             ..Referrals::default()
         };
         specs.iter().for_each(|spec| self.referrals.add(spec));
@@ -209,6 +217,15 @@ impl Interp {
     }
 }
 
+/// The short names the `(:import ...)` clauses among `clauses` make
+/// resolvable, each to its fully qualified class.
+fn imports(clauses: &[SForm]) -> HashMap<String, String> {
+    clojure_expand::namespace_decl::ns_imports(clauses)
+        .into_iter()
+        .map(|class| (short_class_name(&class).to_owned(), class))
+        .collect()
+}
+
 /// Names an `ns` form refers from other namespaces: by name, under a
 /// `:rename` name, or every name of a namespace.
 #[derive(Clone, Default)]
@@ -219,6 +236,8 @@ pub(crate) struct Referrals {
     all: Vec<String>,
     /// The `(:refer-clojure ...)` exclusions and renames (#1194).
     pub(crate) core: NsEnv,
+    /// Short class name to the fully qualified class an `:import` names (#1235).
+    pub(crate) imports: HashMap<String, String>,
 }
 
 impl Referrals {

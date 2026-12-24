@@ -283,7 +283,7 @@ impl Interp {
     /// The user macro `head` names: by its qualifier, resolved through the
     /// current aliases, or unqualified by its simple name, then through the
     /// current `ns` form's referrals.
-    fn user_macro(&self, head: &Name) -> Option<Value> {
+    pub(crate) fn user_macro(&self, head: &Name) -> Option<Value> {
         let found = match head.ns.as_deref() {
             Some(qualifier) => {
                 let ns = self
@@ -302,17 +302,18 @@ impl Interp {
     }
 
     /// One expansion of the user macro call `form` with `macro_fn`, which
-    /// receives `&form`, a nil `&env` and the argument forms as data.
-    fn expand_user(
+    /// receives `&form`, `env` as `&env` and the argument forms as data.
+    pub(crate) fn expand_user(
         &mut self,
         macro_fn: &Value,
         form: &SForm,
+        env: Value,
         span: Span,
     ) -> Result<SForm, Control> {
         let Form::List(items) = form.node.strip_meta() else {
             return Ok(form.clone());
         };
-        let mut args = vec![form_to_value(form), Value::Nil];
+        let mut args = vec![form_to_value(form), env];
         args.extend(items[1..].iter().map(form_to_value));
         let value = self.invoke(macro_fn, args, Some(span))?;
         self.form_of(&value, span)
@@ -330,7 +331,9 @@ impl Interp {
             return Ok(None);
         };
         if let Some(macro_fn) = self.user_macro(head) {
-            return self.expand_user(&macro_fn, form, span).map(Some);
+            return self
+                .expand_user(&macro_fn, form, Value::Nil, span)
+                .map(Some);
         }
         let Some(builtin) = clojure_expand::builtin_name(head) else {
             return Ok(None);

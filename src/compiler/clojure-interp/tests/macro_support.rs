@@ -186,13 +186,14 @@ fn eval_error(source: &str) -> String {
 
 #[test]
 fn a_class_member_never_resolves_to_a_namesake_function() {
-    // Issue #870: no.en.core defines (defn pow [n x] (Math/pow n x)).
-    let pow = eval_error("(defn pow [n x] (Math/pow n x)) (pow 2 3)");
-    assert!(pow.contains("símbolo não resolvido: Math/pow"), "{pow}");
-    let abs = eval_error("(defn abs [x] (java.lang.Math/abs x)) (abs -5)");
+    // Issue #870: no.en.core defines (defn pow [n x] (Math/pow n x)). The
+    // member is the compiled core's `Math/pow` (#1235), never the namesake.
+    assert_eq!(eval("(defn pow [n x] (Math/pow n x)) (pow 2 3)"), "8.0");
+    assert_eq!(eval("(defn abs [x] (java.lang.Math/abs x)) (abs -5)"), "5");
+    let unknown = eval_error("(defn hypot [x] (Math/hypot x 1)) (hypot 1)");
     assert!(
-        abs.contains("símbolo não resolvido: java.lang.Math/abs"),
-        "{abs}"
+        unknown.contains("membro do host não suportado: Math/hypot"),
+        "{unknown}"
     );
     assert_eq!(
         eval("[(java.lang.Boolean/valueOf \"true\") (java.lang.Integer/parseInt \"12\")]"),

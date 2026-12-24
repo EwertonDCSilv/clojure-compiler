@@ -63,10 +63,12 @@ de topo; ausência de prova mantém o caminho persistente.
   dependem dele, e ele não depende de nenhum dos três.
 - O interpretador usa `clojure-value`; ele não compartilha a ABI de `Value` do runtime C.
 - O analyzer recebe forms e produz a representação consumida pelo codegen.
-- O codegen incorpora os fragmentos de `clojure-codegen/runtime/` na ordem declarada,
-  formando uma única unidade C, compila-a com o compilador do host e liga esse objeto ao
-  objeto Cranelift. `clojure-codegen/runtime.c` permanece como entrada amalgamada
-  compatível para compilação e ferramentas C diretas.
+- O codegen incorpora os fragmentos de `clojure-codegen/runtime/` na ordem declarada.
+  O build padrão compila cada módulo do runtime como unidade C própria e liga ao objeto
+  Cranelift só os módulos do plano de link (ver [Módulos do runtime](#módulos-do-runtime)).
+  `CC` explícito, a ponte JVM e o fallback compilam todos os fragmentos como uma única
+  unidade C. `clojure-codegen/runtime.c` permanece como entrada amalgamada compatível
+  para compilação e ferramentas C diretas.
 - A CLI fica no topo e orquestra os caminhos de leitura, interpretação e build.
 - `clojure-test-support` executa o produto pela interface pública da CLI.
 
@@ -90,6 +92,50 @@ possível.
 Vetores literais constantes compostos apenas por imediatos são cacheados por site de
 codegen. O cache pertence ao runtime e é marcado como raiz permanente em toda coleta.
 Literais dinâmicos não participam dessa otimização.
+
+## Módulos do runtime
+
+O runtime C é dividido em módulos declarados em `clojure_codegen::runtime_modules::MODULES`:
+`core`, `math`, `regex`, `io`, `reader`, `http` e `process`. Cada módulo tem uma lista de
+fragmentos, dependências, versão de ABI e bibliotecas de plataforma.
+
+- **Fonte única da ABI.** `runtime/abi.tsv` declara as funções e os dados que o código
+  gerado importa (#1209). `make runtime-abi` gera `runtime/01_abi.c` a partir dela, e o
+  codegen declara as importações pela mesma tabela.
+- **Seleção.** O codegen registra os símbolos do runtime que o objeto importa. O
+  `link_plan` os mapeia, pelo inventário `config/runtime-inventory.tsv`, para módulos e
+  bibliotecas (#1207). `core` entra sempre. Os demais entram por símbolo ou por
+  dependência, e `-lm` só entra com `math`.
+- **Registro.** O GC alcança estado de módulos opcionais só por raízes e finalizadores
+  registrados na primeira utilização (#1208). O `core` não referencia nenhum outro
+  módulo.
+- **Build por módulo.** Cada módulo é uma unidade C: `00_types.c`, `01_abi.c`,
+  `02_internal.c` e os fragmentos do módulo, sob `CLJN_SPLIT_RUNTIME`. Os pontos de
+  entrada internos compartilhados viram globais ocultos (`CLJN_INTERNAL`). A CLI guarda
+  um objeto por módulo no cache, com lock entre processos (#1210).
+- **Código compilado.** Funções do core compilado alcançáveis desde a inicialização não
+  podem chegar a um módulo opcional que o programa não usa. Um programa sem regex, rede
+  ou core.async não tem símbolos deles (#1212–#1214, #1277).
+
+`clojure-native build --link-report ARQUIVO` grava os módulos ligados e o motivo de cada
+um (#1211).
+
+### Gate de promoção
+
+`make runtime-modules-check` é o gate do modelo de módulos, e o `pre-release-check` o
+executa depois de `make compatibility` (#1215). Ele verifica:
+
+- se o inventário do runtime está atualizado (`make runtime-inventory-check`);
+- se cada módulo compila sozinho e liga com o `core`, com
+  `-Wall -Wextra -Werror` (`tests/runtime_c.rs`);
+- os contratos de `tests/link_report.rs`:
+  - o relatório de link e as dependências ELF;
+  - a ausência de símbolos de regex, rede e core.async num programa simples;
+  - o limite de tamanho de `(println (+ 20 22))`.
+
+Um módulo novo precisa de entrada em `MODULES`, fragmentos listados no inventário e
+nenhuma referência a partir do `core`. Um ponto de entrada interno usado por outro
+módulo precisa estar declarado em `02_internal.c`.
 
 O gate proposto em [IO_SPEC](IO_SPEC.md) preserva essa fronteira: handles, buffers e
 syscalls ficarão atrás da ABI C, enquanto opções, macros de lifecycle e readers

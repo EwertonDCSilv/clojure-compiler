@@ -27,7 +27,7 @@ const fn method_class(name: &'static str, methods: &'static [(&'static str, usiz
 }
 
 /// The `java.util` members of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 7] = [
+pub static CLASSES: [HostClass; 7] = [
     static_class("java.util.Base64", &[("getEncoder", 0), ("getDecoder", 0)]),
     // `copyOf` of the native long, byte and Object arrays (#1130).
     static_class("java.util.Arrays", &[("copyOf", 2)]),

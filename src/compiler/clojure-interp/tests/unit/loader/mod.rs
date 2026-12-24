@@ -78,6 +78,58 @@ fn without_roots_a_require_loads_nothing() {
 }
 
 #[test]
+fn embedded_namespaces_load_ahead_of_the_roots_and_add_only_missing_names() {
+    let root = TempDir::new("builtin");
+    root.write("lib/emb.clj", "(ns lib.emb) (def from :root)");
+    let mut it = crate::test_support::with_core().unwrap();
+    it.declare_source_roots(vec![root.0.clone()]);
+    let builtins = HashMap::from([
+        ("lib.emb", "(ns lib.emb) (def from :embedded)"),
+        (
+            "clojure.string",
+            "(ns clojure.string) (defn join [& _] :replaced) (defn extra [] :added)",
+        ),
+    ]);
+    it.declare_builtin_namespaces(Rc::new(builtins));
+    let source = "(ns main (:require [lib.emb :as e] [clojure.string :as s])) \
+                  [e/from (s/join \",\" [1 2]) (s/extra)]";
+    let value = it.eval_file("main.clj", source).unwrap();
+    assert_eq!(clojure_value::pr_str(&value), "[:embedded \"1,2\" :added]");
+}
+
+#[test]
+fn a_qualified_reference_loads_an_embedded_namespace_once() {
+    let mut it = crate::test_support::with_core().unwrap();
+    let builtins = HashMap::from([(
+        "lib.lazy",
+        "(ns lib.lazy) (def loads (atom 0)) (swap! loads inc) (defn f [] :f)",
+    )]);
+    it.declare_builtin_namespaces(Rc::new(builtins));
+    let value = it
+        .eval_file(
+            "main.clj",
+            "[(lib.lazy/f) (lib.lazy/f) @lib.lazy/loads (str *ns*)]",
+        )
+        .unwrap();
+    assert_eq!(clojure_value::pr_str(&value), "[:f :f 1 \"user\"]");
+    assert_eq!(
+        it.eval_file("main.clj", "(lib.none/g)").unwrap_err().msg,
+        "símbolo não resolvido: lib.none/g"
+    );
+}
+
+#[test]
+fn an_embedded_namespace_that_fails_reports_its_name() {
+    let mut it = crate::test_support::with_core().unwrap();
+    let builtins = HashMap::from([("lib.bad", "(ns lib.bad) (no-such-fn)")]);
+    it.declare_builtin_namespaces(Rc::new(builtins));
+    let error = it
+        .eval_file("main.clj", "(ns main (:require lib.bad))")
+        .unwrap_err();
+    assert_eq!(error.msg, "símbolo não resolvido: no-such-fn");
+}
+
+#[test]
 fn aliased_symbols_are_qualified_outside_quote() {
     let aliases: HashMap<String, String> =
         [("str".to_string(), "clojure.string".to_string())].into();
@@ -112,5 +164,23 @@ fn alias_rejects_a_non_symbol() {
         error.msg.contains("alias requer dois símbolos"),
         "{}",
         error.msg
+    );
+}
+
+#[test]
+fn embedded_clojure_set_gives_the_jvm_results() {
+    let mut it = crate::test_support::with_core().unwrap();
+    let set = include_str!("../../../../../stdlib/clojure/set.clj");
+    it.declare_builtin_namespaces(Rc::new(HashMap::from([("clojure.set", set)])));
+    let source = "[(clojure.set/union #{3 1} nil #{2 1}) \
+                  (clojure.set/difference #{1 2 3} #{2} #{9}) \
+                  (clojure.set/intersection #{3 2 1} #{1 3}) \
+                  (clojure.set/union) (clojure.set/difference #{1}) \
+                  (clojure.set/union nil nil) \
+                  (clojure.set/union (keys {:a 1}) (keys {:b 2}))]";
+    let value = it.eval_file("main.clj", source).unwrap();
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        "[#{1 3 2} #{1 3} #{1 3} #{} #{1} nil (:b :a)]"
     );
 }

@@ -1,11 +1,9 @@
 //! Collection natives that build-time macros call while they expand (#1070,
 //! #1071).
 //!
-//! `empty`, `sequential?`, `identical?`, `peek` and `namespace` of `clojure.core`, and
-//! `union`, `difference` and `intersection` of `clojure.set`, stored under
-//! their qualified names as [`crate::strings`] stores `clojure.string`.
-//! Interpreter sets hold their items in the JVM hash order (#1201), so a
-//! result set prints and iterates as the compiled program's.
+//! `empty`, `sequential?`, `identical?`, `peek` and `namespace` of
+//! `clojure.core`. `clojure.set` comes from the compiler's embedded source,
+//! which the loader reads on first use (#1236).
 
 use super::install_fn;
 use crate::Interp;
@@ -49,27 +47,6 @@ pub(super) fn install(it: &mut Interp) {
             "namespace: esperava keyword ou símbolo, recebeu {}",
             other.type_name()
         )),
-    });
-    install_fn(it, "clojure.set/union", |a| {
-        let mut items = Vec::new();
-        for set in a {
-            for x in set_items("union", set)? {
-                if !items.contains(x) {
-                    items.push(x.clone());
-                }
-            }
-        }
-        Ok(Value::Set(Rc::new(super::in_hash_order(items))))
-    });
-    install_fn(it, "clojure.set/difference", |a| {
-        keep_of_first("difference", a, |x, others| {
-            others.iter().all(|s| !s.contains(x))
-        })
-    });
-    install_fn(it, "clojure.set/intersection", |a| {
-        keep_of_first("intersection", a, |x, others| {
-            others.iter().all(|s| s.contains(x))
-        })
     });
 }
 
@@ -146,37 +123,6 @@ pub(crate) fn identical(x: &Value, y: &Value) -> bool {
         (Value::Host(a), Value::Host(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
-}
-
-/// The elements of a set argument of `clojure.set/name`; nil has none.
-fn set_items<'a>(name: &str, value: &'a Value) -> Result<&'a [Value], String> {
-    match value {
-        Value::Set(items) => Ok(items),
-        Value::Nil => Ok(&[]),
-        other => Err(format!(
-            "clojure.set/{name}: esperava conjunto, recebeu {}",
-            other.type_name()
-        )),
-    }
-}
-
-/// The elements of the first set that satisfy `keep` against the other sets,
-/// in its hash order; `(difference s)` and `(intersection s)` give `s`.
-fn keep_of_first(
-    name: &str,
-    a: &[Value],
-    keep: impl Fn(&Value, &[&[Value]]) -> bool,
-) -> Result<Value, String> {
-    let Some((first, rest)) = a.split_first() else {
-        return Err(format!("clojure.set/{name}: esperava ao menos 1 argumento"));
-    };
-    let others = rest
-        .iter()
-        .map(|set| set_items(name, set))
-        .collect::<Result<Vec<_>, _>>()?;
-    let items = set_items(name, first)?;
-    let kept = items.iter().filter(|x| keep(x, &others)).cloned().collect();
-    Ok(Value::Set(Rc::new(kept)))
 }
 
 #[cfg(test)]

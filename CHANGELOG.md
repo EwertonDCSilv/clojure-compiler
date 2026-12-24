@@ -798,6 +798,47 @@ tags.
   are compiled with `--param=inline-unit-growth=100`: GCC bounds inlining by
   the size of the translation unit, and without it the smaller module units
   left hot sequence helpers out of line (Cormen quickselect +25%).
+- ADR-0031 records the discovery of #1204: the bootstrap interpreter keeps its
+  own value model and does not compute with the C runtime's values. The
+  ignored test `bootstrap_values_poc` measures one vector and one map
+  workload in three layers. At n = 16 000, the interpreter's copy-on-write
+  `conj` and linear `assoc` take 406 ms and 1 207 ms, against 1.7 ms and
+  4.9 ms in the runtime. Persistent collections in `clojure-value` (#1279)
+  are the adopted follow-up.
+- The bootstrap interpreter evaluates `defmacro` (#1234): a macro defined in
+  interpreted code expands its later calls, with `&form`, `&env` (the
+  visible locals), several arities and qualified calls, and `macroexpand`
+  sees it. A local of the same name or a special form wins, as on the JVM,
+  and `(:refer-clojure :exclude ...)` is honoured. The `defmacro` grammar now
+  lives in `clojure_expand::defmacro`, shared with the CLI's macro expander.
+- The bootstrap interpreter evaluates Java interop (#1235): `(.m x)`,
+  `(. x m)`, `(.. x m n)`, `(C. args)`, `(new C args)`, `(C/m args)` and
+  `C/FIELD` lower with the analyzer's rules, now in
+  `clojure_expand::interop_call`, to the same compiled-core
+  `__cljn-host-*` functions the executable runs, and `:import` names
+  classes by short name. Any `clojure.core` function the interpreter does
+  not define loads from `core_compiled.clj` the first time code names it,
+  with the definitions it reaches (`Throwable->map`, `bean`, the host
+  members). The interpreter provides the runtime's `__cljn-str-*` and
+  `__cljn-math` primitives, and `catch` uses the host registry's Throwable
+  hierarchy, so `(catch ExceptionInfo e)` without an import fails as on the
+  JVM. `__cljn-sb-*`, UUID and the other runtime primitives (#1281) and
+  host-object printing and collections (#1280) remain.
+- `require`, `ns` and a qualified reference in the bootstrap interpreter
+  load the compiler's embedded `clojure.*` namespaces from `src/stdlib/`
+  (`clojure.set`, `clojure.test`, `clojure.pprint`, `clojure.edn`,
+  `clojure.zip`, `clojure.data`, ...) once, ahead of the source roots
+  (#1236). The embedded source adds only the names the interpreter does not
+  define natively; `clojure.set` now comes only from its source, which
+  matches the JVM for nil and seq arguments. The `cljn.*` native I/O
+  namespaces are not interpreted (ADR-0030 AD1). With #1234–#1236 the
+  parity baseline goes from 341 to 370 agreeing cases with none lost;
+  interpreter strings indexed by UTF-16 unit remain (#1283).
+- `make runtime-modules-check` is the promotion gate of the modular runtime
+  (#1215), and `make pre-release-check` runs it after `make compatibility`: the
+  runtime inventory is current, every module compiles and links on its own,
+  and the link-report, symbol and executable-size contracts hold.
+  `specs/ARCHITECTURE.md` documents the module model and the gate.
 - A program that uses no regex, network or core.async links none of their
   code (#1212, #1213, #1214). The regex engine is linked only for `re-*`,
   `Pattern` or a function that uses them: the arity-error hook installed at
@@ -805,7 +846,7 @@ tags.
   comes only with the `http` module, and futures and core.async are compiled
   Clojure that a program pays for only when it calls them; the runtime has
   no native threads. Measured against master `82c07e0c` in release builds,
-  regex adds 34.7 KB to an executable, HTTP 1.2 KB, and run-time RSS is
+  regex adds 34.7 KB to an executable, HTTP 5.3 KB, and run-time RSS is
   unchanged.
 - `clojure-native build` checks that `(println (+ 20 22))` stays within
   333 656 bytes (#1277), the current size plus 5%. The print-methods of

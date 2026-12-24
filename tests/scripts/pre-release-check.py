@@ -522,8 +522,8 @@ class Orchestration(unittest.TestCase):
     def test_stages_run_in_order_and_measure_every_round(self):
         self.run_cli("--rounds", "2", "--skip-http", "--no-publish")
         calls = self.log.read_text().splitlines()
-        self.assertEqual(calls[:5], ["quality", "test-runtime-sanitize", "compatibility",
-                                     "benchmarks", "release"])
+        self.assertEqual(calls[:6], ["quality", "test-runtime-sanitize", "compatibility",
+                                     "runtime-modules-check", "benchmarks", "release"])
         compares = [c for c in calls if c.startswith("benchmarks-compare ")]
         self.assertEqual(len(compares), 2)
         self.assertTrue((self.root / "work/round-02/cormen.csv").is_file())
