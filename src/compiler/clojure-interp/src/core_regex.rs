@@ -15,7 +15,6 @@
 use crate::pattern::{Match, Pattern};
 use crate::Interp;
 use clojure_value::{List, NativeFn, Value};
-use std::rc::Rc;
 
 /// Installs the regex natives into `it`.
 pub(crate) fn install(it: &mut Interp) {
@@ -124,7 +123,7 @@ fn match_value(text: &[char], found: &Match) -> Value {
     };
     match found.as_slice() {
         [whole] => part(whole),
-        groups => Value::Vector(Rc::new(groups.iter().map(part).collect())),
+        groups => Value::Vector(groups.iter().map(part).collect::<clojure_value::PVec>()),
     }
 }
 

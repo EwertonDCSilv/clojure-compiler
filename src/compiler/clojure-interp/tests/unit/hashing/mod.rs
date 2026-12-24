@@ -1,7 +1,7 @@
 //! Unit tests for primitives/hashing.rs: every expected value is the
 //! pinned JVM Clojure's `(hash x)`.
 
-use super::{double_hash, hash_long};
+use clojure_value::{hasheq, Value};
 
 fn printed(src: &str) -> String {
     let mut it = crate::test_support::with_core().expect("core deve carregar");
@@ -29,8 +29,8 @@ fn scalars_hash_like_the_jvm() {
         ("-0.0", 0),
         ("0.0", 0),
     ]);
-    assert_eq!(double_hash(f64::NAN), 2146959360);
-    assert_eq!(double_hash(f64::INFINITY), 2146435072);
+    assert_eq!(hasheq(&Value::Float(f64::NAN)), 2146959360);
+    assert_eq!(hasheq(&Value::Float(f64::INFINITY)), 2146435072);
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn integers_hash_with_murmur3_hash_long() {
         ("1267650600228229401496703205376N", 476656),
         ("-1267650600228229401496703205376N", -476656),
     ]);
-    assert_eq!(hash_long(0), 0);
+    assert_eq!(hasheq(&Value::Int(0)), 0);
 }
 
 #[test]

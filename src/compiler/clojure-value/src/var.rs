@@ -38,7 +38,7 @@ impl Var {
     /// A new Var `namespace/name` with root `root` and the metadata
     /// `{:ns namespace :name name}`.
     pub fn new(namespace: Rc<Namespace>, name: &str, root: Option<Value>) -> Var {
-        let meta = Value::Map(Rc::new(vec![
+        let meta = Value::Map(crate::PMap::from_pairs(vec![
             (
                 Value::keyword(Name::simple("ns")),
                 Value::Namespace(Rc::clone(&namespace)),
@@ -65,7 +65,7 @@ impl Var {
             name: "".into(),
             root: RefCell::new(None),
             frames: RefCell::new(Vec::new()),
-            meta: RefCell::new(Value::Map(Rc::new(Vec::new()))),
+            meta: RefCell::new(Value::Map(crate::PMap::new())),
         }
     }
 

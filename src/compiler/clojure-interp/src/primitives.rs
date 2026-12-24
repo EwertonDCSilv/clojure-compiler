@@ -6,8 +6,7 @@
 //! source call-site when it converts them to `EvalError`.
 
 use crate::Interp;
-use clojure_value::{pr_str, print_str, List, NativeFn, Value};
-use std::rc::Rc;
+use clojure_value::{pr_str, print_str, List, NativeFn, PMap, PSet, PVec, Value};
 
 #[path = "primitives/bits.rs"]
 mod bits;
@@ -32,8 +31,8 @@ mod runtime_strings;
 #[path = "primitives/symbols.rs"]
 mod symbols;
 
+pub(crate) use clojure_value::in_hash_order;
 pub(crate) use collections::identical;
-pub(crate) use hashing::in_hash_order;
 use numbers::{as_num, to_f, Num};
 
 /// Defines the native `name` in `it`.
@@ -193,9 +192,13 @@ pub(crate) fn install(it: &mut Interp) {
 
     // -- Collection constructors -----------------------------------------
     install_element_fn(it, "list", |a| Ok(Value::List(List::from_vec(a.to_vec()))));
-    install_element_fn(it, "vector", |a| Ok(Value::Vector(Rc::new(a.to_vec()))));
+    install_element_fn(it, "vector", |a| {
+        Ok(Value::Vector(clojure_value::PVec::from(a.to_vec())))
+    });
     install_fn(it, "vec", |a| {
-        Ok(Value::Vector(Rc::new(seq_or_err(one(a)?)?)))
+        Ok(Value::Vector(clojure_value::PVec::from(seq_or_err(one(
+            a,
+        )?)?)))
     });
     // `seq`/`concat` build the list values that syntax-quote output evaluates to.
     install_fn(it, "seq", |a| {
@@ -214,26 +217,21 @@ pub(crate) fn install(it: &mut Interp) {
         Ok(Value::List(List::from_vec(items)))
     });
     install_fn(it, "hash-set", |a| {
-        let mut v: Vec<Value> = Vec::new();
-        for x in a {
-            if !v.contains(x) {
-                v.push(x.clone());
-            }
-        }
-        Ok(Value::Set(Rc::new(in_hash_order(v))))
+        Ok(Value::Set(a.iter().cloned().collect::<PSet>()))
     });
+    // `hash-map` always builds a hash map and `array-map` an array map of any
+    // size, as on the JVM (#1279).
     install_fn(it, "hash-map", |a| {
         if a.len() % 2 != 0 {
             return Err("hash-map requer número par de argumentos".into());
         }
-        Ok(hash_map_of(a))
+        Ok(Value::Map(PMap::hashed(pairs_of(a))))
     });
-    // Interpreter maps keep insertion order, so `array-map` shares `hash-map`.
     install_fn(it, "array-map", |a| {
         if a.len() % 2 != 0 {
             return Err("array-map requer número par de argumentos".into());
         }
-        Ok(hash_map_of(a))
+        Ok(Value::Map(PMap::array(pairs_of(a))))
     });
     // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged;
     // a namespace object (#1194) gives its name.
@@ -432,34 +430,16 @@ fn conj(coll: Value, x: Value) -> Value {
         Value::LazySeq(_) | Value::Cons(_) => clojure_value::cons_cell(x, coll),
         Value::Nil => Value::List(List::cons(x, List::empty())),
         Value::List(l) => Value::List(List::cons(x, l)),
-        Value::Vector(v) => {
-            let mut nv = v.as_ref().clone();
-            nv.push(x);
-            Value::Vector(Rc::new(nv))
-        }
-        Value::Set(s) => {
-            let mut ns = s.as_ref().clone();
-            if !ns.contains(&x) {
-                ns.push(x);
-            }
-            Value::Set(Rc::new(in_hash_order(ns)))
-        }
-        Value::Map(m) => {
-            // Bootstrap map conj accepts a [key value] vector or another map.
-            let mut nm = m.as_ref().clone();
-            match &x {
-                Value::Vector(kv) if kv.len() == 2 => {
-                    assoc_into(&mut nm, kv[0].clone(), kv[1].clone())
-                }
-                Value::Map(other) => {
-                    for (k, v) in other.iter() {
-                        assoc_into(&mut nm, k.clone(), v.clone());
-                    }
-                }
-                _ => {}
-            }
-            Value::Map(Rc::new(nm))
-        }
+        Value::Vector(v) => Value::Vector(v.push(x)),
+        Value::Set(s) => Value::Set(s.insert(x)),
+        // A map conjoins a [key value] vector or the entries of another map.
+        Value::Map(m) => Value::Map(match &x {
+            Value::Vector(kv) if kv.len() == 2 => m.assoc(kv[0].clone(), kv[1].clone()),
+            Value::Map(other) => other
+                .iter()
+                .fold(m, |m, (k, v)| m.assoc(k.clone(), v.clone())),
+            _ => m,
+        }),
         other => other,
     }
 }
@@ -483,11 +463,7 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
 /// Performs bootstrap lookup by map key, vector index, or set member.
 pub(crate) fn get(coll: &Value, key: &Value) -> Value {
     match coll {
-        Value::Map(m) => m
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.clone())
-            .unwrap_or(Value::Nil),
+        Value::Map(m) => m.get(key).cloned().unwrap_or(Value::Nil),
         Value::Vector(v) => match key {
             Value::Int(i) if *i >= 0 => v.get(*i as usize).cloned().unwrap_or(Value::Nil),
             _ => Value::Nil,
@@ -510,13 +486,7 @@ fn dissoc(a: &[Value]) -> Result<Value, String> {
     };
     match map {
         Value::Nil => Ok(Value::Nil),
-        Value::Map(pairs) => Ok(Value::Map(Rc::new(
-            pairs
-                .iter()
-                .filter(|(k, _)| !keys.contains(k))
-                .cloned()
-                .collect(),
-        ))),
+        Value::Map(m) => Ok(Value::Map(keys.iter().fold(m.clone(), |m, k| m.dissoc(k)))),
         other => Err(format!(
             "dissoc: esperava mapa, recebeu {}",
             other.type_name()
@@ -524,33 +494,22 @@ fn dissoc(a: &[Value]) -> Result<Value, String> {
     }
 }
 
-/// Builds a map from alternating keys and values; a later key wins.
-///
-/// A trailing key without a value is ignored; callers check the length.
-pub(crate) fn hash_map_of(items: &[Value]) -> Value {
-    let mut pairs: Vec<(Value, Value)> = Vec::new();
-    for c in items.chunks_exact(2) {
-        assoc_into(&mut pairs, c[0].clone(), c[1].clone());
-    }
-    Value::Map(Rc::new(pairs))
+/// The pairs of alternating keys and values; a trailing key without a value
+/// is ignored, as callers check the length.
+fn pairs_of(items: &[Value]) -> Vec<(Value, Value)> {
+    items
+        .chunks_exact(2)
+        .map(|c| (c[0].clone(), c[1].clone()))
+        .collect()
 }
 
 /// Whether `key` is present in a map or set, or is a valid vector index.
 pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
     match coll {
-        Value::Map(m) => m.iter().any(|(k, _)| k == key),
+        Value::Map(m) => m.contains_key(key),
         Value::Set(s) => s.contains(key),
         Value::Vector(v) => matches!(key, Value::Int(i) if *i >= 0 && (*i as usize) < v.len()),
         _ => false,
-    }
-}
-
-/// Replaces the value of `k`, or appends the pair.
-fn assoc_into(pairs: &mut Vec<(Value, Value)>, k: Value, v: Value) {
-    if let Some(slot) = pairs.iter_mut().find(|(pk, _)| *pk == k) {
-        slot.1 = v;
-    } else {
-        pairs.push((k, v));
     }
 }
 
@@ -558,34 +517,34 @@ fn assoc_into(pairs: &mut Vec<(Value, Value)>, k: Value, v: Value) {
 fn assoc(a: &[Value]) -> Result<Value, String> {
     match &a[0] {
         Value::Map(_) | Value::Nil => {
-            let mut pairs = match &a[0] {
-                Value::Map(m) => m.as_ref().clone(),
-                _ => Vec::new(),
+            let map = match &a[0] {
+                Value::Map(m) => m.clone(),
+                _ => PMap::new(),
             };
-            for c in a[1..].chunks_exact(2) {
-                assoc_into(&mut pairs, c[0].clone(), c[1].clone());
-            }
-            Ok(Value::Map(Rc::new(pairs)))
+            let map = a[1..]
+                .chunks_exact(2)
+                .fold(map, |m, c| m.assoc(c[0].clone(), c[1].clone()));
+            Ok(Value::Map(map))
         }
-        Value::Vector(v) => {
-            let mut nv = v.as_ref().clone();
-            for c in a[1..].chunks_exact(2) {
-                let idx = match &c[0] {
-                    Value::Int(i) if *i >= 0 => *i as usize,
-                    _ => return Err("assoc em vetor requer índice inteiro válido".into()),
-                };
-                if idx == nv.len() {
-                    nv.push(c[1].clone());
-                } else if idx < nv.len() {
-                    nv[idx] = c[1].clone();
-                } else {
-                    return Err("assoc: índice fora dos limites do vetor".into());
-                }
-            }
-            Ok(Value::Vector(Rc::new(nv)))
-        }
+        Value::Vector(v) => a[1..]
+            .chunks_exact(2)
+            .try_fold(v.clone(), |v, c| vector_assoc(&v, &c[0], c[1].clone()))
+            .map(Value::Vector),
         other => Err(format!("assoc não suportado em {}", other.type_name())),
     }
+}
+
+/// `assoc` of `value` at index `key` of `v`, up to its count.
+fn vector_assoc(v: &PVec, key: &Value, value: Value) -> Result<PVec, String> {
+    let index = match key {
+        Value::Int(i) if *i >= 0 => *i as usize,
+        _ => return Err("assoc em vetor requer índice inteiro válido".into()),
+    };
+    if index == v.len() {
+        return Ok(v.push(value));
+    }
+    v.set(index, value)
+        .ok_or_else(|| "assoc: índice fora dos limites do vetor".into())
 }
 
 /// Eager `range` as a list; the infinite form is unsupported.
@@ -627,8 +586,8 @@ fn seq_items_opt(v: &Value) -> Option<Vec<Value>> {
     match v {
         Value::Nil => Some(vec![]),
         Value::List(l) => Some(l.iter().cloned().collect()),
-        Value::Vector(v) => Some(v.as_ref().clone()),
-        Value::Set(s) => Some(s.as_ref().clone()),
+        Value::Vector(v) => Some(v.to_vec()),
+        Value::Set(s) => Some(s.to_vec()),
         Value::Map(m) => Some(m.iter().map(map_entry).collect()),
         Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
         _ => None,
@@ -637,6 +596,6 @@ fn seq_items_opt(v: &Value) -> Option<Vec<Value>> {
 
 /// A map entry as the bootstrap represents it: the vector `[key value]`, which
 /// `key`, `val` and destructuring read as the JVM's `MapEntry`.
-fn map_entry((key, value): &(Value, Value)) -> Value {
-    Value::Vector(Rc::new(vec![key.clone(), value.clone()]))
+fn map_entry((key, value): (&Value, &Value)) -> Value {
+    Value::Vector(PVec::from(vec![key.clone(), value.clone()]))
 }

@@ -15,7 +15,7 @@ fn re_find_returns_the_match_or_its_groups() {
     assert_eq!(re_find(&[re("z"), Value::str("abc")]), Ok(Value::Nil));
     let groups = re_find(&[re("(\\d+)-(x)?"), Value::str("a 12- b")]).unwrap();
     let expected = vec![Value::str("12-"), Value::str("12"), Value::Nil];
-    assert_eq!(groups, Value::Vector(Rc::new(expected)));
+    assert_eq!(groups, Value::Vector(clojure_value::PVec::from(expected)));
 }
 
 #[test]
@@ -50,10 +50,10 @@ fn re_matches_backtracks_to_reach_the_end() {
     // A greedy prefix that would stop early must give way to a full match.
     let groups = re_matches(&[re("(a+)(a)"), Value::str("aaa")]).unwrap();
     let expected = vec![Value::str("aaa"), Value::str("aa"), Value::str("a")];
-    assert_eq!(groups, Value::Vector(Rc::new(expected)));
+    assert_eq!(groups, Value::Vector(clojure_value::PVec::from(expected)));
     let optional = re_matches(&[re("(x)?y"), Value::str("y")]).unwrap();
     let expected = vec![Value::str("y"), Value::Nil];
-    assert_eq!(optional, Value::Vector(Rc::new(expected)));
+    assert_eq!(optional, Value::Vector(clojure_value::PVec::from(expected)));
     assert_eq!(
         re_matches(&[re("a|ab"), Value::str("ab")]),
         Ok(Value::str("ab"))

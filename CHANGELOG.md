@@ -1867,6 +1867,18 @@ tags.
 
 ### Performance
 
+- Give the bootstrap interpreter persistent vectors, maps and sets (#1279).
+  `clojure-value` now holds a 32-way vector trie with a tail (`PVec`), an
+  array map of up to eight pairs that becomes a hash trie past them (`PMap`),
+  and a hash trie set (`PSet`), keyed by the JVM `hasheq` that moved there
+  from the interpreter. `conj`, `assoc`, `dissoc`, `get` and `nth` drop from
+  O(n) copies and scans to O(log₃₂ n), so a build-time loop that grows a
+  collection is no longer quadratic: at 16 000 items the ADR-0031 PoC runs
+  the vector workload in 2.36 ms, as fast as the C runtime's 2.52 ms, and the
+  map workload in 12.11 ms against 6.06 ms. Hash maps and sets iterate in the
+  trie order of the JVM and the compiled program without sorting; `hash-map`
+  always builds a hash map and `array-map` an array map of any size, as on
+  the JVM.
 - Build faster with a warm runtime cache, and without the IR verifier in the
   release compiler (#1245). The runtime cache records which headers produced
   each object, so a warm build no longer preprocesses the whole runtime with

@@ -16,7 +16,7 @@ fn thrown(class: &str, message: Option<&str>, data: Value) -> Rc<Thrown> {
 
 /// The data map `{:k 1}`.
 fn data() -> Value {
-    Value::Map(Rc::new(vec![(
+    Value::Map(crate::PMap::from_pairs(vec![(
         Value::keyword(Name::simple("k")),
         Value::Int(1),
     )]))

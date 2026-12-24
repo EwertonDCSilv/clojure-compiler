@@ -91,7 +91,7 @@ fn macro_env(env: &Option<Rc<Scope>>) -> Value {
         .into_iter()
         .map(|name| (Value::symbol(Name::simple(name)), Value::Nil))
         .collect();
-    Value::Map(Rc::new(pairs))
+    Value::Map(clojure_value::PMap::from_pairs(pairs))
 }
 
 #[cfg(test)]

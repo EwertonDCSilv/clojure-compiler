@@ -19,7 +19,7 @@ use std::rc::Rc;
 /// Installs the host-object primitives into `it`.
 pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "__cljn-host-object", |a| match a {
-        [Value::Symbol(class), Value::Vector(slots)] => Ok(host_object(class, slots)),
+        [Value::Symbol(class), Value::Vector(slots)] => Ok(host_object(class, &slots.to_vec())),
         _ => Err("__cljn-host-object requer o símbolo da classe e o vetor de campos".into()),
     });
     install_fn(it, "__cljn-host-object?", |a| match a {

@@ -5,8 +5,8 @@
 //!
 //! - `interp`: the bootstrap interpreter evaluating the Clojure loop, end to end;
 //! - `value`: the `clojure-value` operations the interpreter's `conj`, `assoc`,
-//!   `nth` and `get` perform, without evaluation (copy-on-write vectors and
-//!   insertion-ordered pair maps);
+//!   `nth` and `get` perform, without evaluation (the persistent vector and
+//!   hash map of #1279);
 //! - `c-runtime`: the same operations through the C runtime's ABI
 //!   (`cljn_conj`, `cljn_assoc`, `cljn_nth`, `cljn_get`), with every live
 //!   `Value` rooted on the shadow stack around each call. Every crate forbids
@@ -20,9 +20,8 @@
 //! cargo test -p clojure-native-cli --test bootstrap_values_poc -- --ignored --nocapture
 //! ```
 
-use clojure_value::Value;
+use clojure_value::{PMap, PVec, Value};
 use std::process::Command;
-use std::rc::Rc;
 use std::time::Instant;
 
 /// The C driver of the `c-runtime` layer: `vector N` or `map N` prints the
@@ -127,43 +126,26 @@ impl CRuntime {
     }
 }
 
-/// The `clojure-value` work of the interpreter's vector `conj`, which copies
-/// the vector, and `nth`.
+/// The `clojure-value` work of the interpreter's vector `conj`, a
+/// persistent push, and `nth`.
 fn value_vector_checksum(n: i64) -> i64 {
-    let mut v: Rc<Vec<Value>> = Rc::new(Vec::new());
-    for i in 0..n {
-        let mut next = v.as_ref().clone();
-        next.push(Value::Int(i));
-        v = Rc::new(next);
-    }
+    let v = (0..n).fold(PVec::new(), |v, i| v.push(Value::Int(i)));
     (0..n as usize)
-        .map(|i| match &v[i] {
-            Value::Int(x) => *x,
+        .map(|i| match v.get(i) {
+            Some(Value::Int(x)) => *x,
             _ => 0,
         })
         .sum()
 }
 
-/// The `clojure-value` work of the interpreter's map `assoc`, which copies the
-/// insertion-ordered pairs and searches them linearly, and `get`.
+/// The `clojure-value` work of the interpreter's map `assoc`, a persistent
+/// insert that turns the array map into a hash map past eight keys, and `get`.
 fn value_map_checksum(n: i64) -> i64 {
-    let mut m: Rc<Vec<(Value, Value)>> = Rc::new(Vec::new());
-    for i in 0..n {
-        let mut next = m.as_ref().clone();
-        let key = Value::Int(i);
-        match next.iter_mut().find(|(k, _)| *k == key) {
-            Some(entry) => entry.1 = Value::Int(i),
-            None => next.push((key, Value::Int(i))),
-        }
-        m = Rc::new(next);
-    }
+    let m = (0..n).fold(PMap::new(), |m, i| m.assoc(Value::Int(i), Value::Int(i)));
     (0..n)
-        .map(|i| {
-            let key = Value::Int(i);
-            match m.iter().find(|(k, _)| *k == key) {
-                Some((_, Value::Int(x))) => *x,
-                _ => 0,
-            }
+        .map(|i| match m.get(&Value::Int(i)) {
+            Some(Value::Int(x)) => *x,
+            _ => 0,
         })
         .sum()
 }

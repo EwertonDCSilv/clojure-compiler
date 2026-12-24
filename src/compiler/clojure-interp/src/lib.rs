@@ -327,7 +327,7 @@ impl Interp {
                 for it in items {
                     v.push(self.eval(it, env)?);
                 }
-                Ok(Value::Vector(Rc::new(v)))
+                Ok(Value::Vector(clojure_value::PVec::from(v)))
             }
             Form::Set(items) => self.eval_set_literal(items, env, form.span),
             Form::Map(pairs) => self.eval_map_literal(pairs, env, form.span),
@@ -766,8 +766,8 @@ pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
     match v.unmeta() {
         Value::Nil => Some(vec![]),
         Value::List(l) => Some(l.iter().cloned().collect()),
-        Value::Vector(v) => Some(v.as_ref().clone()),
-        Value::Set(s) => Some(s.as_ref().clone()),
+        Value::Vector(v) => Some(v.to_vec()),
+        Value::Set(s) => Some(s.to_vec()),
         Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
         _ => None,
     }

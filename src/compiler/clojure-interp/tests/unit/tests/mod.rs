@@ -157,7 +157,7 @@ fn predicates_cover_scalars_collections_and_functions() {
       (fn? +) (coll? [1]) (empty? "")]"#;
     assert_eq!(
         eval_str(src),
-        Value::Vector(std::rc::Rc::new(vec![Value::Bool(true); 20]))
+        Value::Vector(clojure_value::PVec::from(vec![Value::Bool(true); 20]))
     );
 }
 

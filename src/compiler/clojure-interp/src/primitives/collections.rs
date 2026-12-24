@@ -38,7 +38,10 @@ pub(super) fn install(it: &mut Interp) {
     // Primitive of the compiled core's tranche (#1197): a map entry is a
     // `[key value]` vector here.
     install_fn(it, "__cljn-map-entry", |a| match a {
-        [key, value] => Ok(Value::Vector(Rc::new(vec![key.clone(), value.clone()]))),
+        [key, value] => Ok(Value::Vector(clojure_value::PVec::from(vec![
+            key.clone(),
+            value.clone(),
+        ]))),
         _ => Err("__cljn-map-entry requer chave e valor".to_string()),
     });
     install_fn(it, "namespace", |a| match single("namespace", a)? {
@@ -63,9 +66,9 @@ fn single<'a>(name: &str, a: &'a [Value]) -> Result<&'a Value, String> {
 fn empty(value: &Value) -> Value {
     match value {
         Value::List(_) => Value::List(List::empty()),
-        Value::Vector(_) => Value::Vector(Rc::new(Vec::new())),
-        Value::Map(_) => Value::Map(Rc::new(Vec::new())),
-        Value::Set(_) => Value::Set(Rc::new(Vec::new())),
+        Value::Vector(_) => Value::Vector(clojure_value::PVec::new()),
+        Value::Map(_) => Value::Map(clojure_value::PMap::new()),
+        Value::Set(_) => Value::Set(clojure_value::PSet::new()),
         _ => Value::Nil,
     }
 }
@@ -109,8 +112,9 @@ pub(crate) fn identical(x: &Value, y: &Value) -> bool {
         (Value::Regex(a), Value::Regex(b)) => std::sync::Arc::ptr_eq(a, b),
         (Value::Symbol(a), Value::Symbol(b)) => Rc::ptr_eq(a, b),
         (Value::List(a), Value::List(b)) => Rc::ptr_eq(a, b),
-        (Value::Vector(a), Value::Vector(b)) | (Value::Set(a), Value::Set(b)) => Rc::ptr_eq(a, b),
-        (Value::Map(a), Value::Map(b)) => Rc::ptr_eq(a, b),
+        (Value::Vector(a), Value::Vector(b)) => a.ptr_eq(b),
+        (Value::Set(a), Value::Set(b)) => a.ptr_eq(b),
+        (Value::Map(a), Value::Map(b)) => a.ptr_eq(b),
         (Value::Fn(a), Value::Fn(b)) => Rc::ptr_eq(a, b),
         (Value::Native(a), Value::Native(b)) => Rc::ptr_eq(a, b),
         (Value::Atom(a), Value::Atom(b)) => Rc::ptr_eq(a, b),

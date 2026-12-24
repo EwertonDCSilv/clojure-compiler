@@ -127,7 +127,7 @@ impl Interp {
                 (symbol(alias), symbol(ns))
             })
             .collect();
-        Ok(Value::Map(Rc::new(entries)))
+        Ok(Value::Map(clojure_value::PMap::from_pairs(entries)))
     }
 
     /// Evaluates the reflective form `name` with its unevaluated `args`.

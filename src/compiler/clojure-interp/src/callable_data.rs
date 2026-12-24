@@ -45,7 +45,7 @@ fn map_get_or(map: &Value, key: &Value, default: &Value) -> Value {
 }
 
 /// Item `index` of a vector called as a function.
-fn vector_get(items: &[Value], index: &Value) -> Result<Value, String> {
+fn vector_get(items: &clojure_value::PVec, index: &Value) -> Result<Value, String> {
     let Value::Int(index) = index else {
         return Err(format!(
             "vetor como fn requer índice inteiro, recebeu {}",

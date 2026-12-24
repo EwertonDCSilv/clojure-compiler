@@ -6,14 +6,14 @@ use clojure_syntax::Name;
 use std::rc::Rc;
 
 fn map(key: &str) -> Value {
-    Value::Map(Rc::new(vec![(
+    Value::Map(crate::PMap::from_pairs(vec![(
         Value::keyword(Name::simple(key)),
         Value::Bool(true),
     )]))
 }
 
 fn vector() -> Value {
-    Value::Vector(Rc::new(vec![Value::Int(1), Value::Int(2)]))
+    Value::Vector(crate::PVec::from(vec![Value::Int(1), Value::Int(2)]))
 }
 
 #[test]

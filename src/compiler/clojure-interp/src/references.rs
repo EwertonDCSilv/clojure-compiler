@@ -18,7 +18,7 @@
 //! supported. Only an atom has watches.
 
 use crate::Interp;
-use clojure_value::{AtomCell, CellKind, DelayCell, NativeFn, Value};
+use clojure_value::{AtomCell, CellKind, DelayCell, NativeFn, PVec, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -99,9 +99,9 @@ fn install_watches(it: &mut Interp) {
         let watches = atom_of("__watches", atom)?.watches.borrow();
         let pairs = watches
             .iter()
-            .map(|(key, function)| Value::Vector(Rc::new(vec![key.clone(), function.clone()])))
-            .collect();
-        Ok(Value::Vector(Rc::new(pairs)))
+            .map(|(key, function)| Value::Vector(PVec::from(vec![key.clone(), function.clone()])))
+            .collect::<PVec>();
+        Ok(Value::Vector(pairs))
     });
 }
 

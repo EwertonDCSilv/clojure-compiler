@@ -23,7 +23,7 @@ fn readable_escapes_and_debug_formatting_cover_character_boundaries() {
 #[test]
 fn sequential_equality_is_symmetric_and_characters_compare_by_value() {
     let list = Value::List(List::from_vec(vec![Value::Char('x')]));
-    let vector = Value::Vector(Rc::new(vec![Value::Char('x')]));
+    let vector = Value::Vector(crate::PVec::from(vec![Value::Char('x')]));
     assert_eq!(list, vector);
     assert_eq!(vector, list);
     assert_eq!(Value::Char('x'), Value::Char('x'));
@@ -45,7 +45,7 @@ fn equality() {
     assert_ne!(Value::Int(1), Value::Float(1.0));
     assert_ne!(Value::Nil, Value::Bool(false));
     let l = Value::List(List::from_vec(vec![Value::Int(1), Value::Int(2)]));
-    let v = Value::Vector(Rc::new(vec![Value::Int(1), Value::Int(2)]));
+    let v = Value::Vector(crate::PVec::from(vec![Value::Int(1), Value::Int(2)]));
     assert_eq!(l, v); // Lists and vectors have sequential equality.
 }
 
@@ -136,9 +136,9 @@ fn type_names_and_callability_cover_runtime_values() {
         (Value::symbol(Name::simple("x")), "symbol"),
         (Value::keyword(Name::simple("x")), "keyword"),
         (Value::List(List::empty()), "list"),
-        (Value::Vector(Rc::new(vec![])), "vector"),
-        (Value::Map(Rc::new(vec![])), "map"),
-        (Value::Set(Rc::new(vec![])), "set"),
+        (Value::Vector(crate::PVec::from(vec![])), "vector"),
+        (Value::Map(crate::PMap::from_pairs(vec![])), "map"),
+        (Value::Set(crate::PSet::from(vec![])), "set"),
         (closure, "function"),
         (native, "function"),
     ];
@@ -151,18 +151,18 @@ fn type_names_and_callability_cover_runtime_values() {
 
 #[test]
 fn maps_and_sets_compare_without_insertion_order() {
-    let a = Value::Map(Rc::new(vec![
+    let a = Value::Map(crate::PMap::from_pairs(vec![
         (Value::keyword(Name::simple("a")), Value::Int(1)),
         (Value::keyword(Name::simple("b")), Value::Int(2)),
     ]));
-    let b = Value::Map(Rc::new(vec![
+    let b = Value::Map(crate::PMap::from_pairs(vec![
         (Value::keyword(Name::simple("b")), Value::Int(2)),
         (Value::keyword(Name::simple("a")), Value::Int(1)),
     ]));
     assert_eq!(a, b);
 
-    let a = Value::Set(Rc::new(vec![Value::Int(1), Value::Int(2)]));
-    let b = Value::Set(Rc::new(vec![Value::Int(2), Value::Int(1)]));
+    let a = Value::Set(crate::PSet::from(vec![Value::Int(1), Value::Int(2)]));
+    let b = Value::Set(crate::PSet::from(vec![Value::Int(2), Value::Int(1)]));
     assert_eq!(a, b);
 }
 
@@ -191,18 +191,24 @@ fn printing_covers_collections_functions_and_escapes() {
     assert_eq!(pr_str(&Value::symbol(Name::qualified("a", "b"))), "a/b");
     assert_eq!(pr_str(&Value::keyword(Name::simple("k"))), ":k");
     assert_eq!(
-        pr_str(&Value::Vector(Rc::new(vec![
+        pr_str(&Value::Vector(crate::PVec::from(vec![
             Value::Int(1),
             Value::Bool(true)
         ]))),
         "[1 true]"
     );
     assert_eq!(
-        pr_str(&Value::Set(Rc::new(vec![Value::Int(1), Value::Int(2)]))),
+        pr_str(&Value::Set(crate::PSet::from(vec![
+            Value::Int(1),
+            Value::Int(2)
+        ]))),
         "#{1 2}"
     );
     assert_eq!(
-        pr_str(&Value::Map(Rc::new(vec![(Value::Int(1), Value::str("x"))]))),
+        pr_str(&Value::Map(crate::PMap::from_pairs(vec![(
+            Value::Int(1),
+            Value::str("x")
+        )]))),
         "{1 \"x\"}"
     );
 }

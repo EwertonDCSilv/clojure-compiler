@@ -9,7 +9,12 @@ fn printed(src: &str) -> String {
 }
 
 fn ints(items: &[i64]) -> Value {
-    Value::Set(Rc::new(items.iter().map(|n| Value::Int(*n)).collect()))
+    Value::Set(
+        items
+            .iter()
+            .map(|n| Value::Int(*n))
+            .collect::<clojure_value::PSet>(),
+    )
 }
 
 #[test]

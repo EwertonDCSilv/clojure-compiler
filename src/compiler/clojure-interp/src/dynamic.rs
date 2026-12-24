@@ -94,7 +94,7 @@ fn is_dynamic(meta: &Value) -> bool {
 /// Fails for a value that is not a map and for a key that is not a Var.
 fn var_map(map: &Value, span: Span) -> Result<Vec<(Rc<Var>, Value)>, Control> {
     let entries = match map.unmeta() {
-        Value::Map(entries) => entries.as_ref().clone(),
+        Value::Map(entries) => entries.to_vec(),
         Value::Nil => Vec::new(),
         other => {
             let message = format!(

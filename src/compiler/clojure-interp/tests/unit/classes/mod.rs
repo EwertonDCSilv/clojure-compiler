@@ -1,7 +1,6 @@
 //! Unit tests for expansion_state/classes.rs.
 
 use super::*;
-use std::rc::Rc;
 
 #[test]
 fn java_lang_classes_resolve_by_their_simple_names() {
@@ -15,11 +14,14 @@ fn java_lang_classes_resolve_by_their_simple_names() {
 
 #[test]
 fn collection_interfaces_match_their_values() {
-    let vector = Value::Vector(Rc::new(vec![]));
+    let vector = Value::Vector(clojure_value::PVec::from(vec![]));
     assert_eq!(instance("clojure.lang.Sequential", &vector), Some(true));
     assert_eq!(instance("clojure.lang.ISeq", &vector), Some(false));
     assert_eq!(
-        instance("java.util.Collection", &Value::Map(Rc::new(vec![]))),
+        instance(
+            "java.util.Collection",
+            &Value::Map(clojure_value::PMap::from_pairs(vec![]))
+        ),
         Some(false)
     );
     assert_eq!(instance("clojure.lang.IFn", &vector), Some(true));

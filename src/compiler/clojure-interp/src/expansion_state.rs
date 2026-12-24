@@ -72,7 +72,7 @@ fn arity<'a, const N: usize>(name: &str, args: &'a [Value]) -> Result<&'a [Value
 /// `added` replacing the same key of `base`.
 fn merged_meta(base: &Value, added: &Value) -> Value {
     let entries = |map: &Value| match map.unmeta() {
-        Value::Map(entries) => entries.as_ref().clone(),
+        Value::Map(entries) => entries.to_vec(),
         _ => Vec::new(),
     };
     let added = entries(added);
@@ -81,13 +81,13 @@ fn merged_meta(base: &Value, added: &Value) -> Value {
         .filter(|(key, _)| !added.iter().any(|(k, _)| k == key))
         .collect();
     merged.extend(added);
-    Value::Map(Rc::new(merged))
+    Value::Map(clojure_value::PMap::from_pairs(merged))
 }
 
 /// `*clojure-version*` of the Clojure release the compiler targets, 1.12.5.
 fn clojure_version() -> Value {
     let entry = |key: &str, value: Value| (Value::keyword(Name::simple(key)), value);
-    Value::Map(Rc::new(vec![
+    Value::Map(clojure_value::PMap::from_pairs(vec![
         entry("major", Value::Int(1)),
         entry("minor", Value::Int(12)),
         entry("incremental", Value::Int(5)),

@@ -11,7 +11,7 @@
 use super::form_to_value;
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
-use clojure_value::Value;
+use clojure_value::{PMap, PSet, Value};
 use std::collections::HashMap;
 
 /// The spans of the collection values converted from syntax, by identity.
@@ -20,7 +20,7 @@ use std::collections::HashMap;
 /// so no recorded address can be reused by a value built later.
 #[derive(Default)]
 pub struct Origins {
-    spans: HashMap<*const (), Span>,
+    spans: HashMap<(usize, usize), Span>,
     kept: Vec<Value>,
 }
 
@@ -47,15 +47,31 @@ impl Origins {
         self.kept.push(value.clone());
         match (&plain_form(form).node, value.unmeta()) {
             (Form::List(forms), Value::List(values)) => self.record_all(forms, values.iter()),
-            (Form::Vector(forms), Value::Vector(values))
-            | (Form::Set(forms), Value::Set(values)) => self.record_all(forms, values.iter()),
-            (Form::Map(pairs), Value::Map(values)) => {
-                for ((key_form, value_form), (key, value)) in pairs.iter().zip(values.iter()) {
-                    self.record(key_form, key);
-                    self.record(value_form, value);
-                }
-            }
+            (Form::Vector(forms), Value::Vector(values)) => self.record_all(forms, values.iter()),
+            (Form::Set(forms), Value::Set(values)) => self.record_members(forms, values),
+            (Form::Map(pairs), Value::Map(values)) => self.record_entries(pairs, values),
             _ => {}
+        }
+    }
+
+    /// Records each member of `values` against the form it was converted
+    /// from, found by value, as a hash set iterates in hash order.
+    fn record_members(&mut self, forms: &[SForm], values: &PSet) {
+        for form in forms {
+            if let Some(member) = values.get(&form_to_value(form)) {
+                self.record(form, member);
+            }
+        }
+    }
+
+    /// Records each key and value of `values` against the forms they were
+    /// converted from, found by key, as a hash map iterates in hash order.
+    fn record_entries(&mut self, pairs: &[(SForm, SForm)], values: &PMap) {
+        for (key_form, value_form) in pairs {
+            if let Some((key, value)) = values.entry(&form_to_value(key_form)) {
+                self.record(key_form, key);
+                self.record(value_form, value);
+            }
         }
     }
 
@@ -75,12 +91,16 @@ fn plain_form(form: &SForm) -> &SForm {
     }
 }
 
-/// The address of the shared storage of collection `value`, ignoring metadata.
-fn identity(value: &Value) -> Option<*const ()> {
-    match value.unmeta() {
-        Value::List(list) => Some(std::rc::Rc::as_ptr(list).cast()),
-        Value::Vector(items) | Value::Set(items) => Some(std::rc::Rc::as_ptr(items).cast()),
-        Value::Map(pairs) => Some(std::rc::Rc::as_ptr(pairs).cast()),
+/// The addresses of the shared storage of collection `value`, ignoring
+/// metadata; `None` for an empty hash set or map, which owns no storage and
+/// so has no identity.
+fn identity(value: &Value) -> Option<(usize, usize)> {
+    let key = match value.unmeta() {
+        Value::List(list) => Some((std::rc::Rc::as_ptr(list) as usize, 0)),
+        Value::Vector(items) => Some(items.identity()),
+        Value::Set(items) => Some(items.identity()),
+        Value::Map(pairs) => Some(pairs.identity()),
         _ => None,
-    }
+    };
+    key.filter(|&key| key != (0, 0))
 }

@@ -37,7 +37,7 @@ impl Interp {
             }
             set.push(value);
         }
-        Ok(Value::Set(Rc::new(in_hash_order(set))))
+        Ok(Value::Set(clojure_value::PSet::from(in_hash_order(set))))
     }
 
     /// Evaluates the map literal `pairs` in `env`, each key before its value.
@@ -61,7 +61,7 @@ impl Interp {
             }
             map.push((key, value));
         }
-        Ok(Value::Map(Rc::new(map)))
+        Ok(Value::Map(clojure_value::PMap::from_pairs(map)))
     }
 }
 

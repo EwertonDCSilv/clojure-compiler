@@ -13,7 +13,7 @@ use super::install_fn;
 use super::numbers::{self, as_num};
 use crate::Interp;
 use clojure_syntax::Name;
-use clojure_value::Value;
+use clojure_value::{PVec, Value};
 use std::cmp::Ordering;
 
 /// Installs `compare` into `it`.
@@ -88,11 +88,11 @@ fn compare_names(a: &Name, b: &Name) -> i64 {
 
 /// `APersistentVector.compareTo`: the shorter vector first, else the first
 /// non-zero comparison of elements at the same index.
-fn compare_vectors(a: &[Value], b: &[Value]) -> Result<i64, String> {
+fn compare_vectors(a: &PVec, b: &PVec) -> Result<i64, String> {
     if a.len() != b.len() {
         return Ok(sign(a.len().cmp(&b.len())));
     }
-    for (x, y) in a.iter().zip(b) {
+    for (x, y) in a.iter().zip(b.iter()) {
         let order = compare_values(x, y)?;
         if order != 0 {
             return Ok(order);

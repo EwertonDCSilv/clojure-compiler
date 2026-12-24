@@ -14,14 +14,13 @@
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{big_number_form, BigNumber, BigNumberKind, Form, Name, SForm};
 use clojure_value::{List, Value};
-use std::rc::Rc;
 
 mod origins;
 pub use origins::Origins;
 
 /// Converts `value` and every nested element into a form spanning `span`.
 ///
-/// Maps and sets keep their insertion order; symbols and keywords keep their
+/// Maps and sets keep their iteration order; symbols and keywords keep their
 /// namespace; regex values keep their opaque pattern.
 ///
 /// # Errors
@@ -119,10 +118,13 @@ pub fn form_to_value(f: &SForm) -> Value {
 /// The metadata map that reader metadata `meta` denotes.
 pub(crate) fn reader_meta(meta: &SForm) -> Value {
     let entry = |key: &str, value: Value| {
-        Value::Map(Rc::new(vec![(Value::keyword(Name::simple(key)), value)]))
+        Value::Map(clojure_value::PMap::from_pairs(vec![(
+            Value::keyword(Name::simple(key)),
+            value,
+        )]))
     };
     match meta.node.strip_meta() {
-        Form::Keyword(name) => Value::Map(Rc::new(vec![(
+        Form::Keyword(name) => Value::Map(clojure_value::PMap::from_pairs(vec![(
             Value::keyword(name.clone()),
             Value::Bool(true),
         )])),
@@ -147,11 +149,16 @@ fn plain_value(node: &Form) -> Value {
         Form::Symbol(n) => Value::symbol(n.clone()),
         Form::Keyword(n) => Value::keyword(n.clone()),
         Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
-        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Set(items) => Value::Set(Rc::new(crate::primitives::in_hash_order(
-            items.iter().map(form_to_value).collect(),
-        ))),
-        Form::Map(pairs) => Value::Map(Rc::new(
+        Form::Vector(items) => Value::Vector(
+            items
+                .iter()
+                .map(form_to_value)
+                .collect::<clojure_value::PVec>(),
+        ),
+        Form::Set(items) => Value::Set(clojure_value::PSet::from(
+            crate::primitives::in_hash_order(items.iter().map(form_to_value).collect()),
+        )),
+        Form::Map(pairs) => Value::Map(clojure_value::PMap::from_pairs(
             pairs
                 .iter()
                 .map(|(k, v)| (form_to_value(k), form_to_value(v)))

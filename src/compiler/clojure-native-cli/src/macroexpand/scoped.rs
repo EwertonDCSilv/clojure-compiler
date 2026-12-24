@@ -22,7 +22,6 @@ use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
 use std::collections::HashSet;
-use std::rc::Rc;
 
 /// Whether list head `head` is an unqualified symbol naming a visible local.
 pub(super) fn is_local_head(head: &Name, scope: &LexicalScope) -> bool {
@@ -55,7 +54,7 @@ pub(super) fn env_value(scope: &LexicalScope) -> Value {
     if entries.is_empty() {
         Value::Nil
     } else {
-        Value::Map(Rc::new(entries))
+        Value::Map(clojure_value::PMap::from_pairs(entries))
     }
 }
 

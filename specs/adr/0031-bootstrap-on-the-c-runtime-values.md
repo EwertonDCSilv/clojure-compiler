@@ -14,8 +14,8 @@
 ## Context
 
 The bootstrap interpreter (`clojure-interp`) has its own value model,
-`clojure_value::Value`: reference-counted Rust values, with vectors as
-copy-on-write `Rc<Vec<Value>>` and maps and sets as insertion-ordered pair
+`clojure_value::Value`: reference-counted Rust values. Before #1279, vectors
+were copy-on-write `Rc<Vec<Value>>` and maps and sets insertion-ordered pair
 vectors. The executable uses the C runtime's `Value`: a tagged word, persistent
 vectors and HAMT maps, and a precise mark-sweep collector over a shadow stack.
 ADR-0030 requires the two engines to agree on observables, and #1200 and #1201
@@ -131,7 +131,11 @@ contracts remain the specifications and the shared tables:
   parity baseline (`make parity-baseline`) remains the gate that detects
   divergence.
 - #1279 removes the quadratic cost. Its acceptance criterion is the `value`
-  layer of this PoC within 10× of the `c-runtime` layer at n = 16 000.
+  layer of this PoC within 10× of the `c-runtime` layer at n = 16 000. With
+  `PVec`, `PMap` and `PSet` in place, a `--release` run of the PoC at
+  n = 16 000 measures the vector workload at 2.36 ms in the `value` layer
+  against 2.52 ms in `c-runtime`, and the map workload at 12.11 ms against
+  6.06 ms.
 - The PoC stays in the CLI suite as an ignored test, so a later proposal can
   measure again with the same workload.
 

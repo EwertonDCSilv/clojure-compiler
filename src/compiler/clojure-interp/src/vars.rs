@@ -124,7 +124,7 @@ impl Interp {
         if let Some(doc) = doc {
             entries.push((Value::keyword(Name::simple("doc")), Value::str(doc)));
         }
-        *var.meta.borrow_mut() = Value::Map(Rc::new(dedup_keys(entries)));
+        *var.meta.borrow_mut() = Value::Map(clojure_value::PMap::from_pairs(dedup_keys(entries)));
         var
     }
 
@@ -268,7 +268,7 @@ impl Interp {
 /// The entries of `map`, or none when it is not a map.
 fn map_entries(map: &Value) -> Vec<(Value, Value)> {
     match map.unmeta() {
-        Value::Map(entries) => entries.as_ref().clone(),
+        Value::Map(entries) => entries.to_vec(),
         _ => Vec::new(),
     }
 }

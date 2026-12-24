@@ -1,7 +1,6 @@
 //! Unit tests for data values invoked as functions.
 
 use super::*;
-use std::rc::Rc;
 
 fn kw(name: &str) -> Value {
     Value::keyword(clojure_syntax::Name::simple(name))
@@ -13,7 +12,7 @@ fn call(f: &Value, args: &[Value]) -> Result<Value, String> {
 
 #[test]
 fn sets_return_members_and_nil_otherwise() {
-    let set = Value::Set(Rc::new(vec![kw("a")]));
+    let set = Value::Set(clojure_value::PSet::from(vec![kw("a")]));
     assert_eq!(call(&set, &[kw("a")]), Ok(kw("a")));
     assert_eq!(call(&set, &[kw("b")]), Ok(Value::Nil));
     assert!(call(&set, &[]).unwrap_err().contains("aridade errada"));
@@ -22,7 +21,10 @@ fn sets_return_members_and_nil_otherwise() {
 
 #[test]
 fn maps_look_up_keys_with_an_optional_default() {
-    let map = Value::Map(Rc::new(vec![(kw("a"), Value::Int(1))]));
+    let map = Value::Map(clojure_value::PMap::from_pairs(vec![(
+        kw("a"),
+        Value::Int(1),
+    )]));
     assert_eq!(call(&map, &[kw("a")]), Ok(Value::Int(1)));
     assert_eq!(call(&map, &[kw("b")]), Ok(Value::Nil));
     assert_eq!(call(&map, &[kw("b"), Value::Int(2)]), Ok(Value::Int(2)));
@@ -31,7 +33,10 @@ fn maps_look_up_keys_with_an_optional_default() {
 
 #[test]
 fn vectors_index_and_reject_bad_indices() {
-    let vector = Value::Vector(Rc::new(vec![Value::Int(10), Value::Int(20)]));
+    let vector = Value::Vector(clojure_value::PVec::from(vec![
+        Value::Int(10),
+        Value::Int(20),
+    ]));
     assert_eq!(call(&vector, &[Value::Int(1)]), Ok(Value::Int(20)));
     assert!(call(&vector, &[Value::Int(2)])
         .unwrap_err()
@@ -44,7 +49,10 @@ fn vectors_index_and_reject_bad_indices() {
 
 #[test]
 fn keywords_keep_their_single_argument_lookup() {
-    let map = Value::Map(Rc::new(vec![(kw("a"), Value::Int(1))]));
+    let map = Value::Map(clojure_value::PMap::from_pairs(vec![(
+        kw("a"),
+        Value::Int(1),
+    )]));
     assert_eq!(call(&kw("a"), &[map]), Ok(Value::Int(1)));
     assert!(call(&kw("a"), &[]).unwrap_err().contains("keyword como fn"));
 }

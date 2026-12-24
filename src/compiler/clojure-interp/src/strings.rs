@@ -17,7 +17,6 @@
 use crate::pattern::{Match, Pattern};
 use crate::Interp;
 use clojure_value::{print_str, NativeFn, Value};
-use std::rc::Rc;
 
 /// Bootstrap source of `clojure.string/replace`.
 pub const STRINGS_CLJ: &str = include_str!("strings.clj");
@@ -205,7 +204,7 @@ fn split(args: &[Value]) -> Result<Value, String> {
     };
     let text: Vec<char> = string("split", s)?.chars().collect();
     let pieces = split_pieces(&compiled("split", re)?, &text, limit);
-    Ok(Value::Vector(Rc::new(pieces)))
+    Ok(Value::Vector(clojure_value::PVec::from(pieces)))
 }
 
 /// Pieces of `text` around the matches of `pattern`, with the `limit` rules of
@@ -274,7 +273,7 @@ fn regex_segments(args: &[Value]) -> Result<Value, String> {
         index = end;
     }
     segments.push(slice(&text, index, text.len()));
-    Ok(Value::Vector(Rc::new(segments)))
+    Ok(Value::Vector(clojure_value::PVec::from(segments)))
 }
 
 /// A match as a vector of its group texts, nil for a group that did not participate.
@@ -282,8 +281,8 @@ fn groups_value(text: &[char], found: &Match) -> Value {
     let groups = found
         .iter()
         .map(|span| span.map_or(Value::Nil, |(start, end)| slice(text, start, end)))
-        .collect();
-    Value::Vector(Rc::new(groups))
+        .collect::<clojure_value::PVec>();
+    Value::Vector(groups)
 }
 
 /// `(__regex-expand groups replacement)`: Java `appendReplacement`, where

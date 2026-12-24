@@ -31,7 +31,7 @@ use crate::to_form::value_to_form;
 use crate::{Control, EvalError, Interp, E};
 use clojure_span::Span;
 use clojure_syntax::SForm;
-use clojure_value::{LazySeq, List, NativeFn, Value};
+use clojure_value::{LazySeq, List, NativeFn, PMap, PSet, PVec, Value};
 use std::rc::Rc;
 
 /// Natives that receive lazy seqs and cons cells unrealized.
@@ -131,7 +131,8 @@ fn holds_lazy(v: &Value) -> bool {
         Value::LazySeq(_) | Value::Cons(_) => true,
         Value::Host(_) => is_lazy(v),
         Value::List(items) => items.iter().any(holds_lazy),
-        Value::Vector(items) | Value::Set(items) => items.iter().any(holds_lazy),
+        Value::Vector(items) => items.iter().any(holds_lazy),
+        Value::Set(items) => items.iter().any(holds_lazy),
         Value::Map(pairs) => pairs.iter().any(|(k, v)| holds_lazy(k) || holds_lazy(v)),
         _ => false,
     }
@@ -297,22 +298,19 @@ impl Interp {
             return Ok(v.clone());
         }
         let realized = self.realize(v.unmeta().clone(), span)?;
-        let deep = |it: &mut Self, items: &[Value]| -> Result<Vec<Value>, Control> {
+        let deep = |it: &mut Self, items: Vec<Value>| -> Result<Vec<Value>, Control> {
             items
                 .iter()
                 .map(|item| it.realize_nested(item, span))
                 .collect()
         };
         let value = match &realized {
-            Value::List(list) => Value::List(List::from_vec(deep(
-                self,
-                &list.iter().cloned().collect::<Vec<_>>(),
-            )?)),
-            Value::Vector(items) => Value::Vector(Rc::new(deep(self, items)?)),
-            Value::Set(items) => Value::Set(Rc::new(crate::primitives::in_hash_order(deep(
-                self, items,
-            )?))),
-            Value::Map(pairs) => Value::Map(Rc::new(self.realize_pairs(pairs, span)?)),
+            Value::List(list) => {
+                Value::List(List::from_vec(deep(self, list.iter().cloned().collect())?))
+            }
+            Value::Vector(items) => Value::Vector(PVec::from(deep(self, items.to_vec())?)),
+            Value::Set(items) => Value::Set(PSet::from(deep(self, items.to_vec())?)),
+            Value::Map(pairs) => Value::Map(self.realize_pairs(pairs, span)?),
             other => other.clone(),
         };
         match v {
@@ -350,15 +348,17 @@ impl Interp {
     }
 
     /// The entries of a map with every lazy seq they hold realized.
-    fn realize_pairs(
-        &mut self,
-        pairs: &[(Value, Value)],
-        span: Option<Span>,
-    ) -> Result<Vec<(Value, Value)>, Control> {
-        pairs
+    ///
+    /// A hash map stays hashed and an array map keeps its order.
+    fn realize_pairs(&mut self, pairs: &PMap, span: Option<Span>) -> Result<PMap, Control> {
+        let realized = pairs
             .iter()
             .map(|(k, v)| Ok((self.realize_nested(k, span)?, self.realize_nested(v, span)?)))
-            .collect()
+            .collect::<Result<Vec<_>, Control>>()?;
+        Ok(match pairs.is_hashed() {
+            true => PMap::hashed(realized),
+            false => PMap::array(realized),
+        })
     }
 
     /// `args` with each top-level lazy seq or cons cell realized as a list.

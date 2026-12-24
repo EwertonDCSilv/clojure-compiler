@@ -4,9 +4,10 @@
 //! during bootstrap. It is not the tagged 64-bit `Value` ABI used by generated
 //! native code and the C runtime. Sharing uses [`Rc`]; opaque regex literals retain
 //! the syntax layer's [`Arc`] identity without an engine. Lists are immutable cons
-//! cells, while vectors, maps, and sets use copy-on-write vectors suitable for
-//! the bootstrap path. Native persistent data structures and garbage collection
-//! belong to `clojure-codegen` and its C runtime.
+//! cells; vectors ([`PVec`]), maps ([`PMap`]) and sets ([`PSet`]) are the
+//! persistent tries of the JVM and the C runtime, hashed with [`hasheq`], so
+//! they iterate in the compiled program's order (#1279). The C runtime's own
+//! values and its garbage collection belong to `clojure-codegen`.
 
 use clojure_syntax::Name;
 use std::fmt;
@@ -18,16 +19,23 @@ pub use clojure_syntax::Name as SymName;
 
 mod closure;
 mod exception;
+mod hamt;
+mod hash;
 mod host;
 mod lazy;
 mod meta;
+mod pmap;
+mod pvec;
 mod var;
 mod writer;
 pub use closure::{Closure, FnMethod};
 pub use exception::Thrown;
+pub use hash::{hasheq, in_hash_order};
 pub use host::HostObject;
 pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
+pub use pmap::{MapIter, PMap, PSet, ARRAY_MAP_MAX};
+pub use pvec::PVec;
 pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
 pub use writer::Writer;
 
@@ -62,12 +70,12 @@ pub enum Value {
     Keyword(Rc<Name>),
     /// An immutable singly linked list.
     List(Rc<List>),
-    /// A copy-on-write vector.
-    Vector(Rc<Vec<Value>>),
-    /// Bootstrap array map whose pairs preserve insertion order.
-    Map(Rc<Vec<(Value, Value)>>),
-    /// Bootstrap set whose elements preserve insertion order.
-    Set(Rc<Vec<Value>>),
+    /// A persistent vector (#1279).
+    Vector(PVec),
+    /// A persistent array or hash map, in the JVM's iteration order (#1279).
+    Map(PMap),
+    /// A persistent hash set, in the JVM's iteration order (#1279).
+    Set(PSet),
     /// An interpreted closure with one or more arities.
     Fn(Rc<Closure>),
     /// A primitive implemented in Rust.
@@ -322,7 +330,7 @@ impl Value {
 ///
 /// `nil` and `false` remain distinct, integers and floats do not widen
 /// (`1 != 1.0`) while a long equals the BigInt of the same value (`5 = 5N`),
-/// lists and vectors compare sequentially, and map or set insertion order is
+/// lists and vectors compare sequentially, and map or set iteration order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
 /// Metadata is ignored, and functions, atoms, exceptions, Vars, host
@@ -348,9 +356,7 @@ impl PartialEq for Value {
             (Vector(a), Vector(b)) => a == b,
             (Set(a), Set(b)) => a.len() == b.len() && a.iter().all(|x| b.contains(x)),
             (Map(a), Map(b)) => {
-                a.len() == b.len()
-                    && a.iter()
-                        .all(|(k, v)| b.iter().any(|(k2, v2)| k == k2 && v == v2))
+                a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| v == w))
             }
             // Lists and vectors share sequential equality in the bootstrap.
             (List(a), Vector(b)) => a.iter().eq(b.iter()),

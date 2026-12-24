@@ -86,11 +86,11 @@ fn stream_var(it: &mut Interp, name: &str, root: Value) -> Rc<Var> {
     *var.root.borrow_mut() = Some(root);
     let dynamic = (Value::keyword(Name::simple("dynamic")), Value::Bool(true));
     let mut entries = match var.meta.borrow().unmeta() {
-        Value::Map(entries) => entries.as_ref().clone(),
+        Value::Map(entries) => entries.to_vec(),
         _ => Vec::new(),
     };
     entries.push(dynamic);
-    *var.meta.borrow_mut() = Value::Map(Rc::new(entries));
+    *var.meta.borrow_mut() = Value::Map(clojure_value::PMap::from_pairs(entries));
     var
 }
 

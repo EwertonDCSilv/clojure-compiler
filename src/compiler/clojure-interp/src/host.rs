@@ -155,7 +155,7 @@ fn compiler_char_map() -> Value {
         .iter()
         .map(|(c, text)| (Value::Char(*c), Value::str(*text)))
         .collect();
-    Value::Map(std::rc::Rc::new(entries))
+    Value::Map(clojure_value::PMap::from_pairs(entries))
 }
 
 /// `Integer/parseInt`: an optional sign followed by digits of `radix`, within

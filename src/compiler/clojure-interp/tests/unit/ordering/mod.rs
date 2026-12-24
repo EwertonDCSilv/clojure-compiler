@@ -1,7 +1,6 @@
 //! Unit tests for primitives/ordering.rs: `compare` against Clojure/JVM 1.12.5.
 
 use super::*;
-use std::rc::Rc;
 
 fn s(text: &str) -> Value {
     Value::str(text)
@@ -15,7 +14,12 @@ fn kw(ns: Option<&str>, name: &str) -> Value {
 }
 
 fn vector(items: &[i64]) -> Value {
-    Value::Vector(Rc::new(items.iter().map(|n| Value::Int(*n)).collect()))
+    Value::Vector(
+        items
+            .iter()
+            .map(|n| Value::Int(*n))
+            .collect::<clojure_value::PVec>(),
+    )
 }
 
 fn cmp(a: &Value, b: &Value) -> i64 {

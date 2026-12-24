@@ -56,10 +56,10 @@ impl Value {
     /// # Examples
     ///
     /// ```
-    /// use clojure_value::Value;
+    /// use clojure_value::{PMap, PVec, Value};
     ///
-    /// let meta = Value::Map(std::rc::Rc::new(vec![(Value::Int(1), Value::Int(2))]));
-    /// let vector = Value::Vector(std::rc::Rc::new(vec![Value::Int(7)]));
+    /// let meta = Value::Map(PMap::from_pairs(vec![(Value::Int(1), Value::Int(2))]));
+    /// let vector = Value::Vector(PVec::from(vec![Value::Int(7)]));
     /// let tagged = vector.with_meta(meta.clone()).unwrap();
     /// assert_eq!(tagged, vector);
     /// assert_eq!(tagged.meta(), meta);

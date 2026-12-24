@@ -23,7 +23,7 @@ fn a_named_var_prints_qualified_and_carries_ns_and_name_metadata() {
         panic!("map")
     };
     assert_eq!(
-        entries[1],
+        entries.to_vec()[1],
         (
             Value::keyword(Name::simple("name")),
             Value::symbol(Name::simple("x"))
@@ -61,7 +61,7 @@ fn an_anonymous_var_prints_unnamed_with_empty_metadata() {
     assert!(!v.is_bound());
     let value = Value::Var(Rc::clone(&v));
     assert_eq!(pr_str(&value), "#<Var: --unnamed-->");
-    assert_eq!(value.meta(), Value::Map(Rc::new(Vec::new())));
+    assert_eq!(value.meta(), Value::Map(crate::PMap::new()));
 }
 
 #[test]
