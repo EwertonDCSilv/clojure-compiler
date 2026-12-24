@@ -20,6 +20,7 @@
 
 use clojure_interp::{CompiledDefinitions, GensymCounter, Interp};
 use clojure_syntax::{Form, SForm};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -41,6 +42,16 @@ pub(crate) struct BuildSession {
     /// (#1236). The `cljn.*` native I/O namespaces stay out: their bodies
     /// call runtime I/O the interpreter does not provide (ADR-0030 AD1).
     builtins: Rc<HashMap<&'static str, &'static str>>,
+    /// The source roots and the namespaces the build loaded from them, once
+    /// the build declares them ([`BuildSession::declare_project`]).
+    project: RefCell<Option<Project>>,
+}
+
+/// The source roots of a build and the namespaces it loaded from them.
+#[derive(Clone)]
+struct Project {
+    roots: Vec<PathBuf>,
+    loaded: Rc<HashSet<String>>,
 }
 
 impl BuildSession {
@@ -61,13 +72,26 @@ impl BuildSession {
             tranche: Rc::new(tranche),
             definitions: Rc::new(CompiledDefinitions::new(core)),
             builtins: Rc::new(interpreted_builtins()),
+            project: RefCell::new(None),
         }
+    }
+
+    /// Makes the interpreters created from now on load a namespace that a
+    /// macro body requires from `roots`, unless it is one of `loaded`, the
+    /// namespaces the build itself loads (#1246). An embedded namespace
+    /// stays loadable: the interpreter loads its source on first use, while
+    /// the build compiles it separately.
+    pub(crate) fn declare_project(&self, roots: Vec<PathBuf>, mut loaded: HashSet<String>) {
+        loaded.retain(|namespace| !self.builtins.contains_key(namespace.as_str()));
+        let loaded = Rc::new(loaded);
+        *self.project.borrow_mut() = Some(Project { roots, loaded });
     }
 
     /// Creates a build-time interpreter with the bootstrap core and the
     /// compiled core's tranche, the build's gensym counter, the compiled
     /// core's names and on-demand definitions, the embedded namespaces, the
-    /// resource roots and the command's stack budget.
+    /// resource roots, the declared project's source roots and the command's
+    /// stack budget.
     ///
     /// # Errors
     ///
@@ -80,6 +104,10 @@ impl BuildSession {
         interp.declare_compiled_definitions(Rc::clone(&self.definitions));
         interp.declare_builtin_namespaces(Rc::clone(&self.builtins));
         interp.declare_resource_roots(self.resource_roots.clone());
+        if let Some(project) = self.project.borrow().clone() {
+            interp.declare_source_roots(project.roots);
+            interp.mark_namespaces_loaded(project.loaded.iter().cloned());
+        }
         Ok(crate::command_thread::budgeted(interp))
     }
 }
@@ -107,15 +135,20 @@ pub(crate) fn script_session() -> Result<BuildSession, String> {
 
 /// The interpreter of `clojure-native run`: a [`script_session`]'s
 /// interpreter that loads required namespaces from `source_roots`, first
-/// root first.
+/// root first, and reads the tags of their `data_readers` files (#1246).
 ///
 /// # Errors
 ///
-/// Returns the compiled core's reader failure or the bootstrap core's
-/// evaluation failure message.
+/// Returns the compiled core's reader failure, the bootstrap core's
+/// evaluation failure message, or the rendered E0136 of a malformed
+/// `data_readers` file.
 pub(crate) fn script_interpreter(source_roots: Vec<PathBuf>) -> Result<Interp, String> {
+    let mut sm = clojure_span::SourceMap::new();
+    let readers = crate::data_readers::Registry::load(&source_roots, &mut sm)
+        .map_err(|diagnostic| diagnostic.render(&sm))?;
     let mut interp = script_session()?.interpreter()?;
     interp.declare_source_roots(source_roots);
+    interp.declare_data_readers(readers.vars());
     Ok(interp)
 }
 

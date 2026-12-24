@@ -20,11 +20,13 @@ mod compiler_vars;
 mod core_on_demand;
 mod core_regex;
 mod core_tranche;
+mod data_readers;
 mod dynamic;
 mod exceptions;
 mod expansion_state;
 mod fn_method;
 mod gensym;
+mod go_blocks;
 mod host;
 mod host_interop;
 mod host_methods;
@@ -51,6 +53,7 @@ mod user_macros;
 mod vars;
 mod walk;
 pub use core_on_demand::CompiledDefinitions;
+pub use data_readers::DataReaderVars;
 pub use gensym::GensymCounter;
 pub use inventory::Support;
 pub use to_form::{form_to_value, value_to_form, value_to_form_from, Origins};
@@ -365,6 +368,11 @@ impl Interp {
             return Ok(Value::List(List::empty()));
         };
 
+        // A `go` block of core.async is rewritten as the compiled program
+        // rewrites it (#1247).
+        if let Some(rewritten) = self.go_block(items, env, span)? {
+            return self.eval(&rewritten, env);
+        }
         // A user macro the code defined expands first, unless a local shadows
         // it (#1234); then special forms and bootstrap macros.
         if let Some(expanded) = self.expand_user_call(items, env, span)? {

@@ -158,7 +158,7 @@ fn cmd_eval(args: &[String]) -> ExitCode {
 
 /// `run <file> [--main] [--source-path dir]...`: interprets the file, loading
 /// the namespaces it requires from the source roots, then calls `-main` with
-/// `--main`.
+/// `--main`, and finally runs the `core.async` work still queued.
 fn cmd_run(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!("uso: clojure-native run <arquivo.clj>");
@@ -189,6 +189,13 @@ fn cmd_run(args: &[String]) -> ExitCode {
             report(&e);
             return ExitCode::FAILURE;
         }
+    }
+    // As the compiled program does after its last form, the core.async
+    // dispatch queue runs to empty (ADR-0023, #1247).
+    if let Err(e) = it.run_pending_async() {
+        flush_streams(&it);
+        report(&e);
+        return ExitCode::FAILURE;
     }
     flush_streams(&it);
     ExitCode::SUCCESS

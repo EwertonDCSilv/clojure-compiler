@@ -816,6 +816,9 @@ dfa4ba94270f2fa2f9eb4ff5deaed4ecf789adbd3c87a8de609c3dc08c8f7981  level-b-semant
 5b8583368a0ef36ee70b8bbdf827058cc7858c62a3204ea183c91480559d01f1  level-b-semantics/collections/sets/case.toml
 ce64ab5a40ae554b300ad940a54cfee5de41dc41af891f312c096545b8898122  level-b-semantics/collections/sets/expected.stdout
 6569264606a2b4208f6aac979757cf30af7b89f7ea1e98fd8ae8d736a2ababd5  level-b-semantics/collections/sets/input.clj
+8d513ee7f41e577ded90321b6dd2e95e45d681524ac72af412d79a3ebdc9838d  level-b-semantics/collections/sorted-text-order/case.toml
+f57a713e564c531f65b2ee2d0bca9dc00dcd5b0de42209541e033d7e3ed49981  level-b-semantics/collections/sorted-text-order/expected.stdout
+4097238412ac38db2338e2ea54fe82a1c69ba5bc6ff03709437a67f4fd58be7e  level-b-semantics/collections/sorted-text-order/input.clj
 59c5962b0a7c5ded74b7a8eb6d9c78ecf5f5730f7516c2fbb2773e89cc7121cc  level-b-semantics/collections/structural-equality/case.toml
 00e8ebbf49bbcdac139d2f06ae82bfa898690eb863502d8886eb80c7a234ee34  level-b-semantics/collections/structural-equality/expected.stdout
 177e39a8eb192d730a58e030f348b15effd7b12814b81aa401b4c8e758591eba  level-b-semantics/collections/structural-equality/input.clj
@@ -1159,7 +1162,7 @@ e8218d3724e80af4a64a5ee865cf3a80ace31a3ee2e7c860e3bf29ad7da0e0e4  level-b-semant
 1d1353100baedec9d3bed1eb2baaa8335c3c1bdb7820d170ccf921a2d5f061f9  level-b-semantics/macro-body/coll-zipmap-keys/case.toml
 1daf3b1306b85d8e0914cb1eee673d623c72b3eb2e7139dcf00f3348b22df121  level-b-semantics/macro-body/coll-zipmap-keys/expected.stdout
 20574bdb1b1e0fda974603e01b041801d5ab6c66f6a3afbaf9c61e6a575719af  level-b-semantics/macro-body/coll-zipmap-keys/input.clj
-a6b1c0a972e8556624cc7f9ccab5bf21bf0e196e782a5af956ec342b81156069  level-b-semantics/macro-body/compare-text-magnitude/case.toml
+a2bec728d34b99122e85a307f86bce75e06883b517ab8021dca46f1a05ff935f  level-b-semantics/macro-body/compare-text-magnitude/case.toml
 a14211be8b1729efcd8effe3fd0ccb1465991ef6c66b364101f7a86bc2f77c81  level-b-semantics/macro-body/compare-text-magnitude/expected.stdout
 252f1477b45c409bdebd7fb232ebcc7a780f9689b4024bffdb51b237f0a3b631  level-b-semantics/macro-body/compare-text-magnitude/input.clj
 4000187c8ecbcd2df887f64686291e70713e270e45a24f2cf7eea2742e804049  level-b-semantics/macro-body/destructure-fn-params/case.toml

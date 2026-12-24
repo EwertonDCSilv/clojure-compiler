@@ -26,8 +26,8 @@ a.reader_macros.namespaced_map_alias	bootstrap-gap	pass	pass	fail:build	specs/CO
 a.reader_macros.reader_conditional_program	agree	pass	pass	pass	-	-
 a.reader_macros.record_constructor_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 a.reader_macros.record_constructor_normal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
-a.reader_macros.tagged_custom_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	nenhuma função de leitura
-a.reader_macros.tagged_custom_normal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	nenhuma função de leitura
+a.reader_macros.tagged_custom_boundary	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	precisa ser carregado (require) antes do uso da tag
+a.reader_macros.tagged_custom_normal	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	precisa ser carregado (require) antes do uso da tag
 a.reader_macros.tagged_inst_boundary	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_boundary
 a.reader_macros.tagged_inst_normal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 a.reader_macros.tagged_uuid_boundary	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_boundary
@@ -59,6 +59,7 @@ b.collections.hash_map	agree	pass	pass	pass	-	-
 b.collections.lists	agree	pass	pass	pass	-	-
 b.collections.sequence_ops	agree	pass	pass	pass	-	-
 b.collections.sets	agree	pass	pass	pass	-	-
+b.collections.sorted_text_order	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.collections.structural_equality	agree	pass	pass	pass	-	-
 b.collections.vectors	agree	pass	pass	pass	-	-
 b.collections_transients.bulk_build_gc_stress	agree	pass	pass	pass	-	-
@@ -159,7 +160,7 @@ b.macro_body.coll_merge_select_keys	agree	pass	pass	pass	-	-
 b.macro_body.coll_nested_paths	agree	pass	pass	pass	-	-
 b.macro_body.coll_vector_stack	agree	pass	pass	pass	-	-
 b.macro_body.coll_zipmap_keys	agree	pass	pass	pass	-	-
-b.macro_body.compare_text_magnitude	aot-gap	fail:compare	pass	pass	https://github.com/EwertonDCSilv/clojure-compiler/issues/1243	case=b.macro_body.compare_text_magnitude
+b.macro_body.compare_text_magnitude	agree	pass	pass	pass	-	-
 b.macro_body.destructure_fn_params	agree	pass	pass	pass	-	-
 b.macro_body.destructure_keyword_rest	agree	pass	pass	pass	-	-
 b.macro_body.destructure_map_defaults	agree	pass	pass	pass	-	-
@@ -197,16 +198,16 @@ b.macro_body.var_defonce	agree	pass	pass	pass	-	-
 b.macro_body.var_dynamic_binding	agree	pass	pass	pass	-	-
 b.macro_body.var_get	agree	pass	pass	pass	-	-
 b.macro_body.var_resolve	agree	pass	pass	pass	-	-
-b.macros.build_time_data_definitions	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.macros.build_time_data_definitions	agree	pass	pass	pass	-	-
 b.macros.buildtime_clojure_string	agree	pass	pass	pass	-	-
-b.macros.buildtime_config	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.macros.buildtime_config	agree	pass	pass	pass	-	-
 b.macros.class_members_and_user_names	agree	pass	pass	pass	-	-
-b.macros.clojure_library_helpers	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.macros.clojure_library_helpers	agree	pass	pass	pass	-	-
 b.macros.core_macro_hygiene	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-b.macros.cross_namespace	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-b.macros.cross_namespace_helpers	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.macros.cross_namespace	agree	pass	pass	pass	-	-
+b.macros.cross_namespace_helpers	agree	pass	pass	pass	-	-
 b.macros.current_core_macros	agree	pass	pass	pass	-	-
-b.macros.defmacro_from_expansion	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: macros/deftime
+b.macros.defmacro_from_expansion	agree	pass	pass	pass	-	-
 b.macros.destructured_parameters	agree	pass	pass	pass	-	-
 b.macros.expansion_collection_helpers	agree	pass	pass	pass	-	-
 b.macros.expansion_conditional_bindings	agree	pass	pass	pass	-	-
@@ -222,7 +223,7 @@ b.macros.expansion_resolve_compiled_core	bootstrap-gap	pass	fail:run	fail:build	
 b.macros.expansion_seq_helpers	agree	pass	pass	pass	-	-
 b.macros.expansion_state	agree	pass	pass	pass	-	-
 b.macros.expansion_try_catch	agree	pass	pass	pass	-	-
-b.macros.gensym_across_namespaces	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.macros.gensym_across_namespaces	agree	pass	pass	pass	-	-
 b.macros.hinted_expansions	agree	pass	pass	pass	-	-
 b.macros.interpreter_core_parity	agree	pass	pass	pass	-	-
 b.macros.local_macros	bootstrap-gap	pass	pass	fail:compare	specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
@@ -240,8 +241,8 @@ b.macros.macroexpand_core_macro_shape	agree	pass	pass	pass	-	-
 b.macros.macroexpand_generated_names	agree	pass	pass	pass	-	-
 b.macros.macroexpand_user_macros	bootstrap-gap	pass	pass	fail:compare	specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
 b.macros.namespace_shadows_core_macro	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-b.macros.ns_during_expansion	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-b.macros.protocol_helpers	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.macros.ns_during_expansion	agree	pass	pass	pass	-	-
+b.macros.protocol_helpers	agree	pass	pass	pass	-	-
 b.macros.threading_user_macros	agree	pass	pass	pass	-	-
 b.macros.user_defmacro	agree	pass	pass	pass	-	-
 b.multimethods.hierarchy_dispatch	both-gap	fail:build	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
@@ -257,12 +258,12 @@ b.namespaces.no_ns_user_namespace	agree	pass	pass	pass	-	-
 b.namespaces.qualified_core	agree	pass	pass	pass	-	-
 b.namespaces.refer_clojure_exclude_list	agree	pass	pass	pass	-	-
 b.namespaces.refer_clojure_only_rename_lists	agree	pass	pass	pass	-	-
-b.namespaces.refer_functions	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: shout
+b.namespaces.refer_functions	agree	pass	pass	pass	-	-
 b.namespaces.reflection	agree	pass	pass	pass	-	-
 b.namespaces.require_clojure_core	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.namespaces.require_clojure_core_refer	agree	pass	pass	pass	-	-
-b.namespaces.require_prefix_lists	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	classe desconhecida no bootstrap: java.io.File
-b.namespaces.resolve_current_namespace	bootstrap-gap	pass	fail:compare	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
+b.namespaces.require_prefix_lists	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+b.namespaces.resolve_current_namespace	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
 b.namespaces.top_level_alias_keywords	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
 b.namespaces.top_level_ns_unmap	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 b.official_reader.division	aot-gap	fail:compare	pass	pass	tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc	xfail
@@ -296,7 +297,7 @@ b.records_protocols.reify_star	bootstrap-gap	pass	fail:run	fail:build	https://gi
 b.records_protocols.reify_star_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.references.atoms_volatiles_delays	agree	pass	pass	pass	-	-
 b.references.user_dynamic_binding	agree	pass	pass	pass	-	-
-b.references.var_objects	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida no bootstrap: Var
+b.references.var_objects	agree	pass	pass	pass	-	-
 b.references.with_bindings	agree	pass	pass	pass	-	-
 b.special-forms.lexical_defmethod	agree	pass	pass	pass	-	-
 b.special-forms.set_compiler_flags	agree	pass	pass	pass	-	-
@@ -581,7 +582,7 @@ c.clojure_core.prn.boundary	agree	pass	pass	pass	-	-
 c.clojure_core.prn.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.clojure_core.prn.normal	agree	pass	pass	pass	-	-
 c.clojure_core.protocol_lazy_seq_dispatch	agree	pass	pass	pass	-	-
-c.clojure_core.queue_peek_pop_filterv	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	recebeu host-object
+c.clojure_core.queue_peek_pop_filterv	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 c.clojure_core.range	agree	pass	pass	pass	-	-
 c.clojure_core.range_start_end_step	agree	pass	pass	pass	-	-
 c.clojure_core.read.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -603,11 +604,11 @@ c.clojure_core.record_class_constructors	bootstrap-gap	pass	fail:run	fail:build	
 c.clojure_core.reduce	agree	pass	pass	pass	-	-
 c.clojure_core.reduce_kv	agree	pass	pass	pass	-	-
 c.clojure_core.reduce_two_arity	agree	pass	pass	pass	-	-
-c.clojure_core.reduce_vector_edges	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reduce_vector_edges
+c.clojure_core.reduce_vector_edges	agree	pass	pass	pass	-	-
 c.clojure_core.reduced	agree	pass	pass	pass	-	-
 c.clojure_core.reduced_type	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 c.clojure_core.regex_api	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
-c.clojure_core.regex_literals	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1244	regex em build-time não suporta
+c.clojure_core.regex_literals	agree	pass	pass	pass	-	-
 c.clojure_core.regex_literals_in_macros	agree	pass	pass	pass	-	-
 c.clojure_core.remove	agree	pass	pass	pass	-	-
 c.clojure_core.repeat_infinite	agree	pass	pass	pass	-	-
@@ -679,7 +680,7 @@ c.clojure_core.with_out_str.normal	agree	pass	pass	pass	-	-
 c.clojure_core.wrong_receiver_errors	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.wrong_receiver_errors
 c.clojure_core.zero_q	agree	pass	pass	pass	-	-
 c.clojure_core.zipmap	agree	pass	pass	pass	-	-
-c.clojure_core_async.channels_and_go	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	recebeu host-object
+c.clojure_core_async.channels_and_go	agree	pass	pass	pass	-	-
 c.clojure_core_protocols.reduce_protocols	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype
 c.clojure_core_reducers.views_and_fold	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype
 c.clojure_data.diff_structures	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
@@ -724,7 +725,7 @@ c.clojure_string.join_linear	bootstrap-gap	pass	fail:run	fail:build	https://gith
 c.clojure_string.lower-case	agree	pass	pass	pass	-	-
 c.clojure_string.replace	agree	pass	pass	pass	-	-
 c.clojure_string.replace_regex	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
-c.clojure_string.split	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1244	regex em build-time não suporta
+c.clojure_string.split	agree	pass	pass	pass	-	-
 c.clojure_string.split_lines_last_index_of_capitalize	agree	pass	pass	pass	-	-
 c.clojure_string.starts-with_q	agree	pass	pass	pass	-	-
 c.clojure_string.trim	agree	pass	pass	pass	-	-
@@ -801,7 +802,7 @@ e.java_interop.class_for_name	bootstrap-gap	pass	fail:run	fail:build	https://git
 e.java_interop.constructor_reflection	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 e.java_interop.date_classes	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 e.java_interop.double_statics	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-e.java_interop.enumeration_seq	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+e.java_interop.enumeration_seq	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	throw requer uma exceção, não host-object
 e.java_interop.instance_types	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 e.java_interop.java_io_file	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 e.java_interop.java_io_stream_views	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: with-open
@@ -810,7 +811,7 @@ e.java_interop.line_numbering_reader	bootstrap-gap	pass	fail:run	fail:build	http
 e.java_interop.piped_streams_and_future	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: byte-output-stream
 e.java_interop.protocol_interface_targets	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 e.java_interop.ring_codec_bytes	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
-e.java_interop.ring_codec_tokens	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+e.java_interop.ring_codec_tokens	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida em catch
 e.java_interop.shell_and_process	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 e.java_interop.simple_date_format	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 e.java_interop.slf4j_logger_mdc	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class: org.slf4j

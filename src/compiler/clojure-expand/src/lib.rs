@@ -14,6 +14,8 @@
 //!   symbol `class` returns, and the built-in type predicates (#1235);
 //! - [`core_names`]: how a `clojure.core`-qualified or unqualified symbol
 //!   spells a built-in form, macro or function;
+//! - [`go_blocks`]: the `clojure.core.async` `go` rewrite into continuation-
+//!   passing style, shared by the analyzer and the bootstrap interpreter.
 //! - [`head`]: [`classify_head`], what an operator symbol names given the
 //!   visible locals and the namespace's mappings, in the JVM's order;
 //! - [`scope`]: the locals each binding form makes visible to its operands
@@ -44,6 +46,7 @@ pub mod class_values;
 pub mod core_names;
 pub mod defmacro;
 pub mod destructure;
+pub mod go_blocks;
 pub mod head;
 pub mod host_classes;
 pub mod interop_call;

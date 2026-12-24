@@ -2292,6 +2292,42 @@ static int str_text_is(Value v, const char *want) {
     return cljn_equal_raw(cljn_to_str(v), cljn_str_from(want, strlen(want)));
 }
 
+/* `compare` of text returns `compareTo`'s value (#1243): the first unequal
+ * UTF-16 units, else the length difference; names by namespace, then name;
+ * chars by code point. */
+static int test_compare_of_text_returns_the_compare_to_value(void) {
+    CHECK(cmp_text("a", 1, "c", 1) == -2);
+    CHECK(cmp_text("abc", 3, "ab", 2) == 1);
+    CHECK(cmp_text("ab", 2, "abcd", 4) == -2);
+    CHECK(cmp_text("\xC3\xA9", 2, "e", 1) == 132);
+    CHECK(cmp_text("", 0, "xyz", 3) == -3);
+    CHECK(cmp_text("same", 4, "same", 4) == 0);
+    /* U+FFFF follows U+1F600 in UTF-16 units, though not in UTF-8 bytes. */
+    CHECK(cmp_text("\xEF\xBF\xBF", 3, "\xF0\x9F\x98\x80", 4) == 0xFFFF - 0xD83D);
+    CHECK(cmp_text("\xF0\x9F\x98\x80", 4, "\xF0\x9F\x98\x81", 4) == -1);
+    CHECK(cmp_text("a\xF0\x9F\x98\x80", 5, "a", 1) == 2);
+    /* `Str.data` is mutable, so the texts live in arrays, not literals. */
+    char plain_text[] = "a", x_text[] = "x/a", z_text[] = "z/a";
+    char n_text[] = "n/a", dotted_text[] = "x.y/a";
+    Str plain = {.len = 1, .data = plain_text};
+    Str ns_x = {.len = 3, .data = x_text};
+    Str ns_z = {.len = 3, .data = z_text};
+    Str ns_n = {.len = 3, .data = n_text};
+    Str dotted = {.len = 5, .data = dotted_text};
+    CHECK(cmp_named(&ns_x, &ns_z) == -2);
+    CHECK(cmp_named(&ns_n, &plain) == 1);
+    CHECK(cmp_named(&plain, &ns_n) == -1);
+    CHECK(cmp_named(&ns_x, &dotted) == -2); /* namespace "x" before "x.y" */
+    CHECK(FIX(cljn_compare(MK_CHAR('a'), MK_CHAR('c'))) == -2);
+    CHECK(FIX(cljn_compare(MK_CHAR('z'), MK_CHAR('a'))) == 25);
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_kw("a", 1));
+    cljn_gc_set(base + 1, cljn_kw("c", 1));
+    CHECK(FIX(cljn_compare(gc_stack[base], gc_stack[base + 1])) == -2);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Boxed Longs (ADR-0026, #887): normalization at the fixnum edges, equality,
  * hash, order, printing, class key and predicates, across a collection. */
 static int test_boxed_longs_normalize_compare_and_print(void) {
@@ -4135,6 +4171,7 @@ int main(void) {
     CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
     CHECK(test_top_level_str_skips_the_print_hook() == 0);
     CHECK(test_boxed_longs_normalize_compare_and_print() == 0);
+    CHECK(test_compare_of_text_returns_the_compare_to_value() == 0);
     CHECK(test_boxed_long_arithmetic_crosses_the_fixnum_edge() == 0);
     CHECK(test_bigint_limb_algorithms_carry_borrow_and_multiply() == 0);
     CHECK(test_bigint_values_compare_hash_print_and_survive_gc() == 0);

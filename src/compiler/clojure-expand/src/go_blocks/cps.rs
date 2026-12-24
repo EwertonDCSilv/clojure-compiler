@@ -9,9 +9,9 @@
 //! positions.
 
 use super::{head_is, head_symbol, list_items, Rewriter, ASYNC_NS, OPAQUE_FORMS};
-use crate::primitives::unsupported;
+use crate::builtin_name;
+use crate::subset::unsupported;
 use clojure_diagnostics::Diagnostic;
-use clojure_expand::builtin_name;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -331,7 +331,7 @@ impl Rewriter<'_> {
         // self-reference cell of #308, since this pass runs after that expansion;
         // a loop without `recur` stays a plain function.
         let mut gensym = |prefix: &str| self.fresh(prefix);
-        let function = clojure_expand::macros::named_fn::expand("fn", &named, span, &mut gensym)
+        let function = crate::macros::named_fn::expand("fn", &named, span, &mut gensym)
             .unwrap_or_else(|| at.lambda(params.clone(), body));
         let mut call = vec![function];
         call.extend(params);

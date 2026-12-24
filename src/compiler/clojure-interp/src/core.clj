@@ -7,10 +7,11 @@
 
 ;; Rust natives of the interpreter that the definitions below call. The
 ;; declaration names them for clj-kondo; it defines nothing, so each name
-;; keeps the native (protocol helpers #1224, references #1237, lazy seqs #1198).
+;; keeps the native (protocol helpers #1224, references #1237, lazy seqs #1198,
+;; queues #1247).
 (declare __class-depth __class-name __instance-of? __compare-and-set!
          __delay-thunk __deref __future __realize! __reset! __watches
-         __cljn-lazy-non-empty)
+         __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop)
 
 (defn identity "Returns its argument." [x] x)
 
@@ -330,11 +331,13 @@
   (apply dissoc m k ks))
 
 (defn pop
-  "Vector `coll` without its last element, or list `coll` without its first;
-  nil for nil, and an empty one throws, as on the JVM."
+  "Vector `coll` without its last element, list `coll` without its first and
+  PersistentQueue `coll` without its front; nil for nil. An empty vector or
+  list throws and an empty queue is returned unchanged, as on the JVM."
   [coll]
   (cond
     (nil? coll) nil
+    (= 'clojure.lang.PersistentQueue (__cljn-host-object-class coll)) (__cljn-queue-pop coll)
     (vector? coll) (if (empty? coll)
                      (throw (IllegalStateException. "Can't pop empty vector"))
                      (with-meta (vec (butlast coll)) (meta coll)))

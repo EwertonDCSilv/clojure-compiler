@@ -69,7 +69,8 @@ fn empty(value: &Value) -> Value {
         Value::Vector(_) => Value::Vector(clojure_value::PVec::new()),
         Value::Map(_) => Value::Map(clojure_value::PMap::new()),
         Value::Set(_) => Value::Set(clojure_value::PSet::new()),
-        _ => Value::Nil,
+        other => super::queue_items(other)
+            .map_or(Value::Nil, |_| super::queue_of(clojure_value::PVec::new())),
     }
 }
 
@@ -87,6 +88,7 @@ fn peek(coll: &Value) -> Result<Value, String> {
             List::Cons { head, .. } => head.clone(),
             List::Empty => Value::Nil,
         }),
+        other if super::queue_items(other).is_some() => Ok(super::first(other)),
         other => Err(format!(
             "peek: esperava vetor ou lista, recebeu {}",
             other.type_name()

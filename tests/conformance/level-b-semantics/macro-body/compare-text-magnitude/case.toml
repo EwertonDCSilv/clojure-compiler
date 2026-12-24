@@ -11,8 +11,3 @@ timeout_ms = 10000
 gc_stress = false
 reason = "compare of strings, keywords, symbols and chars returns the compareTo value on JVM and the bootstrap engine, run directly and inside a macro body (ADR-0030)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1233"
-
-[expectations.aot]
-status = "xfail"
-reason = "AOT compare returns only the sign -1, 0 or 1 for strings, keywords, symbols and chars."
-tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1243"

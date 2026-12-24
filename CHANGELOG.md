@@ -9,6 +9,12 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `compare`, `sort` and the sorted collections of compiled programs order
+  text as the JVM does (#1243). Strings compare by UTF-16 code units and
+  return `String.compareTo`'s value (`(compare "a" "c")` is `-2`, and `"😀"`
+  sorts before `"\uFFFF"`). Keywords and symbols compare by namespace first,
+  then by name, as `Symbol.compareTo` does, and chars by the difference of
+  their code points.
 - `macroexpand-1` of `case` with ratio, BigInt and BigDecimal constants
   prints the JVM's `case*` table (#1251). Each constant is normalized as the
   JVM reads it (`2/4` as `1/2`, `4/2` as `2`, `1e3M` as `1E+3M`) and hashed
@@ -759,6 +765,32 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- `clojure-native run` reads the data readers of the `data_readers.clj` and
+  `data_readers.cljc` files at its source roots, as `build` does (#1246). A
+  tag calls its Var just before the top-level form holding it runs, so a
+  Var that the file's `ns` form requires is found, as on the JVM, where it
+  used to be E0034. A macro body that requires another namespace at build
+  time now loads it from the source roots, unless the build already loaded
+  it; the parity baseline gains `refer_functions`, `cross_namespace`,
+  `ns_during_expansion` and seven other macro-body cases.
+- The bootstrap interpreter runs `clojure.core.async` `go` blocks (#1247),
+  in `clojure-native run` and in macro bodies. It macroexpands a block and
+  applies the compiled program's continuation-passing rewrite, which moves
+  from the analyzer to `clojure-expand` (`go_blocks`). `run` drains the
+  dispatch queue after the last form, as the executable does. The
+  interpreter's `conj`, `peek`, `pop`, `count`, `empty?`, `empty`, `seq`,
+  `first` and `rest` accept the compiled core's `PersistentQueue`;
+  `__cljn-host-object-set!` updates a host object in place; `instance?`
+  resolves `:import`ed short names and follows the registered class chain, so
+  a channel is a `ReadPort`. `c.clojure_core_async.channels_and_go` agrees in
+  `run`.
+- The bootstrap interpreter's build-time regex accepts the runtime engine's
+  inline flags `i`, `s`, `m` and `x` (flag groups `(?im-s)` and scoped groups
+  `(?i:…)`), the anchors `\A`, `\z` and `\Z`, multiline `^`/`$` and `\Q…\E`
+  quotes, with Java's line rules (#1244). A nullable loop's empty last
+  iteration keeps its captures, as on the JVM (`(a*)*b` captures `""`).
+  Lookaround, named and atomic groups stay rejected, as in the runtime engine
+  (ADR-0022).
 - `make runtime-inventory` maps the native C runtime (#1205). It compiles
   `runtime_all.c` once and attributes every symbol to its fragment. It then
   writes `specs/RUNTIME_MODULE_INVENTORY.md` and `config/runtime-inventory.tsv`:

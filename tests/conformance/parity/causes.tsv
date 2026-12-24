@@ -34,7 +34,6 @@ ADR-0030 AD1	símbolo não resolvido: PipedInputStream.
 
 # defmacro in interpreted code
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1234	símbolo não resolvido: defmacro
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: macros/deftime
 
 # protocols, records, types, reify and proxy
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defprotocol
@@ -59,13 +58,15 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	esperava número, 
 
 # hash order of small sets, and equality of function references
 
-# build-time regex subset, and compare of text on AOT
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1244	regex em build-time não suporta
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1243	case=b.macro_body.compare_text_magnitude
+# macro-body wrapper effects (specs/COMPATIBILITY_SPEC.md)
 specs/COMPATIBILITY_SPEC.md	case=b.macro_body.top_level_require
 # an auto-resolved keyword of an alias that the macro-body wrapper's
 # inner ns declares, which no reader can resolve while it reads the wrapper
 specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
+# a data reader of a namespace that the macro-body wrapper's inner ns
+# requires: the reader calls it while it reads the wrapper, before that ns
+# runs, where the JVM fails too ("Attempting to call unbound fn", #1246)
+specs/COMPATIBILITY_SPEC.md	precisa ser carregado (require) antes do uso da tag
 # syntax-quote and `::k` in a program whose inner ns form the macro-body
 # wrapper reads in `user`: the reader resolves them before that ns runs
 specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
@@ -79,13 +80,6 @@ specs/COMPATIBILITY_SPEC.md	case=b.macros.macro_env_visible_locals
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: case*
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: letfn*
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: deftype*
-
-# namespaces, aliases and data readers
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	nenhuma função de leitura
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1246	símbolo não resolvido: shout
-
-# core.async channels and go
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1247	símbolo não resolvido: chan
 
 # stdlib namespaces
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: deftest
@@ -166,10 +160,10 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macr
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_boundary
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_boundary
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reader_conditional
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reduce_vector_edges
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.official_reader.instants
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.string_starts_ends_with
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	recebeu host-object
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	throw requer uma exceção, não host-object
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class: org.slf4j
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe desconhecida no bootstrap: 
 

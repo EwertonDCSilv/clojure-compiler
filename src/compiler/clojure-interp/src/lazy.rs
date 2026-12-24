@@ -111,9 +111,9 @@ pub(crate) fn is_lazy(v: &Value) -> bool {
 
 /// The thunk of a fresh seq of `v` when it is a `clojure.core.Eduction`
 /// from the compiled core's `eduction` (#885), whose slot 2 holds it.
-fn eduction_thunk(v: &Value) -> Option<&Value> {
+fn eduction_thunk(v: &Value) -> Option<Value> {
     match v.unmeta() {
-        Value::Host(object) if object.class == "clojure.core.Eduction" => object.slots.get(2),
+        Value::Host(object) if object.class == "clojure.core.Eduction" => object.slot(2),
         _ => None,
     }
 }
@@ -249,7 +249,7 @@ impl Interp {
                     let lazy = Rc::clone(lazy);
                     self.force(&lazy, span)?
                 }
-                _ => match eduction_thunk(&current).cloned() {
+                _ => match eduction_thunk(&current) {
                     Some(thunk) => self.invoke(&thunk, Vec::new(), span)?,
                     None => return Ok(current),
                 },

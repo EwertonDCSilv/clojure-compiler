@@ -151,3 +151,47 @@ fn for_is_lazy_over_an_infinite_binding() {
         "23"
     );
 }
+
+#[test]
+fn a_set_slot_is_seen_through_every_reference() {
+    assert_eq!(
+        eval("(let [o (__cljn-host-object 'a.B [1]) r [o]] [(__cljn-host-object-set! o 0 9) (__cljn-host-object-slot (first r) 0)])"),
+        "[9 9]"
+    );
+    assert_eq!(
+        eval("(__cljn-host-object-set! (__cljn-host-object 'a.B []) 0 1)"),
+        "erro: objeto do host: índice de campo inválido"
+    );
+}
+
+#[test]
+fn a_persistent_queue_adds_at_the_back_and_reads_the_front() {
+    let queue = "(conj clojure.lang.PersistentQueue/EMPTY 1 2 3)";
+    assert_eq!(
+        eval(&format!(
+            "(let [q {queue}] [(peek q) (count q) (seq q) (first q) (rest q)])"
+        )),
+        "[1 3 (1 2 3) 1 (2 3)]"
+    );
+    assert_eq!(
+        eval(&format!(
+            "(let [q (pop {queue})] [(peek q) (count q) (vec (conj q 4))])"
+        )),
+        "[2 2 [2 3 4]]"
+    );
+}
+
+#[test]
+fn an_empty_persistent_queue_is_empty_and_pops_to_itself() {
+    let empty = "clojure.lang.PersistentQueue/EMPTY";
+    assert_eq!(
+        eval(&format!("[(empty? {empty}) (count {empty}) (seq {empty}) (peek {empty}) (empty? (pop {empty}))]")),
+        "[true 0 nil nil true]"
+    );
+    assert_eq!(
+        eval(&format!(
+            "[(empty? (conj {empty} 1)) (count (empty (conj {empty} 1)))]"
+        )),
+        "[false 0]"
+    );
+}

@@ -10,6 +10,7 @@
 //! Positions are code-point offsets into the subject, as the matcher works on
 //! code points; callers slice the subject's `char`s with them.
 
+mod flags;
 mod matcher;
 mod parse;
 

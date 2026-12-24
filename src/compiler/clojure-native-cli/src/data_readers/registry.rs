@@ -96,6 +96,12 @@ impl Registry {
         self.vars.is_empty()
     }
 
+    /// The Var of each tag, by the tag's printed name, as the bootstrap
+    /// interpreter of `run` takes them (#1246).
+    pub(crate) fn vars(&self) -> clojure_interp::DataReaderVars {
+        self.vars.clone().into_iter().collect()
+    }
+
     /// The qualified Var registered for `tag`, if any.
     pub(crate) fn var_of(&self, tag: &Name) -> Option<&Name> {
         self.vars.get(&tag.to_string())

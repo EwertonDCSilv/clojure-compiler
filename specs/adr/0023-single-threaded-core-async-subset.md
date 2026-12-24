@@ -90,6 +90,10 @@ Semantics checked against Clojure/JVM 1.12.5 with `org.clojure/core.async`
    it would need the JVM's state machine. Outside `go`, `<!`/`>!` throw the JVM's
    AssertionError message. `go` returns a channel of size one that receives the
    body's value and then closes.
+   Since #1247 the rewrite lives in `clojure-expand` (`go_blocks`), shared by
+   the analyzer and the bootstrap interpreter, which applies it to a `go` call
+   after macroexpanding it (ADR-0029), so `clojure-native run` and macro
+   bodies run `go` blocks as the executable does.
 
 5. **Dynamic bindings.** As on the JVM, `go` and callbacks capture the bindings
    of dynamic Vars in effect when they are created (bound-fn semantics) and

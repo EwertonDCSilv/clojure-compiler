@@ -32,7 +32,11 @@ fn re_find_rejects_bad_arguments() {
     assert!(re_find(&[re("a")]).unwrap_err().contains("2 argumentos"));
     assert!(re_find(&[Value::str("a"), Value::str("a")]).is_err());
     assert!(re_find(&[re("a"), Value::Nil]).unwrap_err().contains("nil"));
-    assert!(re_find(&[re("(?i)a"), Value::str("A")]).is_err());
+    assert!(re_find(&[re("(?=a)"), Value::str("a")]).is_err());
+    assert_eq!(
+        re_find(&[re("(?i)a"), Value::str("A")]),
+        Ok(Value::str("A"))
+    );
 }
 
 #[test]

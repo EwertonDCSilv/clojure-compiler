@@ -323,7 +323,11 @@ impl Interp {
     /// macro, the user's first, else `None`. A special form, such as
     /// `case*` or `letfn*`, has no expansion, although the interpreter
     /// evaluates it through the shared lowering (#1251).
-    fn expand_once(&mut self, form: &SForm, span: Span) -> Result<Option<SForm>, Control> {
+    pub(crate) fn expand_once(
+        &mut self,
+        form: &SForm,
+        span: Span,
+    ) -> Result<Option<SForm>, Control> {
         let Form::List(items) = form.node.strip_meta() else {
             return Ok(None);
         };
@@ -363,7 +367,12 @@ impl Interp {
             return Err(EvalError::at("instance? requer o nome de uma classe", span).into());
         };
         let value = self.eval(value, env)?;
-        classes::instance(&class.to_string(), value.unmeta())
+        let class = class.to_string();
+        // A short name an `:import` names stands for its class (#1247).
+        let class = self
+            .imported_class(&class)
+            .map_or(class.clone(), str::to_owned);
+        classes::instance(&class, value.unmeta())
             .map(Value::Bool)
             .ok_or_else(|| {
                 EvalError::at(

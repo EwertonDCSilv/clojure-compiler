@@ -230,9 +230,7 @@ fn deref(reference: &Value) -> Result<Value, String> {
             .ok_or_else(|| "deref: delay não realizado".to_string()),
         // The compiled core's `reduced` (#1199) wraps its value in slot 0.
         Value::Host(object) if object.class == "clojure.lang.Reduced" => object
-            .slots
-            .first()
-            .cloned()
+            .slot(0)
             .ok_or_else(|| "deref: reduced sem valor".to_string()),
         other => Err(format!(
             "deref: esperava referência, recebeu {}",

@@ -54,3 +54,67 @@ fn a_required_namespace_without_a_file_is_not_loaded() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "OK\n");
 }
+
+#[test]
+fn run_reads_the_tags_of_the_data_readers_file() {
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+    std::fs::create_dir(root.join("app")).unwrap();
+    std::fs::write(
+        root.join("data_readers.cljc"),
+        "{app/id app.readers/read-id}",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("app/readers.clj"),
+        "(ns app.readers) (defn read-id [v] (list 'quote (vec (reverse v))))",
+    )
+    .unwrap();
+    let entry = root.join("main.clj");
+    std::fs::write(
+        &entry,
+        "(ns app.main (:require [app.readers]))\n\
+         (prn #app/id [1 2 3] '#app/id [4 5])\n",
+    )
+    .unwrap();
+    let output = run(&[entry.as_os_str()]);
+    assert!(output.status.success(), "{output:?}");
+    // Clojure/JVM 1.12.5 prints the same with `root` on the classpath.
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "[3 2 1] (quote [5 4])\n"
+    );
+}
+
+#[test]
+fn a_macro_body_loads_the_namespace_it_requires() {
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+    std::fs::create_dir(root.join("lib")).unwrap();
+    std::fs::write(
+        root.join("lib/util.clj"),
+        "(ns lib.util) (defn shout [s] (str s \"!\"))",
+    )
+    .unwrap();
+    let entry = root.join("main.clj");
+    std::fs::write(
+        &entry,
+        "(defmacro at-build []\n\
+           (require 'lib.util)\n\
+           ((resolve 'lib.util/shout) \"hi\"))\n\
+         (println (at-build))\n",
+    )
+    .unwrap();
+    let app = root.join("app");
+    let built = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(&entry)
+        .arg("-o")
+        .arg(&app)
+        .output()
+        .unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let output = Command::new(app).output().unwrap();
+    // Clojure/JVM 1.12.5 prints the same with `root` on the classpath.
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "hi!\n");
+}

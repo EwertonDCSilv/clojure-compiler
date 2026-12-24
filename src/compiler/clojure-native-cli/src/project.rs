@@ -316,7 +316,9 @@ pub(crate) struct LoadedEntry {
 /// Reads entry source `entry` (already in `sm`), loads its dependencies from
 /// `roots` into `forms` before it, appends the entry's forms, and re-reads the
 /// files that use a data reader tag (#753), with interpreters drawing names
-/// from `gensym`.
+/// from `gensym`. Then declares `roots` and the loaded namespaces to
+/// `session`, so a macro body's `require` of another namespace loads it
+/// (#1246).
 ///
 /// # Errors
 ///
@@ -349,6 +351,7 @@ pub(crate) fn load_entry(
     *forms =
         crate::data_readers::resolve_tags(program, &state.tagged, &project.readers, sm, session)
             .map_err(|d| d.render(sm))?;
+    session.declare_project(project.roots.clone(), state.loaded.clone());
     Ok(LoadedEntry {
         loaded: state.loaded,
         exit_span,

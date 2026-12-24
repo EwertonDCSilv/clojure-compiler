@@ -7,6 +7,7 @@
 //! JVM's `(seq [1])` is not.
 
 use crate::exceptions;
+use clojure_expand::host_classes::{find_class, superclass_name, JdkEmulation};
 use clojure_value::{CellKind, Value};
 
 /// Whether `class`, a simple `java.lang` or fully qualified name, is known.
@@ -105,8 +106,23 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
                 | V::Fn(_)
                 | V::Native(_)
         ),
-        _ => return (class_name(value) == class).then_some(true),
+        _ => return host_class_instance(class, value),
     })
+}
+
+/// Whether `value` is an instance of `class` by its own class name or, for
+/// a host object such as a `core.async` channel (#1247), by a registered
+/// class it inherits from; `None` for a class neither registered nor the
+/// value's own.
+fn host_class_instance(class: &str, value: &Value) -> Option<bool> {
+    let mut current = Some(class_name(value));
+    while let Some(name) = current {
+        if name == class {
+            return Some(true);
+        }
+        current = superclass_name(&name).map(str::to_owned);
+    }
+    find_class(class, JdkEmulation::Enabled).map(|_| false)
 }
 
 /// Packages whose classes a protocol extension may name by their simple

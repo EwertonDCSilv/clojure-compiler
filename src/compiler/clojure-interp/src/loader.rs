@@ -7,8 +7,11 @@
 //! `app/text_util.clj`. A namespace loads once, and is marked loaded before
 //! its forms run, so a cyclic require does not recurse. A namespace without a
 //! file is not loaded and is not an error: it may name a library the
-//! interpreter provides, such as `clojure.string`. Without roots, as in the
-//! build's macro interpreters, whose namespaces the CLI loads, nothing loads.
+//! interpreter provides, such as `clojure.string`. Without roots nothing
+//! loads. The build's macro interpreters get the build's roots once it has
+//! loaded the program, with the namespaces it loaded itself marked loaded
+//! ([`Interp::mark_namespaces_loaded`]), so a macro body's `require` of
+//! another namespace loads it (#1246).
 //!
 //! The compiler's embedded namespaces, which an embedder declares with
 //! [`Interp::declare_builtin_namespaces`], load the same way and ahead of the
@@ -47,8 +50,11 @@ pub(crate) struct SourceLoader {
     roots: Vec<PathBuf>,
     /// The compiler's embedded namespaces, name to source (#1236).
     builtins: Rc<HashMap<&'static str, &'static str>>,
-    /// Namespaces already loaded or being loaded.
+    /// Namespaces already loaded or being loaded, or that the embedder
+    /// loads itself ([`Interp::mark_namespaces_loaded`]).
     loaded: HashSet<String>,
+    /// The data reader Vars of the roots' `data_readers` files (#1246).
+    pub(crate) data_readers: Rc<crate::data_readers::DataReaderVars>,
 }
 
 /// File extensions of a namespace's source, in search order.
@@ -59,6 +65,13 @@ impl Interp {
     /// first root first.
     pub fn declare_source_roots(&mut self, roots: Vec<PathBuf>) {
         self.loader.roots = roots;
+    }
+
+    /// Makes `ns` and `require` treat each of `libs` as loaded, as the
+    /// build marks the namespaces it loads itself, so a macro body that
+    /// requires one does not load it again (#1246).
+    pub fn mark_namespaces_loaded(&mut self, libs: impl IntoIterator<Item = String>) {
+        self.loader.loaded.extend(libs);
     }
 
     /// Makes `ns` and `require` load the compiler's embedded namespaces,
@@ -89,14 +102,15 @@ impl Interp {
         kept: &HashSet<String>,
     ) -> Result<Value, EvalError> {
         let resolver = Resolver::new(self.current_ns.clone()).with_clojure_core();
-        let forms = clojure_reader::read_source(0, text, &resolver)
-            .map_err(|diagnostics| crate::read_error(name, diagnostics))?;
-        let forms = clojure_expand::prefix_lists::flatten(forms)
-            .map_err(|diagnostic| crate::read_error(name, diagnostic.into()))?;
+        let file = self.read_file_forms(name, text, &resolver)?;
         let mut last = Value::Nil;
         let replaced = |form: &SForm| defined_name(form).is_some_and(|name| kept.contains(name));
-        for form in forms.iter().filter(|form| !replaced(form)) {
-            last = self.eval_top(&qualify_aliases(form, &self.aliases))?;
+        for (index, form) in file.forms.iter().enumerate() {
+            if replaced(form) {
+                continue;
+            }
+            let form = self.resolved_form(&file, index, (name, text, &resolver))?;
+            last = self.eval_top(&qualify_aliases(&form, &self.aliases))?;
         }
         Ok(last)
     }

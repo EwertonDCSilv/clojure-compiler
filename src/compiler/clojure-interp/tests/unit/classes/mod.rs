@@ -9,7 +9,10 @@ fn java_lang_classes_resolve_by_their_simple_names() {
     assert_eq!(instance("Long", &Value::Float(1.5)), Some(false));
     assert_eq!(instance("Keyword", &Value::Nil), None);
     assert!(known("Object") && known("clojure.lang.Keyword"));
-    assert!(!known("java.lang.Thread"));
+    // A registered host class is known, as on the JVM; an unregistered one
+    // is not (#1247).
+    assert!(known("java.lang.Thread"));
+    assert!(!known("java.lang.ProcessBuilder"));
 }
 
 #[test]
@@ -36,4 +39,20 @@ fn an_exception_extension_is_more_specific_than_its_ancestors() {
     assert!(extension_depth("NumberFormatException") > extension_depth("RuntimeException"));
     assert_eq!(extension_depth("String"), 0);
     assert_eq!(extension_depth("NoSuchClass"), 0);
+}
+
+#[test]
+fn a_host_object_is_an_instance_of_the_registered_classes_it_inherits() {
+    let channel = Value::Host(std::rc::Rc::new(clojure_value::HostObject::new(
+        "clojure.core.async.impl.channels.ManyToManyChannel",
+        vec![],
+    )));
+    let read_port = "clojure.core.async.impl.protocols.ReadPort";
+    assert_eq!(instance(read_port, &channel), Some(true));
+    assert_eq!(
+        instance("clojure.core.async.impl.protocols.WritePort", &channel),
+        Some(true)
+    );
+    assert_eq!(instance(read_port, &Value::Int(1)), Some(false));
+    assert_eq!(instance("a.Unregistered", &channel), None);
 }

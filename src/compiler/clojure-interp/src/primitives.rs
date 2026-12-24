@@ -25,6 +25,8 @@ mod numbers;
 mod ordering;
 #[path = "primitives/partition.rs"]
 mod partition;
+#[path = "primitives/queues.rs"]
+mod queues;
 #[path = "primitives/runtime_math.rs"]
 mod runtime_math;
 #[path = "primitives/runtime_strings.rs"]
@@ -35,6 +37,7 @@ mod symbols;
 pub(crate) use clojure_value::in_hash_order;
 pub(crate) use collections::identical;
 use numbers::{as_num, to_f, Num};
+use queues::{queue_items, queue_of};
 
 /// Defines the native `name` in `it`.
 fn install_fn(
@@ -66,6 +69,7 @@ pub(crate) fn install(it: &mut Interp) {
     partition::install(it);
     collections::install(it);
     host_objects::install(it);
+    queues::install(it);
     runtime_strings::install(it);
     runtime_math::install(it);
     ordering::install(it);
@@ -374,7 +378,7 @@ fn is_empty(v: &Value) -> bool {
         Value::Set(s) => s.is_empty(),
         Value::Map(m) => m.is_empty(),
         Value::Str(s) => s.is_empty(),
-        _ => false,
+        other => queue_items(other).is_some_and(|items| items.is_empty()),
     }
 }
 
@@ -387,7 +391,7 @@ fn count(v: &Value) -> usize {
         Value::Set(s) => s.len(),
         Value::Map(m) => m.len(),
         Value::Str(s) => s.chars().count(),
-        _ => 0,
+        other => queue_items(other).map_or(0, |items| items.len()),
     }
 }
 
@@ -399,7 +403,9 @@ fn first(v: &Value) -> Value {
         Value::Set(s) => s.first().cloned().unwrap_or(Value::Nil),
         Value::Map(m) => m.first().map(map_entry).unwrap_or(Value::Nil),
         Value::Str(s) => s.chars().next().map(Value::Char).unwrap_or(Value::Nil),
-        _ => Value::Nil,
+        other => queue_items(other)
+            .and_then(|items| items.first().cloned())
+            .unwrap_or(Value::Nil),
     }
 }
 
@@ -416,7 +422,8 @@ fn rest(v: &Value) -> Value {
         Value::Set(s) => s.iter().skip(1).cloned().collect(),
         Value::Map(m) => m.iter().skip(1).map(map_entry).collect(),
         Value::Str(s) => s.chars().skip(1).map(Value::Char).collect(),
-        _ => vec![],
+        other => queue_items(other)
+            .map_or_else(Vec::new, |items| items.iter().skip(1).cloned().collect()),
     };
     Value::List(List::from_vec(items))
 }
@@ -453,7 +460,10 @@ fn conj(coll: Value, x: Value) -> Value {
                 .fold(m, |m, (k, v)| m.assoc(k.clone(), v.clone())),
             _ => m,
         }),
-        other => other,
+        other => match queue_items(&other) {
+            Some(items) => queue_of(items.push(x)),
+            None => other,
+        },
     }
 }
 
@@ -603,7 +613,7 @@ fn seq_items_opt(v: &Value) -> Option<Vec<Value>> {
         Value::Set(s) => Some(s.to_vec()),
         Value::Map(m) => Some(m.iter().map(map_entry).collect()),
         Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
-        _ => None,
+        other => queue_items(other).map(|items| items.to_vec()),
     }
 }
 
