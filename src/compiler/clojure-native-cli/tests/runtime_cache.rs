@@ -144,3 +144,75 @@ fn native_link_discards_unreferenced_functions_and_constants() {
     assert!(run.status.success(), "{run:?}");
     assert_eq!(run.stdout, format!("{live}\n").as_bytes());
 }
+
+/// Installs in `bin` a `cc` driver that appends each argument list to `log`
+/// and runs the host driver, and returns a `PATH` that selects it first.
+#[cfg(target_os = "linux")]
+fn logging_driver(bin: &Path, log: &Path) -> std::ffi::OsString {
+    let host = Command::new("sh")
+        .args(["-c", "command -v cc"])
+        .output()
+        .unwrap();
+    assert!(host.status.success(), "{host:?}");
+    let host = String::from_utf8(host.stdout).unwrap();
+    std::fs::create_dir_all(bin).unwrap();
+    let driver = bin.join("cc");
+    let script = format!(
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
+        log.display(),
+        host.trim()
+    );
+    std::fs::write(&driver, script).unwrap();
+    let mut permissions = std::fs::metadata(&driver).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+    std::fs::set_permissions(&driver, permissions).unwrap();
+    let mut path = std::ffi::OsString::from(bin);
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    path
+}
+
+/// Builds `source` through the driver on `path` and returns the driver calls.
+#[cfg(target_os = "linux")]
+fn logged_build(
+    source: &Path,
+    output: &Path,
+    cache: &Path,
+    path: &std::ffi::OsStr,
+    log: &Path,
+) -> String {
+    let _ = std::fs::remove_file(log);
+    let status = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(source)
+        .arg("-o")
+        .arg(output)
+        .env_remove("CC")
+        .env("PATH", path)
+        .env("CLJN_RUNTIME_CACHE_DIR", cache)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    std::fs::read_to_string(log).unwrap()
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn warm_cache_links_without_preprocessing_the_runtime() {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path();
+    let log = dir.join("driver.log");
+    let path = logging_driver(&dir.join("bin"), &log);
+    let cache = dir.join("runtime-cache");
+    let source = dir.join("source.clj");
+    let output = dir.join("app");
+    std::fs::write(&source, "(println (+ 20 22))").unwrap();
+
+    let cold = logged_build(&source, &output, &cache, &path, &log);
+    assert!(cold.lines().any(|call| call.contains("-E")), "{cold}");
+    let warm = logged_build(&source, &output, &cache, &path, &log);
+    assert!(!warm.lines().any(|call| call.contains("-E")), "{warm}");
+    assert_eq!(warm.lines().count(), 1 + 4, "{warm}");
+    let run = Command::new(output).output().unwrap();
+    assert_eq!(run.stdout, b"42\n");
+}

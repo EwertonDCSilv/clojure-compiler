@@ -270,6 +270,16 @@ not `unchecked-inc`) and the names of generated locals still differ (#1232).
 - promotes fresh, uniquely used vector loop accumulators to transients; and
 - rejects forms outside the compiled subset with spanned diagnostics.
 
+Before code generation, the CLI calls `prune_unreachable_functions` on the
+`Program` (#662). The pass keeps every function reachable from the top-level
+body, which it keeps whole, through direct calls, function references and
+closure lambdas. It removes the other compiled-core and user functions, so
+`(println 1)` lowers 207 functions instead of 1138. A function registered as a
+method, protocol implementation or var stays reachable through the
+initializer that installs it. A program that uses `resolve` or `ns-resolve`
+keeps every mapped function, because the namespace table holds a getter
+closure for each var.
+
 The result is the documented `Program`/`Expr` AST consumed directly by codegen by
 default. An optional `clojure-ir` boundary now lowers pure scalar islands, verifies and
 optimizes them, and materializes proven constants before direct codegen. It does not
@@ -322,14 +332,22 @@ amalgamated in the order documented by
 selected by `CC` (or `cc`) compiles that translation unit and links it with the
 Cranelift object. Default non-JVM builds reuse a cached runtime object keyed by
 the preprocessed C source (including headers), compiler and assembler identity,
-target and optimization flags. Entries are published atomically in a private
+target and optimization flags. A tool's identity is its resolved path and file
+stamp (device, inode, size, modification and change times). A manifest keyed
+by the raw runtime source records the object key and the stamps of every header
+the preprocessor read and every include directory it searched, so a warm build
+skips `cc -E` while they are unchanged (#1245). A header added to an existing
+subdirectory of an earlier search directory, which would shadow a later one, is
+not detected. Entries are published atomically in a private
 directory under the user cache (`CLJN_RUNTIME_CACHE_DIR` overrides the location;
 an empty value disables reuse). Explicit `CC` overrides, JVM bridge builds and
 unavailable cache/toolchain information use the ordinary source compilation.
 On Linux, Cranelift emits each function and data object in a separate section.
 The default native linker discards sections unreachable from the executable
 entry and its relocations; referenced callable values, Vars and runtime symbols
-remain linked. Custom CC and JVM builds retain ordinary linking.
+remain linked. Custom CC and JVM builds retain ordinary linking. The release
+compiler disables Cranelift's IR verifier; debug builds and their tests keep
+it (#1245).
 [`runtime.c`](../src/compiler/clojure-codegen/runtime.c) exposes the same
 amalgamation to direct C runtime tests.
 

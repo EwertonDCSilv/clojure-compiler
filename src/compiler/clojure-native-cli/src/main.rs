@@ -368,13 +368,16 @@ fn cmd_build(args: &[String]) -> ExitCode {
         jvm_interop: jvm.enabled,
         jdk_emulation,
     };
-    let program = match clojure_analyzer::analyze_with(&forms, &options) {
+    let mut program = match clojure_analyzer::analyze_with(&forms, &options) {
         Ok(p) => p,
         Err(d) => {
             eprintln!("{}", d.render(&sm));
             return ExitCode::FAILURE;
         }
     };
+    // Stage 2b: drop the functions no program path reaches, most of the
+    // compiled core, so code generation lowers only the rest (#662).
+    clojure_analyzer::prune_unreachable_functions(&mut program);
     // Stage 3: lower the analyzed program to a host object.
     let codegen_options = clojure_codegen::CodegenOptions {
         optimization_level: optimization_level.unwrap_or(clojure_codegen::OptimizationLevel::None),

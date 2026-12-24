@@ -1,10 +1,14 @@
 //! Reuses the compiled native C runtime across executable builds.
 //!
 //! The key covers the preprocessed translation unit and host toolchain identity.
-//! Only the default, non-JVM runtime uses the cache; custom CC and JVM builds
+//! A manifest per raw source lets a warm build reuse that key without
+//! preprocessing again while its headers are unchanged ([`direct`]). Only the
+//! default, non-JVM runtime uses the cache; custom CC and JVM builds
 //! retain their original compilation path. Entries are published atomically in
 //! a private cache directory, and a cache failure falls back to a normal link.
 //! The default Linux link adds libm only when the collected executable needs it.
+
+mod direct;
 
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
@@ -156,11 +160,13 @@ fn executable_path(name: &OsStr) -> Option<PathBuf> {
         .ok()
 }
 
-/// Add a tool executable's path and SHA-256 content identity to the fingerprint.
+/// Add a tool executable's path and file stamp to the fingerprint. The stamp
+/// changes when a package update replaces the tool, without reading the
+/// 34 MB `cc1` on every build.
 fn hash_tool(hash: &mut Sha256, name: &OsStr) -> Option<()> {
     let path = executable_path(name)?;
     hash.update(path.to_string_lossy().as_bytes());
-    hash.update(Sha256::digest(std::fs::read(path).ok()?));
+    hash.update(format!("{:?}", direct::file_stamp(&path)?).as_bytes());
     Some(())
 }
 
@@ -196,11 +202,82 @@ fn cache_key(source: &[u8], toolchain: &[u8]) -> String {
         .collect()
 }
 
-/// Hash the effective translation unit, including system headers and macros.
-fn preprocessed_source(cc: &str, source: &Path) -> Option<Vec<u8>> {
+/// The effective translation unit, including system headers and macros, and
+/// the headers the preprocessor read, from the `-MD` rule it writes into a
+/// temporary file of `directory`. A missing rule yields no headers.
+fn preprocessed_source(
+    cc: &str,
+    source: &Path,
+    directory: &Path,
+) -> Option<(Vec<u8>, Vec<PathBuf>)> {
+    let rule = tempfile::NamedTempFile::new_in(directory).ok()?;
     let mut args: Vec<&OsStr> = RUNTIME_FLAGS.iter().map(OsStr::new).collect();
-    args.extend([OsStr::new("-E"), OsStr::new("-P"), source.as_os_str()]);
-    driver_output(cc, &args)
+    args.extend([OsStr::new("-E"), OsStr::new("-P"), OsStr::new("-MD")]);
+    args.extend([
+        OsStr::new("-MF"),
+        rule.path().as_os_str(),
+        source.as_os_str(),
+    ]);
+    let preprocessed = driver_output(cc, &args)?;
+    let rule = std::fs::read_to_string(rule.path()).unwrap_or_default();
+    Some((preprocessed, direct::dependency_paths(&rule)))
+}
+
+/// The `#include <...>` search directories of `cc` with the runtime flags.
+fn search_directories(cc: &str) -> Option<Vec<PathBuf>> {
+    let result = Command::new(cc)
+        .args(RUNTIME_FLAGS)
+        .args(["-x", "c", "-E", "-v", "/dev/null"])
+        .stdout(Stdio::null())
+        .output()
+        .ok()?;
+    let verbose = String::from_utf8_lossy(&result.stderr);
+    result
+        .status
+        .success()
+        .then(|| direct::search_directories(&verbose))
+}
+
+/// The object a current manifest at `manifest` names, if it is cached.
+fn recorded_object(directory: &Path, manifest: &Path) -> Option<PathBuf> {
+    let manifest = direct::Manifest::parse(&std::fs::read_to_string(manifest).ok()?)?;
+    let object = directory.join(format!("{}.o", manifest.object_key));
+    (manifest.is_current() && is_cached_object(&object)).then_some(object)
+}
+
+/// Publishes the manifest that maps the raw runtime to `object_key`. Best
+/// effort: a failure only leaves the next build to preprocess again.
+fn record_manifest(
+    cc: &str,
+    manifest: &Path,
+    object_key: String,
+    headers: Vec<PathBuf>,
+    started: i64,
+) {
+    let Some(search) = search_directories(cc) else {
+        return;
+    };
+    let inputs = direct::manifest_inputs(headers, search);
+    let Some(recorded) = direct::Manifest::record(object_key, &inputs, started) else {
+        return;
+    };
+    let Some(directory) = manifest.parent() else {
+        return;
+    };
+    let Ok(mut temporary) = tempfile::NamedTempFile::new_in(directory) else {
+        return;
+    };
+    if temporary.write_all(recorded.render().as_bytes()).is_ok() {
+        let _ = temporary.persist(manifest);
+    }
+}
+
+/// Seconds since the Unix epoch, rounded down; `None` before the epoch.
+fn unix_seconds() -> Option<i64> {
+    let elapsed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    i64::try_from(elapsed.as_secs()).ok()
 }
 
 /// Accept a regular object entry without following symlinks.
@@ -227,20 +304,32 @@ fn compile_object(cc: &str, source: &[u8], object: &Path) -> Option<()> {
     (written.is_ok() && status.success()).then_some(())
 }
 
-/// Locate or atomically publish a runtime object. Concurrent builds may
-/// compile the same input, but only one complete object becomes the entry.
+/// Locate or atomically publish a runtime object. A current manifest for the
+/// raw source names the object without preprocessing; otherwise the source is
+/// preprocessed, compiled when its object is missing, and the manifest is
+/// recorded. Concurrent builds may compile the same input, but only one
+/// complete object becomes the entry.
 fn cached_runtime(cc: &str, source: &Path) -> Option<PathBuf> {
     let directory = private_cache()?;
-    let preprocessed = preprocessed_source(cc, source)?;
     let toolchain = toolchain_identity(cc)?;
-    let object = directory.join(format!("{}.o", cache_key(&preprocessed, &toolchain)));
-    if is_cached_object(&object) {
+    let raw = std::fs::read(source).ok()?;
+    let manifest_key = direct::manifest_key(&raw, RUNTIME_FLAGS, &toolchain);
+    let manifest = directory.join(format!("{manifest_key}.manifest"));
+    if let Some(object) = recorded_object(&directory, &manifest) {
         return Some(object);
     }
-    let temporary = tempfile::NamedTempFile::new_in(directory).ok()?;
-    compile_object(cc, &preprocessed, temporary.path())?;
-    let _ = temporary.persist_noclobber(&object);
-    is_cached_object(&object).then_some(object)
+    let started = unix_seconds()?;
+    let (preprocessed, headers) = preprocessed_source(cc, source, &directory)?;
+    let object_key = cache_key(&preprocessed, &toolchain);
+    let object = directory.join(format!("{object_key}.o"));
+    if !is_cached_object(&object) {
+        let temporary = tempfile::NamedTempFile::new_in(&directory).ok()?;
+        compile_object(cc, &preprocessed, temporary.path())?;
+        let _ = temporary.persist_noclobber(&object);
+        is_cached_object(&object).then_some(())?;
+    }
+    record_manifest(cc, &manifest, object_key, headers, started);
+    Some(object)
 }
 
 #[cfg(test)]

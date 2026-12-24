@@ -209,12 +209,11 @@ pub fn compile_object_with_options_and_stats(
         }
     };
     let mut flags = settings::builder();
-    flags
-        .set("is_pic", "true")
-        .map_err(|e| single(format!("falha ao configurar is_pic: {e}")))?;
-    flags
-        .set("opt_level", options.optimization_level.cranelift_value())
-        .map_err(|e| single(format!("falha ao configurar opt_level: {e}")))?;
+    for (name, value) in options.cranelift_settings() {
+        flags
+            .set(name, value)
+            .map_err(|e| single(format!("falha ao configurar {name}: {e}")))?;
+    }
     let isa = isa::lookup(Triple::host())
         .map_err(|e| single(format!("ISA host não suportada: {e}")))?
         .finish(settings::Flags::new(flags))

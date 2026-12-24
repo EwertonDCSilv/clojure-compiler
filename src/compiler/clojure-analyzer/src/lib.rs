@@ -54,6 +54,7 @@ mod protocol_interop;
 mod protocol_values;
 mod queries;
 mod quote;
+mod reachability;
 mod record_fields;
 mod records;
 mod refers;
@@ -70,6 +71,7 @@ pub use ast::{
     PrintOp, Program, QueryOp, RefOp, RegexOp, StringOp,
 };
 pub use host_classes::JdkEmulation;
+pub use reachability::prune_unreachable_functions;
 pub use top_level::{analyze, analyze_with, AnalyzeOptions};
 pub use top_level_do::{splice_top_level_do, top_level_do_body};
 

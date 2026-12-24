@@ -1498,6 +1498,24 @@ tags.
 
 ### Performance
 
+- Build faster with a warm runtime cache, and without the IR verifier in the
+  release compiler (#1245). The runtime cache records which headers produced
+  each object, so a warm build no longer preprocesses the whole runtime with
+  `cc -E` (27 ms) or hashes the 34 MB `cc1` (14 ms); tools are identified by
+  their file stamps. Cranelift's verifier still runs in debug builds and tests.
+  A `(println 1)` build drops from 0.26 s to 0.17 s and `nm.clj`, which keeps
+  the whole core, from 1.89 s to 1.62 s, and the parallel conformance verify
+  from 60.7 s to 43.8 s. The 881 characterization binaries
+  are byte-identical. The gold linker saved only 10 ms and changed the binary
+  layout, so linking is unchanged.
+- Remove the functions a program cannot reach before code generation
+  (#662). Each build used to lower the whole compiled core: `(println 1)`
+  lowered 1138 functions and now lowers 207, and its build drops from 0.59 s
+  to 0.27 s. The parallel conformance verify drops from 119.4 s to 60.7 s.
+  Generated machine code is unchanged, because the linker already discarded
+  the unreferenced sections; the Cormen A/B is neutral (aggregate wall 1.0056,
+  95% CI 0.9934–1.0132). Programs that call `resolve` keep every mapped
+  function.
 - Cache protocol dispatch results by method and type (#1106). Every protocol
   call used to walk the linked method table, and again for each fallback
   (`java.util.Map`, `clojure.lang.ISeq`, host ancestors, `Object`); a hit now
