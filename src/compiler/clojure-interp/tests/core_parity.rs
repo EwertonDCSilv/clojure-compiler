@@ -3,13 +3,14 @@
 //! (#1122), `letfn` (#873), core functions and host members (#1123), and the
 //! diagnostic for runaway recursion (#1126), and `update` (#1113).
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::Value;
 
 /// The `pr-str` rendering of the value of `source`.
 fn printed(source: &str) -> String {
     let wrapped = format!("(pr-str (do {source}))");
-    match Interp::with_core()
+    match support::with_core()
         .expect("core bootstrap")
         .eval_source("test", &wrapped)
         .expect("should evaluate")
@@ -21,7 +22,7 @@ fn printed(source: &str) -> String {
 
 /// The message of the evaluation error of `source`.
 fn error(source: &str) -> String {
-    Interp::with_core()
+    support::with_core()
         .expect("core bootstrap")
         .eval_source("test", source)
         .expect_err("should fail")

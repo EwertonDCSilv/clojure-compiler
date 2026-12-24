@@ -55,7 +55,7 @@ impl Interp {
                 self.set_thread_binding(&var, value, span)
             }
             _ if compiler_var => {
-                self.globals.insert(name.name.clone(), value.clone());
+                self.define(name.name.clone(), value.clone());
                 Ok(value)
             }
             _ => {

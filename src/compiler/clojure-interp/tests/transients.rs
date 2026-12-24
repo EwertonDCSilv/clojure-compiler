@@ -2,11 +2,12 @@
 //! which camel-snake-kebab's macro helpers use (#1224). Expected values
 //! follow Clojure/JVM 1.12.5.
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::pr_str;
 
 fn eval(source: &str) -> Result<String, String> {
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     interpreter
         .eval_source("test.clj", source)
         .map(|value| pr_str(&value))

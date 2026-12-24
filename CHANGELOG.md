@@ -71,6 +71,86 @@ tags.
   The parity baseline records 258 agreeing cases, and the macro-body cases
   `var_get`, `var_alter_root` and `coll_vector_stack` no longer expect a
   bootstrap failure.
+- The build-time interpreter loads a first tranche of the compiled core
+  (#1197): `get-in`, `assoc-in`, `update-in`, `merge-with`, `select-keys`,
+  `find`, `frequencies`, `group-by`, `zipmap`, `reduce-kv`, `every-pred`,
+  `some-fn`, `fnil`, `max-key`, `min-key`, `simple-symbol?`,
+  `simple-keyword?`, `qualified-symbol?`, `qualified-keyword?`,
+  `split-with`, `mapv` and `rseq` are evaluated from `core_compiled.clj`
+  with the helpers they need, replacing the interpreter's own copies of
+  `group-by`, `zipmap`, `mapv` and `qualified-symbol?`. An interpreted
+  function now resolves unqualified names in the namespace that created it,
+  through that namespace's referrals and `clojure.core` before the name
+  another namespace defined last, so a core function keeps calling
+  `clojure.core/reduce` after a namespace defines its own `reduce`. `some`
+  returns the predicate's value rather than the item, `=` on functions
+  compares identity (`(= f f)` was false), and `interleave` accepts any
+  number of collections. The macro-body cases `coll_contains_find`,
+  `coll_merge_select_keys`, `coll_nested_paths` and
+  `seq_group_by_frequencies` no longer expect a bootstrap failure, and the
+  parity baseline records 274 agreeing cases. A `build` takes as long as
+  before (+0.3% for a one-line program, +1.2% for a macro-body program,
+  medians of seven alternating runs); `run` and `eval` start about 11 ms
+  later, because they read the compiled core to select the tranche.
+- The build-time interpreter has lazy sequences (#1198): `lazy-seq` and
+  `lazy-cat` expand through the shared engine, a lazy seq runs its body
+  once, when a consumer first reads it, and keeps the result (a body that
+  throws runs again on the next read), and `cons` and `conj` onto a lazy
+  seq leave it pending. `first`, `rest`, `next`, `seq`, `empty?` and `nth`
+  realize only the cells they reach, so `(take 5 (iterate inc 0))`,
+  `(repeat x)`, `cycle` and `(nth (iterate f x) n)` work, and `next` of
+  `iterate` does not compute the next item, as on the JVM. Printing, `=`
+  and `hash` realize nested lazy seqs; map and set constructors realize
+  their keys and items, not their values. `realized?`, `seq?`, `coll?`,
+  `sequential?`, `instance?` and protocol dispatch know `clojure.lang.LazySeq`
+  (an extension of it beats one of `clojure.lang.ISeq`). `map`, `remove`,
+  `take`, `drop`, `take-while`, `drop-while`, `mapcat`, `interleave`,
+  `keep`, `keep-indexed`, `distinct`, `take-nth`, `interpose`,
+  `map-indexed`, `dedupe`, `reductions`, `cycle`, `partition-all`,
+  `butlast`, `drop-last`, `nthrest`, `nthnext`, `doall`, `dorun`,
+  `repeatedly`, `some` and `every?` now come from the compiled core,
+  replacing the interpreter's eager copies; `filter`, `iterate` and `repeat`
+  are lazy interpreter definitions, since the compiled ones use runtime
+  objects. Seqs are not chunked, as in compiled code. `clojure-native eval`
+  realizes the value it prints. The macro-body cases `seq_iterate`
+  and `seq_lazy_fibonacci` no longer expect a bootstrap failure, and the
+  parity baseline records 284 agreeing cases.
+- The build-time interpreter runs the compiled core's reductions and
+  transducers (#1199): `reduce`, `reduced`, `reduced?`, `ensure-reduced`,
+  `unreduced`, `into`, `completing`, `transduce`, `sequence`, `eduction`,
+  `cat`, `concat` and `range` come from `core_compiled.clj`, so a step that
+  returns `reduced` stops a fold and `deref` unwraps it. The interpreter
+  gains host objects, the values the compiled core builds with
+  `__cljn-host-object`. `for` and `doseq` expand through the shared engine,
+  so `for` is lazy, `(take 3 (for [x (range)] x))` ends, and a
+  `(fn name ...)` sees itself under `name`, while a `defn` reaches itself
+  through its Var, as on the JVM. `identical?` compares host objects, lazy
+  seqs and delays by identity. `cons` and `conj` keep the metadata of the
+  items they add, and a macro's expansion is realized, metadata included,
+  before it becomes a form, so a symbol a macro annotates with a
+  syntax-quoted `:test` keeps it. The macro-body cases `seq_transducers` and
+  `seq_infinite_range` agree on the JVM, AOT and the bootstrap engine, and
+  the parity baseline records 294 agreeing cases.
+  The remaining transducer arities (#1248), `replace`, `halt-when` and
+  `random-sample` (#1249) and the embedded namespaces `run` does not load
+  (#1250) are tracked separately.
+- `into` has the JVM's arities (#882): `(into)` is `[]`, `(into to)` is
+  `to`, and `(into to xform from)` applies a transducer; the result keeps the
+  metadata of `to`.
+- The `cat` transducer and `(mapcat f)` (#883) concatenate inner
+  collections and stop inside one on `reduced`, as the JVM's
+  `preserving-reduced` does.
+- `sequence` and `eduction` (#885): `(sequence coll)` is a seq of `coll`, or
+  `()`, and `(sequence xform coll & colls)` the lazy seq of what the
+  transducer produces, which reads one input at a time (the JVM reads 32)
+  and completes once. `eduction` returns a `clojure.core.Eduction` that
+  `reduce`, `into`, `seq` and printing traverse afresh at each use; it is
+  sequential, not a seq, and `count` of it throws, as on the JVM. `reduce`
+  of an eduction without an initial value throws `:unsupported-host-call`,
+  where the JVM throws ClassCastException.
+- `(range)` is infinite in the build-time interpreter too (#1222), and
+  `(mapcat f)` returns a transducer there; consumers of a prefix of
+  `(range)`, `(repeat x)` and lazy `mapcat` or `sequence` over them end.
 - `clojure-native run` loads the namespaces a script requires (#1193): an
   `ns` or `require` of a namespace found under a `--source-path` root or the
   script's own directory (`app/text_util.clj` or `.cljc`) evaluates that file

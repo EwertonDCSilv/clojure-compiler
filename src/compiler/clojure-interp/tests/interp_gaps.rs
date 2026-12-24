@@ -3,18 +3,19 @@
 //! `tests/unit/tests/mod.rs` (`var`, `apply`, arity mismatches, unresolved
 //! symbols, and malformed binding forms). No new special form or semantics.
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::{List, Value};
 
 fn eval_ok(source: &str) -> Value {
-    Interp::with_core()
+    support::with_core()
         .expect("core bootstrap")
         .eval_source("test", source)
         .expect("should evaluate")
 }
 
 fn eval_err(source: &str) -> String {
-    Interp::with_core()
+    support::with_core()
         .expect("core bootstrap")
         .eval_source("test", source)
         .expect_err("should fail")

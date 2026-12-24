@@ -2,12 +2,13 @@
 //!
 //! Expected values are those of Clojure/JVM 1.12.5 for the same expressions.
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::pr_str;
 
 /// Evaluates `body` after an `ns` form that aliases `clojure.string` as `str`.
 fn eval(body: &str) -> Result<String, String> {
-    let mut interpreter = Interp::with_core()?;
+    let mut interpreter = support::with_core()?;
     let source = format!("(ns demo (:require [clojure.string :as str])) {body}");
     interpreter
         .eval_source("demo", &source)

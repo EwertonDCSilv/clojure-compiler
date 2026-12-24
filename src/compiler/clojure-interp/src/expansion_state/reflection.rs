@@ -30,7 +30,7 @@
 //! - `instance?` and `class?` take a class name written as a symbol, from the
 //!   classes in [`classes`], because the interpreter has no class values.
 
-use crate::{form_to_value, value_to_form, Control, EvalError, Interp, E};
+use crate::{form_to_value, Control, EvalError, Interp, E};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{NativeFn, Scope, Value};
@@ -163,7 +163,7 @@ impl Interp {
             "ns-resolve" => self.ns_resolve(args, env, span),
             "eval" => {
                 let form = self.data_form(one_arg(name, args, span)?, env, span)?;
-                self.eval(&form, &None)
+                self.as_top_level(|it| it.eval(&form, &None))
             }
             "macroexpand-1" => {
                 let form = self.data_form(one_arg(name, args, span)?, env, span)?;
@@ -270,7 +270,7 @@ impl Interp {
         span: Span,
     ) -> Result<SForm, Control> {
         let value = self.eval(arg, env)?;
-        value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span).into())
+        self.form_of(&value, span)
     }
 
     /// Registers `function`, a macro taking `&form`, `&env` and its argument
@@ -315,7 +315,7 @@ impl Interp {
         let mut args = vec![form_to_value(form), Value::Nil];
         args.extend(items[1..].iter().map(form_to_value));
         let value = self.invoke(macro_fn, args, Some(span))?;
-        value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span).into())
+        self.form_of(&value, span)
     }
 
     /// One expansion of `form` when it calls a user macro or a bootstrap

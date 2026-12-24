@@ -7,6 +7,8 @@
 //! and the public names of the compiled core, so a build-time `resolve` finds
 //! a `clojure.core` function the bootstrap does not define (#874), and the
 //! `--resource-path` roots that a build-time `io/resource` searches (#1228).
+//! Each also evaluates the compiled core's tranche (#1197, see
+//! `clojure_interp`'s `core_tranche` module), which the session selects once.
 //! [`BuildSession::interpreter`] is the one place that creates them.
 //!
 //! `clojure-native run` takes its interpreter from a session too, through
@@ -28,42 +30,67 @@ pub(crate) struct BuildSession {
     gensym: GensymCounter,
     compiled_core: Rc<HashSet<String>>,
     resource_roots: Vec<PathBuf>,
+    /// The compiled-core definitions each interpreter evaluates (#1197).
+    tranche: Rc<Vec<SForm>>,
 }
 
 impl BuildSession {
     /// A session whose compiled core is `core`, the forms of `core_compiled.clj`,
     /// and whose resources are the files of `resource_roots`, first root first.
+    ///
+    /// The tranche is selected with a probe interpreter, so a core that fails
+    /// to load leaves it empty and the session's first interpreter reports
+    /// the failure.
     pub(crate) fn new(core: &[SForm], resource_roots: Vec<PathBuf>) -> Self {
+        let tranche = Interp::with_core()
+            .map(|probe| probe.compiled_tranche(core))
+            .unwrap_or_default();
         Self {
             gensym: GensymCounter::default(),
             compiled_core: Rc::new(public_definitions(core)),
             resource_roots,
+            tranche: Rc::new(tranche),
         }
     }
 
-    /// Creates a build-time interpreter with the bootstrap core, the build's
-    /// gensym counter, the compiled core's names, the resource roots and the
-    /// command's stack budget.
+    /// Creates a build-time interpreter with the bootstrap core and the
+    /// compiled core's tranche, the build's gensym counter, the compiled
+    /// core's names, the resource roots and the command's stack budget.
     ///
     /// # Errors
     ///
-    /// Returns the bootstrap core's evaluation failure message.
+    /// Returns the evaluation failure message of the bootstrap core or the
+    /// tranche.
     pub(crate) fn interpreter(&self) -> Result<Interp, String> {
         let mut interp = Interp::with_core_and_gensym(self.gensym.clone())?;
+        interp.load_core_forms(&self.tranche).map_err(|e| e.msg)?;
         interp.declare_compiled_core(Rc::clone(&self.compiled_core));
         interp.declare_resource_roots(self.resource_roots.clone());
         Ok(crate::command_thread::budgeted(interp))
     }
 }
 
-/// The interpreter of `clojure-native run`: a session's interpreter that
-/// loads required namespaces from `source_roots`, first root first.
+/// The session of a command that only interprets, `run` or `eval`: the
+/// compiled core read from `core_compiled.clj`, without resources.
 ///
 /// # Errors
 ///
-/// Returns the bootstrap core's evaluation failure message.
+/// Returns the rendered message of a compiled-core reader error.
+pub(crate) fn script_session() -> Result<BuildSession, String> {
+    let core = crate::core_forms(&mut clojure_span::SourceMap::new(), &[])?;
+    Ok(BuildSession::new(&core, Vec::new()))
+}
+
+/// The interpreter of `clojure-native run`: a [`script_session`]'s
+/// interpreter that loads required namespaces from `source_roots`, first
+/// root first.
+///
+/// # Errors
+///
+/// Returns the compiled core's reader failure or the bootstrap core's
+/// evaluation failure message.
 pub(crate) fn script_interpreter(source_roots: Vec<PathBuf>) -> Result<Interp, String> {
-    let mut interp = BuildSession::default().interpreter()?;
+    let mut interp = script_session()?.interpreter()?;
     interp.declare_source_roots(source_roots);
     Ok(interp)
 }

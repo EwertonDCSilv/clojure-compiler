@@ -380,6 +380,7 @@ Value cljn_emptyp(Value v) {
     if (obj_type(v) == T_CONS) {
         return FALSEV;
     }
+    if (host_eduction_p(v)) v = host_eduction_seq(v);
     v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
@@ -578,6 +579,7 @@ Value cljn_seq(Value v) {
     if (v == NIL || v == EMPTY) return NIL;
     if (obj_type(v) == T_CONS) return v;
     if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
+    if (host_eduction_p(v)) v = host_eduction_seq(v); /* a fresh seq (#885) */
     cljn_gc_push(v);
     Value result = cljn_truthy(cljn_emptyp(v)) ? NIL : seq_nonempty(v);
     cljn_gc_popn(1);
@@ -622,6 +624,9 @@ static int64_t count_seq(Value v) {
  */
 Value cljn_count(Value v) {
     if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
+    if (host_eduction_p(v)) { /* the JVM's Eduction is not Counted (#885) */
+        throw_type_error(COUNT_UNSUPPORTED_PREFIX, v, "count: tipo sem contagem");
+    }
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }

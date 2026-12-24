@@ -29,7 +29,7 @@ fn support_distinguishes_heads_macros_values_and_absent_names() {
     assert_eq!(it.support("if"), Support::Head);
     assert_eq!(it.support("macroexpand-1"), Support::Head);
     assert_eq!(it.support("when"), Support::Macro);
-    assert_eq!(it.support("map"), Support::Value);
+    assert_eq!(it.support("reduce"), Support::Value);
     assert_eq!(it.support("partition-by"), Support::Value);
     assert_eq!(it.support("no-such-core-name"), Support::Absent);
     assert_eq!(Support::Absent.label(), "-");

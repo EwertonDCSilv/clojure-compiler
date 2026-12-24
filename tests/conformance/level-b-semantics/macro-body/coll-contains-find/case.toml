@@ -11,8 +11,3 @@ timeout_ms = 10000
 gc_stress = false
 reason = "Collections agree on JVM, AOT and the bootstrap engine, run directly and inside a macro body (ADR-0030)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1191"
-
-[expectations.bootstrap]
-status = "xfail"
-reason = "The bootstrap interpreter stops at `símbolo não resolvido: find`."
-tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1197"

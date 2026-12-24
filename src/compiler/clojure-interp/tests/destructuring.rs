@@ -5,16 +5,17 @@
 //! (`[path [path-term remaining-path] & body]`) need it. Expected values were
 //! produced by Clojure/JVM 1.12.5 from the same forms.
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::pr_str;
 
 fn eval(source: &str) -> String {
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     pr_str(&interpreter.eval_source("test.clj", source).expect(source))
 }
 
 fn eval_error(source: &str) -> String {
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     match interpreter.eval_source("test.clj", source) {
         Ok(value) => panic!("{source} devolveu {}", pr_str(&value)),
         Err(error) => error.msg,

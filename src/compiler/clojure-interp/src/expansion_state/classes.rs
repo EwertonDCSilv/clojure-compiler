@@ -59,6 +59,11 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
     })
 }
 
+/// Whether `value` is a seq: a list, a lazy seq or a cons cell (#1198).
+fn is_seq(value: &Value) -> bool {
+    matches!(value, Value::List(_) | Value::LazySeq(_) | Value::Cons(_))
+}
+
 /// Whether `value` is an instance of the collection or function interface
 /// `class`, or `None` for an unknown class.
 fn collection_instance(class: &str, value: &Value) -> Option<bool> {
@@ -67,11 +72,15 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.IPersistentVector" => matches!(value, V::Vector(_)),
         "clojure.lang.IPersistentMap" | "java.util.Map" => matches!(value, V::Map(_)),
         "clojure.lang.IPersistentSet" | "java.util.Set" => matches!(value, V::Set(_)),
-        "clojure.lang.IPersistentList" | "clojure.lang.ISeq" => matches!(value, V::List(_)),
-        "clojure.lang.Sequential" | "java.util.List" => matches!(value, V::List(_) | V::Vector(_)),
-        "java.util.Collection" => matches!(value, V::List(_) | V::Vector(_) | V::Set(_)),
+        "clojure.lang.IPersistentList" => matches!(value, V::List(_)),
+        "clojure.lang.ISeq" => is_seq(value),
+        "clojure.lang.LazySeq" | "clojure.lang.IPending" => matches!(value, V::LazySeq(_)),
+        "clojure.lang.Sequential" | "java.util.List" => {
+            is_seq(value) || matches!(value, V::Vector(_))
+        }
+        "java.util.Collection" => is_seq(value) || matches!(value, V::Vector(_) | V::Set(_)),
         "clojure.lang.IPersistentCollection" => {
-            matches!(value, V::List(_) | V::Vector(_) | V::Map(_) | V::Set(_))
+            is_seq(value) || matches!(value, V::Vector(_) | V::Map(_) | V::Set(_))
         }
         "clojure.lang.IFn" => matches!(
             value,
@@ -88,13 +97,15 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
             value,
             V::Symbol(_)
                 | V::List(_)
+                | V::LazySeq(_)
+                | V::Cons(_)
                 | V::Vector(_)
                 | V::Map(_)
                 | V::Set(_)
                 | V::Fn(_)
                 | V::Native(_)
         ),
-        _ => return None,
+        _ => return (class_name(value) == class).then_some(true),
     })
 }
 
@@ -122,11 +133,29 @@ pub(super) fn extension_applies(type_name: &str, value: &Value) -> bool {
 }
 
 /// How specific an extension for the type named `type_name` is: the depth of
-/// an exception class in its hierarchy, else 0. Protocol dispatch prefers the
-/// deeper of two applicable extensions, as the JVM prefers a subclass.
+/// an exception class in its hierarchy, 1 for a concrete collection class,
+/// else 0. Protocol dispatch prefers the deeper of two applicable
+/// extensions, as the JVM prefers a subclass.
 pub(super) fn extension_depth(type_name: &str) -> usize {
-    exceptions::resolve_class(type_name).map_or(0, exceptions::depth)
+    let concrete = || {
+        CONCRETE_CLASSES
+            .iter()
+            .any(|class| *class == type_name || class.rsplit('.').next() == Some(type_name))
+    };
+    exceptions::resolve_class(type_name).map_or_else(|| usize::from(concrete()), exceptions::depth)
 }
+
+/// The concrete classes [`class_name`] gives values, which protocol
+/// dispatch prefers to the interfaces they implement, as the JVM prefers a
+/// class to an interface: `clojure.lang.LazySeq` to `clojure.lang.ISeq`.
+const CONCRETE_CLASSES: &[&str] = &[
+    "clojure.lang.PersistentList",
+    "clojure.lang.PersistentVector",
+    "clojure.lang.PersistentArrayMap",
+    "clojure.lang.PersistentHashSet",
+    "clojure.lang.LazySeq",
+    "clojure.lang.Cons",
+];
 
 /// The JVM class name of `value`, as `(.getName (class x))` gives it, or
 /// `nil` for nil. Collections name the class the JVM uses for small ones.
@@ -144,6 +173,8 @@ pub(super) fn class_name(value: &Value) -> String {
         V::Symbol(_) => "clojure.lang.Symbol",
         V::Keyword(_) => "clojure.lang.Keyword",
         V::List(_) => "clojure.lang.PersistentList",
+        V::LazySeq(_) => "clojure.lang.LazySeq",
+        V::Cons(_) => "clojure.lang.Cons",
         V::Vector(_) => "clojure.lang.PersistentVector",
         V::Map(_) => "clojure.lang.PersistentArrayMap",
         V::Set(_) => "clojure.lang.PersistentHashSet",
@@ -156,6 +187,7 @@ pub(super) fn class_name(value: &Value) -> String {
         V::Namespace(_) => "clojure.lang.Namespace",
         V::Writer(writer) => writer.class_name(),
         V::Exception(thrown) => return thrown.class.to_string(),
+        V::Host(object) => return object.class.clone(),
         V::Meta(annotated) => return class_name(&annotated.value),
     };
     name.to_string()

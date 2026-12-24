@@ -7,12 +7,13 @@
 //! [`clojure_expand::macros`] instead of a copy of its own; the list grows as
 //! the interpreter moves onto the shared engine (#1151): the conditionals,
 //! threading, `cond`/`and`/`or`, `condp`, `case`, `dotimes`, `while` and
-//! `letfn` and `assert` (#1154), `delay` and `future` (#1237). The expansion is then evaluated like any other form, so it must use
-//! only forms the interpreter evaluates: `case` becomes a `let` of the tested
-//! value and a chain of `if` over `=` against quoted constants, ending in the
-//! default or in `(throw (ex-info "No matching clause: ..." {}))`. `for` and
-//! `doseq` stay in [`crate::iteration`] until the interpreter has lazy
-//! sequences and `reduced` (#1198, #1199), which their shared expansions use.
+//! `letfn` and `assert` (#1154), `delay` and `future` (#1237), `lazy-seq` and
+//! `lazy-cat` (#1198), and `for` and `doseq` (#1199), whose expansions build
+//! lazy seqs and fold with `reduce` and `reduced`. The expansion is then
+//! evaluated like any other form, so it must use only forms the interpreter
+//! evaluates: `case` becomes a `let` of the tested value and a chain of `if`
+//! over `=` against quoted constants, ending in the default or in
+//! `(throw (ex-info "No matching clause: ..." {}))`.
 //!
 //! [`Interp::expand_destructuring`] rewrites a `let`, `loop` or `fn` whose
 //! bindings or parameters hold patterns with
@@ -25,7 +26,11 @@ use clojure_span::Span;
 use clojure_syntax::SForm;
 
 /// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
-pub(crate) const SHARED_MACROS: [&str; 29] = [
+pub(crate) const SHARED_MACROS: [&str; 33] = [
+    "for",
+    "doseq",
+    "lazy-seq",
+    "lazy-cat",
     "delay",
     "future",
     "when",
@@ -111,6 +116,7 @@ impl Interp {
 fn malformed_message(name: &str) -> String {
     match name {
         "letfn" => "letfn requer especificações (nome [params] corpo...)".to_owned(),
+        "for" | "doseq" => format!("{name} requer pares de bindings"),
         _ => format!("{name}: chamada malformada"),
     }
 }

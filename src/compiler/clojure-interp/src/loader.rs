@@ -96,7 +96,7 @@ impl Interp {
         let namespace = self.current_ns.clone();
         let aliases = std::mem::take(&mut self.aliases);
         let referrals = std::mem::take(&mut self.referrals);
-        let result = self.eval_file(&name, &text);
+        let result = self.as_top_level(|it| it.eval_file(&name, &text));
         self.set_namespace(&namespace);
         self.aliases = aliases;
         self.referrals = referrals;

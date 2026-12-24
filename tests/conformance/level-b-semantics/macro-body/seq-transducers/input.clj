@@ -1,0 +1,8 @@
+(prn (into [] (map inc) [1 2 3]) (into #{} (filter odd?) (range 6)) (into [:a] (take 2) [1 2 3]))
+(prn (transduce (comp (map inc) (filter even?)) + 0 [1 2 3 4]) (transduce (take 2) conj [] (range 10)))
+(prn (reduce (fn [acc x] (if (> x 3) (reduced acc) (+ acc x))) 0 [1 2 3 4 5]) @(reduced :v))
+(prn (sequence (map inc) [1 2 3]) (sequence (comp (filter odd?) (map -)) (range 6)) (sequence []))
+(prn (into [] cat [[1 2] [] [3]]) (into [] (mapcat (fn [x] [x x])) [1 2]) (into [] (comp cat (take 3)) [[1 2] [3 4]]))
+(def e (eduction (map inc) (filter odd?) [1 2 3 4]))
+(prn e (into [] e) (reduce + 0 e) (first e) (sequential? e) (seq? e))
+(prn ((completing +) 7) (unreduced (ensure-reduced 3)) (reduced? (reduced 1)) (reduced? 1))

@@ -218,21 +218,37 @@
   (reset! reduce-protocols fns)
   nil)
 
+(defn- eduction-object?
+  "Whether `x` is a `clojure.core.Eduction` made by `eduction` (#885): a host
+  object of its transducer, its source collection and a thunk of its seq."
+  [x]
+  (= 'clojure.core.Eduction (__cljn-host-object-class x)))
+
+(declare eduction-reduce)
+
+(defn- reduce-without-init
+  "Throws `:unsupported-host-call` for `reduce` without an initial value of a
+  host object of class `class-name` that only implements IReduceInit, where the JVM
+  throws ClassCastException."
+  [class-name]
+  (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
+                  {:kind :unsupported-host-call :member "reduce" :type class-name})))
+
 (defn- reduce-host-native
   "The native fold of host object `coll`: a reified IReduceInit through its
-  method, which needs `acc`, any other through its seq."
+  method, which needs `acc`, an eduction through `transduce`, any other
+  through its seq."
   ([f coll]
    (cond
-     (reduce-init-object? coll)
-     (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
-                     {:kind :unsupported-host-call :member "reduce"
-                      :type "clojure.lang.IReduceInit"}))
+     (reduce-init-object? coll) (reduce-without-init "clojure.lang.IReduceInit")
+     (eduction-object? coll) (reduce-without-init "clojure.core.Eduction")
      (empty? coll) (f)
      :else (reduce-items f (first coll) (rest coll))))
   ([f acc coll]
-   (if (reduce-init-object? coll)
-     ((__cljn-host-object-slot coll 0) f acc)
-     (reduce-items f acc coll))))
+   (cond
+     (reduce-init-object? coll) ((__cljn-host-object-slot coll 0) f acc)
+     (eduction-object? coll) (eduction-reduce f acc coll)
+     :else (reduce-items f acc coll))))
 
 (defn- reduce-host
   "The fold of host object `coll`: `coll-reduce` once clojure.core.protocols
@@ -521,15 +537,28 @@
        (recur (+ i step) (cons i acc))
        (reverse acc)))))
 
+(defn- keep-meta
+  "Returns `coll` with the metadata of `source`, or `coll` itself when
+  `source` has none."
+  [coll source]
+  (if-let [m (meta source)] (with-meta coll m) coll))
+
 ;; INVARIANT: the analyzer proves this accumulator linear and non-escaping before
 ;; rewriting the loop to a structural transient (ADR-0009/ADR-0010).
 (defn into
-  "Eagerly conjoins every item from `from` into collection `to`.
+  "Eagerly conjoins every item from `from` into collection `to`, returning a
+  collection with the metadata of `to`, as on the JVM.
 
-  Uses transient mutation internally when supported, but returns a persistent
-  value and preserves the observable collection semantics."
-  [to from]
-  (persistent! (reduce (fn [acc x] (conj! acc x)) (transient to) from)))
+  `(into)` is `[]` and `(into to)` is `to`. `(into to xform from)` conjoins
+  the items of `from` transformed by transducer `xform`, completing it once.
+  Uses transient mutation internally, but returns a persistent value."
+  ([] [])
+  ([to] to)
+  ([to from]
+   (keep-meta (persistent! (reduce (fn [acc x] (conj! acc x)) (transient to) from)) to))
+  ([to xform from]
+   (let [rf (xform (fn ([acc] acc) ([acc x] (conj! acc x))))]
+     (keep-meta (persistent! (rf (reduce rf (transient to) from))) to))))
 
 (defn completing
   "Returns a reducing function from two-argument `f` (#878): `([] (f))`,
@@ -7489,14 +7518,116 @@
        b)))
   ([a b & more] (lazy-join a (cons b more))))
 
+(defn- drain!
+  "Returns the items buffered in volatile vector `buf` and empties it."
+  [buf]
+  (let [items (deref buf)]
+    (vreset! buf [])
+    items))
+
+(defn- xform-finish
+  "Completes reducing function `rf` once and returns the seq of the items it
+  buffered into `buf`, the last ones a transduced seq yields."
+  [rf buf]
+  (rf nil)
+  (seq (drain! buf)))
+
+(defn- xform-seq
+  "Returns the lazy seq of the items a transducer stack buffers into `buf`
+  while `feed` passes it the inputs of `coll` one at a time. An input is read
+  only when no buffered item is left; `rf` completes once, when `coll` ends or
+  a step returns `reduced`."
+  [rf feed buf coll]
+  (lazy-seq
+    (loop [coll coll]
+      (cond
+        (seq (deref buf)) (concat (drain! buf) (xform-seq rf feed buf coll))
+        (empty? coll) (xform-finish rf buf)
+        (reduced? (feed (first coll))) (xform-finish rf buf)
+        :else (recur (rest coll))))))
+
+(defn- buffering-rf
+  "Returns transducer `xform` applied to a reducing function that appends
+  each item to volatile vector `buf` and ignores the accumulator."
+  [xform buf]
+  (xform (fn ([acc] acc) ([acc x] (vreset! buf (conj (deref buf) x)) acc))))
+
+(defn sequence
+  "Returns a seq of `coll`, `()` when it is empty, or with a transducer the
+  lazy seq of the items `xform` produces from the items of `coll`.
+
+  `(sequence coll)` returns `coll` itself when it is already a seq. With
+  `xform`, the inputs are read one at a time as the result is consumed, so an
+  infinite `coll` works under `take`; the completion arity runs once, when
+  the input ends or a step returns `reduced`. With several collections, `xform`
+  receives one item of each per step and stops at the shortest. Unlike the
+  JVM, inputs are not read in chunks of 32."
+  ([coll] (if (seq? coll) coll (or (seq coll) (list))))
+  ([xform coll]
+   (let [buf (volatile! [])
+         rf (buffering-rf xform buf)]
+     (or (seq (xform-seq rf (fn [x] (rf nil x)) buf coll)) (list))))
+  ([xform coll & colls]
+   (let [buf (volatile! [])
+         rf (buffering-rf xform buf)]
+     (or (seq (xform-seq rf (fn [xs] (apply rf nil xs)) buf (apply map list coll colls)))
+         (list)))))
+
+(defn- eduction-reduce
+  "Folds eduction `e` with `f` from `acc`: its transducer applied afresh to
+  `(completing f)` over its source, as the JVM's `Eduction.reduce` does."
+  [f acc e]
+  (transduce (__cljn-host-object-slot e 0) (completing f) acc (__cljn-host-object-slot e 1)))
+
+(defn eduction
+  "Returns a `clojure.core.Eduction` of the transducers `xforms`, composed
+  left to right, over the last argument `coll`: a reducible, seqable view that
+  applies them afresh at every use.
+
+  `reduce` with an initial value, `transduce` and `into` run the transducers
+  over `coll` each time, completing them once per use. `seq`, `first`, `rest`
+  and printing build a new `sequence` each time, so side effects of the
+  transducers repeat as on the JVM. `count` throws
+  UnsupportedOperationException, as on the JVM; `reduce` without an initial
+  value throws `:unsupported-host-call`, where the JVM throws
+  ClassCastException. It is sequential but not a seq or a persistent collection.
+  Equality is identity, as on the JVM. Unlike the JVM, the `sequence` it
+  builds reads inputs one at a time, without chunks."
+  [& xforms]
+  (let [xform (apply comp (butlast xforms))
+        coll (last xforms)]
+    (__cljn-host-object 'clojure.core.Eduction
+                        [xform coll (fn [] (sequence xform coll))])))
+
+(defn- preserving-reduced
+  "Returns the step of `rf` with a `reduced` result wrapped once more, so the
+  `reduce` over one inner collection of `cat` stops and hands the outer fold
+  a value that is still reduced, as the JVM's private helper does."
+  [rf]
+  (fn [result input]
+    (let [ret (rf result input)]
+      (if (reduced? ret) (reduced ret) ret))))
+
+(defn cat
+  "Transducer that concatenates its inputs: each input collection is reduced
+  into `rf` item by item. A step returning `reduced` inside an inner collection
+  stops the whole reduction with that value, unwrapped once, as on the JVM."
+  [rf]
+  (let [rrf (preserving-reduced rf)]
+    (fn
+      ([] (rf))
+      ([result] (rf result))
+      ([result input] (reduce rrf result input)))))
+
 (defn mapcat
   "Returns a lazy seq concatenating the collections returned by applying `f` to
-  corresponding items from one or more collections.
+  corresponding items from one or more collections; `(mapcat f)` returns the
+  transducer `(comp (map f) cat)`.
 
   Stops at the shortest input, with an empty seq when any input is empty. `f` is
   called only when the items before its result are exhausted, where the JVM
-  `apply concat` realizes the first few results eagerly. This subset has no
-  transducer arity."
+  `apply concat` realizes the first few results eagerly."
+  ([f] (comp (map f) cat))
   ([f coll]
    (lazy-join nil (map f coll)))
   ([f c1 c2 & colls]
@@ -7724,8 +7855,9 @@
 ;; -- Sequence functions (issue #225) ------------------------------------------
 
 (defn sequential?
-  "Returns true for vectors and native seqs, including lazy seqs."
-  [x] (if (vector? x) true (seq? x)))
+  "Returns true for vectors, native seqs, including lazy seqs, and eductions
+  (#885), which are sequential but not seqs, as on the JVM."
+  [x] (or (vector? x) (seq? x) (eduction-object? x)))
 
 ;; JVM hashes (#1074). `__cljn-hasheq` numbers its operations as HASHEQ_* in
 ;; runtime/86_hasheq.c: 0 the hasheq of a scalar, 1 and 2 the ordered and

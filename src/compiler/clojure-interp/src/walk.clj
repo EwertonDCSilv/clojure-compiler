@@ -8,7 +8,7 @@
 (letfn [(walk [inner outer form]
           (cond
             (map? form) (outer (into {} (map inner form)))
-            (vector? form) (outer (mapv inner form))
+            (vector? form) (outer (vec (map inner form)))
             (set? form) (outer (into #{} (map inner form)))
             (seq? form) (outer (apply list (map inner form)))
             :else (outer form)))

@@ -72,7 +72,18 @@ pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Resul
                 value.type_name()
             ))
         }
+        Value::LazySeq(_) | Value::Cons(_) => match clojure_value::realized_items(value) {
+            Some(items) => Form::List(items.iter().map(to_form).collect::<Result<_, _>>()?),
+            None => {
+                return Err(
+                    "uma seq preguiçosa não realizada não tem representação como forma".to_string(),
+                )
+            }
+        },
         Value::Atom(_) => return Err("um atom não tem representação como forma".to_string()),
+        Value::Host(_) => {
+            return Err("um objeto de host não tem representação como forma".to_string())
+        }
         Value::Exception(_) => {
             return Err("uma exceção não tem representação como forma".to_string())
         }

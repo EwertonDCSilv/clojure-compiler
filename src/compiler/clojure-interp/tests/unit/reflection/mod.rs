@@ -4,7 +4,7 @@ use crate::{EvalError, Interp};
 use clojure_value::{pr_str, Value};
 
 fn eval(src: &str) -> Result<Value, EvalError> {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src)
 }
 
@@ -46,7 +46,7 @@ fn macroexpand_expands_bootstrap_macros_and_leaves_unknown_calls() {
 /// `lib/twice`, in a namespace that aliases `lib` as `l` and refers `twice`
 /// from `lib` and `other`.
 fn with_user_macro() -> Interp {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     let twice = it
         .eval_source("test", "(fn [&form &env x] (list '* 2 x))")
         .expect("macro fn");
@@ -120,7 +120,7 @@ fn instance_and_class_take_class_names() {
 
 #[test]
 fn ns_aliases_lists_the_current_require_aliases_sorted() {
-    let mut it = Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     let source = "(ns t (:require [clojure.walk :as w] [clojure.string :as s])) (ns-aliases *ns*)";
     let value = it.eval_source("t.clj", source).expect("evaluates");
     assert_eq!(

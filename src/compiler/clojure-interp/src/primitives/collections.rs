@@ -17,10 +17,14 @@ pub(super) fn install(it: &mut Interp) {
     install_fn(it, "empty", |a| Ok(empty(single("empty", a)?)));
     install_fn(it, "sequential?", |a| {
         let value = single("sequential?", a)?;
-        Ok(Value::Bool(matches!(
-            value,
-            Value::List(_) | Value::Vector(_)
-        )))
+        let eduction = matches!(value, Value::Host(o) if o.class == "clojure.core.Eduction");
+        Ok(Value::Bool(
+            eduction
+                || matches!(
+                    value,
+                    Value::List(_) | Value::Vector(_) | Value::Cons(_) | Value::LazySeq(_)
+                ),
+        ))
     });
     let identical_fn = |a: &[Value]| match a {
         [x, y] => Ok(Value::Bool(identical(x, y))),
@@ -33,6 +37,12 @@ pub(super) fn install(it: &mut Interp) {
     let native = NativeFn::keeping_meta("identical?", identical_fn);
     it.define("identical?", Value::Native(native));
     install_fn(it, "peek", |a| peek(single("peek", a)?));
+    // Primitive of the compiled core's tranche (#1197): a map entry is a
+    // `[key value]` vector here.
+    install_fn(it, "__cljn-map-entry", |a| match a {
+        [key, value] => Ok(Value::Vector(Rc::new(vec![key.clone(), value.clone()]))),
+        _ => Err("__cljn-map-entry requer chave e valor".to_string()),
+    });
     install_fn(it, "namespace", |a| match single("namespace", a)? {
         Value::Keyword(n) | Value::Symbol(n) => Ok(n.ns.as_deref().map_or(Value::Nil, Value::str)),
         other => Err(format!(
@@ -130,6 +140,10 @@ pub(crate) fn identical(x: &Value, y: &Value) -> bool {
         (Value::Exception(a), Value::Exception(b)) => Rc::ptr_eq(a, b),
         (Value::Var(a), Value::Var(b)) => Rc::ptr_eq(a, b),
         (Value::Namespace(a), Value::Namespace(b)) => Rc::ptr_eq(a, b),
+        (Value::Delay(a), Value::Delay(b)) => Rc::ptr_eq(a, b),
+        (Value::LazySeq(a), Value::LazySeq(b)) => Rc::ptr_eq(a, b),
+        (Value::Cons(a), Value::Cons(b)) => Rc::ptr_eq(a, b),
+        (Value::Host(a), Value::Host(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }

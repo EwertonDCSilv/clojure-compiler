@@ -1,14 +1,13 @@
 //! Unit tests for vars.rs: first-class Vars and namespace objects (#1194).
 
-use crate::Interp;
-
 /// The printed value of `source`, evaluated in a fresh interpreter.
 fn printed(source: &str) -> Result<String, String> {
-    let mut interp = Interp::with_core().expect("core");
-    interp
+    let mut interp = crate::test_support::with_core().expect("core");
+    let value = interp
         .eval_file("t.clj", source)
-        .map(|value| clojure_value::pr_str(&value))
-        .map_err(|error| error.msg)
+        .map_err(|error| error.msg)?;
+    let value = interp.realize_value(&value).map_err(|error| error.msg)?;
+    Ok(clojure_value::pr_str(&value))
 }
 
 #[test]
@@ -97,7 +96,7 @@ fn refer_clojure_excludes_and_renames_core_vars() {
 
 #[test]
 fn bound_is_true_only_when_every_var_has_a_root() {
-    let mut interp = Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     let names: std::collections::HashSet<String> = ["only-compiled".to_string()].into();
     interp.declare_compiled_core(names);
     let value = interp

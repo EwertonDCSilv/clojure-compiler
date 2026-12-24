@@ -623,6 +623,18 @@ static int write_special_double(SB *b, double d) {
     return 0;
 }
 
+static void write_sequence(SB *b, Value v, int inner);
+
+/* Print eduction `v` (#885) as the items of a fresh seq, as the JVM prints
+ * an Eduction. GC: the caller roots `v`; the fresh seq is rooted while its
+ * items print, since nothing else holds it. */
+static void write_eduction(SB *b, Value v, int inner) {
+    Value items = host_eduction_seq(v);
+    cljn_gc_push(items);
+    write_sequence(b, items, inner);
+    cljn_gc_popn(1);
+}
+
 /* Print a list or lazy seq with the given mode for its items. The caller
  * roots the input across realization and nested print hooks. */
 static void write_sequence(SB *b, Value v, int inner) {
@@ -687,6 +699,7 @@ static void write_native(SB *b, Value v, int mode) {
         case T_HOST:
             if (host_iterate_p(v)) host_infinite_sequence("print");
             else if (host_lazy_p(v)) write_sequence(b, v, inner);
+            else if (host_eduction_p(v)) write_eduction(b, v, inner);
             else write_host_object(b, (HostObject *)v, mode);
             return;
         case T_JAVA:

@@ -86,8 +86,10 @@ fn function_methods_prefer_fixed_arity_then_variadic() {
     };
     let closure = Closure {
         name: Some("f".into()),
+        local_name: None,
         methods: vec![variadic, fixed],
         env: None,
+        ns: None,
     };
     assert_eq!(closure.method_for(2).unwrap().rest, None);
     assert_eq!(closure.method_for(3).unwrap().rest.as_deref(), Some("more"));
@@ -119,8 +121,10 @@ fn type_names_and_callability_cover_runtime_values() {
     }));
     let closure = Value::Fn(Rc::new(Closure {
         name: None,
+        local_name: None,
         methods: vec![],
         env: None,
+        ns: None,
     }));
     let values = vec![
         (Value::Nil, "nil"),
@@ -166,13 +170,17 @@ fn maps_and_sets_compare_without_insertion_order() {
 fn printing_covers_collections_functions_and_escapes() {
     let named = Value::Fn(Rc::new(Closure {
         name: Some("sum".into()),
+        local_name: None,
         methods: vec![],
         env: None,
+        ns: None,
     }));
     let anonymous = Value::Fn(Rc::new(Closure {
         name: None,
+        local_name: None,
         methods: vec![],
         env: None,
+        ns: None,
     }));
     let native = Value::Native(NativeFn::new("id", |_| Ok(Value::Nil)));
     assert_eq!(pr_str(&named), "#<fn sum>");

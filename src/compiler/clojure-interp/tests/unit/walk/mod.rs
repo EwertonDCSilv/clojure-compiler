@@ -1,17 +1,16 @@
 //! Unit tests for walk.rs.
 
-use super::*;
 use clojure_value::pr_str;
 
 /// The printed value of `source` in a fresh core interpreter.
 fn eval(source: &str) -> String {
-    let mut it = Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     pr_str(&it.eval_source("t.clj", source).expect("evaluates"))
 }
 
 #[test]
 fn every_function_is_stored_under_its_qualified_name() {
-    let it = Interp::with_core().expect("core");
+    let it = crate::test_support::with_core().expect("core");
     for name in [
         "walk",
         "postwalk",

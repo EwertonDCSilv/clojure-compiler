@@ -5,11 +5,19 @@
 
 (ns clojure.core)
 
+;; Rust natives of the interpreter that the definitions below call. The
+;; declaration names them for clj-kondo; it defines nothing, so each name
+;; keeps the native (protocol helpers #1224, references #1237, lazy seqs #1198).
+(declare __class-depth __class-name __instance-of? __compare-and-set!
+         __delay-thunk __deref __future __realize! __reset! __watches
+         __cljn-lazy-non-empty)
+
 (defn identity "Returns its argument." [x] x)
 
 (defn reduce
-  "Eager left fold. Without `acc`, an empty `coll` returns `(f)` and the first
-  item seeds the fold. There is no `reduced` short-circuit."
+  "Bootstrap seed: an eager left fold without the `reduced` short-circuit,
+  which the bootstrap's own loading (strings, walk) needs before the
+  compiled core's tranche replaces it with the full `reduce` (#1199)."
   ([f coll]
    (if (empty? coll)
      (f)
@@ -19,98 +27,57 @@
      acc
      (recur f (f acc (first coll)) (rest coll)))))
 
+(defn filter
+  "Returns a lazy seq of the items of `coll` for which `pred` is truthy;
+  `(filter pred)` returns a transducer. Realizing a cell calls `pred` on the
+  items up to the next match, one at a time, without the JVM's chunks. The
+  compiled core's `filter` uses a runtime native, so the interpreter keeps
+  this definition (#1198)."
+  ([pred]
+   (fn [rf]
+     (fn
+       ([] (rf))
+       ([result] (rf result))
+       ([result input] (if (pred input) (rf result input) result)))))
+  ([pred coll]
+   (lazy-seq
+     (loop [s (seq coll)]
+       (when s
+         (let [x (first s)]
+           (if (pred x)
+             (cons x (filter pred (rest s)))
+             (recur (next s)))))))))
+
+(defn iterate
+  "Returns the infinite seq of `x`, `(f x)`, `(f (f x))` and so on; each item
+  is computed when its cell is first read and kept, and `next` does not
+  compute the next item, as on the JVM. The compiled core's
+  `iterate` is a runtime object, so the interpreter keeps this definition
+  (#1198)."
+  [f x]
+  (cons x (__cljn-lazy-non-empty (fn [] (iterate f (f x))))))
+
+(defn repeat
+  "`(repeat x)` returns the infinite lazy seq of `x`; `(repeat n x)` a list of
+  `n` copies, empty for a nonpositive `n`. The compiled core's `repeat` is a
+  runtime object, so the interpreter keeps this definition (#1198)."
+  ([x] (__cljn-lazy-non-empty (fn [] (cons x (repeat x)))))
+  ([n x]
+   (loop [i n acc (list)]
+     (if (pos? i)
+       (recur (dec i) (cons x acc))
+       acc))))
+
 (defn reverse
   "The items of `coll` in reverse order, as a list."
   [coll]
   (reduce (fn [acc x] (cons x acc)) (list) coll))
-
-(defn map
-  "Eager map returning a list. With one collection it recurses, so the stack
-  depth grows with the input; with several (#1227) it applies `f` to their
-  first items, then to their second ones, until any collection is exhausted.
-  Not lazy, and the transducer arity `(map f)` is not available."
-  ([f coll]
-   (if (empty? coll)
-     (list)
-     (cons (f (first coll)) (map f (rest coll)))))
-  ([f c1 c2 & colls]
-   (loop [cs (cons c1 (cons c2 colls)) acc []]
-     (if (some empty? cs)
-       (apply list acc)
-       (recur (map rest cs) (conj acc (apply f (map first cs))))))))
-
-(defn mapv
-  "Eager map returning a vector, over one collection or several (#1227)."
-  ([f coll]
-   (reduce (fn [acc x] (conj acc (f x))) [] coll))
-  ([f c1 c2 & colls]
-   (vec (apply map f c1 c2 colls))))
 
 (defn set
   "A set of the distinct items of `coll`, in first-seen order; `(set nil)` is
   `#{}` (#1227)."
   [coll]
   (apply hash-set coll))
-
-(defn filter
-  "Eager, recursive filter: a list of the items for which `pred` is truthy."
-  [pred coll]
-  (cond
-    (empty? coll) (list)
-    (pred (first coll)) (cons (first coll) (filter pred (rest coll)))
-    :else (filter pred (rest coll))))
-
-(defn remove
-  "The items for which `pred` is falsey, as a list."
-  [pred coll]
-  (filter (fn [x] (not (pred x))) coll))
-
-(defn take
-  "A list of the first `n` items, or fewer when `coll` is shorter."
-  [n coll]
-  (if (if (empty? coll) true (<= n 0))
-    (list)
-    (cons (first coll) (take (- n 1) (rest coll)))))
-
-(defn repeatedly
-  "Calls `f` with no arguments `n` times and returns the results in order.
-  This bootstrap arity builds a list eagerly. Nonpositive counts return an
-  empty list without calling `f`. The unbounded JVM arity is unavailable."
-  [n f]
-  (loop [remaining n items (list)]
-    (if (<= remaining 0)
-      (reverse items)
-      (recur (- remaining 1) (cons (f) items)))))
-
-(defn repeat
-  "A list of `n` copies of `x`, built eagerly; a nonpositive `n` gives an empty
-  list. The unbounded JVM arity `(repeat x)` is unavailable, because the
-  bootstrap has no lazy sequences (#995)."
-  [n x]
-  (repeatedly n (fn [] x)))
-
-(defn mapcat
-  "Eagerly concatenates `(f item)` for each item of `coll` into a list. This
-  bootstrap arity takes a single collection (#995)."
-  [f coll]
-  (apply concat (map f coll)))
-
-(defn interleave
-  "Eagerly returns a list alternating items from two collections, starting with
-  `left` and stopping at the shorter collection. This bootstrap function
-  accepts exactly two inputs."
-  [left right]
-  (loop [xs left ys right items (list)]
-    (if (or (empty? xs) (empty? ys))
-      (reverse items)
-      (recur (rest xs) (rest ys) (cons (first ys) (cons (first xs) items))))))
-
-(defn drop
-  "`coll` without its first `n` items."
-  [n coll]
-  (if (if (empty? coll) true (<= n 0))
-    coll
-    (recur (- n 1) (rest coll))))
 
 (defn nth-count
   "The number of items, counted by a fold. Bootstrap helper, not in
@@ -125,54 +92,9 @@
     (first coll)
     (recur (rest coll))))
 
-(defn butlast
-  "The items of `coll` without its last one, as a list, or nil when `coll` has
-  at most one item. Eager and linear (#995)."
-  [coll]
-  (loop [xs coll acc (list)]
-    (if (empty? (rest xs))
-      (if (empty? acc) nil (reverse acc))
-      (recur (rest xs) (cons (first xs) acc)))))
-
-(defn nthnext
-  "The seq of `coll` after its first `n` items, or nil when none remain, as
-  `(seq (drop n coll))`. Eager and linear in `n` (#968)."
-  [coll n]
-  (loop [xs (seq coll) remaining n]
-    (if (if xs (> remaining 0) false)
-      (recur (next xs) (- remaining 1))
-      xs)))
-
 (defn nnext "`(next (next coll))` (#968)." [coll] (next (next coll)))
 
-(defn zipmap
-  "A map from each item of `key-coll` to the item of `val-coll` at the same
-  position, stopping at the shorter collection; a repeated key keeps its last
-  value. Eager (#968)."
-  [key-coll val-coll]
-  (loop [m {} ks (seq key-coll) vs (seq val-coll)]
-    (if (if ks vs false)
-      (recur (assoc m (first ks) (first vs)) (next ks) (next vs))
-      m)))
-
 (defn second "The second item, or nil." [coll] (first (rest coll)))
-
-(defn every?
-  "Whether `pred` is truthy for every item; true for an empty `coll`."
-  [pred coll]
-  (cond
-    (empty? coll) true
-    (pred (first coll)) (recur pred (rest coll))
-    :else false))
-
-(defn some
-  "The first item for which `pred` is truthy, or nil. Unlike clojure.core/some,
-  it returns the item, not the value of `pred`."
-  [pred coll]
-  (cond
-    (empty? coll) nil
-    (pred (first coll)) (first coll)
-    :else (recur pred (rest coll))))
 
 (defn constantly "A function of any arguments that returns `x`." [x] (fn [& _] x))
 
@@ -204,7 +126,6 @@
   [x f & args]
   (with-meta x (apply f (meta x) args)))
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn deref
   "The value of `reference`: a Var's, an atom's or volatile's, or a delay's
   or future's (#1237). A delay runs its function at the first deref and keeps
@@ -220,14 +141,12 @@
   [x]
   (if (delay? x) (deref x) x))
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn future-call
   "A future of `(f)`. The bootstrap calls `f` in the calling thread, as
   ADR-0030 AD8 allows, so the future is realized when it is returned."
   [f]
   (__future (f)))
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn __notify-watches
   "Calls each watch of atom `a` with its key, `a`, `old` and `value`, in the
   order they were added, as the JVM does after every change (#1237)."
@@ -235,7 +154,6 @@
   (reduce (fn [_ watch] ((second watch) (first watch) a old value)) nil (__watches a))
   nil)
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn reset!
   "Sets atom `a` to `v`, notifies its watches and returns `v`."
   [a v]
@@ -265,7 +183,6 @@
     (reset! a v)
     [old v]))
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn compare-and-set!
   "Sets atom `a` to `value` when its value is `identical?` to `old`,
   notifying its watches, and returns whether it did."
@@ -305,8 +222,8 @@
 (defn val "The value of map entry `e`, a `[key value]` vector here (#1070)." [e] (nth e 1))
 
 (defn into
-  "`to` with every item of `from` added by `conj`; with no arguments `[]`, with
-  one `to`. The transducer arity is unavailable (#1070)."
+  "Bootstrap seed: `to` with every item of `from` added by `conj`, which the
+  compiled core's tranche replaces (#1199)."
   ([] [])
   ([to] to)
   ([to from] (reduce conj to from)))
@@ -332,16 +249,6 @@
   (if (sequential? x)
     (mapcat (fn [item] (if (sequential? item) (flatten item) (list item))) x)
     (list)))
-
-(defn group-by
-  "A map from each `(f item)` to the vector of the items that give it, in
-  order (#1070)."
-  [f coll]
-  (reduce (fn [acc item]
-            (let [k (f item)]
-              (assoc acc k (conj (get acc k []) item))))
-          {}
-          coll))
 
 (defn partial
   "A function that calls `f` with `args` followed by its own arguments (#1072)."
@@ -381,65 +288,13 @@
   [f]
   (fn [& args] (not (apply f args))))
 
-(defn map-indexed
-  "A list of `(f index item)` for each item of `coll`, indexes from 0 (#1072)."
-  [f coll]
-  (loop [i 0 xs (seq coll) acc []]
-    (if xs
-      (recur (inc i) (next xs) (conj acc (f i (first xs))))
-      (apply list acc))))
-
 (defn filterv
   "A vector of the items for which `pred` is truthy (#1072)."
   [pred coll]
   (reduce (fn [acc x] (if (pred x) (conj acc x) acc)) [] coll))
 
-(defn drop-while
-  "The items of `coll` from the first one for which `pred` is falsey, as a
-  seq; empty when there is none (#1072)."
-  [pred coll]
-  (loop [xs (seq coll)]
-    (cond
-      (nil? xs) (list)
-      (pred (first xs)) (recur (next xs))
-      :else xs)))
-
-(defn take-nth
-  "A list of every `n`th item of `coll`, from the first. A nonpositive `n`, an
-  infinite lazy sequence on the JVM, fails here (#1072)."
-  [n coll]
-  (assert (pos? n) "take-nth requer passo positivo no bootstrap")
-  (loop [xs (seq coll) acc []]
-    (if xs
-      (recur (nthnext xs n) (conj acc (first xs)))
-      (apply list acc))))
-
 ;; Realizing and chunking helpers (#922). Bootstrap sequences are already
 ;; eager, so doall and dorun only return.
-
-(defn doall
-  "Returns `coll`, already realized in the eager bootstrap; the count `n` is
-  ignored (#922)."
-  ([coll] coll)
-  ([_n coll] coll))
-
-(defn dorun
-  "Returns nil; bootstrap sequences are already realized (#922)."
-  ([_coll] nil)
-  ([_n _coll] nil))
-
-(defn partition-all
-  "A list of lists of `n` items each, starting every `step` items (default
-  `n`); the last ones may be shorter. Eager; a nonpositive size or step, an
-  infinite sequence on the JVM, fails here (#922)."
-  ([n coll] (partition-all n n coll))
-  ([n step coll]
-   (assert (pos? n) "partition-all requer tamanho positivo no bootstrap")
-   (assert (pos? step) "partition-all requer passo positivo no bootstrap")
-   (loop [xs (seq coll) acc []]
-     (if xs
-       (recur (nthnext xs step) (conj acc (take n xs)))
-       (apply list acc)))))
 
 ;; Transients (#1224). Build-time values are persistent and owned by one
 ;; macro call, so a transient is the persistent value itself, without
@@ -548,7 +403,6 @@
                    [(:name (deref (first section))) (__method-names (second section))])
                  sections))})
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn __protocol-impls
   "The method maps of protocol state `state` that apply to `x`, most specific
   first: its reified methods, then the types other than `Object`, a subclass
@@ -564,7 +418,6 @@
             (map second specific)
             (map second (filter object? applicable)))))
 
-#_{:clj-kondo/ignore [:unresolved-symbol]}
 (defn __protocol-method
   "The fn of method `mname` of `protocol`, dispatching on its first argument.
   Bootstrap helper of `defprotocol`."

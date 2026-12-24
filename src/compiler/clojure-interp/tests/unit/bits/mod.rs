@@ -4,7 +4,7 @@ use super::*;
 use clojure_value::pr_str;
 
 fn eval(src: &str) -> Result<Value, String> {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src).map_err(|e| e.msg)
 }
 

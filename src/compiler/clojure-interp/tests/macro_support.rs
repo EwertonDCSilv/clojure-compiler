@@ -1,14 +1,18 @@
 //! Bootstrap support required to evaluate syntax-quote output in user macros.
 
+mod support;
+
 use clojure_interp::{value_to_form, value_to_form_from, GensymCounter, Interp, Origins};
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use clojure_value::pr_str;
 use clojure_value::{List, Value};
 
+/// The printed value of `source`, with its lazy seqs realized.
 fn eval(source: &str) -> String {
-    let mut interpreter = Interp::with_core().expect("core");
-    pr_str(&interpreter.eval_source("test.clj", source).expect(source))
+    let mut interpreter = support::with_core().expect("core");
+    let value = interpreter.eval_source("test.clj", source).expect(source);
+    pr_str(&interpreter.realize_value(&value).expect(source))
 }
 
 #[test]
@@ -39,7 +43,7 @@ fn clojure_core_qualified_special_forms_and_macros_evaluate() {
 #[test]
 fn value_to_form_reifies_data_with_the_given_span() {
     let span = Span::new(3, 10, 20);
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     let value = interpreter
         .eval_source(
             "t.clj",
@@ -60,7 +64,7 @@ fn value_to_form_reifies_data_with_the_given_span() {
 
 #[test]
 fn value_to_form_rejects_functions() {
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     let function = interpreter.eval_source("t.clj", "(fn [] 1)").unwrap();
     let error = value_to_form(&function, Span::new(0, 0, 0)).unwrap_err();
     assert!(error.contains("função"), "{error}");
@@ -85,7 +89,7 @@ fn array_map_builds_maps_from_alternating_keys_and_values() {
     assert_eq!(eval("(array-map :a 1 :b 2)"), "{:a 1, :b 2}");
     assert_eq!(eval("(array-map)"), "{}");
     assert_eq!(eval("(get (array-map :a 1 :a 2) :a)"), "2");
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     let error = interpreter
         .eval_source("t.clj", "(array-map :a)")
         .unwrap_err();
@@ -100,7 +104,7 @@ fn gensym_returns_fresh_symbols_with_the_jvm_name_shapes() {
     assert!(plain.starts_with("\"G__"), "{plain}");
     let prefixed = eval("(str (gensym \"logger-\"))");
     assert!(prefixed.starts_with("\"logger-"), "{prefixed}");
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     let error = interpreter
         .eval_source("t.clj", "(gensym \"a\" \"b\")")
         .unwrap_err();
@@ -116,8 +120,8 @@ fn interpreters_sharing_a_gensym_counter_never_repeat_a_name() {
     let b = pr_str(&second.eval_source("t.clj", "(gensym \"v\")").unwrap());
     assert_ne!(a, b);
     // Separate counters restart, which is why a build shares one.
-    let mut third = Interp::with_core().expect("core");
-    let mut fourth = Interp::with_core().expect("core");
+    let mut third = support::with_core().expect("core");
+    let mut fourth = support::with_core().expect("core");
     let c = pr_str(&third.eval_source("t.clj", "(gensym \"v\")").unwrap());
     let d = pr_str(&fourth.eval_source("t.clj", "(gensym \"v\")").unwrap());
     assert_eq!(c, d);
@@ -135,7 +139,7 @@ fn dissoc_removes_keys_from_maps_and_keeps_nil() {
 fn star_ns_names_the_current_or_assigned_namespace() {
     assert_eq!(eval("(name (ns-name *ns*))"), "\"user\"");
     assert_eq!(eval("(ns my.app) (str *ns*)"), "\"my.app\"");
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     interpreter.set_namespace("caller.ns");
     let value = interpreter
         .eval_source("t.clj", "(name (ns-name *ns*))")
@@ -157,10 +161,7 @@ fn build_time_host_configuration_reads_the_environment_only() {
         eval("[(Boolean/valueOf \"TRUE\") (Boolean/valueOf \"no\")]"),
         "[true false]"
     );
-    assert_eq!(
-        eval("[(boolean? false) (boolean? nil) (qualified-symbol? 'a/b) (qualified-symbol? 'b)]"),
-        "[true false true false]"
-    );
+    assert_eq!(eval("[(boolean? false) (boolean? nil)]"), "[true false]");
     assert_eq!(eval("(when-let [x (get {:a 1} :a)] (inc x))"), "2");
     assert_eq!(eval("(when-let [x nil] :never)"), "nil");
 }
@@ -176,7 +177,7 @@ fn a_def_initialized_from_build_configuration_evaluates() {
 }
 
 fn eval_error(source: &str) -> String {
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     match interpreter.eval_source("test.clj", source) {
         Ok(value) => panic!("{source} evaluated to {}", pr_str(&value)),
         Err(error) => error.msg,

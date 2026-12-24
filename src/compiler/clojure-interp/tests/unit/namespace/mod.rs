@@ -54,7 +54,7 @@ fn clauses_other_than_require_and_use_refer_nothing() {
 
 #[test]
 fn a_referred_name_resolves_to_the_qualified_global_unless_defined() {
-    let mut interp = crate::Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     let ns = "(ns m (:require [clojure.string :refer [join]]))";
     let joined = interp
         .eval_source("t.clj", &format!("{ns} (join \",\" [1 2])"))
@@ -68,7 +68,7 @@ fn a_referred_name_resolves_to_the_qualified_global_unless_defined() {
 
 #[test]
 fn defonce_defines_a_name_once_per_namespace() {
-    let mut interp = crate::Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     let source = "(defonce n (atom 1)) (defonce n (do (reset! n 5) (atom 9))) @n";
     let kept = interp.eval_source("t.clj", source).expect("eval");
     assert_eq!(clojure_value::pr_str(&kept), "1");
@@ -83,7 +83,7 @@ fn defonce_defines_a_name_once_per_namespace() {
 
 /// The printed value of `source`, evaluated in a fresh interpreter.
 fn printed(source: &str) -> Result<String, String> {
-    let mut interp = crate::Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     interp
         .eval_source("t.clj", source)
         .map(|value| clojure_value::pr_str(&value))
@@ -117,4 +117,12 @@ fn require_adds_to_the_aliases_of_the_ns_form() {
 fn require_rejects_a_libspec_without_source_form() {
     let error = printed("(require inc)").unwrap_err();
     assert!(!error.is_empty());
+}
+
+#[test]
+fn a_function_resolves_names_in_the_namespace_that_defined_it() {
+    let source = "(ns a) (defn total [xs] (reduce + xs)) \
+                  (ns b (:refer-clojure :exclude [reduce])) (defn reduce [f xs] :b) \
+                  [(a/total [1 2 3]) (reduce + [1])]";
+    assert_eq!(printed(source).unwrap(), "[6 :b]");
 }

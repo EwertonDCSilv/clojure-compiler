@@ -1,11 +1,10 @@
 //! Unit tests for compiler_vars.rs.
 
-use crate::Interp;
 use clojure_value::pr_str;
 
 /// The printed value of `source`, or the error message.
 fn eval(source: &str) -> String {
-    let mut it = Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     match it.eval_source("t.clj", source) {
         Ok(value) => pr_str(&value),
         Err(error) => error.msg,

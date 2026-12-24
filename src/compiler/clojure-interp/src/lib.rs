@@ -9,14 +9,16 @@
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Closure, List, Scope, Value};
-use fn_method::{bind_params, parse_method};
+use fn_method::parse_method;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 mod callable_data;
+mod code_ns;
 mod compiler_vars;
 mod core_regex;
+mod core_tranche;
 mod dynamic;
 mod exceptions;
 mod expansion_state;
@@ -25,7 +27,8 @@ mod gensym;
 mod host;
 mod host_methods;
 mod inventory;
-mod iteration;
+mod lazy;
+mod lazy_steps;
 mod loader;
 mod multimethods;
 mod namespace;
@@ -132,6 +135,8 @@ pub struct Interp {
     loader: loader::SourceLoader,
     /// Interned Vars and namespace objects (#1194).
     vars: vars::Registry,
+    /// The namespace the evaluated code resolves names in (#1197).
+    code_namespaces: code_ns::CodeNamespaces,
 }
 
 impl Default for Interp {
@@ -157,7 +162,6 @@ impl Interp {
                 .into_iter()
                 .chain(multimethods::MACROS)
                 .chain(protocols::MACROS)
-                .chain(iteration::MACROS)
                 .chain(shared_macros::SHARED_MACROS)
                 .collect(),
             current_ns: "user".to_string(),
@@ -172,6 +176,7 @@ impl Interp {
             gensym: counter,
             stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
             loader: loader::SourceLoader::default(),
+            code_namespaces: code_ns::CodeNamespaces::default(),
             vars: vars::Registry::default(),
         };
         primitives::install(&mut it);
@@ -188,6 +193,7 @@ impl Interp {
         vars::install(&mut it);
         dynamic::install(&mut it);
         output::install(&mut it);
+        lazy::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -224,19 +230,21 @@ impl Interp {
         Interp::with_core_and_gensym(GensymCounter::default())
     }
 
-    /// Defines or replaces one global value.
+    /// Defines or replaces one global value, and the `clojure.core/` entry
+    /// of a simple name the loaded core holds, which unqualified references
+    /// prefer (#1197).
     pub fn define(&mut self, name: impl Into<String>, v: Value) {
-        self.globals.insert(name.into(), v);
+        let name = name.into();
+        let core = format!("clojure.core/{name}");
+        if let Some(entry) = self.globals.get_mut(&core) {
+            *entry = v.clone();
+        }
+        self.globals.insert(name, v);
     }
 
     /// Borrows a global value by its unqualified storage name.
     pub fn get_global(&self, name: &str) -> Option<&Value> {
         self.globals.get(name)
-    }
-
-    /// Fresh `prefix__N__auto` name for a bootstrap macro expansion.
-    fn next_gensym(&mut self, prefix: &str) -> String {
-        format!("{prefix}__{}__auto", self.gensym.next())
     }
 
     /// Reads and evaluates every top-level form in source order.
@@ -470,12 +478,26 @@ impl Interp {
     /// `(fn name? [params] body...)` or `(fn name? ([params] body...)...)`: a closure
     /// over `env`.
     fn sf_fn(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        self.make_fn(args, env, span, None)
+    }
+
+    /// The closure of the `fn` arguments `args`. A leading name is bound to
+    /// the function inside its body; without one, `var_name`, the Var a
+    /// `def` stores it in, names it for printing and arity errors only.
+    fn make_fn(
+        &mut self,
+        args: &[SForm],
+        env: &Option<Rc<Scope>>,
+        span: Span,
+        var_name: Option<&str>,
+    ) -> E {
         let mut idx = 0;
-        let mut name = None;
+        let mut local_name = None;
         if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta().clone()) {
-            name = Some(n.name);
+            local_name = Some(n.name);
             idx = 1;
         }
+        let name = local_name.clone().or_else(|| var_name.map(str::to_string));
         let rest = &args[idx..];
         let methods = if rest
             .first()
@@ -501,8 +523,10 @@ impl Interp {
         };
         Ok(Value::Fn(Rc::new(Closure {
             name,
+            local_name,
             methods,
             env: env.clone(),
+            ns: Some(self.closure_ns()),
         })))
     }
 
@@ -526,10 +550,23 @@ impl Interp {
             // Without an init a new Var stays unbound and a bound one keeps its root.
             return Ok(Value::Var(self.define_var(target, &name, doc)));
         };
-        let val = self.eval(init, env)?;
+        let val = self.eval_def_init(init, env, &name)?;
         let var = self.define_var(target, &name, doc);
         self.store_definition(name, val);
         Ok(Value::Var(var))
+    }
+
+    /// The value of the init form of `(def name init)`. An anonymous `fn`
+    /// literal, after its destructuring expansion, takes `name` for printing
+    /// and arity errors, as the JVM names it after its Var.
+    fn eval_def_init(&mut self, init: &SForm, env: &Option<Rc<Scope>>, name: &str) -> E {
+        let Some(fn_args) = anonymous_fn_args(init, env) else {
+            return self.eval(init, env);
+        };
+        match self.expand_destructuring("fn", fn_args, init.span)? {
+            Some(expanded) => self.eval_def_init(&expanded, env, name),
+            None => self.make_fn(fn_args, env, init.span, Some(name)),
+        }
     }
 
     /// `(loop [name init ...] body...)` with simple-symbol bindings; `recur` rebinds
@@ -620,6 +657,7 @@ impl Interp {
             argv.push(self.eval(a, env)?);
         }
         let last = self.eval(&args[args.len() - 1], env)?;
+        let last = self.realize(last, Some(span))?;
         match seq_items(&last) {
             Some(items) => argv.extend(items),
             None => {
@@ -638,71 +676,27 @@ impl Interp {
     /// # Errors
     ///
     /// Returns an arity, callability, primitive, or body-evaluation failure.
-    /// An escaping `recur` is rejected as invalid.
+    /// An escaping `recur` is rejected as invalid. The result holds no
+    /// unrealized lazy seq: the caller prints it or converts it to a form.
     pub fn invoke_pub(&mut self, f: &Value, args: Vec<Value>) -> Result<Value, EvalError> {
-        self.invoke(f, args, None)
-            .map_err(|c| c.into_error(|| EvalError::new("recur inválido")))
+        let value = self
+            .invoke(f, args, None)
+            .map_err(|c| c.into_error(|| EvalError::new("recur inválido")))?;
+        self.realize_value(&value)
     }
 
     /// Calls `f` with `args`: a native directly, a keyword or collection as a lookup, a closure
     /// by arity with `recur` looping in the selected method. `span` locates errors.
-    fn invoke(&mut self, f: &Value, mut args: Vec<Value>, span: Option<Span>) -> E {
+    fn invoke(&mut self, f: &Value, args: Vec<Value>, span: Option<Span>) -> E {
         match f {
-            Value::Native(n) => expansion_state::call_native(n, &args)
-                .map_err(|msg| Control::Err(EvalError { msg, span })),
+            Value::Native(n) => self.call_native_lazily(n, args, span),
             Value::Var(_) => {
                 let root =
                     vars::var_value(f).map_err(|msg| Control::Err(EvalError { msg, span }))?;
                 self.invoke(&root, args, span)
             }
             Value::Fn(_) if self.stack.exhausted() => Err(stack_guard::overflow(span)),
-            Value::Fn(closure) => {
-                let method = closure.method_for(args.len()).ok_or_else(|| {
-                    Control::Err(EvalError {
-                        msg: format!(
-                            "aridade errada: {} recebeu {} args",
-                            closure.name.as_deref().unwrap_or("fn"),
-                            args.len()
-                        ),
-                        span,
-                    })
-                })?;
-                // INVARIANT: recur remains in this method. A changed argument
-                // count is checked below and cannot select another overload.
-                let method_idx = closure
-                    .methods
-                    .iter()
-                    .position(|m| std::ptr::eq(m, method))
-                    .unwrap();
-                loop {
-                    let bindings =
-                        bind_params(&closure.methods[method_idx], &args).map_err(Control::Err)?;
-                    let call_env = Some(Scope::child(closure.env.clone(), bindings));
-                    let mut last = Value::Nil;
-                    let mut recurred = false;
-                    for b in &closure.methods[method_idx].body {
-                        match self.eval(b, &call_env) {
-                            Ok(v) => last = v,
-                            Err(Control::Recur(new)) => {
-                                args = new;
-                                recurred = true;
-                                break;
-                            }
-                            Err(e) => return Err(e),
-                        }
-                    }
-                    if !recurred {
-                        return Ok(last);
-                    }
-                    if !closure.methods[method_idx].arity_matches(args.len()) {
-                        return Err(EvalError {
-                            msg: format!("recur com aridade incompatível: {} args", args.len()),
-                            span,
-                        }
-                        .into());
-                    }
-                }
-            }
+            Value::Fn(closure) => self.invoke_closure(closure, args, span),
             other => callable_data::invoke(other, &args)
                 .unwrap_or_else(|| Err(format!("{} não é chamável", other.type_name())))
                 .map_err(|msg| Control::Err(EvalError { msg, span })),
@@ -733,15 +727,14 @@ impl Interp {
                 if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
                     rest.remove(0);
                 }
-                let mut fn_form = vec![sym("fn"), nm.clone()];
+                // As on the JVM, the function reaches itself through its Var.
+                let mut fn_form = vec![sym("fn")];
                 fn_form.extend(rest);
                 let mut def = vec![sym("def"), nm];
                 def.extend(doc);
                 def.push(list(fn_form));
                 Ok(list(def))
             }
-            "for" | "doseq" => iteration::expand(name, args, span, &self.next_gensym(name))
-                .map_err(|msg| Control::Err(EvalError::at(msg, span))),
             n if shared_macros::SHARED_MACROS.contains(&n) => self.expand_shared(n, args, span),
             n if protocols::MACROS.contains(&n) => {
                 protocols::expand(n, args, span).ok_or_else(|| {
@@ -792,6 +785,24 @@ fn core_head<'n>(name: &'n Name, env: &Option<Rc<Scope>>) -> Option<&'n str> {
     }
 }
 
+/// The arguments of `form` when it is an anonymous `(fn ...)` or `(fn* ...)`
+/// literal: a list whose head resolves to the special form and whose first
+/// argument is not a name.
+fn anonymous_fn_args<'f>(form: &'f SForm, env: &Option<Rc<Scope>>) -> Option<&'f [SForm]> {
+    let Form::List(items) = &form.node else {
+        return None;
+    };
+    let (head, args) = items.split_first()?;
+    let Form::Symbol(name) = head.node.strip_meta() else {
+        return None;
+    };
+    let named = matches!(
+        args.first().map(|a| a.node.strip_meta()),
+        Some(Form::Symbol(_))
+    );
+    (matches!(core_head(name, env), Some("fn" | "fn*")) && !named).then_some(args)
+}
+
 /// The simple symbol a `let*` or `loop*` binding names, or the analyzer's
 /// diagnostic for a malformed pattern or a pattern under a star form.
 fn local_name(form: &str, binding: &SForm) -> Result<String, Control> {
@@ -808,3 +819,11 @@ fn local_name(form: &str, binding: &SForm) -> Result<String, Control> {
 #[cfg(test)]
 #[path = "../tests/unit/tests/mod.rs"]
 mod tests;
+
+// The unit tests share the integration tests' interpreter with the compiled
+// tranche, which names this crate `clojure_interp`.
+#[cfg(test)]
+extern crate self as clojure_interp;
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod test_support;

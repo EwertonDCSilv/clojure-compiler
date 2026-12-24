@@ -2,15 +2,17 @@
 //! Clojure/JVM 1.12.5: the default `compare` order, number and boolean
 //! comparators, stability, the empty collection and incomparable items.
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::pr_str;
 
 fn printed(source: &str) -> Result<String, String> {
-    Interp::with_core()
-        .expect("core bootstrap")
+    let mut interp = support::with_core().expect("core bootstrap");
+    let value = interp
         .eval_source("test", source)
-        .map(|value| pr_str(&value))
-        .map_err(|error| error.msg)
+        .map_err(|error| error.msg)?;
+    let value = interp.realize_value(&value).map_err(|error| error.msg)?;
+    Ok(pr_str(&value))
 }
 
 #[test]

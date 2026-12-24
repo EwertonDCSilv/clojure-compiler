@@ -64,8 +64,11 @@ fn install_kind_tests(it: &mut Interp) {
     });
     let realized = |a: &[Value]| match a {
         [Value::Delay(cell)] => Ok(Value::Bool(cell.is_realized())),
+        [Value::LazySeq(lazy)] => Ok(Value::Bool(lazy.realized().is_some())),
+        // The first cell of `iterate` holds its realized seed, as `Iterate` does.
+        [Value::Cons(_)] => Ok(Value::Bool(true)),
         [other] => Err(format!(
-            "realized? requer delay ou future, recebeu {}",
+            "realized? requer delay, future ou seq preguiçosa, recebeu {}",
             other.type_name()
         )),
         _ => Err(format!("realized? requer 1 argumento, recebeu {}", a.len())),
@@ -225,6 +228,12 @@ fn deref(reference: &Value) -> Result<Value, String> {
             .borrow()
             .clone()
             .ok_or_else(|| "deref: delay não realizado".to_string()),
+        // The compiled core's `reduced` (#1199) wraps its value in slot 0.
+        Value::Host(object) if object.class == "clojure.lang.Reduced" => object
+            .slots
+            .first()
+            .cloned()
+            .ok_or_else(|| "deref: reduced sem valor".to_string()),
         other => Err(format!(
             "deref: esperava referência, recebeu {}",
             other.type_name()

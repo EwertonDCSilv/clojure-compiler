@@ -21,7 +21,7 @@ const CONSUMERS: [&str; 3] = [
 ];
 
 /// `(file, name, reason)`: a use of a core macro name that is not an expansion.
-const ALLOWED: [(&str, &str, &str); 11] = [
+const ALLOWED: [(&str, &str, &str); 7] = [
     (
         "clojure-analyzer/src/analysis.rs",
         "letfn*",
@@ -48,34 +48,14 @@ const ALLOWED: [(&str, &str, &str); 11] = [
         "message of a malformed shared expansion",
     ),
     (
-        "clojure-interp/src/lib.rs",
+        "clojure-interp/src/shared_macros.rs",
         "for",
-        "interpreter expansion until #1198 and #1199",
+        "message of a malformed shared expansion",
     ),
     (
-        "clojure-interp/src/lib.rs",
+        "clojure-interp/src/shared_macros.rs",
         "doseq",
-        "interpreter expansion until #1198 and #1199",
-    ),
-    (
-        "clojure-interp/src/iteration.rs",
-        "for",
-        "interpreter expansion until #1198 and #1199",
-    ),
-    (
-        "clojure-interp/src/iteration.rs",
-        "doseq",
-        "interpreter expansion until #1198 and #1199",
-    ),
-    (
-        "clojure-interp/src/iteration.rs",
-        "when",
-        "the :when modifier keyword of for/doseq",
-    ),
-    (
-        "clojure-interp/src/iteration.rs",
-        "while",
-        "the :while modifier keyword of for/doseq",
+        "message of a malformed shared expansion",
     ),
 ];
 

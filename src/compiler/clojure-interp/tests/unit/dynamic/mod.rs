@@ -1,10 +1,8 @@
 //! Unit tests for dynamic.rs: thread bindings of Vars (#1195).
 
-use crate::Interp;
-
 /// The printed value of `source`, evaluated in a fresh interpreter.
 fn printed(source: &str) -> Result<String, String> {
-    let mut interp = Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     interp
         .eval_file("t.clj", source)
         .map(|value| clojure_value::pr_str(&value))

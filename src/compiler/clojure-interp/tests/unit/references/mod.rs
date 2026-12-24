@@ -1,12 +1,10 @@
 //! Unit tests for references.rs: atoms, volatiles, delays and futures
 //! (#1237).
 
-use crate::Interp;
-
 /// The printed value of `source`, evaluated in a fresh interpreter, with
 /// its output.
 fn run(source: &str) -> Result<(String, String), String> {
-    let mut interp = Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     let value = interp.eval_file("t.clj", source).map_err(|e| e.msg)?;
     Ok((clojure_value::pr_str(&value), interp.take_output()))
 }

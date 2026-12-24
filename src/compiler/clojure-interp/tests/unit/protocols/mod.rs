@@ -1,11 +1,10 @@
 //! Build-time protocols: definition, extension, reify and dispatch.
 
 use super::{expand, method_names, sections};
-use crate::Interp;
 use clojure_value::pr_str;
 
 fn eval(src: &str) -> Result<String, String> {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src)
         .map(|value| pr_str(&value))
         .map_err(|error| error.msg)

@@ -129,3 +129,13 @@ fn a_delay_is_pending_until_realized_and_a_future_is_realized() {
         "delay"
     );
 }
+
+#[test]
+fn a_native_function_equals_only_itself() {
+    let f = crate::NativeFn::new("f", |_| Ok(Value::Nil));
+    assert_eq!(Value::Native(Rc::clone(&f)), Value::Native(Rc::clone(&f)));
+    assert_ne!(
+        Value::Native(f),
+        Value::Native(crate::NativeFn::new("f", |_| Ok(Value::Nil)))
+    );
+}

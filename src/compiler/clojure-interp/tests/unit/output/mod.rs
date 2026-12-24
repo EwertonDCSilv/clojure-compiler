@@ -1,10 +1,8 @@
 //! Unit tests for output.rs: printing through `*out*` and `*err*` (#1195).
 
-use crate::Interp;
-
 /// The value `source` prints with `pr`, with its stdout and stderr text.
 fn run(source: &str) -> (String, String, String) {
-    let mut interp = Interp::with_core().expect("core");
+    let mut interp = crate::test_support::with_core().expect("core");
     let value = interp.eval_file("t.clj", source).expect("evaluates");
     (
         clojure_value::pr_str(&value),

@@ -1,11 +1,10 @@
 //! Unit tests for primitives/collections.rs.
 
 use super::*;
-use crate::Interp;
 use clojure_value::pr_str;
 
 fn printed(src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     pr_str(&it.eval_source("test", src).expect("deve avaliar"))
 }
 
@@ -70,7 +69,7 @@ fn namespace_and_sequential_inspect_names_and_collections() {
         printed("[(namespace :a/b) (namespace 'c) (sequential? '(1)) (sequential? #{})]"),
         "[\"a\" nil true false]"
     );
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     assert!(it.eval_source("test", "(namespace 1)").is_err());
 }
 

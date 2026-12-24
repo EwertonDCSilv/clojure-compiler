@@ -4,12 +4,12 @@ use super::*;
 use clojure_value::pr_str;
 
 fn printed(src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     pr_str(&it.eval_source("test", src).expect("deve avaliar"))
 }
 
 fn failure(src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect_err("deve falhar").msg
 }
 
@@ -83,7 +83,7 @@ fn long_constants_resolve_with_and_without_package() {
 
 #[test]
 fn number_predicate_accepts_every_numeric_kind() {
-    let mut it = crate::Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     let value = it
         .eval_source(
             "t.clj",

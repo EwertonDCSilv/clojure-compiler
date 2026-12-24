@@ -15,6 +15,8 @@ mod bits;
 mod collections;
 #[path = "primitives/format.rs"]
 mod format;
+#[path = "primitives/host_objects.rs"]
+mod host_objects;
 #[path = "primitives/numbers.rs"]
 mod numbers;
 #[path = "primitives/ordering.rs"]
@@ -55,6 +57,7 @@ pub(crate) fn install(it: &mut Interp) {
     bits::install(it);
     partition::install(it);
     collections::install(it);
+    host_objects::install(it);
     ordering::install(it);
 
     // -- Comparison -------------------------------------------------------
@@ -98,9 +101,12 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "int?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
     });
-    // Interpreter seqs are lists: quoted calls, `seq`, `cons` and `()` alike.
+    // Interpreter seqs are lists, cons cells and lazy seqs (#1198).
     install_fn(it, "seq?", |a| {
-        Ok(Value::Bool(matches!(one(a)?, Value::List(_))))
+        Ok(Value::Bool(matches!(
+            one(a)?,
+            Value::List(_) | Value::Cons(_) | Value::LazySeq(_)
+        )))
     });
     install_fn(it, "string?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Str(_))))
@@ -132,7 +138,12 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "coll?", |a| {
         Ok(Value::Bool(matches!(
             one(a)?,
-            Value::List(_) | Value::Vector(_) | Value::Map(_) | Value::Set(_)
+            Value::List(_)
+                | Value::Vector(_)
+                | Value::Map(_)
+                | Value::Set(_)
+                | Value::Cons(_)
+                | Value::LazySeq(_)
         )))
     });
     install_fn(it, "empty?", |a| Ok(Value::Bool(is_empty(one(a)?))));
@@ -225,15 +236,17 @@ pub(crate) fn install(it: &mut Interp) {
         let r = rest(one(a)?);
         Ok(if is_empty(&r) { Value::Nil } else { r })
     });
-    install_fn(it, "cons", |a| {
+    // `cons` and `conj` keep the metadata of the items they add, as a
+    // macro's annotated symbol inside a syntax-quoted list needs (#1199).
+    install_element_fn(it, "cons", |a| {
         two(a)?;
-        Ok(cons(a[0].clone(), &a[1]))
+        Ok(cons(a[0].clone(), a[1].unmeta()))
     });
-    install_fn(it, "conj", |a| {
+    install_element_fn(it, "conj", |a| {
         if a.is_empty() {
             return Err("conj requer ao menos a coleção".into());
         }
-        let mut coll = a[0].clone();
+        let mut coll = a[0].unmeta().clone();
         for x in &a[1..] {
             coll = conj(coll, x.clone());
         }
@@ -384,6 +397,7 @@ fn rest(v: &Value) -> Value {
 /// A list of `x` followed by the items of `coll`.
 fn cons(x: Value, coll: &Value) -> Value {
     match coll {
+        Value::LazySeq(_) | Value::Cons(_) => clojure_value::cons_cell(x, coll.clone()),
         Value::List(l) => Value::List(List::cons(x, l.clone())),
         Value::Nil => Value::List(List::cons(x, List::empty())),
         other => {
@@ -399,6 +413,7 @@ fn cons(x: Value, coll: &Value) -> Value {
 /// Adds `x` at the list front, vector end, set (if absent) or map (entry or map).
 fn conj(coll: Value, x: Value) -> Value {
     match coll {
+        Value::LazySeq(_) | Value::Cons(_) => clojure_value::cons_cell(x, coll),
         Value::Nil => Value::List(List::cons(x, List::empty())),
         Value::List(l) => Value::List(List::cons(x, l)),
         Value::Vector(v) => {
@@ -586,7 +601,7 @@ fn int_of(v: &Value) -> Result<i64, String> {
 }
 
 /// Items of a seqable value, or a `não é sequenciável` error.
-fn seq_or_err(v: &Value) -> Result<Vec<Value>, String> {
+pub(crate) fn seq_or_err(v: &Value) -> Result<Vec<Value>, String> {
     seq_items_opt(v).ok_or_else(|| format!("não é sequenciável: {}", v.type_name()))
 }
 

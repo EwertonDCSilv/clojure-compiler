@@ -33,7 +33,7 @@ impl Drop for TempDir {
 
 /// An interpreter whose resource roots are `roots`, with `io` aliased.
 fn interp(roots: &[&Path]) -> Interp {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.declare_resource_roots(roots.iter().map(|root| root.to_path_buf()).collect());
     it.eval_source("ns", "(ns t (:require [clojure.java.io :as io]))")
         .expect("ns");
@@ -74,7 +74,7 @@ fn missing_absolute_or_escaping_names_are_not_resources() {
         let src = format!("(io/resource {name:?})");
         assert_eq!(pr_str(&eval(&mut it, &src)), "nil", "{name}");
     }
-    let mut plain = Interp::with_core().unwrap();
+    let mut plain = crate::test_support::with_core().unwrap();
     let none = plain
         .eval_source("t", "(clojure.java.io/resource \"x\")")
         .unwrap();

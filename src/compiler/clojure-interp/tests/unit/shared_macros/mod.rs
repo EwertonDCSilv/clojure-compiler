@@ -1,11 +1,10 @@
 //! Unit tests for shared_macros.rs.
 
-use crate::Interp;
 use clojure_value::Value;
 
 /// The printed value of `source` evaluated by a fresh interpreter with the core.
 fn eval(source: &str) -> String {
-    let mut it = Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     clojure_value::pr_str(&it.eval_source("t.clj", source).expect("evaluates"))
 }
 
@@ -36,7 +35,7 @@ fn case_without_a_match_throws_the_jvm_message() {
 
 #[test]
 fn malformed_case_is_an_error() {
-    let mut it = Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     let error = it.eval_source("t.clj", "(case)").unwrap_err();
     assert_eq!(error.msg, "case: chamada malformada");
     assert!(matches!(it.eval_source("t.clj", "1"), Ok(Value::Int(1))));
@@ -44,7 +43,7 @@ fn malformed_case_is_an_error() {
 
 /// The error message of `source` evaluated by a fresh interpreter with the core.
 fn eval_error(source: &str) -> String {
-    let mut it = Interp::with_core().expect("core");
+    let mut it = crate::test_support::with_core().expect("core");
     it.eval_source("t.clj", source).expect_err(source).msg
 }
 

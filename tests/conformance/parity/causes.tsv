@@ -40,25 +40,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: proxy
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: extend
 
-# lazy sequences
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1198	símbolo não resolvido: lazy-seq
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1198	símbolo não resolvido: lazy-cat
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1198	símbolo não resolvido: iterate
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1198	símbolo não resolvido: cycle
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1198	memory allocation of
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1198	take-nth requer passo positivo no bootstrap
-
-# infinite range and one-argument repeat
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1222	range infinito não suportado no bootstrap
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1222	repeat recebeu
-
-# transducers and reduced
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: transduce
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: reduced
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: completing
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: ensure-reduced
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: r/
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1199	símbolo não resolvido: clojure.core.reducers/
+# embedded namespaces that `run` does not load
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1250	case=c.clojure_core_reducers.views_and_fold
 
 # numeric contract
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	operação requer inteiros
@@ -73,6 +56,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	##NaN
 
 # hash order of small sets, and equality of function references
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1201	case=b.official_reader.division
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1201	case=c.clojure_core.runtime_duplicate_keys
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1201	#{1 3 2}
 
 # build-time regex subset, and compare of text on AOT

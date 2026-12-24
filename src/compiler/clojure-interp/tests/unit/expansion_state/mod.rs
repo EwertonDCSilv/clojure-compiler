@@ -1,11 +1,11 @@
 //! Unit tests for expansion_state.rs.
 
-use crate::{form_to_value, value_to_form, EvalError, Interp};
+use crate::{form_to_value, value_to_form, EvalError};
 use clojure_syntax::Form;
 use clojure_value::{pr_str, Value};
 
 fn eval(src: &str) -> Result<Value, EvalError> {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src)
 }
 
@@ -65,7 +65,7 @@ fn atoms_hold_the_values_swap_and_reset_store() {
 
 #[test]
 fn binding_rebinds_globals_and_restores_them_after_failures() {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     let value = it
         .eval_source(
             "test",
@@ -111,7 +111,7 @@ fn metadata_round_trips_through_forms() {
 
 #[test]
 fn with_out_str_returns_the_body_output_and_keeps_it_out_of_the_program() {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     let value = it
         .eval_source("test", "(print \"a\") (with-out-str (prn 1) (print \"b\"))")
         .expect("deve avaliar");
@@ -122,7 +122,7 @@ fn with_out_str_returns_the_body_output_and_keeps_it_out_of_the_program() {
 
 #[test]
 fn with_out_str_discards_the_body_output_when_the_body_throws() {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     let caught = it
         .eval_source(
             "test",
@@ -137,7 +137,7 @@ fn with_out_str_discards_the_body_output_when_the_body_throws() {
 /// Evaluates `src` in an interpreter told that the compiled core defines
 /// `compiled`.
 fn printed_with_compiled_core(compiled: &[&str], src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     let names: std::collections::HashSet<String> =
         compiled.iter().map(|name| name.to_string()).collect();
     it.declare_compiled_core(names);

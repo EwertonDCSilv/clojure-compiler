@@ -115,11 +115,6 @@ pub(crate) fn install_natives(it: &mut Interp) {
     install(it, "boolean?", |a| {
         Ok(Value::Bool(matches!(one("boolean?", a)?, Value::Bool(_))))
     });
-    install(it, "qualified-symbol?", |a| {
-        Ok(Value::Bool(
-            matches!(one("qualified-symbol?", a)?, Value::Symbol(n) if n.ns.is_some()),
-        ))
-    });
     for name in ["Compiler/CHAR_MAP", "clojure.lang.Compiler/CHAR_MAP"] {
         it.define(name, compiler_char_map());
     }

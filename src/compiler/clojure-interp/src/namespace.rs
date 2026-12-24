@@ -11,21 +11,21 @@
 //! name and under `ns/name` (#1193), the library functions the interpreter
 //! provides by qualified name (`clojure.string/join`) under that name, and a
 //! qualified symbol resolves through the alias or the full namespace before
-//! falling back to its simple name. An unqualified reference reads the simple
-//! name, which the namespace defined last owns. A class qualifier such as
-//! `Math` never falls back (#870): the host members the interpreter provides
-//! are stored under their `Class/member` names.
+//! falling back to its simple name. A class qualifier such as `Math` never
+//! falls back (#870): the host members the interpreter provides are stored
+//! under their `Class/member` names. An unqualified reference resolves in the
+//! namespace of the code that holds it ([`crate::code_ns`], #1197).
 //!
 //! The `ns` form's `:refer` lists, `:refer :all`, `(:use lib)` and
 //! `(:use [lib :only (names)])` are recorded as [`Referrals`] (#1124): an
-//! unqualified symbol with no global of its simple name resolves to the
+//! unqualified symbol its namespace does not define resolves to the
 //! referred `lib/name` entry, so `(:require [clojure.string :refer [join]])`
 //! makes `join` reach the interpreter's `clojure.string/join`.
 //!
 //! A `require` call outside the `ns` form (#1233) adds the aliases and
 //! referrals of its libspecs to those of the current namespace.
 
-use crate::{value_to_form, EvalError, Interp, E};
+use crate::{EvalError, Interp, E};
 use clojure_expand::namespace_decl::{core_refers, libspec, libspecs, Clause, Libspec};
 use clojure_expand::NsEnv;
 use clojure_span::Span;
@@ -43,6 +43,7 @@ impl Interp {
     /// `str`, `name` of `ns-name` and printing give the name as on the JVM.
     pub fn set_namespace(&mut self, ns: &str) {
         self.current_ns = ns.to_string();
+        self.enter_code_ns(ns);
         self.define("*ns*", Value::symbol(Name::simple(ns)));
     }
 
@@ -56,6 +57,7 @@ impl Interp {
         if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta()) {
             let ns = n.name.clone();
             self.set_namespace(&ns);
+            self.follow_ns_form();
         }
         let specs = libspecs(args.get(1..).unwrap_or_default());
         self.aliases = specs
@@ -68,6 +70,7 @@ impl Interp {
             ..Referrals::default()
         };
         specs.iter().for_each(|spec| self.referrals.add(spec));
+        self.record_referrals();
         self.load_libs(&specs)
     }
 
@@ -88,7 +91,7 @@ impl Interp {
     pub(crate) fn sf_require(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         for arg in args {
             let value = self.eval(arg, env)?;
-            let spec = value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span))?;
+            let spec = self.form_of(&value, span)?;
             let Some(spec) = libspec(&spec, Clause::Require) else {
                 continue;
             };
@@ -96,6 +99,7 @@ impl Interp {
                 self.aliases.insert(alias.to_owned(), spec.lib.clone());
             }
             self.referrals.add(&spec);
+            self.record_referrals();
             self.load_libs(std::slice::from_ref(&spec))?;
         }
         Ok(Value::Nil)
@@ -128,8 +132,9 @@ impl Interp {
     /// INVARIANT: a qualified `clojure.core/x`, which syntax-quote output names,
     /// always denotes the core binding. A namespace that excludes `list` and
     /// defines its own replaces only the unqualified entry of the flat table
-    /// (ADR-0028 G2, #982). Interpreted core functions still resolve their
-    /// unqualified references through that entry.
+    /// (ADR-0028 G2, #982). Core functions resolve their unqualified
+    /// references through the qualified entries, as [`crate::code_ns`]
+    /// describes (#1197).
     pub(crate) fn record_core_globals(&mut self) {
         let core: Vec<(String, Value)> = self
             .globals
@@ -181,27 +186,19 @@ impl Interp {
         self.globals.get(&format!("{ns}/{}", n.name))
     }
 
-    /// The global `n` names: its qualified entry, else the simple name of `n`,
-    /// unless its qualifier names a Java class. `Math/pow` never resolves to a
-    /// `pow` of the namespace, which may call `Math/pow` itself (#870).
+    /// The global `n` names: an unqualified name through the code namespace
+    /// ([`Interp::unqualified_global`]), a qualified one by its entry, else
+    /// by its simple name unless its qualifier names a Java class. `Math/pow`
+    /// never resolves to a `pow` of the namespace, which may call `Math/pow`
+    /// itself (#870).
     pub(crate) fn global(&self, n: &Name) -> Option<&Value> {
-        self.qualified_global(n)
-            .or_else(|| {
-                let class = n.ns.as_deref().is_some_and(|q| self.names_class(q));
-                (!class).then(|| self.globals.get(&n.name)).flatten()
-            })
-            .or_else(|| self.referred_global(n))
-    }
-
-    /// The global of another namespace that the unqualified `n` names
-    /// through the current `ns` form's referrals.
-    fn referred_global(&self, n: &Name) -> Option<&Value> {
-        if n.ns.is_some() {
-            return None;
+        if n.ns.is_none() {
+            return self.unqualified_global(&n.name);
         }
-        self.referrals
-            .targets(&n.name)
-            .find_map(|target| self.globals.get(&target))
+        self.qualified_global(n).or_else(|| {
+            let class = n.ns.as_deref().is_some_and(|q| self.names_class(q));
+            (!class).then(|| self.globals.get(&n.name)).flatten()
+        })
     }
 
     /// Whether `qualifier` is a class name rather than a namespace or an alias:
@@ -214,7 +211,7 @@ impl Interp {
 
 /// Names an `ns` form refers from other namespaces: by name, under a
 /// `:rename` name, or every name of a namespace.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Referrals {
     /// Referred name to its namespace and its name there.
     names: HashMap<String, (String, String)>,

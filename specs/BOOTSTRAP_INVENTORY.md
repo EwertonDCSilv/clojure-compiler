@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 230 | 331 | 210 | 20 | 121 | 200 |
-| `macro` | 79 | 49 | 47 | 38 | 11 | 9 | 21 |
+| `fn` | 551 | 210 | 334 | 190 | 20 | 144 | 197 |
+| `macro` | 79 | 51 | 47 | 40 | 11 | 7 | 21 |
 | `special` | 23 | 12 | 22 | 12 | 0 | 10 | 1 |
 | `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 299 | 407 | 262 | 37 | 145 | 258 |
+| **all** | 702 | 281 | 410 | 244 | 37 | 166 | 255 |
 
 ## Names
 
@@ -182,14 +182,14 @@ forms, so those show `-` there.
 | `bound-fn*` | fn | - | - |
 | `bound?` | fn | value | core |
 | `bounded-count` | fn | - | - |
-| `butlast` | fn | value | core |
+| `butlast` | fn | - | core |
 | `byte` | fn | - | core |
 | `byte-array` | fn | - | core |
 | `bytes` | fn | - | primitive |
 | `bytes?` | fn | - | primitive |
 | `case` | macro | macro | expander |
 | `cast` | fn | - | - |
-| `cat` | fn | - | - |
+| `cat` | fn | - | core |
 | `char` | fn | - | primitive |
 | `char-array` | fn | - | - |
 | `char-escape-string` | var | - | - |
@@ -266,8 +266,8 @@ forms, so those show `-` there.
 | `dissoc!` | fn | value | primitive |
 | `distinct` | fn | - | core |
 | `distinct?` | fn | - | core |
-| `doall` | fn | value | core |
-| `dorun` | fn | value | core |
+| `doall` | fn | - | core |
+| `dorun` | fn | - | core |
 | `doseq` | macro | macro | expander |
 | `dosync` | macro | - | - |
 | `dotimes` | macro | macro | expander |
@@ -276,10 +276,10 @@ forms, so those show `-` there.
 | `double-array` | fn | - | - |
 | `double?` | fn | - | core |
 | `doubles` | fn | - | - |
-| `drop` | fn | value | core |
+| `drop` | fn | - | core |
 | `drop-last` | fn | - | core |
-| `drop-while` | fn | value | core |
-| `eduction` | fn | - | - |
+| `drop-while` | fn | - | core |
+| `eduction` | fn | - | core |
 | `empty` | fn | value | core |
 | `empty?` | fn | value | primitive |
 | `ensure` | fn | - | - |
@@ -290,7 +290,7 @@ forms, so those show `-` there.
 | `eval` | fn | head | core |
 | `even?` | fn | value | core |
 | `every-pred` | fn | - | core |
-| `every?` | fn | value | core |
+| `every?` | fn | - | core |
 | `ex-cause` | fn | value | core |
 | `ex-data` | fn | value | core |
 | `ex-info` | fn | value | core |
@@ -341,7 +341,7 @@ forms, so those show `-` there.
 | `get-proxy-class` | fn | - | - |
 | `get-thread-bindings` | fn | - | - |
 | `get-validator` | fn | - | - |
-| `group-by` | fn | value | core |
+| `group-by` | fn | - | core |
 | `halt-when` | fn | - | - |
 | `hash` | fn | - | core |
 | `hash-combine` | fn | - | - |
@@ -371,7 +371,7 @@ forms, so those show `-` there.
 | `int-array` | fn | - | - |
 | `int?` | fn | value | primitive |
 | `integer?` | fn | - | core |
-| `interleave` | fn | value | core |
+| `interleave` | fn | - | core |
 | `intern` | fn | - | - |
 | `interpose` | fn | - | core |
 | `into` | fn | value | core |
@@ -379,7 +379,7 @@ forms, so those show `-` there.
 | `ints` | fn | - | - |
 | `io!` | macro | - | - |
 | `isa?` | fn | - | - |
-| `iterate` | fn | - | core |
+| `iterate` | fn | value | core |
 | `iteration` | fn | - | - |
 | `iterator-seq` | fn | - | - |
 | `juxt` | fn | value | core |
@@ -390,8 +390,8 @@ forms, so those show `-` there.
 | `keyword` | fn | value | primitive |
 | `keyword?` | fn | value | primitive |
 | `last` | fn | value | core |
-| `lazy-cat` | macro | - | expander |
-| `lazy-seq` | macro | - | expander |
+| `lazy-cat` | macro | macro | expander |
+| `lazy-seq` | macro | macro | expander |
 | `let` | macro | head | expander |
 | `letfn` | macro | macro | expander |
 | `line-seq` | fn | - | - |
@@ -412,12 +412,12 @@ forms, so those show `-` there.
 | `macroexpand-1` | fn | head | - |
 | `make-array` | fn | - | core |
 | `make-hierarchy` | fn | - | - |
-| `map` | fn | value | core |
+| `map` | fn | - | core |
 | `map-entry?` | fn | - | core |
-| `map-indexed` | fn | value | core |
+| `map-indexed` | fn | - | core |
 | `map?` | fn | value | primitive |
-| `mapcat` | fn | value | core |
-| `mapv` | fn | value | core |
+| `mapcat` | fn | - | core |
+| `mapv` | fn | - | core |
 | `max` | fn | value | core |
 | `max-key` | fn | - | core |
 | `memfn` | macro | - | expander |
@@ -460,7 +460,7 @@ forms, so those show `-` there.
 | `ns-unalias` | fn | - | - |
 | `ns-unmap` | fn | - | - |
 | `nth` | fn | value | primitive |
-| `nthnext` | fn | value | core |
+| `nthnext` | fn | - | core |
 | `nthrest` | fn | - | core |
 | `num` | fn | value | - |
 | `number?` | fn | value | core |
@@ -475,7 +475,7 @@ forms, so those show `-` there.
 | `parse-uuid` | fn | - | - |
 | `partial` | fn | value | core |
 | `partition` | fn | value | core |
-| `partition-all` | fn | value | core |
+| `partition-all` | fn | - | core |
 | `partition-by` | fn | value | core |
 | `partitionv` | fn | - | - |
 | `partitionv-all` | fn | - | - |
@@ -514,7 +514,7 @@ forms, so those show `-` there.
 | `pvalues` | macro | - | - |
 | `qualified-ident?` | fn | - | core |
 | `qualified-keyword?` | fn | - | core |
-| `qualified-symbol?` | fn | value | core |
+| `qualified-symbol?` | fn | - | core |
 | `quot` | fn | value | primitive |
 | `rand` | fn | - | - |
 | `rand-int` | fn | - | - |
@@ -554,14 +554,14 @@ forms, so those show `-` there.
 | `reify` | macro | macro | expander |
 | `release-pending-sends` | fn | - | - |
 | `rem` | fn | value | core |
-| `remove` | fn | value | core |
+| `remove` | fn | - | core |
 | `remove-all-methods` | fn | - | - |
 | `remove-method` | fn | value | - |
 | `remove-ns` | fn | - | - |
 | `remove-tap` | fn | - | - |
 | `remove-watch` | fn | value | core |
 | `repeat` | fn | value | core |
-| `repeatedly` | fn | value | core |
+| `repeatedly` | fn | - | core |
 | `replace` | fn | - | - |
 | `replicate` | fn | - | - |
 | `require` | fn | head | - |
@@ -589,7 +589,7 @@ forms, so those show `-` there.
 | `seq?` | fn | value | primitive |
 | `seqable?` | fn | - | core |
 | `seque` | fn | - | - |
-| `sequence` | fn | - | - |
+| `sequence` | fn | - | core |
 | `sequential?` | fn | value | core |
 | `set` | fn | value | core |
 | `set-agent-send-executor!` | fn | - | - |
@@ -607,7 +607,7 @@ forms, so those show `-` there.
 | `simple-keyword?` | fn | - | core |
 | `simple-symbol?` | fn | - | core |
 | `slurp` | fn | value | primitive |
-| `some` | fn | value | core |
+| `some` | fn | - | core |
 | `some->` | macro | macro | expander |
 | `some->>` | macro | macro | expander |
 | `some-fn` | fn | - | core |
@@ -643,9 +643,9 @@ forms, so those show `-` there.
 | `sync` | macro | - | - |
 | `tagged-literal` | fn | - | core |
 | `tagged-literal?` | fn | - | core |
-| `take` | fn | value | core |
+| `take` | fn | - | core |
 | `take-last` | fn | - | - |
-| `take-nth` | fn | value | core |
+| `take-nth` | fn | - | core |
 | `take-while` | fn | - | core |
 | `tap>` | fn | - | core |
 | `test` | fn | - | - |
@@ -727,7 +727,7 @@ forms, so those show `-` there.
 | `with-redefs-fn` | fn | - | core |
 | `xml-seq` | fn | - | - |
 | `zero?` | fn | value | core |
-| `zipmap` | fn | value | core |
+| `zipmap` | fn | - | core |
 | `.` | special | - | special |
 | `case*` | special | - | special |
 | `catch` | special | - | special |

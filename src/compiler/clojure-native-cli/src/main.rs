@@ -126,14 +126,19 @@ fn cmd_eval(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let src = args.join(" ");
-    let mut it = match Interp::with_core().map(crate::command_thread::budgeted) {
+    let interpreter = session::script_session().and_then(|session| session.interpreter());
+    let mut it = match interpreter {
         Ok(it) => it,
         Err(e) => {
             eprintln!("erro ao carregar core: {e}");
             return ExitCode::FAILURE;
         }
     };
-    match it.eval_source("<eval>", &src) {
+    // Printing the result realizes its lazy seqs first, as the JVM's printer does.
+    match it
+        .eval_source("<eval>", &src)
+        .and_then(|v| it.realize_value(&v))
+    {
         Ok(v) => {
             let out = it.take_output();
             if !out.is_empty() {
@@ -210,7 +215,7 @@ fn default_output(path: &str) -> String {
 ///
 /// The rendered message of an internal core reader error or of a resource
 /// root that cannot be embedded.
-fn core_forms(
+pub(crate) fn core_forms(
     sm: &mut SourceMap,
     resource_roots: &[std::path::PathBuf],
 ) -> Result<Vec<clojure_syntax::SForm>, String> {

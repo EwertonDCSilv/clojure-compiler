@@ -53,7 +53,7 @@ fn requiring_loads_a_namespace_once_and_restores_the_caller() {
         "lib/count.clj",
         "(ns lib.count) (def loads (atom 0)) (swap! loads inc) (defn twice [x] (* 2 x))",
     );
-    let mut it = Interp::with_core().unwrap();
+    let mut it = crate::test_support::with_core().unwrap();
     it.declare_source_roots(vec![root.0.clone()]);
     let source = "(ns main (:require [lib.count :as c])) (require 'lib.count) \
                   (defn twice [x] (+ x x 1)) \
@@ -67,7 +67,7 @@ fn requiring_loads_a_namespace_once_and_restores_the_caller() {
 
 #[test]
 fn without_roots_a_require_loads_nothing() {
-    let mut it = Interp::with_core().unwrap();
+    let mut it = crate::test_support::with_core().unwrap();
     let value = it
         .eval_file("main.clj", "(ns main (:require [lib.none :as n])) :ok")
         .unwrap();
@@ -91,7 +91,7 @@ fn aliased_symbols_are_qualified_outside_quote() {
 
 #[test]
 fn prefix_lists_and_alias_calls_name_namespaces() {
-    let mut it = Interp::with_core().unwrap();
+    let mut it = crate::test_support::with_core().unwrap();
     let source = "(ns main (:require [clojure [string :as s]])) \
                   (alias 'w 'clojure.walk) \
                   [(s/upper-case \"ok\") ::w/k (sort (keys (ns-aliases 'main)))]";
@@ -104,7 +104,7 @@ fn prefix_lists_and_alias_calls_name_namespaces() {
 
 #[test]
 fn alias_rejects_a_non_symbol() {
-    let mut it = Interp::with_core().unwrap();
+    let mut it = crate::test_support::with_core().unwrap();
     let error = it
         .eval_file("main.clj", "(alias \"w\" 'clojure.walk)")
         .unwrap_err();

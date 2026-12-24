@@ -1,10 +1,11 @@
 //! `defmulti` and `defmethod` in the build-time interpreter (#1090).
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::pr_str;
 
 fn eval(source: &str) -> Result<String, String> {
-    let mut interpreter = Interp::with_core().expect("core");
+    let mut interpreter = support::with_core().expect("core");
     interpreter
         .eval_source("test.clj", source)
         .map(|value| pr_str(&value))

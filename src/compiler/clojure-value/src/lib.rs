@@ -8,7 +8,7 @@
 //! the bootstrap path. Native persistent data structures and garbage collection
 //! belong to `clojure-codegen` and its C runtime.
 
-use clojure_syntax::{Name, SForm};
+use clojure_syntax::Name;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -16,11 +16,17 @@ use std::sync::Arc;
 /// Backwards-compatible exported name for syntax-level names.
 pub use clojure_syntax::Name as SymName;
 
+mod closure;
 mod exception;
+mod host;
+mod lazy;
 mod meta;
 mod var;
 mod writer;
+pub use closure::{Closure, FnMethod};
 pub use exception::Thrown;
+pub use host::HostObject;
+pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
 pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
 pub use writer::Writer;
@@ -80,6 +86,12 @@ pub enum Value {
     Delay(Rc<DelayCell>),
     /// A namespace object, equal only to itself (#1194).
     Namespace(Rc<Namespace>),
+    /// A lazy seq, realized by the interpreter (#1198).
+    LazySeq(Rc<LazySeq>),
+    /// An item followed by any seqable tail (#1198).
+    Cons(Rc<ConsCell>),
+    /// A host object of the compiled core, equal only to itself (#1199).
+    Host(Rc<HostObject>),
 }
 
 /// Persistent list built from immutable cons cells.
@@ -159,51 +171,6 @@ impl<'a> Iterator for ListIter<'a> {
                 Some(head)
             }
         }
-    }
-}
-
-/// One arity implementation of an interpreted function.
-pub struct FnMethod {
-    /// Fixed parameter names in binding order.
-    pub params: Vec<String>,
-    /// Optional rest parameter bound to arguments after the fixed parameters.
-    pub rest: Option<String>,
-    /// Function body evaluated in order.
-    pub body: Vec<SForm>,
-}
-
-impl FnMethod {
-    /// Returns whether this method accepts `n` arguments.
-    pub fn arity_matches(&self, n: usize) -> bool {
-        if self.rest.is_some() {
-            n >= self.params.len()
-        } else {
-            n == self.params.len()
-        }
-    }
-}
-
-/// Interpreted function methods and their captured lexical environment.
-pub struct Closure {
-    /// Optional name used for self-reference and printed representations.
-    pub name: Option<String>,
-    /// Fixed and variadic arity implementations.
-    pub methods: Vec<FnMethod>,
-    /// Lexical environment captured when the function was created.
-    pub env: Option<Rc<Scope>>,
-}
-
-impl Closure {
-    /// Selects the implementation for `n` arguments.
-    ///
-    /// Exact fixed arity takes precedence over a matching variadic method,
-    /// independent of declaration order.
-    pub fn method_for(&self, n: usize) -> Option<&FnMethod> {
-        // Prefer exact fixed arity before a compatible variadic method.
-        self.methods
-            .iter()
-            .find(|m| m.rest.is_none() && m.params.len() == n)
-            .or_else(|| self.methods.iter().find(|m| m.arity_matches(n)))
     }
 }
 
@@ -321,6 +288,9 @@ impl Value {
             Value::Namespace(_) => "namespace",
             Value::Writer(_) => "writer",
             Value::Delay(_) => "delay",
+            Value::LazySeq(_) => "lazy-seq",
+            Value::Cons(_) => "cons",
+            Value::Host(_) => "host-object",
         }
     }
 
@@ -339,8 +309,10 @@ impl Value {
 /// lists and vectors compare sequentially, and map or set insertion order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
-/// Metadata is ignored, and atoms, exceptions, Vars and namespaces compare by
-/// identity.
+/// Metadata is ignored, and functions, atoms, exceptions, Vars, host
+/// objects and namespaces compare by identity, as on the JVM. A lazy seq or a cons cell
+/// compares its realized items sequentially; an unrealized lazy seq equals
+/// only itself, as this crate cannot realize it.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
@@ -367,12 +339,18 @@ impl PartialEq for Value {
             // Lists and vectors share sequential equality in the bootstrap.
             (List(a), Vector(b)) => a.iter().eq(b.iter()),
             (Vector(a), List(b)) => a.iter().eq(b.iter()),
+            (Fn(a), Fn(b)) => Rc::ptr_eq(a, b),
+            (Native(a), Native(b)) => Rc::ptr_eq(a, b),
             (Atom(a), Atom(b)) => Rc::ptr_eq(a, b),
             (Exception(a), Exception(b)) => Rc::ptr_eq(a, b),
             (Var(a), Var(b)) => Rc::ptr_eq(a, b),
             (Namespace(a), Namespace(b)) => Rc::ptr_eq(a, b),
             (Writer(a), Writer(b)) => Rc::ptr_eq(a, b),
+            (Host(a), Host(b)) => Rc::ptr_eq(a, b),
             (Delay(a), Delay(b)) => Rc::ptr_eq(a, b),
+            (a @ (LazySeq(_) | Cons(_)), b) | (a, b @ (LazySeq(_) | Cons(_))) => {
+                lazy::lazy_eq(a, b)
+            }
             _ => false,
         }
     }
@@ -531,7 +509,11 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         }
         Value::Namespace(namespace) => out.push_str(&namespace.name),
         Value::Writer(writer) => write_writer(out, writer, readable),
+        Value::Host(object) => {
+            let _ = write!(out, "#object[{}]", object.class);
+        }
         Value::Delay(cell) => write_delay(out, cell, readable),
+        Value::LazySeq(_) | Value::Cons(_) => lazy::write_lazy(out, v, readable),
     }
 }
 
