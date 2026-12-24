@@ -4,6 +4,7 @@ use crate::checksum::*;
 use crate::comparison::*;
 use crate::engines::*;
 use crate::manifest::*;
+use crate::normalize::{normalized, Normalization};
 use crate::report::*;
 use crate::runs::*;
 use crate::workspace::*;
@@ -442,8 +443,12 @@ pub(crate) fn compare_stream(
         .map_err(|error| format!("cannot read {}: {error}", text_path.display()))?;
     let actual = std::str::from_utf8(actual)
         .map_err(|error| format!("{label} is not valid UTF-8: {error}"))?;
-    let expected = normalize_newlines(&expected);
-    let actual = normalize_newlines(actual);
+    let normalize: &[Normalization] = match label {
+        "stdout" => &case.manifest.normalize,
+        _ => &[],
+    };
+    let expected = normalized(&normalize_newlines(&expected), normalize);
+    let actual = normalized(&normalize_newlines(actual), normalize);
     if expected != actual {
         return Err(format!(
             "{label} mismatch\nexpected:\n{expected}\nactual:\n{actual}"

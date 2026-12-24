@@ -29,6 +29,7 @@ fn case(id: &str, status: CaseStatus, oracle: Oracle) -> Case {
             engines: Vec::new(),
             contexts: Vec::new(),
             expectations: Default::default(),
+            normalize: Vec::new(),
         },
         directory: PathBuf::new(),
         source_roots: Vec::new(),

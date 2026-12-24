@@ -100,10 +100,12 @@ make compatibility-list CONFORMANCE_ARGS="--area arithmetic"
 make compatibility-list CONFORMANCE_ARGS="--namespace clojure.string"
 ```
 
-`verify` builds the release CLI once and reuses it for every case. At most four cases
-run concurrently. The machine-readable report is
-`target/conformance/report.json`; the human summary is
-`target/conformance/report-summary.txt`. Standard output lists each blocking case
+`verify` builds the release CLI once and reuses it for every case. One
+`clojure-conformance` process runs at most four cases concurrently, and
+`scripts/conformance.sh` runs several processes ([Parallel processes](#parallel-processes)).
+A process writes the machine-readable report `report.json` and the human summary
+`report-summary.txt` in its report directory: `target/conformance/` for a single
+process, `target/conformance/shards/<k>/` for shard `k`. Standard output lists each blocking case
 as `FAIL <id>: <first line of the reason>` or `UNEXPECTED PASS <id>`, then the
 one-line summary.
 
@@ -116,6 +118,31 @@ validation before executing the fixture suite.
 The [`Makefile`](../../Makefile) is the recommended public entry point. The underlying
 `scripts/conformance.sh` interface remains available for fixture maintenance and
 low-level debugging.
+
+### Parallel processes
+
+`scripts/conformance.sh verify` and `parity-baseline` split the suite into
+shards and run one `clojure-conformance` process per shard, with one worker
+each: `--shard K/N` keeps the cases whose identifier hashes (64-bit FNV-1a)
+to `K` modulo `N`. A shard depends only on the case identifier, so a baseline
+row of a deleted case still falls in one shard, which reports it as
+`REMOVED`. The script prints each shard's lines, then one summary line with
+the added counters and the elapsed wall time. A sharded `parity-baseline
+--write` writes only its measured rows; the script joins the rows of every
+shard into `parity/baseline.tsv`, sorted by case id as the runner sorts them.
+The reports of shard `K` are in `target/conformance/shards/K/`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CONFORMANCE_PROCS` | the logical cores, at most one per `CONFORMANCE_PROCESS_MB` of the memory limit | number of processes; `1` runs one process with up to four workers, as before |
+| `CONFORMANCE_PROCESS_MB` | `1280` | memory budget of one process |
+| `CONFORMANCE_MEMORY_MAX` | `16G` | when the current cgroup has no memory limit, the script runs again inside a systemd user scope with this `MemoryMax` and no swap; `none` disables it |
+
+The memory limit is the cgroup's, or the available memory when the cgroup has
+none and no systemd user session exists, as in CI containers. Each build is
+single-threaded, so the processes use the cores: on a 6-core, 12-thread Ryzen 5
+8600G the full `verify` took 119.4 s with 12 processes, 128.7 s with 8, and
+166.8 s with the earlier 4 workers. Passing `--shard` runs only that shard.
 
 ## Levels and current policy
 
@@ -247,13 +274,27 @@ A failing run is printed as `FAIL <id> [<engine>/<context>, <phase>]: ...`.
 `examples/generate_suite.rs` keeps the `engines` and `contexts` lines of a
 case it regenerates.
 
+A `build-run` case that prints macro expansions can declare
+`normalize = ["generated-names"]` (#1192). Before standard output is compared,
+on every engine and in the oracle, each generated name such as `or__5602__auto__`,
+`p__17` or `G__150` is renamed to `G__<n>`, numbered in order of first
+appearance. Equal names stay equal and distinct names stay distinct, so the
+comparison is a consistent renaming (ADR-0030 §3). Strings, keywords and
+characters are not renamed. Other case kinds reject the field.
+
+`level-b-semantics/macro-body/` (#1191) holds 40 programs written for the
+macro-body context: destructuring, sequences, collections, strings,
+exceptions, metadata and vars. Each one runs on AOT and on the bootstrap
+engine in both contexts.
+
 ## Divergence baseline
 
-`parity/baseline.tsv` classifies every active `build-run` case on the three
-engines of ADR-0030 (#1186). `make parity-baseline` runs each case on AOT
-(direct) and on the bootstrap engine (direct and macro-body), whatever its
-manifest lists, and rewrites the file; `make parity-baseline-check` reports
-the lines that changed. The JVM side is the committed expectation. Each
+`parity/baseline.tsv` classifies every `build-run` case on the three
+engines of ADR-0030 (#1186). `make parity-baseline` runs each active and
+xfail case on AOT (direct) and on the bootstrap engine (direct and
+macro-body), whatever its manifest lists, and rewrites the file. Pending
+cases are not run, but they have a row, so they stay in every denominator.
+The JVM side is the committed expectation. Each
 row has the case's class, the outcome of each run (`pass`, `skipped` or
 `fail:<phase>`), and, for a divergence, its tracking and cause:
 
@@ -265,16 +306,38 @@ row has the case's class, the outcome of each run (`pass`, `skipped` or
 | `aot-gap` | the bootstrap agrees with the JVM; AOT does not |
 | `both-gap` | neither native engine agrees with the JVM |
 | `skipped` | the case does not target this platform |
+| `pending` | the case is inventory and is not run |
 
 The cause is the first rule of `parity/causes.tsv` whose text occurs in the
-message of the first failing bootstrap run (else the AOT run). Each rule
-names the issue or allowed difference that owns the cause. A divergence that
+message of the first failing bootstrap run (else the AOT run); a rule whose
+text is `case=<id>` names one case, for an output mismatch that no message
+identifies. Each rule names the issue or allowed difference that owns the
+cause. An xfail case that fails on AOT takes its own `tracking` as cause. A divergence that
 no rule matches makes the command fail, so every divergence is linked. The
 rule names the first blocker only: fixing it can reveal the next one, and
 the baseline then moves the case to the next rule. The command limits every
 process it starts to a 4 GiB address space, because the interpreter has no
 lazy sequences (#1198). It writes the survey's runs to
-`target/conformance/parity-survey.json`.
+`target/conformance/parity-survey.json` and the measured baseline to
+`target/conformance/parity-baseline.tsv`.
+
+`make parity-baseline-check` is the CI gate against new divergences (#1190).
+It measures the baseline again and prints one line per case that differs
+from the committed file, then fails:
+
+- `NEW DIVERGENCE`: the case agreed and no longer does (ADR-0030 §5);
+- `CONVERGED`: the case now agrees; regenerate the baseline to promote it;
+- `CHANGED`: the case still diverges, with another outcome or first cause;
+- `ADDED` or `REMOVED`: the case entered or left the suite.
+
+`make parity-report` writes `target/conformance/parity-report.json`, `.txt`
+and `.csv` from the committed baseline (#1189), or from another one with
+`CONFORMANCE_ARGS="--baseline PATH"`. It reports strict parity (cases that
+agree), the declared-difference rate, the cases each run passes, and the
+divergent cases per tracking issue. Every case is in each denominator, and
+an xfail never counts as agreement. The report is a function of the
+baseline, so two measurements that give the same baseline give the same
+numbers.
 
 ## Checksums
 

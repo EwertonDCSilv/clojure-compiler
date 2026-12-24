@@ -288,7 +288,7 @@ fn fold_cmp(a: &[Value], want_max: bool) -> Result<Value, String> {
 /// # Errors
 ///
 /// Fails when a double operand is NaN.
-fn compare(a: Num, b: Num) -> Result<Ordering, String> {
+pub(super) fn compare(a: Num, b: Num) -> Result<Ordering, String> {
     match (wide(a), wide(b)) {
         (Some(x), Some(y)) => Ok(x.cmp(&y)),
         _ => to_f(a)

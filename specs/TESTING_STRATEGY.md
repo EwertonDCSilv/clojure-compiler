@@ -159,11 +159,13 @@ erro para core/EDN e `cljn.*`. Há casos ativos para output, flush, redirecionam
 texto em arquivo, `read-string` e streams de string; as lacunas restantes continuam
 `xfail` e não afirmam implementação.
 
-`verify` compila o CLI release uma vez, reutiliza o artefato, executa no máximo quatro
-casos em paralelo e grava:
-
-- `target/conformance/report.json`;
-- `target/conformance/report-summary.txt`.
+`verify` builds the release CLI once and reuses it. `scripts/conformance.sh` runs
+the suite in one process per shard, as many as the logical cores and the memory
+limit allow (see [conformance/README.md](conformance/README.md#parallel-processes)),
+and each shard writes `target/conformance/shards/<k>/report.json` and
+`report-summary.txt`. With `CONFORMANCE_PROCS=1`, one process runs at most four
+cases at a time and writes `target/conformance/report.json` and
+`target/conformance/report-summary.txt`.
 
 A `build-run` case can also run on the bootstrap interpreter, in the
 `direct` and `macro-body` contexts of
@@ -172,10 +174,11 @@ engines and contexts; each run has its own report entry with engine, context
 and failure phase. 188 active cases run on both engines; with them, the
 offline `verify` took 164.0 s instead of 133.2 s (4 jobs, #1188). The format
 is in [conformance/README.md](conformance/README.md#engines-and-contexts).
-`make parity-baseline` classifies every active `build-run` case on the three
+`make parity-baseline` classifies every `build-run` case on the three
 engines into `tests/conformance/parity/baseline.tsv` and links each
-divergence to its issue or allowed difference; `make parity-baseline-check`
-reports the rows that changed (#1186).
+divergence to its issue or allowed difference (#1186). In CI, `make
+parity-baseline-check` fails on a new divergence (#1190) and `make
+parity-report` writes the parity metrics as JSON, text and CSV (#1189).
 
 Os checksums em `tests/conformance/checksums.sha256` tornam alterações acidentais nas
 fixtures bloqueantes, incluindo os arquivos internos de projetos. O contrato completo

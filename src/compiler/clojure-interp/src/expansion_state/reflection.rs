@@ -1,6 +1,7 @@
 //! Forms that let a build-time macro inspect the build session (#874, #1071,
 //! #1073, #1227): `resolve`, `ns-aliases`, `ns-resolve`, `eval`,
-//! `macroexpand-1`, `macroexpand`, `instance?` and `class?`.
+//! `macroexpand-1`, `macroexpand`, `instance?` and `class?`, and `require`
+//! (#1233), which records aliases and referrals.
 //!
 //! On the JVM these are functions. The interpreter dispatches them as special
 //! forms, because they read the interpreter's globals and bootstrap macros,
@@ -20,6 +21,9 @@
 //!   expanded, whatever namespace it is given, as a map from alias symbol to
 //!   namespace symbol, sorted by alias; namespaces are symbols here, so
 //!   `ns-name` of a value returns it;
+//! - `require` records the `:as` alias and the `:refer` names of each
+//!   evaluated libspec, as an `ns` form's `:require` clause does (see
+//!   [`Interp::sf_require`]);
 //! - `instance?` and `class?` take a class name written as a symbol, from the
 //!   classes in [`classes`], because the interpreter has no class values.
 
@@ -33,8 +37,9 @@ use std::rc::Rc;
 mod classes;
 
 /// The names this module dispatches, unqualified or as `clojure.core/...`.
-const REFLECTIVE: [&str; 8] = [
+const REFLECTIVE: [&str; 9] = [
     "resolve",
+    "require",
     "ns-aliases",
     "ns-resolve",
     "eval",
@@ -82,6 +87,7 @@ impl Interp {
     ) -> E {
         match name {
             "resolve" => self.sf_resolve(args, env, span),
+            "require" => self.sf_require(args, env, span),
             "ns-aliases" => self.ns_aliases(args, env, span),
             "ns-resolve" => self.ns_resolve(args, env, span),
             "eval" => {

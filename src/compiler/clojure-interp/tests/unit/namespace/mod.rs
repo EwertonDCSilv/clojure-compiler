@@ -1,4 +1,5 @@
-//! Unit tests for namespace.rs: `ns` referrals of other namespaces' names.
+//! Unit tests for namespace.rs: `ns` referrals of other namespaces' names and
+//! the top-level `require`.
 
 use super::*;
 
@@ -61,4 +62,42 @@ fn defonce_defines_a_name_once_per_namespace() {
         .eval_source("t.clj", "(defonce \"x\" 1)")
         .unwrap_err();
     assert_eq!(error.msg, "defonce requer um símbolo");
+}
+
+/// The printed value of `source`, evaluated in a fresh interpreter.
+fn printed(source: &str) -> Result<String, String> {
+    let mut interp = crate::Interp::with_core().expect("core");
+    interp
+        .eval_source("t.clj", source)
+        .map(|value| clojure_value::pr_str(&value))
+        .map_err(|error| error.msg)
+}
+
+#[test]
+fn require_records_an_alias_and_returns_nil() {
+    let source = "[(require '[clojure.string :as s]) (s/upper-case \"ab\")]";
+    assert_eq!(printed(source).unwrap(), "[nil \"AB\"]");
+}
+
+#[test]
+fn require_refers_the_listed_names_of_several_specs() {
+    let source =
+        "(require '[clojure.string :refer [join]] 'clojure.walk :reload) (join \"-\" [1 2])";
+    assert_eq!(printed(source).unwrap(), "\"1-2\"");
+    let unlisted = "(require '[clojure.string :refer [join]]) (upper-case \"a\")";
+    assert!(printed(unlisted).unwrap_err().contains("upper-case"));
+}
+
+#[test]
+fn require_adds_to_the_aliases_of_the_ns_form() {
+    let source = "(ns m (:require [clojure.string :as s])) \
+                  (require '[clojure.walk :as w]) \
+                  [(s/lower-case \"X\") (w/postwalk identity [1])]";
+    assert_eq!(printed(source).unwrap(), "[\"x\" [1]]");
+}
+
+#[test]
+fn require_rejects_a_libspec_without_source_form() {
+    let error = printed("(require inc)").unwrap_err();
+    assert!(!error.is_empty());
 }

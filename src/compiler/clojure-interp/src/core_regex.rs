@@ -1,21 +1,57 @@
 //! Build-time `clojure.core` regex functions for macro helpers (#1055).
 //!
-//! `re-find` matches with the build-time subset of [`crate::pattern`], as
+//! `re-pattern` (#1233) makes a regex of a string. `re-find`, `re-matches` and
+//! `re-seq` (#1233) match with the build-time subset of
+//! [`crate::pattern`], as
 //! `clojure.string/split` and `replace` do. Results follow Clojure/JVM
 //! 1.12.5: the matched string without groups, or a vector of the whole match
 //! and each group, nil for a group that did not participate.
 //!
-//! Only `(re-find re s)` is provided: the interpreter has no `re-matcher`
-//! objects, so the one-argument arity is not available.
+//! `re-matches` succeeds only when the pattern matches the whole string;
+//! `re-seq` is eager and returns a list, where the JVM's is lazy. Only
+//! `(re-find re s)` is provided: the interpreter has no `re-matcher` objects,
+//! so the one-argument arity is not available.
 
 use crate::pattern::{Match, Pattern};
 use crate::Interp;
-use clojure_value::{NativeFn, Value};
+use clojure_value::{List, NativeFn, Value};
 use std::rc::Rc;
 
 /// Installs the regex natives into `it`.
 pub(crate) fn install(it: &mut Interp) {
     it.define("re-find", Value::Native(NativeFn::new("re-find", re_find)));
+    it.define(
+        "re-matches",
+        Value::Native(NativeFn::new("re-matches", re_matches)),
+    );
+    it.define("re-seq", Value::Native(NativeFn::new("re-seq", re_seq)));
+    it.define(
+        "re-pattern",
+        Value::Native(NativeFn::new("re-pattern", re_pattern)),
+    );
+}
+
+/// `(re-pattern s)`: the regex of source `s`; a regex is returned unchanged.
+/// The source is parsed when the regex is first used, so a construct outside
+/// the build-time subset fails there rather than here, unlike the JVM.
+///
+/// # Errors
+///
+/// Returns a Portuguese message for a wrong argument count or a value that is
+/// neither a string nor a regex.
+fn re_pattern(args: &[Value]) -> Result<Value, String> {
+    match args {
+        [Value::Str(source)] => Ok(Value::Regex(source.as_ref().into())),
+        [regex @ Value::Regex(_)] => Ok(regex.clone()),
+        [other] => Err(format!(
+            "re-pattern: esperava string, recebeu {}",
+            other.type_name()
+        )),
+        _ => Err(format!(
+            "re-pattern: esperava 1 argumento, recebeu {}",
+            args.len()
+        )),
+    }
 }
 
 /// `(re-find re s)`: the first match of `re` in `s`, or nil.
@@ -25,22 +61,57 @@ pub(crate) fn install(it: &mut Interp) {
 /// Returns a Portuguese message for a wrong argument count, a non-regex
 /// pattern, a non-string subject or a construct outside the build-time subset.
 fn re_find(args: &[Value]) -> Result<Value, String> {
+    let (pattern, text) = regex_args("re-find", args)?;
+    let found = pattern.find(&text, 0);
+    Ok(found.map_or(Value::Nil, |found| match_value(&text, &found)))
+}
+
+/// `(re-matches re s)`: the match of `re` against the whole of `s`, or nil.
+///
+/// # Errors
+///
+/// Fails as [`re_find`] does.
+fn re_matches(args: &[Value]) -> Result<Value, String> {
+    let (pattern, text) = regex_args("re-matches", args)?;
+    let found = pattern.matches(&text);
+    Ok(found.map_or(Value::Nil, |found| match_value(&text, &found)))
+}
+
+/// `(re-seq re s)`: every successive match of `re` in `s`, as a list, or nil
+/// when there is none.
+///
+/// # Errors
+///
+/// Fails as [`re_find`] does.
+fn re_seq(args: &[Value]) -> Result<Value, String> {
+    let (pattern, text) = regex_args("re-seq", args)?;
+    let found: Vec<Value> = pattern
+        .find_all(&text)
+        .iter()
+        .map(|found| match_value(&text, found))
+        .collect();
+    if found.is_empty() {
+        return Ok(Value::Nil);
+    }
+    Ok(Value::List(List::from_vec(found)))
+}
+
+/// The compiled pattern and the subject's code points of a `(name re s)` call.
+fn regex_args(name: &str, args: &[Value]) -> Result<(Pattern, Vec<char>), String> {
     let [re, subject] = args else {
         return Err(format!(
-            "re-find: esperava 2 argumentos (regex e string), recebeu {}",
+            "{name}: esperava 2 argumentos (regex e string), recebeu {}",
             args.len()
         ));
     };
     let (Value::Regex(source), Value::Str(text)) = (re, subject) else {
         return Err(format!(
-            "re-find: esperava regex e string, recebeu {} e {}",
+            "{name}: esperava regex e string, recebeu {} e {}",
             re.type_name(),
             subject.type_name()
         ));
     };
-    let text: Vec<char> = text.chars().collect();
-    let found = Pattern::compile(source)?.find(&text, 0);
-    Ok(found.map_or(Value::Nil, |found| match_value(&text, &found)))
+    Ok((Pattern::compile(source)?, text.chars().collect()))
 }
 
 /// The value of one match: its text alone without groups, else a vector of

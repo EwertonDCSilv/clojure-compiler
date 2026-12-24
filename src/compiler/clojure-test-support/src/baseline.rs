@@ -12,12 +12,24 @@
 //!   allowed difference;
 //! - `aot-gap`: the bootstrap agrees with the JVM, and AOT does not;
 //! - `both-gap`: neither native engine agrees with the JVM;
-//! - `skipped`: the case does not target this platform.
+//! - `skipped`: the case does not target this platform;
+//! - `pending`: the case is inventory; it is not run, but it stays in every
+//!   denominator (ADR-0030 §5).
+//!
+//! `active` and `xfail` cases run; an `xfail` case that fails on AOT takes
+//! its manifest's tracking as cause. The baseline's text format is in
+//! [`table`], the gate that compares two baselines in [`diff`] (#1190), and
+//! the metrics report in [`report`] (#1189).
 //!
 //! The cause of a divergence is the first rule of [`CAUSES_FILE`] whose text
-//! occurs in the message of the first failing run; the rule names the issue
+//! occurs in the message of the first failing run, or whose `case=<id>`
+//! names the case; the rule names the issue
 //! or allowed difference that owns it. A divergence that no rule matches is
 //! an error, so every divergence in [`BASELINE_FILE`] is linked.
+//!
+//! With a [`Shard`], the baseline measures and checks only the cases and the
+//! committed rows of that shard. A sharded write leaves [`BASELINE_FILE`]
+//! alone: `scripts/conformance.sh` joins the measured rows of every shard.
 
 use crate::checksum::verify_checksums;
 use crate::engines::Phase;
@@ -25,17 +37,21 @@ use crate::execution::*;
 use crate::manifest::*;
 use crate::report::*;
 use crate::runs::*;
+use crate::shard::Shard;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+mod diff;
+pub mod report;
+mod table;
+
+pub(crate) use table::*;
 
 /// The versioned baseline, relative to the conformance root.
 pub const BASELINE_FILE: &str = "parity/baseline.tsv";
 /// The cause rules, relative to the conformance root.
 pub const CAUSES_FILE: &str = "parity/causes.tsv";
-
-/// The column header of [`BASELINE_FILE`].
-const HEADER: &str = "id\tclass\taot\tbootstrap-direct\tbootstrap-macro-body\ttracking\tcause";
 
 /// Whether [`parity_baseline`] compares with the committed baseline or
 /// replaces it.
@@ -60,6 +76,8 @@ pub struct BaselineOptions {
     pub jobs: usize,
     /// Check or write.
     pub mode: BaselineMode,
+    /// The shard to measure, or `None` for every case.
+    pub shard: Option<Shard>,
 }
 
 /// The result of a baseline run.
@@ -67,62 +85,27 @@ pub struct BaselineOptions {
 pub struct BaselineOutcome {
     /// Number of cases per class, by class name.
     pub classes: BTreeMap<&'static str, usize>,
-    /// Lines that differ from the committed baseline, `-` for a committed
-    /// line that is gone and `+` for a new one; empty after a write.
+    /// One line per case that differs from the committed baseline, starting
+    /// with `NEW DIVERGENCE`, `CONVERGED`, `CHANGED`, `ADDED` or `REMOVED`;
+    /// empty after a write.
     pub changes: Vec<String>,
 }
 
-/// One rule of [`CAUSES_FILE`].
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Cause {
-    /// The issue URL, `#N` reference, or `ADR-0030 ADn` that owns the cause.
+/// The declared status and tracking of a surveyed case.
+#[derive(Clone, Debug)]
+pub(crate) struct Declared {
+    /// The case's own status.
+    pub(crate) status: CaseStatus,
+    /// The case's own tracking.
     pub(crate) tracking: String,
-    /// Text that occurs in the failing run's message.
-    pub(crate) pattern: String,
 }
 
-/// The triangular class of a case.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Class {
-    /// Every engine and context agrees with the JVM.
-    Agree,
-    /// AOT agrees with the JVM; the bootstrap does not.
-    BootstrapGap,
-    /// A bootstrap gap caused by an ADR-0030 allowed difference.
-    AllowedDifference,
-    /// The bootstrap agrees with the JVM; AOT does not.
-    AotGap,
-    /// Neither native engine agrees with the JVM.
-    BothGap,
-    /// The case does not run on this platform.
-    Skipped,
-}
-
-impl Class {
-    /// The class's spelling in the baseline.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Class::Agree => "agree",
-            Class::BootstrapGap => "bootstrap-gap",
-            Class::AllowedDifference => "allowed-difference",
-            Class::AotGap => "aot-gap",
-            Class::BothGap => "both-gap",
-            Class::Skipped => "skipped",
-        }
-    }
-}
-
-/// One case of the baseline.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct BaselineRow {
-    /// Case identifier.
-    pub(crate) id: String,
-    /// Triangular class.
-    pub(crate) class: Class,
-    /// Outcome of each run: AOT direct, bootstrap direct, bootstrap macro-body.
-    pub(crate) outcomes: [String; 3],
-    /// The matched cause, when the case diverges.
-    pub(crate) cause: Option<Cause>,
+/// The cases a baseline measures.
+pub(crate) struct Survey {
+    /// The active and xfail cases, set to run on every engine and context.
+    pub(crate) cases: Vec<Case>,
+    /// The declared status and tracking of each case, pending ones included.
+    pub(crate) declared: BTreeMap<String, Declared>,
 }
 
 /// Measures the baseline and checks or writes [`BASELINE_FILE`].
@@ -142,19 +125,28 @@ pub fn parity_baseline(options: &BaselineOptions) -> Result<BaselineOutcome, Str
         ir_optimization: None,
         ir_experiment: None,
     };
-    let cases = surveyed_cases(&options.root)?;
-    let reports = run_cases(cases, options.jobs, |case| execute_case(case, &native));
+    let survey = surveyed_cases(&options.root, options.shard)?;
+    let reports = run_cases(survey.cases, options.jobs, |case| {
+        execute_case(case, &native)
+    });
     write_survey(&options.report_directory, checksum, &reports)?;
-    let rows = baseline_rows(&reports, &causes)?;
+    let rows = baseline_rows(&reports, &causes, &survey.declared)?;
     let text = render(&rows);
+    write_text(&options.report_directory.join("parity-baseline.tsv"), &text)?;
     let path = options.root.join(BASELINE_FILE);
     let changes = match options.mode {
         BaselineMode::Write => {
-            fs::write(&path, &text)
-                .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+            if options.shard.is_none() {
+                write_text(&path, &text)?;
+            }
             Vec::new()
         }
-        BaselineMode::Check => changes(&fs::read_to_string(&path).unwrap_or_default(), &text),
+        BaselineMode::Check => {
+            let committed = fs::read_to_string(&path).unwrap_or_default();
+            let mut committed = parse_baseline(&committed)?;
+            committed.retain(|row| in_shard(options.shard, &row.id));
+            diff::compare(&committed, &rows)
+        }
     };
     Ok(BaselineOutcome {
         classes: class_counts(&rows),
@@ -162,25 +154,51 @@ pub fn parity_baseline(options: &BaselineOptions) -> Result<BaselineOutcome, Str
     })
 }
 
+/// Whether `id` belongs to `shard`; every id does without a shard.
+fn in_shard(shard: Option<Shard>, id: &str) -> bool {
+    match shard {
+        Some(shard) => shard.contains(id),
+        None => true,
+    }
+}
+
+/// Writes `text` to `path`.
+fn write_text(path: &Path, text: &str) -> Result<(), String> {
+    fs::write(path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
+}
+
 /// Reads `path` as text.
 fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
-/// The active `build-run` cases below `root`, each set to run on AOT and
-/// on the bootstrap engine in the direct and macro-body contexts, with the
-/// case's own status on every engine.
-pub(crate) fn surveyed_cases(root: &Path) -> Result<Vec<Case>, String> {
+/// The `build-run` cases below `root`, of `shard` when one is given. Active
+/// and xfail cases are set to run as active on AOT and on the bootstrap
+/// engine in the direct and macro-body contexts; pending cases are only
+/// declared.
+pub(crate) fn surveyed_cases(root: &Path, shard: Option<Shard>) -> Result<Survey, String> {
     let mut cases = discover_cases(root)?;
     cases.retain(|case| {
-        case.manifest.status == CaseStatus::Active && case.manifest.target == Target::BuildRun
+        case.manifest.target == Target::BuildRun && in_shard(shard, &case.manifest.id)
     });
+    let declared = cases
+        .iter()
+        .map(|case| {
+            let declared = Declared {
+                status: case.manifest.status,
+                tracking: case.manifest.tracking.clone(),
+            };
+            (case.manifest.id.clone(), declared)
+        })
+        .collect();
+    cases.retain(|case| case.manifest.status != CaseStatus::Pending);
     for case in &mut cases {
+        case.manifest.status = CaseStatus::Active;
         case.manifest.engines = vec![Engine::Aot, Engine::Bootstrap];
         case.manifest.contexts = vec![Context::Direct, Context::MacroBody];
         case.manifest.expectations.clear();
     }
-    Ok(cases)
+    Ok(Survey { cases, declared })
 }
 
 /// Writes the survey's runs as `parity-survey.json` and its summary.
@@ -227,7 +245,8 @@ fn is_comment(line: &str) -> bool {
     line == "#" || line.starts_with("# ")
 }
 
-/// One row per case of the sorted survey `reports`.
+/// One row per case: the runs of the sorted survey `reports`, and a pending
+/// row for each declared pending case.
 ///
 /// # Errors
 ///
@@ -235,27 +254,49 @@ fn is_comment(line: &str) -> bool {
 pub(crate) fn baseline_rows(
     reports: &[CaseReport],
     causes: &[Cause],
+    declared: &BTreeMap<String, Declared>,
 ) -> Result<Vec<BaselineRow>, String> {
     let mut runs: BTreeMap<&str, Vec<&CaseReport>> = BTreeMap::new();
     for report in reports {
         runs.entry(report.id.as_str()).or_default().push(report);
     }
-    let rows = runs
-        .into_iter()
-        .map(|(id, runs)| baseline_row(id, &runs, causes));
-    let (rows, unmatched): (Vec<_>, Vec<_>) = rows.partition(Result::is_ok);
+    let mut rows = Vec::new();
+    let mut unmatched = Vec::new();
+    for (id, runs) in runs {
+        match baseline_row(id, &runs, causes, declared.get(id)) {
+            Ok(row) => rows.push(row),
+            Err(line) => unmatched.push(line),
+        }
+    }
     if !unmatched.is_empty() {
-        let lines = unmatched.into_iter().filter_map(Result::err);
         return Err(format!(
             "divergences without a rule in {CAUSES_FILE}:\n{}",
-            lines.collect::<Vec<_>>().join("\n")
+            unmatched.join("\n")
         ));
     }
-    Ok(rows.into_iter().filter_map(Result::ok).collect())
+    rows.extend(pending_rows(declared));
+    rows.sort_by(|left, right| left.id.cmp(&right.id));
+    Ok(rows)
+}
+
+/// A row for each declared pending case.
+fn pending_rows(declared: &BTreeMap<String, Declared>) -> impl Iterator<Item = BaselineRow> + '_ {
+    declared
+        .iter()
+        .filter(|(_, declared)| declared.status == CaseStatus::Pending)
+        .map(|(id, _)| BaselineRow {
+            id: id.clone(),
+            class: Class::Pending,
+            outcomes: ["pending".into(), "pending".into(), "pending".into()],
+            cause: None,
+        })
 }
 
 /// The row of case `id` from its runs, in report order: AOT direct, then
 /// bootstrap direct and macro-body.
+///
+/// The cause is that of the first failing bootstrap run, else of the AOT
+/// run. An xfail case that fails on AOT takes its own tracking as cause.
 ///
 /// # Errors
 ///
@@ -264,6 +305,7 @@ pub(crate) fn baseline_row(
     id: &str,
     runs: &[&CaseReport],
     causes: &[Cause],
+    declared: Option<&Declared>,
 ) -> Result<BaselineRow, String> {
     let outcome = |index: usize| {
         runs.get(index)
@@ -276,7 +318,7 @@ pub(crate) fn baseline_row(
         .chain(runs.first())
         .find(|run| run.result == ResultKind::Fail);
     let cause = match failing {
-        Some(run) => Some(matching_cause(run, causes).ok_or_else(|| {
+        Some(run) => Some(run_cause(run, causes, declared).ok_or_else(|| {
             let first = run.message.lines().next().unwrap_or("");
             format!("{id}: [{}/{}] {first}", run.engine, run.context)
         })?),
@@ -291,6 +333,19 @@ pub(crate) fn baseline_row(
     })
 }
 
+/// The cause of the failing `run`: the case's own tracking for an AOT
+/// failure of an xfail case, else the first matching rule.
+fn run_cause(run: &CaseReport, causes: &[Cause], declared: Option<&Declared>) -> Option<Cause> {
+    let xfail = declared.filter(|declared| declared.status == CaseStatus::Xfail);
+    match xfail {
+        Some(declared) if run.engine == Engine::Aot.name() => Some(Cause {
+            tracking: declared.tracking.clone(),
+            pattern: "xfail".into(),
+        }),
+        _ => matching_cause(run, causes),
+    }
+}
+
 /// The outcome of one run: `pass`, `skipped` or `fail:<phase>`.
 pub(crate) fn outcome(run: &CaseReport) -> String {
     match run.result {
@@ -300,58 +355,16 @@ pub(crate) fn outcome(run: &CaseReport) -> String {
     }
 }
 
-/// The first cause whose pattern occurs in the message of `run`.
+/// The first cause that matches `run`: a `case=<id>` pattern names the
+/// case itself, and any other pattern must occur in the run's message.
 pub(crate) fn matching_cause(run: &CaseReport, causes: &[Cause]) -> Option<Cause> {
     causes
         .iter()
-        .find(|cause| run.message.contains(&cause.pattern))
+        .find(|cause| match cause.pattern.strip_prefix("case=") {
+            Some(id) => run.id == id,
+            None => run.message.contains(&cause.pattern),
+        })
         .cloned()
-}
-
-/// The class of a case from its three outcomes and its cause.
-pub(crate) fn classify_case(outcomes: &[String; 3], cause: Option<&Cause>) -> Class {
-    if outcomes.iter().any(|outcome| outcome == "skipped") {
-        return Class::Skipped;
-    }
-    let aot = outcomes[0] == "pass";
-    let bootstrap = outcomes[1] == "pass" && outcomes[2] == "pass";
-    let allowed = cause.is_some_and(|cause| cause.tracking.starts_with("ADR-0030 AD"));
-    match (aot, bootstrap) {
-        (true, true) => Class::Agree,
-        (true, false) if allowed => Class::AllowedDifference,
-        (true, false) => Class::BootstrapGap,
-        (false, true) => Class::AotGap,
-        (false, false) => Class::BothGap,
-    }
-}
-
-/// The baseline text: a comment, the header, then one line per row.
-pub(crate) fn render(rows: &[BaselineRow]) -> String {
-    let mut text = format!(
-        "# Generated by `make parity-baseline` (#1186); do not edit. Causes: {CAUSES_FILE}.\n\
-         {HEADER}\n"
-    );
-    for row in rows {
-        let (tracking, pattern) = row.cause.as_ref().map_or(("-", "-"), |cause| {
-            (cause.tracking.as_str(), cause.pattern.as_str())
-        });
-        let [aot, direct, macro_body] = &row.outcomes;
-        text.push_str(&format!(
-            "{}\t{}\t{aot}\t{direct}\t{macro_body}\t{tracking}\t{pattern}\n",
-            row.id,
-            row.class.name()
-        ));
-    }
-    text
-}
-
-/// The lines that differ between the `committed` and the `measured` baseline.
-pub(crate) fn changes(committed: &str, measured: &str) -> Vec<String> {
-    let old = committed.lines().collect::<std::collections::BTreeSet<_>>();
-    let new = measured.lines().collect::<std::collections::BTreeSet<_>>();
-    let gone = old.difference(&new).map(|line| format!("-{line}"));
-    let added = new.difference(&old).map(|line| format!("+{line}"));
-    gone.chain(added).collect()
 }
 
 /// The number of rows of each class.

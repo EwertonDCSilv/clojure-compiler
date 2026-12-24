@@ -533,6 +533,32 @@ tags.
   the failure phase, and failing runs are printed as
   `FAIL <id> [<engine>/<context>, <phase>]`. 188 active cases now run on both
   engines; `verify` took 164.0 s instead of 133.2 s.
+- `make parity-report` (#1189) writes the parity report of the committed
+  baseline as `target/conformance/parity-report.{json,txt,csv}`: strict
+  parity (188 of 769 `build-run` cases, 24.45%), the declared-difference
+  rate, the cases each engine and context passes, and the divergent cases
+  per issue. The baseline now includes xfail and pending cases, so they stay
+  in every denominator.
+- `make parity-baseline-check` (#1190) runs in the CI conformance job and
+  fails on a new Bootstrap/AOT divergence (`NEW DIVERGENCE`), on a case that
+  converged and must be promoted (`CONVERGED`), and on any other change of
+  the baseline.
+- The bootstrap interpreter has `compare`, `sort`, `sort-by`, `re-matches`,
+  `re-seq`, `re-pattern` and a top-level `require` with `:as` and `:refer`
+  (#1233), with the results of Clojure/JVM 1.12.5: `compare` returns the
+  `compareTo` value of strings, keywords, symbols and chars, and `sort` is
+  stable and accepts number and boolean comparators. Strict Bootstrap/AOT
+  parity rose from 188 of 769 cases (24.45%) to 220 of 813 (27.06%); the
+  bootstrap engine passes 226 cases instead of 191.
+- 40 conformance cases in `level-b-semantics/macro-body/` (#1191) run on
+  AOT and on the bootstrap engine, directly and as a macro body: they cover
+  destructuring, sequences, collections, strings, exceptions, metadata and
+  vars. 27 of them pass on both engines; 13 are bootstrap xfails, each linked
+  to the issue of its blocker.
+- A conformance manifest can declare `normalize = ["generated-names"]`
+  (#1192). Generated names (`or__5602__auto__`, `p__17`, `G__150`) are then
+  compared up to a consistent renaming, so a macroexpansion matches the JVM
+  output. `b.macros.macroexpand_generated_names` uses it.
 - `tests/conformance/parity/baseline.tsv` (#1186) classifies each of the 744
   active `build-run` cases on JVM, AOT and the bootstrap engine: 188 agree,
   199 differ only by ADR-0030 AD1 (no I/O in the bootstrap engine) and 357
@@ -1339,6 +1365,16 @@ tags.
   and the project website.
 
 ### Changed
+
+- `scripts/conformance.sh verify` and `parity-baseline` run the suite in
+  parallel processes: one `clojure-conformance` process per shard
+  (`--shard K/N`, by a hash of the case id), as many as the logical cores
+  and the memory limit allow, and the script joins their summaries and
+  baseline rows. Without a memory limit the script runs inside a systemd user
+  scope with `MemoryMax=16G` and no swap (`CONFORMANCE_MEMORY_MAX`). The full
+  `verify` takes 119.4 s with 12 processes instead of 166.8 s with 4 jobs, on
+  a 6-core Ryzen 5 8600G. Shard reports are in
+  `target/conformance/shards/<k>/`.
 - The analyzer and the macro interpreter expand core macros through one
   dispatcher, `clojure_expand::macros::expand`, and the interpreter's
   `assert` is its shared expansion (#1154). A gate test fails when the

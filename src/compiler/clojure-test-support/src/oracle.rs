@@ -4,6 +4,7 @@ use crate::checksum::*;
 use crate::comparison::*;
 use crate::execution::*;
 use crate::manifest::*;
+use crate::normalize::normalized;
 use crate::report::*;
 use crate::runs::sort_reports;
 use crate::workspace::*;
@@ -289,13 +290,12 @@ pub(crate) fn oracle_result(
                 .map_err(|error| format!("JVM reader output is not UTF-8: {error}"))?,
         )?
     } else {
-        normalize_newlines(
-            std::str::from_utf8(&expected)
-                .map_err(|error| format!("expected stdout is not UTF-8: {error}"))?,
-        ) == normalize_newlines(
-            std::str::from_utf8(stdout)
-                .map_err(|error| format!("JVM stdout is not UTF-8: {error}"))?,
-        )
+        let text = |bytes: &[u8], what: &str| {
+            std::str::from_utf8(bytes)
+                .map(|text| normalized(&normalize_newlines(text), &case.manifest.normalize))
+                .map_err(|error| format!("{what} is not UTF-8: {error}"))
+        };
+        text(&expected, "expected stdout")? == text(stdout, "JVM stdout")?
     };
     Ok(classify(case.manifest.oracle, equal))
 }

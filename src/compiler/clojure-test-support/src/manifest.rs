@@ -7,6 +7,8 @@ use std::io::{self};
 use std::path::{Component, Path, PathBuf};
 
 mod parity;
+use crate::normalize::Normalization;
+use crate::shard::Shard;
 pub use parity::{Context, Engine, EngineExpectation, ALLOWED_DIFFERENCES};
 
 /// Progressive conformance tier assigned to a case.
@@ -173,6 +175,10 @@ pub struct CaseManifest {
     /// Per-engine expectations that override `status` (#1187).
     #[serde(default)]
     pub expectations: BTreeMap<Engine, EngineExpectation>,
+    /// Normalizations applied to standard output before it is compared, on
+    /// every engine and in the oracle (#1192).
+    #[serde(default)]
+    pub normalize: Vec<Normalization>,
 }
 
 /// A discovered manifest together with its fixture directory.
@@ -197,6 +203,8 @@ pub struct Filters {
     pub status: Option<CaseStatus>,
     /// Substring that must occur in the optional namespace.
     pub namespace: Option<String>,
+    /// The shard whose cases to retain (`--shard K/N`).
+    pub shard: Option<Shard>,
 }
 
 impl Filters {
@@ -219,7 +227,11 @@ impl Filters {
             (Some(_), None) => false,
             (None, _) => true,
         };
-        level_matches && area_matches && status_matches && namespace_matches
+        let shard_matches = match self.shard {
+            Some(shard) => shard.contains(&case.manifest.id),
+            None => true,
+        };
+        level_matches && area_matches && status_matches && namespace_matches && shard_matches
     }
 }
 
@@ -479,6 +491,9 @@ pub(crate) fn validate_manifest(
     }
     if !directory.join("input.clj").is_file() {
         return fail("input.clj is required");
+    }
+    if !manifest.normalize.is_empty() && manifest.target != Target::BuildRun {
+        return fail("normalize is valid only for build-run cases");
     }
     parity::validate(manifest, directory)
         .map_err(|message| format!("{}: {message}", directory.join("case.toml").display()))?;

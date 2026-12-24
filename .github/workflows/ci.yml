@@ -54,6 +54,10 @@ jobs:
       - uses: ./.github/actions/prepare-runner
       - name: Verify offline without a JVM
         run: make compatibility
+      - name: No new Bootstrap/AOT divergence (ADR-0030)
+        run: make parity-baseline-check
+      - name: Bootstrap/AOT parity report
+        run: make parity-report
 
   security:
     name: Runtime sanitizers and HTTP hardening

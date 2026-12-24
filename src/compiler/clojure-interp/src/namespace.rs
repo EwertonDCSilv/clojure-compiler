@@ -19,8 +19,11 @@
 //! unqualified symbol with no global of its simple name resolves to the
 //! referred `lib/name` entry, so `(:require [clojure.string :refer [join]])`
 //! makes `join` reach the interpreter's `clojure.string/join`.
+//!
+//! A `require` call outside the `ns` form (#1233) adds the aliases and
+//! referrals of its libspecs to those of the current namespace.
 
-use crate::{EvalError, Interp, E};
+use crate::{value_to_form, EvalError, Interp, E};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
@@ -47,6 +50,31 @@ impl Interp {
         }
         self.aliases = args.iter().flat_map(require_aliases).collect();
         self.referrals = Referrals::from_clauses(args);
+    }
+
+    /// `(require spec...)`: evaluates each libspec and adds its `:as` alias
+    /// and its `:refer` names to the current namespace, as an `ns` form's
+    /// `:require` clause records them. Returns nil.
+    ///
+    /// The interpreter loads no files: a libspec only names a namespace whose
+    /// functions the interpreter already provides, and naming an unknown one
+    /// is not an error, unlike the JVM's `FileNotFoundException`. Flags such
+    /// as `:reload` and prefix lists are ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure of an argument, or an error for a libspec that has
+    /// no source form, such as a function.
+    pub(crate) fn sf_require(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        for arg in args {
+            let value = self.eval(arg, env)?;
+            let spec = value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span))?;
+            if let Some((alias, lib)) = spec_alias(&spec) {
+                self.aliases.insert(alias, lib);
+            }
+            self.referrals.add_spec(&spec, false);
+        }
+        Ok(Value::Nil)
     }
 
     /// Records every unqualified global of the loaded bootstrap core also under

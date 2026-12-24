@@ -1,0 +1,19 @@
+id = "b.macros.macroexpand_generated_names"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+normalize = ["generated-names"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "macroexpand-1 of or, auto-gensym syntax quote, when-let, if-let, some-> and when-first gives the JVM's forms, with generated names compared up to a consistent renaming (ADR-0030 §3)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1192"
+
+[expectations.bootstrap]
+status = "xfail"
+reason = "The bootstrap interpreter stops at `símbolo não resolvido: defmacro`."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1234"

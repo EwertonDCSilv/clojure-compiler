@@ -3,9 +3,11 @@
 # in the first failing run's message names the issue or allowed difference
 # that owns the divergence. Order matters: specific rules come first, and the
 # last group catches the remaining unresolved clojure.core names.
-# A line that starts with `# ` is a comment.
+# A rule whose text is `case=<id>` names one case, for an output mismatch
+# that no message text identifies. A line that starts with `# ` is a comment.
 
 # I/O, environment and process effects (ADR-0030 AD1)
+ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
 ADR-0030 AD1	cljn.io/
 ADR-0030 AD1	cljn.process/
 ADR-0030 AD1	classe desconhecida em catch: cljn.io/IOException
@@ -64,6 +66,9 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1195	símbolo não reso
 
 # first-class Vars
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: var?
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	case=b.namespaces.no_ns_user_namespace
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: var-get
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: alter-var-root
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: find-ns
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	símbolo não resolvido: requiring-resolve
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1194	name requer keyword, símbolo ou string
@@ -74,6 +79,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1196	símbolo não resolvido: peek
 
 # numeric contract
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	operação requer inteiros
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	símbolo não resolvido: byte
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	símbolo não resolvido: integer?
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	__cljn-bigdec-literal
@@ -83,14 +89,14 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	overflow em
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	esperava número, recebeu string
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1200	##NaN
 
-# hash order of small sets
+# hash order of small sets, and equality of function references
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1201	case=b.official_reader.division
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1201	#{1 3 2}
 
-# sort, regex and top-level require
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1233	símbolo não resolvido: sort
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1233	símbolo não resolvido: re-matches
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1233	símbolo não resolvido: re-pattern
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1233	regex em build-time não suporta grupos
+# build-time regex subset, and compare of text on AOT
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1244	regex em build-time não suporta
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1243	case=b.macro_body.compare_text_magnitude
+specs/COMPATIBILITY_SPEC.md	case=b.macro_body.top_level_require
 
 # special forms case*, letfn* and deftype*
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: case*
@@ -140,6 +146,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	program timed out
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-inst-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-uuid-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida em catch
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	erro: divisão por zero
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: .
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: StringBuilder.
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: GregorianCalendar.
@@ -177,6 +184,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword como fn requer
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	symbol requer string ou símbolo
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword requer string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	apply: último argumento deve ser
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	format: conversão
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	read-string
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciável

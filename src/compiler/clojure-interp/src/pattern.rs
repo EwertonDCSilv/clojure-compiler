@@ -58,6 +58,18 @@ impl Pattern {
         })
     }
 
+    /// The match of the whole of `text`, as `Matcher.matches` (`re-matches`)
+    /// requires: anchored at its start and at its end.
+    pub(crate) fn matches(&self, text: &[char]) -> Option<Match> {
+        let matcher = Matcher { text };
+        let mut caps: Captures = vec![None; self.groups + 1];
+        let whole = matcher.node(&self.root, 0, &mut caps, &mut |end, _| end == text.len());
+        whole.then(|| {
+            caps[0] = Some((0, text.len()));
+            caps
+        })
+    }
+
     /// Every successive match, as `re-seq` and `Matcher.find` enumerate them:
     /// after an empty match the search resumes one code point later.
     pub(crate) fn find_all(&self, text: &[char]) -> Vec<Match> {

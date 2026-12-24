@@ -69,6 +69,9 @@ Two runs agree when these are equal:
   a consistent renaming (each generated name of one run maps to one name of the
   other; a single token for all of them is not a comparison).
 
+The runner implements the renaming as the `generated-names` normalization of
+a case manifest (#1192), applied to standard output.
+
 Unordered collections are compared as sets only when the case says that
 order is not part of its contract.
 
@@ -132,8 +135,13 @@ not allowed differences.
   `with-out-str` (#1188): 188 of 744 cases agree in every context (25.3%),
   199 differ only by AD1, and 357 are bootstrap gaps, each linked to the
   issue of its first blocker. The direct and macro-body contexts gave the
-  same outcome in every case. This ADR sets no target percentage. #1189
-  reports the number after each change.
+  same outcome in every case. With xfail and pending cases in the
+  denominator (#1189), strict parity was 188 of 769 cases (24.45%); after
+  the macro-body fixtures (#1191) and `sort`, `compare`, `re-matches` and a
+  top-level `require` in the interpreter (#1233), it is 220 of 813 (27.06%).
+  `make parity-report` reports it after each change. `make
+  parity-baseline-check` fails CI on a new divergence (#1190). This ADR sets
+  no target percentage.
 
 ## Validation
 

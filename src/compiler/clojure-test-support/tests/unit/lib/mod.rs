@@ -226,6 +226,7 @@ fn filters_by_level_area_status_and_namespace() {
             engines: Vec::new(),
             contexts: Vec::new(),
             expectations: Default::default(),
+            normalize: Vec::new(),
         },
         directory: PathBuf::new(),
         source_roots: Vec::new(),
@@ -235,6 +236,7 @@ fn filters_by_level_area_status_and_namespace() {
         area: Some("core".into()),
         status: Some(CaseStatus::Active),
         namespace: Some("clojure".into()),
+        shard: Some(Shard { index: 0, count: 1 }),
     }
     .matches(&case));
     assert!(!Filters {

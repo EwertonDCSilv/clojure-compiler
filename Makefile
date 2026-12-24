@@ -52,7 +52,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis coverage \
-	compatibility reader-syntax-coverage bootstrap-inventory parity-baseline parity-baseline-check compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader \
+	compatibility reader-syntax-coverage bootstrap-inventory parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -87,7 +87,8 @@ help:
 		"  reader-syntax-coverage   Mede suporte do Reader Clojure 1.12.5" \
 		"  bootstrap-inventory      Regera specs/BOOTSTRAP_INVENTORY.md" \
 		"  parity-baseline          Regera tests/conformance/parity/baseline.tsv" \
-		"  parity-baseline-check    Compara o baseline Bootstrap × AOT × JVM" \
+		"  parity-baseline-check    Falha em divergência nova Bootstrap × AOT × JVM" \
+		"  parity-report            Relatório de paridade (JSON, texto e CSV)" \
 		"  fuzz-reader              Fuzzing do reader (FUZZ_ITERATIONS, FUZZ_SEED)" \
 		"  fuzz-runtime-reader      libFuzzer + ASan/UBSan no leitor do runtime (FUZZ_SECONDS)" \
 		"  benchmarks               Executa as suítes Cracking, Cormen e Exercism" \
@@ -339,6 +340,9 @@ parity-baseline:
 
 parity-baseline-check:
 	scripts/conformance.sh parity-baseline --check $(CONFORMANCE_ARGS)
+
+parity-report:
+	scripts/conformance.sh parity-report $(CONFORMANCE_ARGS)
 
 bootstrap-inventory:
 	CLJN_BLESS_INVENTORY=1 $(CARGO) test -q -p clojure-native-cli --test bootstrap_inventory

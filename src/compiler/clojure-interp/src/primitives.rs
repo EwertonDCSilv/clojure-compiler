@@ -17,6 +17,8 @@ mod collections;
 mod format;
 #[path = "primitives/numbers.rs"]
 mod numbers;
+#[path = "primitives/ordering.rs"]
+mod ordering;
 #[path = "primitives/partition.rs"]
 mod partition;
 #[path = "primitives/symbols.rs"]
@@ -44,13 +46,15 @@ fn install_element_fn(
     it.define(name, Value::Native(NativeFn::keeping_meta(name, f)));
 }
 
-/// Installs the arithmetic, comparison, collection, printing and `range` natives.
+/// Installs the arithmetic, comparison (`compare` included), collection,
+/// printing and `range` natives.
 pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
     format::install(it);
     bits::install(it);
     partition::install(it);
     collections::install(it);
+    ordering::install(it);
 
     // -- Comparison -------------------------------------------------------
     install_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));

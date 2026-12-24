@@ -460,6 +460,57 @@
                (conj nodes node)))
       (apply list nodes))))
 
+;; -- Sorting (#1233) --------------------------------------------------------
+
+(defn __comparator-order
+  "The order of `a` and `b` under comparator `cmp`, as the JVM calls a Clojure
+  function used as a `java.util.Comparator`: a true result orders `a` first, a
+  false one asks `(cmp b a)` for 1 or 0, and a number is truncated to an int."
+  [cmp a b]
+  (let [r (cmp a b)]
+    (cond (true? r) -1
+          (false? r) (if (cmp b a) 1 0)
+          :else (int r))))
+
+(defn __merge-sorted
+  "The items of the sorted collections `xs` and `ys`, merged by `order`. On a
+  tie the item of `xs` comes first, which keeps the sort stable."
+  [order xs ys]
+  (loop [xs (seq xs) ys (seq ys) out []]
+    (cond (nil? xs) (into out ys)
+          (nil? ys) (into out xs)
+          (pos? (order (first xs) (first ys))) (recur xs (next ys) (conj out (first ys)))
+          :else (recur (next xs) ys (conj out (first xs))))))
+
+(defn __merge-sort
+  "The vector `v` sorted by `order`, a stable merge sort: O(n log n)
+  comparisons and a recursion depth of log2 n."
+  [order v]
+  (if (< (count v) 2)
+    v
+    (let [half (quot (count v) 2)]
+      (__merge-sorted order
+                      (__merge-sort order (vec (take half v)))
+                      (__merge-sort order (vec (drop half v)))))))
+
+(defn sort
+  "The items of `coll` ordered by `compare`, or by comparator `cmp`: a function
+  that returns a number, as `compare` does, or a boolean, as `<` does. Returns
+  a seq, `()` for an empty `coll`. Eager and stable, as the JVM's
+  `java.util.Arrays/sort`. Unlike the JVM, the result does not carry the
+  metadata of `coll`."
+  ([coll] (sort compare coll))
+  ([cmp coll]
+   (let [sorted (__merge-sort (fn [a b] (__comparator-order cmp a b)) (vec coll))]
+     (if (empty? sorted) (list) (seq sorted)))))
+
+(defn sort-by
+  "The items of `coll` ordered by `(keyfn item)`, compared with `compare` or
+  with comparator `cmp`, as `sort` orders them. `keyfn` runs on both items of
+  every comparison. Eager and stable."
+  ([keyfn coll] (sort-by keyfn compare coll))
+  ([keyfn cmp coll] (sort (fn [a b] (cmp (keyfn a) (keyfn b))) coll)))
+
 (defn macroexpand-1
   "The form one expansion of the macro call `form` yields, or `form` itself.
   The reflective form of the same name does the work; this definition makes

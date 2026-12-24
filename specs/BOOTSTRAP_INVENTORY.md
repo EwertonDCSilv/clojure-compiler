@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 178 | 331 | 168 | 10 | 163 | 210 |
+| `fn` | 551 | 185 | 331 | 174 | 11 | 157 | 209 |
 | `macro` | 79 | 40 | 47 | 34 | 6 | 13 | 26 |
 | `special` | 23 | 12 | 22 | 12 | 0 | 10 | 1 |
 | `var` | 49 | 5 | 7 | 2 | 3 | 5 | 39 |
-| **all** | 702 | 235 | 407 | 216 | 19 | 191 | 276 |
+| **all** | 702 | 242 | 407 | 222 | 20 | 185 | 275 |
 
 ## Names
 
@@ -213,7 +213,7 @@ forms, so those show `-` there.
 | `commute` | fn | - | - |
 | `comp` | fn | value | core |
 | `comparator` | fn | - | - |
-| `compare` | fn | - | primitive |
+| `compare` | fn | value | primitive |
 | `compare-and-set!` | fn | - | core |
 | `compile` | fn | - | - |
 | `complement` | fn | value | core |
@@ -528,9 +528,9 @@ forms, so those show `-` there.
 | `re-find` | fn | value | core |
 | `re-groups` | fn | - | - |
 | `re-matcher` | fn | - | - |
-| `re-matches` | fn | - | core |
-| `re-pattern` | fn | - | core |
-| `re-seq` | fn | - | core |
+| `re-matches` | fn | value | core |
+| `re-pattern` | fn | value | core |
+| `re-seq` | fn | value | core |
 | `read` | fn | - | core |
 | `read+string` | fn | - | - |
 | `read-line` | fn | - | primitive |
@@ -564,7 +564,7 @@ forms, so those show `-` there.
 | `repeatedly` | fn | value | core |
 | `replace` | fn | - | - |
 | `replicate` | fn | - | - |
-| `require` | fn | - | - |
+| `require` | fn | head | - |
 | `requiring-resolve` | fn | - | - |
 | `reset!` | fn | value | core |
 | `reset-meta!` | fn | - | core |
@@ -612,8 +612,8 @@ forms, so those show `-` there.
 | `some->>` | macro | macro | expander |
 | `some-fn` | fn | - | core |
 | `some?` | fn | value | core |
-| `sort` | fn | - | core |
-| `sort-by` | fn | - | core |
+| `sort` | fn | value | core |
+| `sort-by` | fn | value | core |
 | `sorted-map` | fn | - | primitive |
 | `sorted-map-by` | fn | - | core |
 | `sorted-set` | fn | - | primitive |
