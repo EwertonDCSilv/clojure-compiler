@@ -50,11 +50,13 @@ order: Long < BigInt < Ratio < BigDecimal < Double. Exceptions to the order:
 | `+`, `-`, `*`, `inc`, `dec`, unary `-` | `ArithmeticException` "long overflow" | as the JVM | error `overflow em <op>`, not catchable as `ArithmeticException` (#1252) |
 | `+'`, `-'`, `*'`, `inc'`, `dec'` | promoted BigInt | as the JVM | as the JVM |
 | `unchecked-add`, `unchecked-subtract`, `unchecked-multiply`, `unchecked-inc`, `unchecked-dec`, `unchecked-negate` | two's complement wrap | as the JVM | as the JVM |
+| `unchecked-inc-int` at `Integer/MAX_VALUE` | wraps to `Integer/MIN_VALUE`; a long beyond the `int` range throws `ArithmeticException` "integer overflow" | as the JVM, the result a Long (#1251) | wraps; a long beyond the range is an error, not catchable (#1252) |
 | A truthy top-level `*unchecked-math*` | `+`, `-`, `*`, `inc`, `dec` wrap | as the JVM (#1095) | divergent (#1252) |
 
 The unchecked operators wrap only two Longs. With a BigInt or Double operand
 they compute as the checked operator does. `unchecked-inc` is a primitive in
-compiled code, with the fixnum fast path of `inc` (#1232).
+compiled code, with the fixnum fast path of `inc` (#1232). `unchecked-inc-int`,
+the step of `areduce`, coerces its argument with `int` first (#1251).
 
 ## Integer division
 

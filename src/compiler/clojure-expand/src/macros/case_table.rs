@@ -3,7 +3,8 @@
 //! Clojure 1.12.5 expands `(case e test then ... default?)` to
 //! `(let [G e] (case* G shift mask default imap switch-type test-type
 //! skip-check?))`. [`build`] computes the same operands from the test
-//! constants: integers in the `int` range dispatch on their value (`:int`),
+//! constants: integers in the `int` range, BigInts included, dispatch on
+//! their value (`:int`) and print as `int` constants,
 //! keywords on their hash (`:hash-identity`), and any other mix on
 //! `clojure.lang.Util/hash` (`:hash-equiv`), through
 //! [`jvm_hash::hash_code`](super::jvm_hash::hash_code). A table whose keys
@@ -20,6 +21,7 @@
 //! `skip-check` set may differ from the JVM's hash-map order, with the same
 //! dispatch.
 
+use super::exact_number::Exact;
 use super::jvm_hash::hash_code;
 use clojure_syntax::{Form, SForm};
 
@@ -116,30 +118,46 @@ pub fn build(clauses: Vec<Clause>, collision: &mut dyn FnMut(&[Clause]) -> SForm
 
 /// The first constant that an earlier clause already tests, which the JVM
 /// rejects as a duplicate case test constant, or `None`. Constants compare by
-/// their printed form, so a vector or list constant matches whatever its
-/// source position; `1` and `1N`, which the JVM also rejects, are distinct.
+/// [`equality_key`], so a vector or list constant matches whatever its source
+/// position, `1` matches `1N` and `1.0M` matches `1.00M`, as `=` decides.
 pub fn duplicate(clauses: &[Clause]) -> Option<&SForm> {
-    let printed: Vec<String> = clauses
-        .iter()
-        .map(|(test, _)| test.node.strip_meta().to_string())
-        .collect();
+    let keys: Vec<String> = clauses.iter().map(|(test, _)| equality_key(test)).collect();
     (1..clauses.len())
-        .find(|&i| printed[..i].contains(&printed[i]))
+        .find(|&i| keys[..i].contains(&keys[i]))
         .map(|i| &clauses[i].0)
 }
 
-/// The value of an integer constant in the `int` range.
-fn int_constant(test: &SForm) -> Option<i64> {
-    match test.node.strip_meta() {
-        Form::Int(value) if i32::try_from(*value).is_ok() => Some(*value),
-        _ => None,
+/// A text equal for two `=` constants: integers and BigInts by value,
+/// BigDecimals by value whatever their scale, any other constant by its
+/// printed form.
+fn equality_key(test: &SForm) -> String {
+    match (test.node.strip_meta(), Exact::of(&test.node)) {
+        (Form::Int(value), _) => format!("integer {value}"),
+        (_, Some(exact)) => exact.equality_key(),
+        (form, None) => form.to_string(),
     }
 }
 
-/// The `:int` table of `clauses`, whose constants have `values`.
+/// The value of an integer constant in the `int` range, a BigInt included.
+fn int_constant(test: &SForm) -> Option<i64> {
+    let value = match (test.node.strip_meta(), Exact::of(&test.node)) {
+        (Form::Int(value), _) => *value,
+        (_, Some(Exact::Integer { value, .. })) => i64::try_from(value).ok()?,
+        _ => return None,
+    };
+    i32::try_from(value).is_ok().then_some(value)
+}
+
+/// The `:int` table of `clauses`, whose constants have `values`. Each
+/// constant prints as the integer `(int test)` gives, so `1N` prints as `1`.
 fn int_table(clauses: &[Clause], values: &[i64]) -> Table {
+    let ints: Vec<Clause> = clauses
+        .iter()
+        .zip(values)
+        .map(|((test, then), value)| (int_form(*value, test), then.clone()))
+        .collect();
     let layout = layout(values);
-    let entries = entries(clauses, values, layout);
+    let entries = entries(&ints, values, layout);
     finish(layout, entries, TestType::Int, Vec::new())
 }
 

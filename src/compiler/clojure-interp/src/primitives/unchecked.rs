@@ -4,11 +4,13 @@
 //! two's complement, as the JVM's, so `(unchecked-inc Long/MAX_VALUE)` is
 //! `Long/MIN_VALUE`; with a BigInt or double operand they follow the checked
 //! operators of the parent module. `dotimes` steps with `unchecked-inc`.
+//! `unchecked-inc-int`, the step of `areduce` (#1251), coerces its argument
+//! with `int` and wraps at the `int` range.
 
-use super::{arith, as_num, install_fn, num_val, one, Arith, Interp, Num, ADD, MUL, SUB};
+use super::{arith, as_num, install_fn, int_of, num_val, one, Arith, Interp, Num, ADD, MUL, SUB};
 use clojure_value::Value;
 
-/// Installs the six unchecked operators.
+/// Installs the seven unchecked operators.
 pub(super) fn install(it: &mut Interp) {
     install_fn(it, "unchecked-add", |a| binary(a, &ADD, i64::wrapping_add));
     install_fn(it, "unchecked-subtract", |a| {
@@ -33,6 +35,7 @@ pub(super) fn install(it: &mut Interp) {
             Num::I(1),
         )?))
     });
+    install_fn(it, "unchecked-inc-int", |a| inc_int(one(a)?));
     install_fn(it, "unchecked-negate", |a| {
         Ok(num_val(unchecked(
             &SUB,
@@ -41,6 +44,18 @@ pub(super) fn install(it: &mut Interp) {
             as_num(one(a)?)?,
         )?))
     });
+}
+
+/// `(unchecked-inc-int v)`: `v` coerced with `int`, plus one, wrapping
+/// `Integer/MAX_VALUE` to `Integer/MIN_VALUE`.
+///
+/// # Errors
+///
+/// As `int`: a non-number, or a value beyond the `int` range.
+fn inc_int(v: &Value) -> Result<Value, String> {
+    // INVARIANT: `int_of` returns a value in the `int` range.
+    let x = int_of(v)? as i32;
+    Ok(Value::Int(i64::from(x.wrapping_add(1))))
 }
 
 /// The two-argument operator `op` over `args`, wrapping two longs with `wrap`.

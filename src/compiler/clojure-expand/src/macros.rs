@@ -38,6 +38,7 @@ pub mod case_star;
 mod case_table;
 pub mod comprehension;
 pub mod conditional;
+mod exact_number;
 pub mod fn_conditions;
 pub mod host_macros;
 mod jvm_hash;

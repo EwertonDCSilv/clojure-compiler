@@ -15,6 +15,7 @@ The order is dependency-sensitive:
 | Module | Responsibility |
 | --- | --- |
 | `00_types.c` | headers, tagged values, object layouts and forward declarations |
+| `01_abi.c` | prototypes of the entry points and data objects generated code imports, generated from `abi.tsv` by `make runtime-abi` (#1209) |
 | `10_gc.c` | shadow stack, slab allocator, tracing and sweeping |
 | `20_values_and_functions.c` | strings, boxed 64-bit Longs (ADR-0026), cons cells, functions, calls and the weak keyword intern table |
 | `25_bigint.c` | arbitrary-precision integers shared by `clojure.lang.BigInt` and `java.math.BigInteger` (ADR-0027): limb arithmetic, comparison, hashing, parsing and decimal text |
@@ -53,6 +54,10 @@ The order is dependency-sensitive:
 | `170_process.c` | child processes of `clojure.java.shell/sh` (fork, exec, piped stdin/stdout/stderr) the process id and platform names (#993), and `System/exit` and `Thread/sleep` (`cljn_process_control`, #606) |
 
 Fragments are not independent libraries and must not define duplicate runtime state.
+[RUNTIME_MODULE_INVENTORY.md](../../../../specs/RUNTIME_MODULE_INVENTORY.md) maps each
+fragment to the symbols it defines, the fragments it refers to and its platform
+libraries; regenerate it with `make runtime-inventory` after adding, moving or
+reconnecting a fragment, and `make runtime-inventory-check` reports a stale copy.
 When adding or moving a module, update both `runtime_all.c` and the
 `embed_runtime_modules!` invocation in `src/lib.rs`, preserving their common order.
 

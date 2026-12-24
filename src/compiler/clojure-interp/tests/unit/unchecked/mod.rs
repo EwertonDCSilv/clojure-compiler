@@ -51,3 +51,12 @@ fn a_wrong_arity_or_operand_fails() {
     assert_eq!(failure("(unchecked-add 1 2 3)"), "esperava 2 argumentos");
     assert!(failure("(unchecked-inc :a)").contains("esperava número"));
 }
+
+#[test]
+fn unchecked_inc_int_wraps_at_the_int_range() {
+    assert_eq!(printed("(unchecked-inc-int 1)"), "2");
+    assert_eq!(printed("(unchecked-inc-int 2147483647)"), "-2147483648");
+    assert_eq!(printed("(unchecked-inc-int -1)"), "0");
+    assert_eq!(printed("(unchecked-inc-int 1.5)"), "2");
+    assert!(failure("(unchecked-inc-int 3000000000)").contains("int"));
+}

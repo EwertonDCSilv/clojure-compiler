@@ -400,14 +400,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
         ir_optimization: ir_optimization.unwrap_or(clojure_codegen::IrOptimizationMode::None),
         ir_experiment: ir_experiment.unwrap_or(clojure_codegen::IrExperiment::None),
     };
-    let (obj, optimization_stats) =
-        match clojure_codegen::compile_object_with_options_and_stats(&program, codegen_options) {
-            Ok(result) => result,
-            Err(d) => {
-                eprintln!("{}", d.render(&sm));
-                return ExitCode::FAILURE;
-            }
-        };
+    let compiled = match clojure_codegen::compile_program(&program, codegen_options) {
+        Ok(compiled) => compiled,
+        Err(d) => {
+            eprintln!("{}", d.render(&sm));
+            return ExitCode::FAILURE;
+        }
+    };
+    let (obj, optimization_stats) = (&compiled.object, &compiled.stats);
     if let Some(path) = ir_stats_path {
         if let Some(parent) = path
             .parent()
@@ -435,7 +435,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let tmp = std::env::temp_dir();
     let obj_path = tmp.join(format!("{out_name}.o"));
     let rt_path = tmp.join(format!("{out_name}.cljn_runtime.c"));
-    if let Err(e) = std::fs::write(&obj_path, &obj) {
+    if let Err(e) = std::fs::write(&obj_path, obj) {
         eprintln!("erro ao escrever objeto: {e}");
         return ExitCode::FAILURE;
     }
@@ -451,7 +451,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let cc = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
-    let status = runtime_cache::link(&cc, &obj_path, &rt_path, &out_name, &runtime.cc_args);
+    let job = runtime_cache::LinkJob {
+        object: &obj_path,
+        runtime: &rt_path,
+        output: &out_name,
+        extra_args: &runtime.cc_args,
+        runtime_symbols: &compiled.runtime_symbols,
+    };
+    let status = runtime_cache::link(&cc, &job);
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&rt_path);
     match status {

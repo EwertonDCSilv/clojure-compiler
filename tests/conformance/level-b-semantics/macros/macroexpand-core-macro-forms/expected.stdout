@@ -42,4 +42,13 @@ nil
 (clojure.core/let [pred# = expr# x] (clojure.core/if-let [p# (pred# 1 expr#)] (f p#) c))
 (clojure.core/let [G# x G# (if a (clojure.core/-> G# b) G#)] (if c (clojure.core/-> G# d) G#))
 (clojure.core/let [G# x G# (if (clojure.core/nil? G#) nil (clojure.core/-> G# a))] (if (clojure.core/nil? G#) nil (clojure.core/-> G# b)))
+(clojure.core/let [G# a] (case* G# 0 0 d {3 [1/2 x]} :compact :hash-equiv nil))
+(clojure.core/let [G# a] (case* G# 0 0 d {1 [1 x]} :compact :int))
+(clojure.core/let [G# a] (case* G# 0 0 d {466 [1.5M x]} :compact :hash-equiv nil))
+(clojure.core/let [G# a] (case* G# 0 0 d {1 [1N z], 3 [1/2 x], 28 [1E+3M v], 7752 [2.50M w]} :compact :hash-equiv nil))
+(clojure.core/let [G# a] (case* G# 2 1 d {0 [2 y], 1 [12345678901234567890N x]} :compact :hash-equiv nil))
+(clojure.core/let [G# a] (case* G# 0 0 d {1 [1 x], 2 [2 y]} :compact :int))
+(clojure.core/let [a# a l# (clojure.core/alength a#)] (clojure.core/loop [i 0 acc 0] (if (clojure.core/< i l#) (recur (clojure.core/unchecked-inc-int i) (+ acc i)) acc)))
+(case* a 0 0 d {1 [1 x]} :compact :int)
+(letfn* [f (fn* f [x] x)] (f 1))
 [(let* [temp# 1] (clojure.core/when temp# (clojure.core/let [x temp#] x))) nil (if (let* [and# a] (if and# nil and#)) (do (c b)))]

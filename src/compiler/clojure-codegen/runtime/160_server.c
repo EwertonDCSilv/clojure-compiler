@@ -12,8 +12,8 @@
  * getsockname.
  *
  * ABI: no descriptor, sockaddr, or FILE* becomes a Clojure integer or collection.
- * GC: the handle is a leaf whose sweep closes leaked descriptors; explicit close
- * is idempotent. The listener is nonblocking and every client receive and send
+ * GC: the handle is a leaf whose sweep closes leaked descriptors, through the
+ * finalizer the first server registers (#1208); explicit close is idempotent. The listener is nonblocking and every client receive and send
  * passes MSG_DONTWAIT, so one stuck peer cannot hang the loop.
  *
  * SIGINT/SIGTERM become a stop request through a self-pipe once the server opens,
@@ -147,6 +147,15 @@ static uint32_t http_host_address(Value host_v) {
     return addr.s_addr;
 }
 
+/* GC finalizer of a dead T_HTTP_SERVER (#1208): close a leaked listener and
+ * every connection, buffer and the epoll set (ADR-0025). The collector calls it
+ * once per object, after http-server-close if that ran first. */
+static void http_server_finalize(Obj *o) {
+    HttpServer *hs = (HttpServer *)o;
+    if (hs->listen_fd >= 0) close(hs->listen_fd);
+    http_conns_free(hs->conns);
+}
+
 /* Bind `address` (network byte order) and `port`, listen with a SOMAXCONN backlog
  * (the kernel caps it at net.core.somaxconn) and return the server handle.
  * Handshakes wait in this queue between two waits of the serving thread; a short
@@ -173,6 +182,7 @@ static Value http_server_listen(uint32_t address, uint16_t port) {
     http_configure_listener(fd);
     http_install_signals();
     HttpConns *cs = http_server_conns(fd);
+    gc_register_finalizer(T_HTTP_SERVER, http_server_finalize);
     gc_collect_at_phase_boundary();
     HttpServer *s = (HttpServer *)obj_alloc(sizeof(HttpServer), T_HTTP_SERVER);
     s->listen_fd = fd;

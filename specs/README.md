@@ -102,7 +102,9 @@ Ordem sugerida:
 4. [ARCHITECTURE.md](ARCHITECTURE.md) — fronteiras e fluxo de dados planejados.
 5. [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md) — reader, expansão, análise e codegen.
 6. [RUNTIME_SPEC.md](RUNTIME_SPEC.md) — implementação atual e modelo futuro do runtime.
-7. [MEMORY_MODEL.md](MEMORY_MODEL.md) — GC, roots e ownership.
+7. [MEMORY_MODEL.md](MEMORY_MODEL.md) — GC, roots e ownership;
+   [RUNTIME_MODULE_INVENTORY.md](RUNTIME_MODULE_INVENTORY.md) — símbolos, dependências e
+   módulos candidatos dos fragmentos do runtime C (gerado por `make runtime-inventory`).
 8. [STANDARD_LIBRARY_SCOPE.md](STANDARD_LIBRARY_SCOPE.md) — biblioteca entregue e alvo.
 9. [IO_SPEC.md](IO_SPEC.md) — gate proposto de streams, arquivos, processo e readers.
 10. [PEDESTAL_NATIVE_CONNECTOR_SPEC.md](PEDESTAL_NATIVE_CONNECTOR_SPEC.md) — **Planejado**:

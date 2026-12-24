@@ -14,12 +14,13 @@
 //!
 //! `dotimes` and `while` take the one step the JVM's macro takes (#1153).
 //! - `(areduce a idx ret init expr)` evaluates `a` once and loops `idx` over its
-//!   `alength`, rebinding `ret` to `expr` from `init`: `(let* [a# a l# (alength
-//!   a#)] (loop* [idx 0 ret init] (if (< idx l#) (recur (inc idx) expr) ret)))`.
-//!   The JVM steps with `unchecked-inc-int`, which has no native counterpart;
-//!   `inc` gives the same values below an array's length.
+//!   `alength`, rebinding `ret` to `expr` from `init`: `(let [a# a l# (alength
+//!   a#)] (loop [idx 0 ret init] (if (< idx l#) (recur (unchecked-inc-int
+//!   idx) expr) ret)))`, with `clojure.core/` heads and the JVM's local names
+//!   and step (#1251).
 //! - `(amap a idx ret expr)` binds `ret` to `(aclone a#)`, stores `expr` at each
-//!   `idx` with `aset`, stepping with `unchecked-inc`, and returns `ret`.
+//!   `idx` with `aset`, stepping with `unchecked-inc`, and returns `ret`, in
+//!   the same `let` and `loop` shape.
 //!
 //! The index and result names must be simple symbols. As on the JVM, `expr`
 //! sees the array through the caller's own `a` form, not through `a#`.
@@ -123,15 +124,15 @@ struct ArrayLoop {
     array: SForm,
     /// The local holding `(alength array)`.
     length: SForm,
-    /// `[array# a length# (alength array#)]`, the head of the outer `let*`.
+    /// `[a# a l# (alength a#)]`, the head of the outer `let`.
     bindings: Vec<SForm>,
 }
 
 impl ArrayLoop {
     /// Binds array form `source` and its length to fresh locals.
     fn new(source: &SForm, span: Span, gensym: &mut Gensym<'_>) -> Self {
-        let array = symbol(&auto_gensym(gensym, "array"), span);
-        let length = symbol(&auto_gensym(gensym, "length"), span);
+        let array = symbol(&auto_gensym(gensym, "a"), span);
+        let length = symbol(&auto_gensym(gensym, "l"), span);
         let measured = list(vec![core("alength", span), array.clone()], span);
         let bindings = vec![array.clone(), source.clone(), length.clone(), measured];
         Self {
@@ -141,7 +142,7 @@ impl ArrayLoop {
         }
     }
 
-    /// `(< idx length#)`.
+    /// `(< idx l#)`.
     fn in_bounds(&self, index: &SForm, span: Span) -> SForm {
         list(
             vec![core("<", span), index.clone(), self.length.clone()],
@@ -149,10 +150,10 @@ impl ArrayLoop {
         )
     }
 
-    /// `(let* [bindings...] body)`.
+    /// `(clojure.core/let [bindings...] body)`.
     fn wrap(self, body: SForm, span: Span) -> SForm {
         let head = Spanned::new(Form::Vector(self.bindings), span);
-        list(vec![symbol("let*", span), head, body], span)
+        list(vec![core("let", span), head, body], span)
     }
 }
 
@@ -166,14 +167,14 @@ fn areduce(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm>
         return None;
     }
     let array = ArrayLoop::new(source, span, gensym);
-    let next = list(vec![core("inc", span), index.clone()], span);
+    let next = list(vec![core("unchecked-inc-int", span), index.clone()], span);
     let step = list(vec![symbol("recur", span), next, expr.clone()], span);
     let test = array.in_bounds(index, span);
     let start = Spanned::new(Form::Int(0), span);
     let state = vec![index.clone(), start, result.clone(), init.clone()];
     let looped = list(
         vec![
-            symbol("loop*", span),
+            core("loop", span),
             Spanned::new(Form::Vector(state), span),
             list(vec![symbol("if", span), test, step, result.clone()], span),
         ],
@@ -210,7 +211,7 @@ fn amap(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let start = Spanned::new(Form::Int(0), span);
     let looped = list(
         vec![
-            symbol("loop*", span),
+            core("loop", span),
             Spanned::new(Form::Vector(vec![index.clone(), start]), span),
             list(vec![symbol("if", span), test, body, result.clone()], span),
         ],

@@ -843,6 +843,9 @@ a2ec9931f200acf4fed6fb2498eeb7ee201a6fed53c212bf5b60ad210ae068ba  level-b-semant
 870d482215c874d8c65ec61dba3b840607dc3f4c81edc5cc514f705c3139a797  level-b-semantics/control-flow/case-duplicate-constant-error/case.toml
 faec34e727d2c8ce8a823698c0b1aa975bf9a6e30e85f35d009c9cefe892d44f  level-b-semantics/control-flow/case-duplicate-constant-error/expected.stderr
 8d05d67b5716124efeb8508fb98f541cbd5154dd010e21b872e9048cf0961e11  level-b-semantics/control-flow/case-duplicate-constant-error/input.clj
+a4ebe5eab192e4705590de2bdbc662e2e84e3691cce9f7666043a38ea8c6f74f  level-b-semantics/control-flow/case-exact-number-constants/case.toml
+182897bb88720893abfb327958bab3a631287c16c0a30b65b23637089807f55e  level-b-semantics/control-flow/case-exact-number-constants/expected.stdout
+eeab7970c6c46b85df05a0ace22a2571bc0d3f52a71325f22356c65048af37b9  level-b-semantics/control-flow/case-exact-number-constants/input.clj
 b75d4acc8ca6f9106e354cca187265a3529a1fc2757f26d28ee9d0b96cb7b966  level-b-semantics/control-flow/case-star-boundary/case.toml
 0330616db95a381c0c378f9bc59b3280310eb87ab2a7688c6b5769632ca4def3  level-b-semantics/control-flow/case-star-boundary/expected.stdout
 02efaea6c04c198c2e04efadcc7d4719f215a48603674fca74525aa86d03937b  level-b-semantics/control-flow/case-star-boundary/input.clj
@@ -1402,9 +1405,9 @@ eb724232064bb5f379ac869545927b870ab3363e2b0cafaa6082c341f919543d  level-b-semant
 c2c6d44bf0320f3e5894b8b748d93055eb1e7ffc19fad99c1aa5c095c8ea7a8d  level-b-semantics/macros/macro-stack-overflow/case.toml
 1817f721b2e5ce542ea09fc6da42d00f813d18578e36dcb0bbdbd8227dd035e8  level-b-semantics/macros/macro-stack-overflow/expected.stderr
 ebb9429024d6a0fa886ec2fceec8348cef4f6f8ba9a070d26d0e51df2da204c6  level-b-semantics/macros/macro-stack-overflow/input.clj
-26963afc0b279d38a700a6d2ee9b5fadf3d699bbbf55faaa8240aad4e2eab018  level-b-semantics/macros/macroexpand-core-macro-forms/case.toml
-1f9bda28a5b64bdd31a3fad09ee9867c1413a43a780724394ccc08cf6d59e42c  level-b-semantics/macros/macroexpand-core-macro-forms/expected.stdout
-a303ceb86f4e06433aa2638ffdb005e12a248576544bc65371aabb0cff8fc086  level-b-semantics/macros/macroexpand-core-macro-forms/input.clj
+1f7672631f9b227bff4f56f064fb24915d1bd9552b8747523184d46075195189  level-b-semantics/macros/macroexpand-core-macro-forms/case.toml
+4785a762e1fcb7486f13692c835f10c81f9ce4d0d5ccbe97a3b8bbae994f216e  level-b-semantics/macros/macroexpand-core-macro-forms/expected.stdout
+4a40bf2804014bf125b01c1998ca07f02f8a10316723f5b62f0d663a1223a2f3  level-b-semantics/macros/macroexpand-core-macro-forms/input.clj
 7e65f33f80db262eb23b69ce47d0d00eb20015fef548ccf4e08f81ecc5c95f54  level-b-semantics/macros/macroexpand-core-macro-shape/case.toml
 ea2fbc3e703601a96084d9462e5bdf00fbd007e37da56cfa640b6251a6db037c  level-b-semantics/macros/macroexpand-core-macro-shape/expected.stdout
 dfa008aa306ba795661f50b55ba1b6adc3ab6a013ef558487b4de008b6726b7b  level-b-semantics/macros/macroexpand-core-macro-shape/input.clj

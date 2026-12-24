@@ -9,11 +9,14 @@
 //! reproduces those values for the literal forms a `case` test can be, so the
 //! native expansion prints the same `case*` table as Clojure 1.12.5.
 //!
+//! A ratio, BigInt or BigDecimal literal hashes as the number it reads as,
+//! through [`Exact`] (#1251).
+//!
 //! The functions are pure and total over the forms they accept; a form whose
-//! JVM hash is not reproduced here (a regex, a ratio, a BigInt, a tagged
-//! literal)
-//! yields `None`, and the caller keeps its linear expansion.
+//! JVM hash is not reproduced here (a regex, a tagged literal, a number
+//! beyond `i128`) yields `None`, and the caller keeps its linear expansion.
 
+use super::exact_number::Exact;
 use clojure_syntax::{Form, Name};
 
 /// The golden-ratio constant the JVM adds when combining hashes.
@@ -33,8 +36,9 @@ pub fn hash_code(form: &Form) -> Option<i32> {
         Form::Char(c) => char_hash_code(*c),
         Form::Symbol(name) => Some(symbol_hash_code(name)),
         Form::Keyword(name) => Some(keyword_hash(name)),
-        // A list constant is a reader literal call (a ratio, a BigInt), whose
-        // JVM hash is not reproduced.
+        // A list constant is a reader literal call: a ratio, BigInt or
+        // BigDecimal.
+        Form::List(_) => Exact::of(form).map(|exact| exact.hash_code()),
         Form::Vector(items) => list_hash_code(items),
         _ => None,
     }

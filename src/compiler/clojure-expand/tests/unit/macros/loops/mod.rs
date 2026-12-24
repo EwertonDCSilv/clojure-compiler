@@ -62,9 +62,9 @@ fn areduce_folds_an_index_over_the_array_length() {
     assert_eq!(
         expanded("(areduce a i acc 0 (+ acc (aget a i)))").as_deref(),
         Some(
-            "(let* [array__1__auto__ a length__2__auto__ (clojure.core/alength array__1__auto__)] \
-             (loop* [i 0 acc 0] (if (clojure.core/< i length__2__auto__) \
-             (recur (clojure.core/inc i) (+ acc (aget a i))) acc)))"
+            "(clojure.core/let [a__1__auto__ a l__2__auto__ (clojure.core/alength a__1__auto__)] \
+             (clojure.core/loop [i 0 acc 0] (if (clojure.core/< i l__2__auto__) \
+             (recur (clojure.core/unchecked-inc-int i) (+ acc (aget a i))) acc)))"
         )
     );
 }
@@ -74,9 +74,9 @@ fn amap_stores_each_value_in_a_clone_of_the_array() {
     assert_eq!(
         expanded("(amap a i out (f i))").as_deref(),
         Some(
-            "(let* [array__1__auto__ a length__2__auto__ (clojure.core/alength array__1__auto__) \
-             out (clojure.core/aclone array__1__auto__)] (loop* [i 0] \
-             (if (clojure.core/< i length__2__auto__) (do (clojure.core/aset out i (f i)) \
+            "(clojure.core/let [a__1__auto__ a l__2__auto__ (clojure.core/alength a__1__auto__) \
+             out (clojure.core/aclone a__1__auto__)] (clojure.core/loop [i 0] \
+             (if (clojure.core/< i l__2__auto__) (do (clojure.core/aset out i (f i)) \
              (recur (clojure.core/unchecked-inc i))) out)))"
         )
     );

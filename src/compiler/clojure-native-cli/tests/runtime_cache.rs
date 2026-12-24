@@ -110,6 +110,16 @@ fn native_link_omits_libm_when_no_math_operation_is_reachable() {
 
 #[test]
 #[cfg(target_os = "linux")]
+fn native_link_omits_libm_for_the_system_clocks() {
+    let (libraries, stdout) = linked_libraries_and_output(
+        "(let [t (System/nanoTime)] (println (<= t (System/nanoTime)) (pos? (System/currentTimeMillis))))",
+    );
+    assert!(!libraries.contains("libm.so"), "{libraries}");
+    assert_eq!(stdout, b"true true\n");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
 fn native_link_adds_libm_when_a_math_operation_is_reachable() {
     let (libraries, stdout) =
         linked_libraries_and_output("(println (Math/round (Math/sqrt 16.0)))");
@@ -215,4 +225,25 @@ fn warm_cache_links_without_preprocessing_the_runtime() {
     assert_eq!(warm.lines().count(), 1 + 4, "{warm}");
     let run = Command::new(output).output().unwrap();
     assert_eq!(run.stdout, b"42\n");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_math_program_links_once_with_the_plan_libraries() {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path();
+    let log = dir.join("driver.log");
+    let path = logging_driver(&dir.join("bin"), &log);
+    let cache = dir.join("runtime-cache");
+    let source = dir.join("source.clj");
+    let output = dir.join("app");
+    std::fs::write(&source, "(println (Math/sqrt 16.0))").unwrap();
+
+    logged_build(&source, &output, &cache, &path, &log);
+    let warm = logged_build(&source, &output, &cache, &path, &log);
+    let links: Vec<&str> = warm.lines().filter(|call| call.contains(" -o ")).collect();
+    assert_eq!(links.len(), 1, "{warm}");
+    assert!(links[0].ends_with("-lm"), "{warm}");
+    let run = Command::new(output).output().unwrap();
+    assert_eq!(run.stdout, b"4.0\n");
 }

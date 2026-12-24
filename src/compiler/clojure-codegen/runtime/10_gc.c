@@ -72,7 +72,42 @@ static int gc_stress = -1;
 
 static void gc_collect(void);
 static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
-static void http_conns_free(HttpConns *cs); /* fwd (155_http_connections.c, ADR-0025) */
+
+/*
+ * Roots and finalizers that optional runtime modules register (#1208).
+ *
+ * The collector calls no function of an optional module directly: a module
+ * registers what it needs the first time it creates state the collector must
+ * see, so a module the program never reaches registers nothing and the link
+ * can drop it. A root marker marks the module's permanent Values each
+ * collection; a finalizer releases the resources of a dead object of one type.
+ * Both tables are fixed-size and process-lifetime; registration does not
+ * allocate on the GC heap and is idempotent.
+ */
+typedef void (*GcRootMarker)(void);
+typedef void (*GcFinalizer)(Obj *o);
+#define GC_ROOT_MARKERS_MAX 8
+static GcRootMarker gc_root_markers[GC_ROOT_MARKERS_MAX];
+static int gc_root_marker_count = 0;
+static GcFinalizer gc_module_finalizers[T_TYPE_END];
+static uint8_t gc_finalizer_types[T_TYPE_END]; /* fwd; defined with the core types */
+
+/* Add `mark` to the roots of every following collection, once. Exits fatally
+ * past GC_ROOT_MARKERS_MAX, a bound on the runtime's own modules. */
+static void gc_register_roots(GcRootMarker mark) {
+    for (int i = 0; i < gc_root_marker_count; i++) if (gc_root_markers[i] == mark) return;
+    if (gc_root_marker_count == GC_ROOT_MARKERS_MAX) {
+        fprintf(stderr, "erro: marcadores de raízes do GC esgotados\n");
+        exit(1);
+    }
+    gc_root_markers[gc_root_marker_count++] = mark;
+}
+/* Finalize dead objects of `type` with `finalize`. A type has one owner: a
+ * second registration replaces nothing and must name the same function. */
+static void gc_register_finalizer(int type, GcFinalizer finalize) {
+    if (!gc_module_finalizers[type]) gc_module_finalizers[type] = finalize;
+    gc_finalizer_types[type] = 1; /* the sweep's one lookup sees it */
+}
 
 /* `malloc` that terminates the process with "erro: sem memória" on failure. The
  * caller owns the block; nothing is charged to the GC budget. */
@@ -418,11 +453,12 @@ static void gc_mark(Value v) {
     }
 }
 
-/* Types whose dead objects own a resource outside the heap (#479). The sweep
+/* Types whose dead objects own a resource outside the heap (#479): the core's
+ * own, and the types whose module registered a finalizer (#1208). The sweep
  * consults this table once per dead object and skips gc_finalize for the rest. */
-static const uint8_t gc_finalizer_types[T_TYPE_END] = {
+static uint8_t gc_finalizer_types[T_TYPE_END] = {
     [T_STR] = 1, [T_SYM] = 1, [T_KW] = 1, [T_WRITER] = 1, [T_READER] = 1, [T_BYTES] = 1,
-    [T_SBUILDER] = 1, [T_JAVA] = 1, [T_HTTP_SERVER] = 1,
+    [T_SBUILDER] = 1, [T_JAVA] = 1,
 };
 /* Whether a dead object of `type` needs gc_finalize before reuse. Pure. */
 static int gc_type_needs_finalizer(int type) {
@@ -430,10 +466,15 @@ static int gc_type_needs_finalizer(int type) {
 }
 /*
  * Release what a dead object owns outside the heap: an out-of-line text buffer,
- * a writer buffer or FILE*, a byte array, a JNI reference or server descriptors.
+ * a writer buffer or FILE*, a byte array, a JNI reference, or what a module's
+ * registered finalizer releases (server descriptors).
  * Ownership: called once by gc_sweep, before the object returns to a free list.
  */
 static void gc_finalize(Obj *o) {
+    if (gc_module_finalizers[o->type]) {
+        gc_module_finalizers[o->type](o);
+        return;
+    }
     switch (o->type) {
     case T_STR: case T_SYM: case T_KW: {
         /* Text that does not fit inline has its own buffer (#223, #479). */
@@ -457,12 +498,6 @@ static void gc_finalize(Obj *o) {
     case T_JAVA:
         if (jvm_hooks.release) jvm_hooks.release(((JavaHandle *)o)->ref);
         return;
-    case T_HTTP_SERVER: {
-        HttpServer *hs = (HttpServer *)o;
-        if (hs->listen_fd >= 0) close(hs->listen_fd); /* leaked listener */
-        http_conns_free(hs->conns); /* every connection, buffer and the epoll set (ADR-0025) */
-        return;
-    }
     }
 }
 
@@ -549,20 +584,19 @@ static void gc_mark_globals(void) {
 
 static void gc_mark_method_table(void); /* fwd */
 static void gc_mark_exceptions(void);   /* fwd */
-static void gc_mark_multi(void);        /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
 static void gc_mark_stack_guard(void);  /* fwd */
 /* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
- * the protocol method table, the exception in flight, multimethods, cached
- * constants, built-in dynamic Vars, the print and stack-overflow hooks and the
- * globals. Dead keywords leave the intern table before the sweep; both
+ * the protocol method table, the exception in flight, the registered module
+ * roots (multimethods), cached constants, built-in dynamic Vars, the print and
+ * stack-overflow hooks and the globals. Dead keywords leave the intern table before the sweep; both
  * budgets restart, scaled by the survivors (#1010). */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
     gc_mark_exceptions();   /* Exception value currently in flight. */
-    gc_mark_multi();        /* Multimethod dispatch functions and :default. */
+    for (int i = 0; i < gc_root_marker_count; i++) gc_root_markers[i](); /* Module roots (#1208). */
     gc_mark_consts();       /* Cached constant vector literals. */
     gc_mark(gc_lazy_class); /* Shared LazySeq class-name symbol. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */

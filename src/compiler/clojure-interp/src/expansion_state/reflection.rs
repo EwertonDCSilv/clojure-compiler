@@ -319,7 +319,9 @@ impl Interp {
     }
 
     /// One expansion of `form` when it calls a user macro or a bootstrap
-    /// macro, the user's first, else `None`.
+    /// macro, the user's first, else `None`. A special form, such as
+    /// `case*` or `letfn*`, has no expansion, although the interpreter
+    /// evaluates it through the shared lowering (#1251).
     fn expand_once(&mut self, form: &SForm, span: Span) -> Result<Option<SForm>, Control> {
         let Form::List(items) = form.node.strip_meta() else {
             return Ok(None);
@@ -333,6 +335,9 @@ impl Interp {
         let Some(builtin) = clojure_expand::builtin_name(head) else {
             return Ok(None);
         };
+        if clojure_expand::SpecialForm::named(builtin).is_some() {
+            return Ok(None);
+        }
         let name = builtin.to_owned();
         if let Some(expanded) = self.expand_destructuring(&name, &items[1..], span)? {
             return Ok(Some(expanded));

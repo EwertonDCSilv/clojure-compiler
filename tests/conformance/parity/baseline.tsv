@@ -68,6 +68,7 @@ b.collections_transients.use_after_persistent	both-gap	fail:run	fail:compare	fai
 b.collections_transients.vector_operations	agree	pass	pass	pass	-	-
 b.control_flow.and_or	agree	pass	pass	pass	-	-
 b.control_flow.case	agree	pass	pass	pass	-	-
+b.control_flow.case_exact_number_constants	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-ratio-literal
 b.control_flow.case_star	agree	pass	pass	pass	-	-
 b.control_flow.case_star_boundary	agree	pass	pass	pass	-	-
 b.control_flow.cond	agree	pass	pass	pass	-	-

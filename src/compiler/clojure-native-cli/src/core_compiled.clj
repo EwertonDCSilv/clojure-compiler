@@ -2480,6 +2480,15 @@
   [x]
   (unchecked-add x 1))
 
+(defn unchecked-inc-int
+  "Returns `x` coerced with `int` plus one, wrapping Integer/MAX_VALUE to
+  Integer/MIN_VALUE, as the step of `areduce` (#1251). Like `int`, it throws
+  ArithmeticException `integer overflow` for a value beyond the int range
+  and truncates a double. The result is a Long; the JVM returns an Integer."
+  [x]
+  (let [i (int x)]
+    (if (== i 2147483647) -2147483648 (+ i 1))))
+
 (defn unchecked-dec
   "Returns `x` minus one, wrapping Long/MIN_VALUE to Long/MAX_VALUE (#1076);
   otherwise as `dec`."
@@ -4664,13 +4673,13 @@
   JVM's monotonic clock, it reads the calendar clock, so a clock step shifts a
   measured interval."
   []
-  (__cljn-math 16 0 0))
+  (__cljn-process-control 2 0 0))
 
 (defn __cljn-host-System-currentTimeMillis-0
   "`(System/currentTimeMillis)`: the Long milliseconds since the Unix epoch on
   the calendar clock (#606)."
   []
-  (__cljn-math 17 0 0))
+  (__cljn-process-control 3 0 0))
 
 (defn __cljn-host-System-exit-1
   "`(System/exit status)`: ends the process with int `status`, without running

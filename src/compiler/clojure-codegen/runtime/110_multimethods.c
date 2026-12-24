@@ -6,11 +6,13 @@
  * Implementations reuse the protocol method table with structural dispatch
  * values, falling back to the cached :default keyword. `cljn_multi_method`
  * answers `get-method` with the same lookup (#1002).
- * GC: dispatch functions and :default are permanent roots.
+ * GC: dispatch functions and :default are permanent roots, which
+ * gc_mark_multi marks once the first multimethod registers it (#1208).
  */
 typedef struct MultiEntry { int64_t mid; Value fn; struct MultiEntry *next; } MultiEntry;
 static MultiEntry *multi_table = NULL;
 static Value cljn_default_kw = 0;
+static void gc_mark_multi(void); /* fwd */
 
 /*
  * Register the dispatch function `fn` for raw multimethod ID `mid`. A keyword,
@@ -24,6 +26,7 @@ void cljn_multi_register(Value mid, Value fn) {
     cljn_gc_push(fn);
     Value callable = lookup_callable(fn) ? cljn_as_fn(fn) : fn;
     cljn_gc_popn(1);
+    gc_register_roots(gc_mark_multi);
     MultiEntry *e = xalloc(sizeof(MultiEntry));
     e->mid = (int64_t)mid; e->fn = callable; e->next = multi_table; multi_table = e;
 }
@@ -95,6 +98,7 @@ static Value multi_fallback(int64_t mid, Value dv) {
         return impl;
     }
     if (cljn_default_kw == 0) {
+        gc_register_roots(gc_mark_multi); /* the keyword is a root from now on */
         cljn_default_kw = cljn_kw("default", 7);
     }
     return cljn_lookup_method((Value)mid, cljn_default_kw);

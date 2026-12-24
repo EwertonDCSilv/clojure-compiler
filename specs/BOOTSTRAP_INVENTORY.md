@@ -39,11 +39,11 @@ forms, so those show `-` there.
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 218 | 334 | 198 | 20 | 136 | 197 |
-| `macro` | 79 | 51 | 47 | 40 | 11 | 7 | 21 |
+| `fn` | 551 | 219 | 335 | 199 | 20 | 136 | 196 |
+| `macro` | 79 | 53 | 47 | 42 | 11 | 5 | 21 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 291 | 410 | 254 | 37 | 156 | 255 |
+| **all** | 702 | 294 | 411 | 257 | 37 | 154 | 254 |
 
 ## Names
 
@@ -131,12 +131,12 @@ forms, so those show `-` there.
 | `alter` | fn | - | - |
 | `alter-meta!` | fn | head | core |
 | `alter-var-root` | fn | head | core |
-| `amap` | macro | - | expander |
+| `amap` | macro | macro | expander |
 | `ancestors` | fn | - | - |
 | `and` | macro | macro | expander |
 | `any?` | fn | - | core |
 | `apply` | fn | head | core |
-| `areduce` | macro | - | expander |
+| `areduce` | macro | macro | expander |
 | `array-map` | fn | value | core |
 | `as->` | macro | macro | expander |
 | `aset` | fn | - | core |
@@ -670,7 +670,7 @@ forms, so those show `-` there.
 | `unchecked-double` | fn | - | - |
 | `unchecked-float` | fn | - | - |
 | `unchecked-inc` | fn | value | primitive |
-| `unchecked-inc-int` | fn | - | - |
+| `unchecked-inc-int` | fn | value | core |
 | `unchecked-int` | fn | - | primitive |
 | `unchecked-long` | fn | - | primitive |
 | `unchecked-multiply` | fn | value | core |

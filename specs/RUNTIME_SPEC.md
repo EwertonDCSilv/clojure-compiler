@@ -12,6 +12,13 @@ C diretas.
 
 ## Representação atual
 
+The entry points and data objects that generated code imports are rows of
+`runtime/abi.tsv` (#1209), with their C types, in declaration order. `make
+runtime-abi` generates their prototypes into `runtime/01_abi.c`, which the C compiler
+checks against each definition; `clojure-codegen` declares its Cranelift imports from
+the same table. A signature that changes on one side only fails to compile. GC effects
+are not part of the table yet (**Planned**, #1263).
+
 O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 
 - fixnums são inteiros tagueados;
@@ -47,15 +54,20 @@ mista fixnum/float.
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's
 results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
 Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
-the clock and process id, not the JVM's. `System/nanoTime` (#999) and
-`System/currentTimeMillis` (#606) are `cljn_math` operations too, over the C11
-calendar clock (`timespec_get`), since strict C11 hides the monotonic `clock_gettime`.
-`System/exit` and `Thread/sleep` (#606) reach `cljn_process_control` (`170_process.c`)
+the clock and process id, not the JVM's.
+`System/exit`, `Thread/sleep` (#606), `System/nanoTime` (#999) and
+`System/currentTimeMillis` (#606) reach `cljn_process_control` (`170_process.c`)
 through `__cljn-process-control`: exit flushes stdout and stderr and calls `exit`
 without unwinding, so no `finally` runs; sleep waits with `poll(2)` in whole
-milliseconds. `cljn_math` is the runtime's only libm client,
-so the default Linux link adds `-lm` only when the program keeps it after
-`--gc-sections`; custom `CC`, JVM and non-Linux builds always add `-lm`.
+milliseconds; the clocks read the C11 calendar clock (`timespec_get`), since
+strict C11 hides the monotonic `clock_gettime`.
+
+`cljn_math` is the runtime's only libm client. Code generation records the
+runtime symbols each program imports, and `runtime_modules::link_plan` maps them
+to the runtime modules of `config/runtime-inventory.tsv` and their platform
+libraries (#1207). The default Linux link passes only those libraries, so it adds
+`-lm` only for a program that imports the math module; custom `CC`, JVM and
+non-Linux builds keep the whole runtime and always add `-lm`.
 
 **`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
 arbitrary-precision integers for both `clojure.lang.BigInt` and

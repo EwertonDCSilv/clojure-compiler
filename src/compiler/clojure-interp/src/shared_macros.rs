@@ -9,7 +9,9 @@
 //! threading, `cond`/`and`/`or`, `condp`, `case`, `dotimes`, `while` and
 //! `letfn` and `assert` (#1154), `delay` and `future` (#1237), `lazy-seq` and
 //! `lazy-cat` (#1198), and `for` and `doseq` (#1199), whose expansions build
-//! lazy seqs and fold with `reduce` and `reduced`. The expansion is then
+//! lazy seqs and fold with `reduce` and `reduced`, and `areduce` and `amap`
+//! (#1251), whose expansions `macroexpand-1` returns as the JVM does; the
+//! interpreter has no arrays to run them on. The expansion is then
 //! evaluated like any other form, so it must use only forms the interpreter
 //! evaluates. `case` becomes the JVM's `let` of a `G__N` local around a
 //! `case*` table, and `letfn` the JVM's `letfn*` (#1232); both special forms
@@ -29,7 +31,7 @@ use clojure_span::Span;
 use clojure_syntax::SForm;
 
 /// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
-pub(crate) const SHARED_MACROS: [&str; 35] = [
+pub(crate) const SHARED_MACROS: [&str; 37] = [
     "for",
     "doseq",
     "lazy-seq",
@@ -63,6 +65,8 @@ pub(crate) const SHARED_MACROS: [&str; 35] = [
     "letfn*",
     "dotimes",
     "while",
+    "areduce",
+    "amap",
     "letfn",
     "assert",
 ];

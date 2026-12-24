@@ -105,6 +105,6 @@ fn more_keys_than_the_widest_mask_make_a_sparse_table() {
 #[test]
 fn repeated_or_unhashed_constants_have_no_table() {
     assert!(table("1 x 1 y").is_none());
-    assert!(table("1/2 x").is_none());
+    assert!(table("1701411834604692317316873037158841057270N x").is_none());
     assert!(table("").is_none());
 }

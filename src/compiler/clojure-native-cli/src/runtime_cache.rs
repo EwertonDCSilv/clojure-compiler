@@ -6,10 +6,13 @@
 //! default, non-JVM runtime uses the cache; custom CC and JVM builds
 //! retain their original compilation path. Entries are published atomically in
 //! a private cache directory, and a cache failure falls back to a normal link.
-//! The default Linux link adds libm only when the collected executable needs it.
+//! The default Linux link adds only the platform libraries of the program's
+//! link plan ([`clojure_codegen::runtime_modules::link_plan`], #1207): libm
+//! only when the program imports the math module.
 
 mod direct;
 
+use clojure_codegen::runtime_modules::{link_plan, LinkPlan, SystemLibrary};
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
 use std::io::{self, Write};
@@ -23,85 +26,96 @@ const RUNTIME_FLAGS: &[&str] = &["-O3", "-ffunction-sections", "-fdata-sections"
 #[cfg(not(target_os = "linux"))]
 const RUNTIME_FLAGS: &[&str] = &["-O3"];
 
+/// The inputs of one executable link.
+pub(crate) struct LinkJob<'a> {
+    /// The generated program object.
+    pub(crate) object: &'a Path,
+    /// The runtime C source written for this build.
+    pub(crate) runtime: &'a Path,
+    /// The executable path.
+    pub(crate) output: &'a str,
+    /// Driver arguments of the JVM bridge; empty for a native build.
+    pub(crate) extra_args: &'a [String],
+    /// The runtime symbols the object imports
+    /// ([`clojure_codegen::CompiledObject::runtime_symbols`]).
+    pub(crate) runtime_symbols: &'a [String],
+}
+
 /// Compile/link the executable, using a cached runtime object when available.
 /// A rejected cached object is retried through the ordinary source build.
-pub(crate) fn link(
-    cc: &str,
-    object: &Path,
-    runtime: &Path,
-    output: &str,
-    extra_args: &[String],
-) -> io::Result<ExitStatus> {
-    if extra_args.is_empty() && std::env::var_os("CC").is_none() {
-        let cached_status = cached_runtime(cc, runtime)
-            .and_then(|cached| link_input(cc, object, &cached, output, extra_args).ok());
+///
+/// # Errors
+///
+/// An I/O error when the driver cannot be started, or when the runtime
+/// manifest does not resolve the program's link plan.
+pub(crate) fn link(cc: &str, job: &LinkJob) -> io::Result<ExitStatus> {
+    let strategy = link_strategy(job.extra_args, std::env::var_os("CC").as_deref());
+    let plan =
+        link_plan(job.runtime_symbols).map_err(|error| io::Error::other(error.to_string()))?;
+    let libraries = library_flags(strategy, &plan);
+    if job.extra_args.is_empty() && std::env::var_os("CC").is_none() {
+        let cached_status = cached_runtime(cc, job.runtime)
+            .and_then(|cached| link_input(cc, &cached, job, strategy, &libraries).ok());
         if let Some(status) = cached_status.filter(ExitStatus::success) {
             return Ok(status);
         }
     }
-    link_input(cc, object, runtime, output, extra_args)
+    link_input(cc, job.runtime, job, strategy, &libraries)
 }
 
 /// How the host driver links the runtime into an executable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LinkPlan {
-    /// Default Linux build: discard unreferenced sections and add libm only when
-    /// a kept section still needs it.
+enum LinkStrategy {
+    /// Default Linux build: discard unreferenced sections and link only the
+    /// platform libraries of the program's link plan.
     CollectedSections,
     /// Custom compiler, JVM bridge or non-Linux host: keep the whole runtime and
     /// always link libm.
     WholeRuntime,
 }
 
-/// Choose the link plan from the build's extra driver arguments and `CC`.
-fn link_plan(extra_args: &[String], cc_override: Option<&OsStr>) -> LinkPlan {
+/// Choose the link strategy from the build's extra driver arguments and `CC`.
+fn link_strategy(extra_args: &[String], cc_override: Option<&OsStr>) -> LinkStrategy {
     if cfg!(target_os = "linux") && extra_args.is_empty() && cc_override.is_none() {
-        LinkPlan::CollectedSections
+        LinkStrategy::CollectedSections
     } else {
-        LinkPlan::WholeRuntime
+        LinkStrategy::WholeRuntime
+    }
+}
+
+/// The platform library flags a link passes (#1207).
+///
+/// A collected link keeps only the runtime modules the program imports, so it
+/// needs only their libraries ([`LinkPlan::link_flags`]); a whole-runtime link
+/// keeps `cljn_math` and therefore always needs libm.
+fn library_flags(strategy: LinkStrategy, plan: &LinkPlan) -> Vec<&'static str> {
+    match strategy {
+        LinkStrategy::CollectedSections => plan.link_flags(),
+        LinkStrategy::WholeRuntime => vec![SystemLibrary::Math.link_flag()],
     }
 }
 
 /// Invokes the host driver with either C source or a precompiled runtime object.
 fn link_input(
     cc: &str,
-    object: &Path,
     runtime: &Path,
-    output: &str,
-    extra_args: &[String],
+    job: &LinkJob,
+    strategy: LinkStrategy,
+    libraries: &[&str],
 ) -> io::Result<ExitStatus> {
-    let plan = link_plan(extra_args, std::env::var_os("CC").as_deref());
     let mut command = Command::new(cc);
-    match plan {
-        LinkPlan::CollectedSections => command.args(RUNTIME_FLAGS).arg("-Wl,--gc-sections"),
-        LinkPlan::WholeRuntime => command.arg("-O3"),
+    match strategy {
+        LinkStrategy::CollectedSections => command.args(RUNTIME_FLAGS).arg("-Wl,--gc-sections"),
+        LinkStrategy::WholeRuntime => command.arg("-O3"),
     };
     command
-        .arg(object)
+        .arg(job.object)
         .arg(runtime)
         .arg("-o")
-        .arg(output)
-        .args(extra_args);
-    if plan == LinkPlan::CollectedSections {
-        let status = link_without_libm(&mut command)?;
-        if status.success() {
-            return Ok(status);
-        }
-    }
-    command.arg("-lm").status()
-}
-
-/// Links without libm, discarding the driver's diagnostics.
-///
-/// With `--gc-sections`, `cljn_math` is the runtime's only libm client, and the
-/// linker drops it unless the program reaches a `java.lang.Math` operation, so
-/// most executables do not map libm at startup. An undefined libm reference
-/// fails this attempt; the caller then relinks with `-lm` and reports that
-/// attempt's diagnostics, so an unrelated failure stays visible.
-fn link_without_libm(command: &mut Command) -> io::Result<ExitStatus> {
-    let status = command.stderr(Stdio::null()).status();
-    command.stderr(Stdio::inherit());
-    status
+        .arg(job.output)
+        .args(job.extra_args)
+        .args(libraries)
+        .status()
 }
 
 /// Resolve the cache location. An explicitly empty override disables caching.

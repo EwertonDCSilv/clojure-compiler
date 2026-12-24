@@ -78,8 +78,9 @@ the low 64 or 32 bits of an integer and saturate a double.
 `unchecked-add`, `unchecked-subtract`, `unchecked-multiply`, `unchecked-inc`,
 `unchecked-dec` and `unchecked-negate` wrap two Longs (or Bytes) around 64 bits
 instead of throwing `long overflow`; any other number computes as `+ - *` do,
-and a non-number throws their ClassCastException (#1076). The `-int` variants
-are not implemented. `max-key` and `min-key` return the last of the tied
+and a non-number throws their ClassCastException (#1076). Of the `-int`
+variants, only `unchecked-inc-int`, the step of `areduce`, is implemented: it
+coerces with `int`, wraps at the int range and returns a Long (#1251). `max-key` and `min-key` return the last of the tied
 arguments, as the JVM 1.12 does.
 
 `completing` turns a two-argument function into a reducing function with a

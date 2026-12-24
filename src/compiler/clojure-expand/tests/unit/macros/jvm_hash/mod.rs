@@ -55,8 +55,14 @@ fn vectors_combine_their_items() {
 }
 
 #[test]
+fn exact_numbers_hash_as_the_numbers_they_read_as() {
+    assert_eq!(hash_of("1/2"), Some(3));
+    assert_eq!(hash_of("[1 1/2]"), Some(995));
+    assert_eq!(hash_of("[1.5M 2N]"), Some(15409));
+}
+
+#[test]
 fn an_unreproduced_constant_has_no_hash() {
-    assert_eq!(hash_of("1/2"), None);
     assert_eq!(hash_of("#\"a\""), None);
-    assert_eq!(hash_of("[1 1/2]"), None);
+    assert_eq!(hash_of("1701411834604692317316873037158841057270N"), None);
 }

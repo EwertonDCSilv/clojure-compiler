@@ -88,9 +88,30 @@ fn no_clause_binds_the_local_around_the_default() {
 #[test]
 fn an_unhashed_test_falls_back_to_a_chain() {
     assert_eq!(
-        expanded("(case a 1/2 x d)").unwrap(),
-        "(clojure.core/let [G__1 a] (if (clojure.core/= G__1 (quote 1/2)) x d))"
+        expanded("(case a 1701411834604692317316873037158841057270N x d)").unwrap(),
+        "(clojure.core/let [G__1 a] (if (clojure.core/= G__1 \
+         (quote 1701411834604692317316873037158841057270N)) x d))"
     );
+}
+
+#[test]
+fn exact_number_tests_dispatch_on_the_jvm_hash_of_their_value() {
+    assert_eq!(
+        expanded("(case a 2/4 x 1N z 2.50M w 1e3M v d)").unwrap(),
+        "(clojure.core/let [G__1 a] (case* G__1 0 0 d \
+         {1 [1N z], 3 [1/2 x], 28 [1E+3M v], 7752 [2.50M w]} :compact :hash-equiv nil))"
+    );
+    assert_eq!(
+        expanded("(case a 1N x 4/2 y d)").unwrap(),
+        "(clojure.core/let [G__1 a] (case* G__1 0 0 d {1 [1 x], 2 [2 y]} :compact :int))"
+    );
+}
+
+#[test]
+fn equal_exact_numbers_are_duplicate_constants() {
+    assert_eq!(expanded("(case a 1.0M x 1.00M y d)"), None);
+    assert_eq!(expanded("(case a 1 x 1N y d)"), None);
+    assert_eq!(expanded("(case a 1/2 x 2/4 y d)"), None);
 }
 
 /// Code, message and spanned source text of the error of `source`'s call.

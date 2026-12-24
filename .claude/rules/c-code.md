@@ -93,6 +93,10 @@ order. Splitting a file creates neither a new ABI nor a standalone library.
   the same structure.
 - Keep `ABI:` comments synchronized with their Rust counterpart in
   `clojure-codegen/src/runtime_abi.rs` and name the counterpart symbol.
+- An entry point or data object that generated code imports is a row of
+  `runtime/abi.tsv`, in declaration order. Change its C signature there and run
+  `make runtime-abi`, which regenerates the prototypes of `runtime/01_abi.c`;
+  the Rust declarations read the same table.
 - Runtime diagnostics passed to `die()` or thrown to users stay in Portuguese;
   comments are in English.
 

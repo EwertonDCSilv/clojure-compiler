@@ -943,6 +943,7 @@ static int test_server_open_collects_startup_garbage(void) {
     Str *kept = (Str *)gc_stack[base];
     CHECK(kept->len == 4 && memcmp(kept->data, "kept", 4) == 0);
     CHECK(obj_type(server) == T_HTTP_SERVER);
+    CHECK(gc_module_finalizers[T_HTTP_SERVER] == http_server_finalize); /* #1208 */
     cljn_http_server_close(server);
     cljn_gc_leave(base);
     gc_stress = saved_stress;
@@ -1493,13 +1494,58 @@ static int test_list_metadata_copies_the_first_cell(void) {
     return 0;
 }
 
-/* The sweep runs a finalizer only for types that own an external resource (#479). */
+/* The sweep runs a finalizer only for types that own an external resource (#479):
+ * the core's own, and those a module registered (the HTTP server, #1208). */
 static int test_sweep_finalizes_only_owning_types(void) {
     static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
-                                 T_SBUILDER, T_JAVA, T_HTTP_SERVER};
+                                 T_SBUILDER, T_JAVA};
     static const int leaves[] = {T_CONS, T_FN, T_VEC, T_MAP, T_VNODE, T_FLOAT, T_HMAP, T_REF};
     for (size_t i = 0; i < sizeof owning / sizeof owning[0]; i++) CHECK(gc_type_needs_finalizer(owning[i]));
     for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) CHECK(!gc_type_needs_finalizer(leaves[i]));
+    return 0;
+}
+
+/* Before any optional module runs, the collector holds no module roots or
+ * finalizers (#1208): a program without servers or multimethods registers
+ * nothing. Run first. */
+static int test_runtime_starts_without_module_registrations(void) {
+    CHECK(gc_root_marker_count == 0);
+    for (int type = 0; type < T_TYPE_END; type++) CHECK(gc_module_finalizers[type] == NULL);
+    CHECK(!gc_type_needs_finalizer(T_HTTP_SERVER));
+    return 0;
+}
+
+static int counted_root_marks = 0;
+/* Root marker of the registry test: counts its calls. */
+static void count_root_marks(void) { counted_root_marks++; }
+
+/* A root marker registers once, however often its module asks, and runs on
+ * every following collection (#1208). */
+static int test_gc_root_markers_register_once_and_run_each_collection(void) {
+    int before = gc_root_marker_count;
+    gc_register_roots(count_root_marks);
+    gc_register_roots(count_root_marks);
+    CHECK(gc_root_marker_count == before + 1);
+    counted_root_marks = 0;
+    cljn_gc_force();
+    cljn_gc_force();
+    CHECK(counted_root_marks == 2);
+    return 0;
+}
+
+/* The first multimethod registers the dispatch-table marker, and its dispatch
+ * function survives collections as a root (#1208). */
+static int test_multimethods_register_their_roots(void) {
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, cljn_kw("shape", 5));
+    cljn_multi_register((Value)9001, gc_stack[base]); /* raw method id */
+    cljn_gc_leave(base);
+    int registered = 0;
+    for (int i = 0; i < gc_root_marker_count; i++) registered |= gc_root_markers[i] == gc_mark_multi;
+    CHECK(registered);
+    cljn_gc_force();
+    Value fn = multi_dispatch_fn(9001);
+    CHECK(fn != NIL && obj_type(fn) == T_FN);
     return 0;
 }
 
@@ -2543,9 +2589,10 @@ static int test_math_statics_follow_java_special_cases(void) {
     }
     int64_t before = java_nano_time();
     CHECK(before > 0 && java_nano_time() >= before);
-    CHECK(IS_FIX(cljn_math(MK_FIX(MATH_NANO_TIME), NIL, NIL)));
+    CHECK(IS_FIX(cljn_process_control(MK_FIX(PROC_NANO_TIME), MK_FIX(0), NIL)));
     /* 2026-01-01T00:00:00Z: a calendar clock reads later than this. */
-    CHECK(FIX(cljn_math(MK_FIX(MATH_CURRENT_TIME_MILLIS), NIL, NIL)) > INT64_C(1767225600000));
+    CHECK(FIX(cljn_process_control(MK_FIX(PROC_CURRENT_TIME_MILLIS), MK_FIX(0), NIL)) >
+          INT64_C(1767225600000));
     return 0;
 }
 
@@ -3976,6 +4023,7 @@ static int test_process_sleep_waits_the_requested_time(void) {
 }
 
 int main(void) {
+    CHECK(test_runtime_starts_without_module_registrations() == 0);
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_process_sleep_waits_the_requested_time() == 0);
     CHECK(test_bit_and_on_tagged_fixnums() == 0);
@@ -3997,6 +4045,8 @@ int main(void) {
     CHECK(test_gc_marked_bytes_scale_the_byte_budget() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
+    CHECK(test_gc_root_markers_register_once_and_run_each_collection() == 0);
+    CHECK(test_multimethods_register_their_roots() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
     CHECK(test_persistent_vector_metadata() == 0);

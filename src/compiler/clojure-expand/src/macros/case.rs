@@ -17,14 +17,18 @@
 //!
 //! A constant that two clauses test, also inside list tests, is rejected as
 //! the JVM rejects it at expansion: the call stays unexpanded and [`error`]
-//! reports E0117 (#1202). When the table cannot be computed because a
-//! constant's JVM hash is not reproduced (a ratio, a regex), the local is
+//! reports E0117 (#1202). A ratio, BigInt or BigDecimal constant is first
+//! normalized to the number it reads as, as the JVM sees it: `2/4` is `1/2`,
+//! `4/2` is `2` and `1e3M` prints as `1E+3M` (#1251). When the table cannot
+//! be computed because a constant's JVM hash is not reproduced (a regex, a
+//! number beyond `i128`), the local is
 //! compared with `=` against each quoted constant in a
 //! linear `if` chain ending in the same default, with the same results.
 //! [`super::case_star`] later lowers `case*` to that chain as well: the table
 //! is the printed contract of `macroexpand`, not a native dispatch.
 
 use super::case_table::{self, Table};
+use super::exact_number::Exact;
 use super::Gensym;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -74,17 +78,24 @@ pub fn error(args: &[SForm], span: Span) -> Diagnostic {
 
 /// One `(constant, result)` pair per constant, a list test contributing one
 /// pair per element, in source order. A ratio, BigInt or BigDecimal literal,
-/// which the reader writes as a constructor call, is one constant.
+/// which the reader writes as a constructor call, is one constant, normalized
+/// by [`constant`].
 fn split_clauses(rest: &[SForm]) -> Vec<(SForm, SForm)> {
     rest.chunks_exact(2)
         .flat_map(|pair| match pair[0].node.strip_meta() {
-            Form::List(items) if BigNumber::of(&pair[0].node).is_none() => items
+            Form::List(items) if BigNumber::of(pair[0].node.strip_meta()).is_none() => items
                 .iter()
-                .map(|item| (item.clone(), pair[1].clone()))
+                .map(|item| (constant(item), pair[1].clone()))
                 .collect::<Vec<_>>(),
-            _ => vec![(pair[0].clone(), pair[1].clone())],
+            _ => vec![(constant(&pair[0]), pair[1].clone())],
         })
         .collect()
+}
+
+/// The test constant `test`, a ratio, BigInt or BigDecimal literal replaced
+/// by the literal of the number it reads as.
+fn constant(test: &SForm) -> SForm {
+    Exact::of(&test.node).map_or_else(|| test.clone(), |exact| exact.form(test.span))
 }
 
 /// Builds the forms of one expansion around its `G__N` local.

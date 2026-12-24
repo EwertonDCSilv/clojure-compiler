@@ -1,11 +1,15 @@
 //! Cranelift import declarations for the C runtime ABI: one [`Runtime`]
 //! field per `cljn_*` entry point, declared once per compiled object by
-//! [`declare_runtime`]. Signatures here must match the corresponding
-//! `runtime/*.c` definitions exactly; nothing in this module changes them.
+//! [`declare_runtime`]. The signatures come from `runtime/abi.tsv`
+//! ([`table`], #1209), the table that also generates the C prototypes of
+//! `runtime/01_abi.c`, so the two sides cannot disagree.
 
-use cranelift_codegen::ir::{types, AbiParam};
-use cranelift_module::{DataId, FuncId, Linkage, Module};
+mod table;
+
+use cranelift_codegen::ir::types;
+use cranelift_module::{DataId, FuncId};
 use cranelift_object::ObjectModule;
+use table::Imports;
 
 /// Cranelift imports for the C runtime ABI.
 pub(crate) struct Runtime {
@@ -355,443 +359,303 @@ pub(crate) struct Runtime {
 /// Declares every imported runtime function and data symbol in `m` and returns
 /// their ids.
 ///
-/// Each declaration fixes the Cranelift signature of a `cljn_*` C function, and
-/// the `gc_stack`/`gc_sp`/constant-cache data symbols that generated code reads
-/// directly.
+/// Every entry of `runtime/abi.tsv` is declared, in table order, with the
+/// signature its C types give: the `cljn_*` functions and the
+/// `gc_stack`/`gc_sp`/constant-cache/stack-limit data symbols that generated
+/// code reads directly.
 ///
-/// ABI: every signature must match the C definition in `runtime/`; a mismatch is
-/// not detected at link time and corrupts arguments at run time.
+/// ABI: the C compiler checks each runtime definition against the prototype
+/// generated from the same table (`runtime/01_abi.c`).
 ///
 /// # Panics
 ///
-/// Panics if the module rejects a declaration, which only happens for a
-/// duplicate name with a different signature.
+/// When a field names a symbol the table does not list.
 pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime {
-    let bin = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        s.params.push(AbiParam::new(types::I64));
-        s.params.push(AbiParam::new(types::I64));
-        s.returns.push(AbiParam::new(types::I64));
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    // A `(ptr, len) -> Value` constructor over static UTF-8 bytes.
-    let bytes_constructor = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        s.params.push(AbiParam::new(ptr));
-        s.params.push(AbiParam::new(types::I64));
-        s.returns.push(AbiParam::new(types::I64));
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let nullary = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        s.returns.push(AbiParam::new(types::I64));
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let una = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        s.params.push(AbiParam::new(types::I64));
-        s.returns.push(AbiParam::new(types::I64));
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let voidfn = |m: &mut ObjectModule, name: &str, has_arg: bool| {
-        let mut s = m.make_signature();
-        if has_arg {
-            s.params.push(AbiParam::new(types::I64));
-        }
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let bin_void = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        s.params.push(AbiParam::new(types::I64));
-        s.params.push(AbiParam::new(types::I64));
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let ternary = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        for _ in 0..3 {
-            s.params.push(AbiParam::new(types::I64));
-        }
-        s.returns.push(AbiParam::new(types::I64));
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let ternary_void = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        for _ in 0..3 {
-            s.params.push(AbiParam::new(types::I64));
-        }
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-    let quaternary_void = |m: &mut ObjectModule, name: &str| {
-        let mut s = m.make_signature();
-        for _ in 0..4 {
-            s.params.push(AbiParam::new(types::I64));
-        }
-        m.declare_function(name, Linkage::Import, &s).unwrap()
-    };
-
-    let mut str_from_sig = m.make_signature();
-    str_from_sig.params.push(AbiParam::new(ptr));
-    str_from_sig.params.push(AbiParam::new(types::I64));
-    str_from_sig.returns.push(AbiParam::new(types::I64));
-    let str_from = m
-        .declare_function("cljn_str_from", Linkage::Import, &str_from_sig)
-        .unwrap();
-
-    // ABI: `Value cljn_vec_of(const Value *items, int64_t n)` in runtime/30_vector.c.
-    let vec_of = m
-        .declare_function("cljn_vec_of", Linkage::Import, &str_from_sig)
-        .unwrap();
-
-    let mut empty_sig = m.make_signature();
-    empty_sig.returns.push(AbiParam::new(types::I64));
-    let empty = m
-        .declare_function("cljn_empty", Linkage::Import, &empty_sig)
-        .unwrap();
-
-    let mut truthy_sig = m.make_signature();
-    truthy_sig.params.push(AbiParam::new(types::I64));
-    truthy_sig.returns.push(AbiParam::new(types::I32));
-    let truthy = m
-        .declare_function("cljn_truthy", Linkage::Import, &truthy_sig)
-        .unwrap();
-
+    let abi = Imports::declare(m, ptr);
+    let f = |symbol: &str| abi.function(symbol);
     Runtime {
-        add: bin(m, "cljn_add"),
-        sub: bin(m, "cljn_sub"),
-        mul: bin(m, "cljn_mul"),
-        quot: bin(m, "cljn_quot"),
-        mod_: bin(m, "cljn_mod"),
-        lt: bin(m, "cljn_lt"),
-        le: bin(m, "cljn_le"),
-        gt: bin(m, "cljn_gt"),
-        ge: bin(m, "cljn_ge"),
-        max2: bin(m, "cljn_max2"),
-        min2: bin(m, "cljn_min2"),
-        eq: bin(m, "cljn_eq"),
-        cons: bin(m, "cljn_cons"),
-        str_concat: bin(m, "cljn_str_concat"),
-        str_concat3: ternary(m, "cljn_str_concat3"),
-        inc: una(m, "cljn_inc"),
-        unchecked_inc: una(m, "cljn_unchecked_inc"),
-        dec: una(m, "cljn_dec"),
-        not_: una(m, "cljn_not"),
-        nilp: una(m, "cljn_nilp"),
-        emptyp: una(m, "cljn_emptyp"),
-        first: una(m, "cljn_first"),
-        rest: una(m, "cljn_rest"),
-        count: una(m, "cljn_count"),
-        to_str: una(m, "cljn_to_str"),
-        empty,
-        str_from,
-        truthy,
-        print: voidfn(m, "cljn_print", true),
-        pr: voidfn(m, "cljn_pr", true),
-        print_space: voidfn(m, "cljn_print_space", false),
-        print_newline: voidfn(m, "cljn_print_newline", false),
-        out_check: voidfn(m, "cljn_out_check", false),
-        out_newline: voidfn(m, "cljn_out_newline", false),
-        gc_enter: una(m, "cljn_gc_enter"),
-        gc_stack_data: m
-            .declare_data("gc_stack", Linkage::Import, true, false)
-            .unwrap(),
-        const_cache_data: m
-            .declare_data("cljn_const_cache", Linkage::Import, true, false)
-            .unwrap(),
-        const_register: bin_void(m, "cljn_const_register"),
-        gc_sp_data: m
-            .declare_data("gc_sp", Linkage::Import, true, false)
-            .unwrap(),
-        make_fn: ternary(m, "cljn_make_fn"),
-        set_free: ternary_void(m, "cljn_fn_set_free"),
-        fn_free: bin(m, "cljn_fn_free"),
-        fn_code: una(m, "cljn_fn_code"),
-        as_fn: una(m, "cljn_as_fn"),
-        throw_arity: ternary_void(m, "cljn_throw_arity"),
-        collect_rest: ternary(m, "cljn_collect_rest"),
-        spread_args: bin(m, "cljn_spread_args"),
-        kw: bytes_constructor(m, "cljn_kw"),
-        sym: bytes_constructor(m, "cljn_sym"),
-        symbolp: una(m, "cljn_symbolp"),
-        seqp: una(m, "cljn_seqp"),
-        str_index_of: ternary(m, "cljn_str_index_of"),
-        str_starts_with: bin(m, "cljn_str_starts_with"),
-        str_ends_with: bin(m, "cljn_str_ends_with"),
-        str_replace: ternary(m, "cljn_str_replace"),
-        str_upper: una(m, "cljn_str_upper"),
-        str_lower: una(m, "cljn_str_lower"),
-        str_trim: bin(m, "cljn_str_trim"),
-        str_sub: ternary(m, "cljn_str_sub"),
-        str_capitalize: una(m, "cljn_str_capitalize"),
-        str_float_text: ternary(m, "cljn_str_format_float"),
-        keyword: una(m, "cljn_keyword"),
-        keyword2: bin(m, "cljn_keyword2"),
-        fnp: una(m, "cljn_fnp"),
-        sortedp: una(m, "cljn_sortedp"),
-        setp: una(m, "cljn_setp"),
-        satisfies: bin(m, "cljn_satisfies"),
-        identical: bin(m, "cljn_identical"),
-        bit_and: bin(m, "cljn_bit_and"),
-        bits: ternary(m, "cljn_bits"),
-        long_of: una(m, "cljn_long"),
-        unchecked_long: una(m, "cljn_unchecked_long"),
-        unchecked_int: una(m, "cljn_unchecked_int"),
-        long_from_halves: bin(m, "cljn_long_from_halves"),
-        bigint_parse: ternary(m, "cljn_bigint_parse"),
-        integer_to_string: bin(m, "cljn_integer_to_string"),
-        promoting_arith: ternary(m, "cljn_promoting_arith"),
-        double_to_integer: bin(m, "cljn_double_to_integer"),
-        math: ternary(m, "cljn_math"),
-        hasheq: ternary(m, "cljn_hasheq"),
-        process_control: ternary(m, "cljn_process_control"),
-        multi_method: bin(m, "cljn_multi_method"),
-        ratio_part: bin(m, "cljn_ratio_part"),
-        sorted_empty_by: bin(m, "cljn_sorted_empty_by"),
-        sorted_comparator: una(m, "cljn_sorted_comparator"),
-        to_bigdec: una(m, "cljn_to_bigdec"),
-        bigdec_integer: una(m, "cljn_bigdec_integer"),
-        set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
-        set_no_method_hook: una(m, "cljn_set_no_method_hook"),
-        set_cast_hook: una(m, "cljn_set_cast_hook"),
-        set_arity_hook: una(m, "cljn_set_arity_hook"),
-        set_stack_overflow_hook: una(m, "cljn_set_stack_overflow_hook"),
-        throw_stack_overflow: voidfn(m, "cljn_throw_stack_overflow", false),
-        stack_limit_data: m
-            .declare_data("cljn_stack_limit", Linkage::Import, true, false)
-            .unwrap(),
-        ref_new: bin(m, "cljn_ref_new"),
-        ref_get: una(m, "cljn_ref_get"),
-        ref_put: ternary(m, "cljn_ref_put"),
-        ref_kind: una(m, "cljn_ref_kind"),
-        ref_meta: una(m, "cljn_ref_meta"),
-        ref_set_meta: bin(m, "cljn_ref_set_meta"),
-        ref_watches: una(m, "cljn_ref_watches"),
-        ref_set_watches: bin(m, "cljn_ref_set_watches"),
-        uuid_parse: una(m, "cljn_uuid_parse"),
-        sb_new: una(m, "cljn_sb_new"),
-        sb_append: bin(m, "cljn_sb_append"),
-        sb_to_string: una(m, "cljn_sb_to_string"),
-        sb_length: una(m, "cljn_sb_length"),
-        sb_delete: bin(m, "cljn_sb_delete"),
-        sb_resize: bin(m, "cljn_sb_resize"),
-        sb_capacity: una(m, "cljn_sb_capacity"),
-        sbp: una(m, "cljn_sbp"),
-        host_object_new: bin(m, "cljn_host_object_new"),
-        host_object_class: una(m, "cljn_host_object_class"),
-        host_object_slot: bin(m, "cljn_host_object_slot"),
-        host_object_set: ternary(m, "cljn_host_object_set"),
-        jvm: ternary(m, "cljn_jvm"),
-        regex_compile: una(m, "cljn_regex_compile"),
-        regex_find: ternary(m, "cljn_regex_find"),
-        regex_matches: bin(m, "cljn_regex_matches"),
-        regex_slice: ternary(m, "cljn_regex_slice"),
-        regex_next: bin(m, "cljn_regex_next"),
-        print_set_hook: una(m, "cljn_print_set_hook"),
-        print_native: bin(m, "cljn_print_native"),
-        gensym_next: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_gensym_next", Linkage::Import, &s)
-                .unwrap()
-        },
-        random_uuid: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_random_uuid", Linkage::Import, &s)
-                .unwrap()
-        },
-        symbol: una(m, "cljn_symbol"),
-        symbol2: bin(m, "cljn_symbol2"),
-        name: una(m, "cljn_name"),
-        namespace: una(m, "cljn_namespace"),
-        vec_empty: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_vec_empty", Linkage::Import, &s)
-                .unwrap()
-        },
-        vec_of,
-        set_alloc: una(m, "cljn_set_alloc"),
-        set_push: bin_void(m, "cljn_set_push"),
-        set_unique: bin(m, "cljn_set_unique"),
-        map_unique: bin(m, "cljn_map_unique"),
-        map_alloc: una(m, "cljn_map_alloc"),
-        map_set: quaternary_void(m, "cljn_map_set"),
-        p_get: bin(m, "cljn_get"),
-        p_get_or: ternary(m, "cljn_get_or"),
-        p_get_keyword: bin(m, "cljn_get_keyword"),
-        p_get_keyword_or: ternary(m, "cljn_get_keyword_or"),
-        p_nth: bin(m, "cljn_nth"),
-        p_nth_or: ternary(m, "cljn_nth_or"),
-        p_assoc: ternary(m, "cljn_assoc"),
-        p_dissoc: bin(m, "cljn_map_dissoc"),
-        p_contains: bin(m, "cljn_contains"),
-        p_keys: una(m, "cljn_map_keys"),
-        p_vals: una(m, "cljn_map_vals"),
-        p_conj: bin(m, "cljn_conj"),
-        sorted_map_empty: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_sorted_map_empty", Linkage::Import, &s)
-                .unwrap()
-        },
-        sorted_set_empty: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_sorted_set_empty", Linkage::Import, &s)
-                .unwrap()
-        },
-        sorted_assoc: ternary(m, "cljn_sorted_assoc"),
-        compare: bin(m, "cljn_compare"),
-        try_: ternary(m, "cljn_try"),
-        throw_: una(m, "cljn_throw"),
-        multi_register: bin_void(m, "cljn_multi_register"),
-        multi_call: ternary(m, "cljn_multi_call"),
-        slurp: una(m, "cljn_slurp"),
-        spit: bin(m, "cljn_spit"),
-        file_exists: una(m, "cljn_file_exists"),
-        getenv: una(m, "cljn_getenv"),
-        with_out_str: una(m, "cljn_with_out_str"),
-        var_get: una(m, "cljn_var_get"),
-        with_binding: ternary(m, "cljn_with_binding"),
-        read_line: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_read_line", Linkage::Import, &s)
-                .unwrap()
-        },
-        string_reader: una(m, "cljn_string_reader"),
-        string_writer: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_string_writer", Linkage::Import, &s)
-                .unwrap()
-        },
-        writer_to_string: una(m, "cljn_writer_to_string"),
-        stream_closed: una(m, "cljn_stream_closed"),
-        reader_p: una(m, "cljn_reader_p"),
-        writer_p: una(m, "cljn_writer_p"),
-        read_char_from: una(m, "cljn_read_char_from"),
-        read_line_from: una(m, "cljn_read_line_from"),
-        unread_char_to: bin(m, "cljn_unread_char_to"),
-        write_to: bin(m, "cljn_write_to"),
-        flush_writer: una(m, "cljn_flush_writer"),
-        closeable_p: una(m, "cljn_closeable_p"),
-        char_of: una(m, "cljn_char"),
-        int_of: una(m, "cljn_int"),
-        charp: una(m, "cljn_charp"),
-        path_join: bin(m, "cljn_path_join"),
-        file_name: una(m, "cljn_file_name"),
-        parent: una(m, "cljn_parent"),
-        bytes: una(m, "cljn_bytes"),
-        bytes_to_string: una(m, "cljn_bytes_to_string"),
-        bget: bin(m, "cljn_bget"),
-        bset: ternary(m, "cljn_bset"),
-        bytes_of_vec: una(m, "cljn_bytes_of_vec"),
-        bytes_to_vec: una(m, "cljn_bytes_to_vec"),
-        valid_utf8: una(m, "cljn_valid_utf8"),
-        byte_input_stream: una(m, "cljn_byte_input_stream"),
-        byte_output_stream: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_byte_output_stream", Linkage::Import, &s)
-                .unwrap()
-        },
-        read_bytes: bin(m, "cljn_read_bytes"),
-        write_bytes: bin(m, "cljn_write_bytes"),
-        output_bytes: una(m, "cljn_output_bytes"),
-        read_block: bin(m, "cljn_read_block"),
-        byte_input_p: una(m, "cljn_byte_input_p"),
-        byte_output_p: una(m, "cljn_byte_output_p"),
-        seek_file: bin(m, "cljn_seek_file"),
-        truncate_file: bin(m, "cljn_truncate_file"),
-        position_file: una(m, "cljn_position_file"),
-        file_reader_p: una(m, "cljn_file_reader_p"),
-        file_writer_p: una(m, "cljn_file_writer_p"),
-        create_symlink: bin(m, "cljn_create_symlink"),
-        read_link: una(m, "cljn_read_link"),
-        native_symlink_p: una(m, "cljn_native_symlink_p"),
-        path_absolute: una(m, "cljn_path_absolute"),
-        path_normalize: una(m, "cljn_path_normalize"),
-        real_path: una(m, "cljn_real_path"),
-        process_cwd: nullary(m, "cljn_process_cwd"),
-        process_environment: nullary(m, "cljn_process_environment"),
-        process_stop_handler: nullary(m, "cljn_process_stop_handler"),
-        process_stop_requested: nullary(m, "cljn_process_stop_requested"),
-        process_run: bin(m, "cljn_process_run"),
-        process_info: nullary(m, "cljn_process_info"),
-        slurp_bytes: una(m, "cljn_slurp_bytes"),
-        spit_bytes: bin(m, "cljn_spit_bytes"),
-        read_string: una(m, "cljn_read_string"),
-        read_from: una(m, "cljn_read_from"),
-        read_string_tagged: bin(m, "cljn_read_string_tagged"),
-        read_from_tagged: bin(m, "cljn_read_from_tagged"),
-        reader_eof: una(m, "cljn_reader_eof"),
-        set_args: bin_void(m, "cljn_set_args"),
-        writer_open: una(m, "cljn_writer"),
-        reader_open: una(m, "cljn_reader"),
-        close: una(m, "cljn_close"),
-        mkdir: una(m, "cljn_mkdir"),
-        mkdirs: una(m, "cljn_mkdirs"),
-        list_dir: una(m, "cljn_list_dir"),
-        delete_file: una(m, "cljn_delete_file"),
-        rename: bin(m, "cljn_rename"),
-        directoryp: una(m, "cljn_directoryp"),
-        filep: una(m, "cljn_filep"),
-        file_size: una(m, "cljn_file_size"),
-        file_modified: una(m, "cljn_file_modified"),
-        global_get: una(m, "cljn_global_get"),
-        global_set: bin(m, "cljn_global_set"),
-        div: bin(m, "cljn_div"),
-        floatp: una(m, "cljn_floatp"),
-        double_of: una(m, "cljn_double"),
-        unchecked_byte: una(m, "cljn_unchecked_byte"),
-        stringp: una(m, "cljn_stringp"),
-        intp: una(m, "cljn_intp"),
-        keywordp: una(m, "cljn_keywordp"),
-        vec_meta: una(m, "cljn_vec_meta"),
-        vec_with_meta: bin(m, "cljn_vec_with_meta"),
-        vectorp: una(m, "cljn_vectorp"),
-        bytesp: una(m, "cljn_bytesp"),
-        str_split: bin(m, "cljn_str_split"),
-        parse_http_request: una(m, "cljn_parse_http_request"),
-        serialize_http_response: una(m, "cljn_serialize_http_response"),
-        http_server_open: una(m, "cljn_http_server_open"),
-        http_server_open_host: bin(m, "cljn_http_server_open_host"),
-        http_server_port: una(m, "cljn_http_server_port"),
-        http_server_accept: una(m, "cljn_http_server_accept"),
-        http_server_respond: bin(m, "cljn_http_server_respond"),
-        http_server_close: una(m, "cljn_http_server_close"),
-        http_server_stop: una(m, "cljn_http_server_stop"),
-        float_from_bits: una(m, "cljn_float_from_bits"),
-        flush: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_flush", Linkage::Import, &s)
-                .unwrap()
-        },
-        read_char: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_read_char", Linkage::Import, &s)
-                .unwrap()
-        },
-        transient: una(m, "cljn_transient"),
-        persistent_bang: una(m, "cljn_persistent_bang"),
-        conj_bang: bin(m, "cljn_conj_bang"),
-        assoc_bang: ternary(m, "cljn_assoc_bang"),
-        dissoc_bang: bin(m, "cljn_dissoc_bang"),
-        make_record: bin(m, "cljn_make_record"),
-        type_key: una(m, "cljn_type_key"),
-        class_code: una(m, "cljn_class_code"),
-        zerop: una(m, "cljn_zerop"),
-        seq: una(m, "cljn_seq"),
-        lazy_seq: una(m, "cljn_lazy_seq"),
-        lazy_filter: bin(m, "cljn_lazy_filter"),
-        class_isa: bin(m, "cljn_class_isa"),
-        map_entry: bin(m, "cljn_map_entry"),
-        reader_class: bin(m, "cljn_reader_class"),
-        register_method: ternary_void(m, "cljn_register_method"),
-        lookup_protocol: bin(m, "cljn_lookup_protocol"),
-        no_method: bin_void(m, "cljn_no_method"),
+        add: f("cljn_add"),
+        sub: f("cljn_sub"),
+        mul: f("cljn_mul"),
+        quot: f("cljn_quot"),
+        mod_: f("cljn_mod"),
+        lt: f("cljn_lt"),
+        le: f("cljn_le"),
+        gt: f("cljn_gt"),
+        ge: f("cljn_ge"),
+        max2: f("cljn_max2"),
+        min2: f("cljn_min2"),
+        eq: f("cljn_eq"),
+        cons: f("cljn_cons"),
+        str_concat: f("cljn_str_concat"),
+        str_concat3: f("cljn_str_concat3"),
+        inc: f("cljn_inc"),
+        unchecked_inc: f("cljn_unchecked_inc"),
+        dec: f("cljn_dec"),
+        not_: f("cljn_not"),
+        nilp: f("cljn_nilp"),
+        emptyp: f("cljn_emptyp"),
+        first: f("cljn_first"),
+        rest: f("cljn_rest"),
+        count: f("cljn_count"),
+        to_str: f("cljn_to_str"),
+        empty: f("cljn_empty"),
+        str_from: f("cljn_str_from"),
+        truthy: f("cljn_truthy"),
+        print: f("cljn_print"),
+        pr: f("cljn_pr"),
+        print_space: f("cljn_print_space"),
+        print_newline: f("cljn_print_newline"),
+        out_check: f("cljn_out_check"),
+        out_newline: f("cljn_out_newline"),
+        gc_enter: f("cljn_gc_enter"),
+        gc_stack_data: abi.data("gc_stack"),
+        const_cache_data: abi.data("cljn_const_cache"),
+        const_register: f("cljn_const_register"),
+        gc_sp_data: abi.data("gc_sp"),
+        make_fn: f("cljn_make_fn"),
+        set_free: f("cljn_fn_set_free"),
+        fn_free: f("cljn_fn_free"),
+        fn_code: f("cljn_fn_code"),
+        as_fn: f("cljn_as_fn"),
+        throw_arity: f("cljn_throw_arity"),
+        collect_rest: f("cljn_collect_rest"),
+        spread_args: f("cljn_spread_args"),
+        kw: f("cljn_kw"),
+        sym: f("cljn_sym"),
+        symbolp: f("cljn_symbolp"),
+        seqp: f("cljn_seqp"),
+        str_index_of: f("cljn_str_index_of"),
+        str_starts_with: f("cljn_str_starts_with"),
+        str_ends_with: f("cljn_str_ends_with"),
+        str_replace: f("cljn_str_replace"),
+        str_upper: f("cljn_str_upper"),
+        str_lower: f("cljn_str_lower"),
+        str_trim: f("cljn_str_trim"),
+        str_sub: f("cljn_str_sub"),
+        str_capitalize: f("cljn_str_capitalize"),
+        str_float_text: f("cljn_str_format_float"),
+        keyword: f("cljn_keyword"),
+        keyword2: f("cljn_keyword2"),
+        fnp: f("cljn_fnp"),
+        sortedp: f("cljn_sortedp"),
+        setp: f("cljn_setp"),
+        satisfies: f("cljn_satisfies"),
+        identical: f("cljn_identical"),
+        bit_and: f("cljn_bit_and"),
+        bits: f("cljn_bits"),
+        long_of: f("cljn_long"),
+        unchecked_long: f("cljn_unchecked_long"),
+        unchecked_int: f("cljn_unchecked_int"),
+        long_from_halves: f("cljn_long_from_halves"),
+        bigint_parse: f("cljn_bigint_parse"),
+        integer_to_string: f("cljn_integer_to_string"),
+        promoting_arith: f("cljn_promoting_arith"),
+        double_to_integer: f("cljn_double_to_integer"),
+        math: f("cljn_math"),
+        hasheq: f("cljn_hasheq"),
+        process_control: f("cljn_process_control"),
+        multi_method: f("cljn_multi_method"),
+        ratio_part: f("cljn_ratio_part"),
+        sorted_empty_by: f("cljn_sorted_empty_by"),
+        sorted_comparator: f("cljn_sorted_comparator"),
+        to_bigdec: f("cljn_to_bigdec"),
+        bigdec_integer: f("cljn_bigdec_integer"),
+        set_not_fn_hook: f("cljn_set_not_fn_hook"),
+        set_no_method_hook: f("cljn_set_no_method_hook"),
+        set_cast_hook: f("cljn_set_cast_hook"),
+        set_arity_hook: f("cljn_set_arity_hook"),
+        set_stack_overflow_hook: f("cljn_set_stack_overflow_hook"),
+        throw_stack_overflow: f("cljn_throw_stack_overflow"),
+        stack_limit_data: abi.data("cljn_stack_limit"),
+        ref_new: f("cljn_ref_new"),
+        ref_get: f("cljn_ref_get"),
+        ref_put: f("cljn_ref_put"),
+        ref_kind: f("cljn_ref_kind"),
+        ref_meta: f("cljn_ref_meta"),
+        ref_set_meta: f("cljn_ref_set_meta"),
+        ref_watches: f("cljn_ref_watches"),
+        ref_set_watches: f("cljn_ref_set_watches"),
+        uuid_parse: f("cljn_uuid_parse"),
+        sb_new: f("cljn_sb_new"),
+        sb_append: f("cljn_sb_append"),
+        sb_to_string: f("cljn_sb_to_string"),
+        sb_length: f("cljn_sb_length"),
+        sb_delete: f("cljn_sb_delete"),
+        sb_resize: f("cljn_sb_resize"),
+        sb_capacity: f("cljn_sb_capacity"),
+        sbp: f("cljn_sbp"),
+        host_object_new: f("cljn_host_object_new"),
+        host_object_class: f("cljn_host_object_class"),
+        host_object_slot: f("cljn_host_object_slot"),
+        host_object_set: f("cljn_host_object_set"),
+        jvm: f("cljn_jvm"),
+        regex_compile: f("cljn_regex_compile"),
+        regex_find: f("cljn_regex_find"),
+        regex_matches: f("cljn_regex_matches"),
+        regex_slice: f("cljn_regex_slice"),
+        regex_next: f("cljn_regex_next"),
+        print_set_hook: f("cljn_print_set_hook"),
+        print_native: f("cljn_print_native"),
+        gensym_next: f("cljn_gensym_next"),
+        random_uuid: f("cljn_random_uuid"),
+        symbol: f("cljn_symbol"),
+        symbol2: f("cljn_symbol2"),
+        name: f("cljn_name"),
+        namespace: f("cljn_namespace"),
+        vec_empty: f("cljn_vec_empty"),
+        vec_of: f("cljn_vec_of"),
+        set_alloc: f("cljn_set_alloc"),
+        set_push: f("cljn_set_push"),
+        set_unique: f("cljn_set_unique"),
+        map_unique: f("cljn_map_unique"),
+        map_alloc: f("cljn_map_alloc"),
+        map_set: f("cljn_map_set"),
+        p_get: f("cljn_get"),
+        p_get_or: f("cljn_get_or"),
+        p_get_keyword: f("cljn_get_keyword"),
+        p_get_keyword_or: f("cljn_get_keyword_or"),
+        p_nth: f("cljn_nth"),
+        p_nth_or: f("cljn_nth_or"),
+        p_assoc: f("cljn_assoc"),
+        p_dissoc: f("cljn_map_dissoc"),
+        p_contains: f("cljn_contains"),
+        p_keys: f("cljn_map_keys"),
+        p_vals: f("cljn_map_vals"),
+        p_conj: f("cljn_conj"),
+        sorted_map_empty: f("cljn_sorted_map_empty"),
+        sorted_set_empty: f("cljn_sorted_set_empty"),
+        sorted_assoc: f("cljn_sorted_assoc"),
+        compare: f("cljn_compare"),
+        try_: f("cljn_try"),
+        throw_: f("cljn_throw"),
+        multi_register: f("cljn_multi_register"),
+        multi_call: f("cljn_multi_call"),
+        slurp: f("cljn_slurp"),
+        spit: f("cljn_spit"),
+        file_exists: f("cljn_file_exists"),
+        getenv: f("cljn_getenv"),
+        with_out_str: f("cljn_with_out_str"),
+        var_get: f("cljn_var_get"),
+        with_binding: f("cljn_with_binding"),
+        read_line: f("cljn_read_line"),
+        string_reader: f("cljn_string_reader"),
+        string_writer: f("cljn_string_writer"),
+        writer_to_string: f("cljn_writer_to_string"),
+        stream_closed: f("cljn_stream_closed"),
+        reader_p: f("cljn_reader_p"),
+        writer_p: f("cljn_writer_p"),
+        read_char_from: f("cljn_read_char_from"),
+        read_line_from: f("cljn_read_line_from"),
+        unread_char_to: f("cljn_unread_char_to"),
+        write_to: f("cljn_write_to"),
+        flush_writer: f("cljn_flush_writer"),
+        closeable_p: f("cljn_closeable_p"),
+        char_of: f("cljn_char"),
+        int_of: f("cljn_int"),
+        charp: f("cljn_charp"),
+        path_join: f("cljn_path_join"),
+        file_name: f("cljn_file_name"),
+        parent: f("cljn_parent"),
+        bytes: f("cljn_bytes"),
+        bytes_to_string: f("cljn_bytes_to_string"),
+        bget: f("cljn_bget"),
+        bset: f("cljn_bset"),
+        bytes_of_vec: f("cljn_bytes_of_vec"),
+        bytes_to_vec: f("cljn_bytes_to_vec"),
+        valid_utf8: f("cljn_valid_utf8"),
+        byte_input_stream: f("cljn_byte_input_stream"),
+        byte_output_stream: f("cljn_byte_output_stream"),
+        read_bytes: f("cljn_read_bytes"),
+        write_bytes: f("cljn_write_bytes"),
+        output_bytes: f("cljn_output_bytes"),
+        read_block: f("cljn_read_block"),
+        byte_input_p: f("cljn_byte_input_p"),
+        byte_output_p: f("cljn_byte_output_p"),
+        seek_file: f("cljn_seek_file"),
+        truncate_file: f("cljn_truncate_file"),
+        position_file: f("cljn_position_file"),
+        file_reader_p: f("cljn_file_reader_p"),
+        file_writer_p: f("cljn_file_writer_p"),
+        create_symlink: f("cljn_create_symlink"),
+        read_link: f("cljn_read_link"),
+        native_symlink_p: f("cljn_native_symlink_p"),
+        path_absolute: f("cljn_path_absolute"),
+        path_normalize: f("cljn_path_normalize"),
+        real_path: f("cljn_real_path"),
+        process_cwd: f("cljn_process_cwd"),
+        process_environment: f("cljn_process_environment"),
+        process_stop_handler: f("cljn_process_stop_handler"),
+        process_stop_requested: f("cljn_process_stop_requested"),
+        process_run: f("cljn_process_run"),
+        process_info: f("cljn_process_info"),
+        slurp_bytes: f("cljn_slurp_bytes"),
+        spit_bytes: f("cljn_spit_bytes"),
+        read_string: f("cljn_read_string"),
+        read_from: f("cljn_read_from"),
+        read_string_tagged: f("cljn_read_string_tagged"),
+        read_from_tagged: f("cljn_read_from_tagged"),
+        reader_eof: f("cljn_reader_eof"),
+        set_args: f("cljn_set_args"),
+        writer_open: f("cljn_writer"),
+        reader_open: f("cljn_reader"),
+        close: f("cljn_close"),
+        mkdir: f("cljn_mkdir"),
+        mkdirs: f("cljn_mkdirs"),
+        list_dir: f("cljn_list_dir"),
+        delete_file: f("cljn_delete_file"),
+        rename: f("cljn_rename"),
+        directoryp: f("cljn_directoryp"),
+        filep: f("cljn_filep"),
+        file_size: f("cljn_file_size"),
+        file_modified: f("cljn_file_modified"),
+        global_get: f("cljn_global_get"),
+        global_set: f("cljn_global_set"),
+        div: f("cljn_div"),
+        floatp: f("cljn_floatp"),
+        double_of: f("cljn_double"),
+        unchecked_byte: f("cljn_unchecked_byte"),
+        stringp: f("cljn_stringp"),
+        intp: f("cljn_intp"),
+        keywordp: f("cljn_keywordp"),
+        vec_meta: f("cljn_vec_meta"),
+        vec_with_meta: f("cljn_vec_with_meta"),
+        vectorp: f("cljn_vectorp"),
+        bytesp: f("cljn_bytesp"),
+        str_split: f("cljn_str_split"),
+        parse_http_request: f("cljn_parse_http_request"),
+        serialize_http_response: f("cljn_serialize_http_response"),
+        http_server_open: f("cljn_http_server_open"),
+        http_server_open_host: f("cljn_http_server_open_host"),
+        http_server_port: f("cljn_http_server_port"),
+        http_server_accept: f("cljn_http_server_accept"),
+        http_server_respond: f("cljn_http_server_respond"),
+        http_server_close: f("cljn_http_server_close"),
+        http_server_stop: f("cljn_http_server_stop"),
+        float_from_bits: f("cljn_float_from_bits"),
+        flush: f("cljn_flush"),
+        read_char: f("cljn_read_char"),
+        transient: f("cljn_transient"),
+        persistent_bang: f("cljn_persistent_bang"),
+        conj_bang: f("cljn_conj_bang"),
+        assoc_bang: f("cljn_assoc_bang"),
+        dissoc_bang: f("cljn_dissoc_bang"),
+        make_record: f("cljn_make_record"),
+        type_key: f("cljn_type_key"),
+        class_code: f("cljn_class_code"),
+        zerop: f("cljn_zerop"),
+        seq: f("cljn_seq"),
+        lazy_seq: f("cljn_lazy_seq"),
+        lazy_filter: f("cljn_lazy_filter"),
+        class_isa: f("cljn_class_isa"),
+        map_entry: f("cljn_map_entry"),
+        reader_class: f("cljn_reader_class"),
+        register_method: f("cljn_register_method"),
+        lookup_protocol: f("cljn_lookup_protocol"),
+        no_method: f("cljn_no_method"),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/runtime_abi/mod.rs"]
+mod tests;

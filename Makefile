@@ -51,8 +51,8 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz coverage \
-	compatibility reader-syntax-coverage bootstrap-inventory parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory coverage \
+	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-inventory runtime-inventory-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -86,6 +86,9 @@ help:
 		"  compatibility            Verifica a matriz de compatibilidade A–E" \
 		"  reader-syntax-coverage   Mede suporte do Reader Clojure 1.12.5" \
 		"  bootstrap-inventory      Regera specs/BOOTSTRAP_INVENTORY.md" \
+		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv" \
+		"  runtime-inventory        Regera specs/RUNTIME_MODULE_INVENTORY.md e config/runtime-inventory.tsv" \
+		"  runtime-inventory-check  Falha quando o inventário do runtime C está desatualizado" \
 		"  parity-baseline          Regera tests/conformance/parity/baseline.tsv" \
 		"  parity-baseline-check    Falha em divergência nova Bootstrap × AOT × JVM" \
 		"  parity-report            Relatório de paridade (JSON, texto e CSV)" \
@@ -244,7 +247,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis test-macro-fuzz
+test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -306,6 +309,9 @@ test-compat-analysis:
 test-macro-fuzz:
 	python3 -m unittest discover -s tests/scripts -p macro_fuzz.py -v
 
+test-runtime-inventory:
+	python3 -m unittest discover -s tests/scripts -p runtime_inventory.py -v
+
 test-pedestal-upstream-audit:
 	python3 tests/scripts/pedestal-upstream-audit.py
 	python3 scripts/pedestal-upstream-audit.py check
@@ -355,6 +361,15 @@ parity-report:
 
 bootstrap-inventory:
 	CLJN_BLESS_INVENTORY=1 $(CARGO) test -q -p clojure-native-cli --test bootstrap_inventory
+
+runtime-abi:
+	CLJN_BLESS_RUNTIME_ABI=1 $(CARGO) test -q -p clojure-codegen --lib the_generated_prototypes_are_the_table
+
+runtime-inventory:
+	python3 scripts/runtime-inventory.py
+
+runtime-inventory-check:
+	python3 scripts/runtime-inventory.py --check
 
 compatibility-list:
 	scripts/conformance.sh list $(CONFORMANCE_ARGS)

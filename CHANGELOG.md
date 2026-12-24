@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `macroexpand-1` of `case` with ratio, BigInt and BigDecimal constants
+  prints the JVM's `case*` table (#1251). Each constant is normalized as the
+  JVM reads it (`2/4` as `1/2`, `4/2` as `2`, `1e3M` as `1E+3M`) and hashed
+  with `Ratio`, `BigInt` and `BigDecimal.hashCode`. A BigInt in the int range
+  joins an `:int` table. `1` and `1N`, or `1.0M` and `1.00M`, are duplicate
+  constants (E0117). `areduce` and `amap` expand to the JVM's `let`, `loop`
+  and `a#`/`l#` locals, `areduce` stepping with the new `unchecked-inc-int`.
+  In a macro body, `macroexpand-1` returns `case*` and `letfn*` unchanged,
+  and it now expands `areduce` and `amap`. A BigDecimal of another scale still
+  matches a `case` constant that the JVM's hash dispatch misses (#1262).
 - Macro helpers can dispatch through protocols at build time (#1224):
   `defprotocol`, `extend-protocol`, `extend-type`, `extend` with a literal
   type, `reify` and `satisfies?` work in the build-time interpreter, which
@@ -749,6 +759,35 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- `make runtime-inventory` maps the native C runtime (#1205). It compiles
+  `runtime_all.c` once and attributes every symbol to its fragment. It then
+  writes `specs/RUNTIME_MODULE_INVENTORY.md` and `config/runtime-inventory.tsv`:
+  each fragment's definitions, the fragments it refers to and its platform
+  libraries, plus the candidate modules of the modular runtime and what
+  crosses their boundaries. `make runtime-inventory-check` reports a stale
+  copy, and `make test-runtime-inventory` checks the parsers offline. Only
+  `82_math.c` needs libm.
+- `clojure_codegen::runtime_modules` is the manifest of the native runtime's
+  modules (#1206): `core`, `math`, `regex`, `io`, `reader`, `http` and
+  `process`, each with its fragments, ABI version, required modules and
+  platform libraries. `resolve` closes a set of modules over their
+  requirements in a deterministic order and reports an unknown module, a
+  cycle or an ABI mismatch in Portuguese.
+- The collector reaches optional runtime modules through registered roots
+  and finalizers (#1208). The first HTTP server registers the finalizer of
+  `T_HTTP_SERVER`, and the first multimethod the marker of the dispatch
+  table, so a program that uses neither registers nothing, and `core` no
+  longer refers to the HTTP fragments.
+- `runtime/abi.tsv` is the single source of the runtime ABI that generated
+  code imports (#1209): 275 entry points and 4 data objects with their C
+  types. `make runtime-abi` generates the C prototypes of `runtime/01_abi.c`,
+  and the code generator declares its imports from the same table, so a
+  signature changed on one side no longer compiles. Generated executables
+  are byte-identical.
+- `clojure_codegen::compile_program` returns the object, its metrics and the
+  sorted runtime symbols it imports (#1207). `runtime_modules::link_plan`
+  maps those symbols to the modules and platform libraries the executable
+  needs.
 
 - `make fuzz-macroexpand` (#1202), a differential fuzzing profile for core
   macros beside `fuzz-reader`. A seeded grammar generates programs that
@@ -1618,6 +1657,12 @@ tags.
   and the project website.
 
 ### Changed
+
+- A native Linux build links the platform libraries of its link plan (#1207)
+  instead of linking without libm and retrying with `-lm` when that failed:
+  the driver now runs once. `System/nanoTime` and `System/currentTimeMillis`
+  moved from `cljn_math` to `cljn_process_control`, so a program that only
+  reads the clocks no longer maps libm.
 
 - `scripts/conformance.sh verify` and `parity-baseline` run the suite in
   parallel processes: one `clojure-conformance` process per shard

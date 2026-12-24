@@ -45,7 +45,7 @@ use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, Value as CValue
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_codegen::{isa, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
-use cranelift_module::{default_libcall_names, DataDescription, DataId, FuncId, Linkage, Module};
+use cranelift_module::{default_libcall_names, DataId, FuncId, Linkage, Module};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -62,6 +62,8 @@ mod jvm_bridge;
 mod options;
 mod runtime_abi;
 mod runtime_calls;
+mod runtime_imports;
+pub mod runtime_modules;
 mod shadow_stack;
 mod stack_guard;
 mod stats;
@@ -75,11 +77,12 @@ pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, Optimization
 pub use stats::OptimizationStats;
 
 use constants::{
-    char_literal, program_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT,
-    PV_ROOT, PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
+    char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
+    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
+use runtime_imports::RuntimeImports;
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
 /// Embeds the C runtime fragments, in the listed order, as the single
@@ -104,6 +107,7 @@ macro_rules! embed_runtime_modules {
 
 embed_runtime_modules!(
     ("types", "../runtime/00_types.c"),
+    ("abi", "../runtime/01_abi.c"),
     ("gc", "../runtime/10_gc.c"),
     (
         "values-and-functions",
@@ -189,6 +193,29 @@ pub fn compile_object_with_options_and_stats(
     program: &Program,
     options: CodegenOptions,
 ) -> Result<(Vec<u8>, OptimizationStats), Diagnostics> {
+    compile_program(program, options).map(|compiled| (compiled.object, compiled.stats))
+}
+
+/// The products of one compilation.
+pub struct CompiledObject {
+    /// The relocatable object bytes.
+    pub object: Vec<u8>,
+    /// The structural lowering metrics.
+    pub stats: OptimizationStats,
+    /// The sorted runtime symbols the object imports, the input of
+    /// [`runtime_modules::link_plan`].
+    pub runtime_symbols: Vec<String>,
+}
+
+/// Compiles `program` into an object, its metrics and its runtime imports.
+///
+/// # Errors
+///
+/// As [`compile_object_with_options`].
+pub fn compile_program(
+    program: &Program,
+    options: CodegenOptions,
+) -> Result<CompiledObject, Diagnostics> {
     if options.ir_experiment != IrExperiment::None
         && options.ir_optimization != IrOptimizationMode::Safe
     {
@@ -233,30 +260,9 @@ pub fn compile_object_with_options_and_stats(
     let runtime = declare_runtime(&mut module, ptr);
     let enable_adr15 = options.ir_experiment == IrExperiment::Adr15;
     let stats = RefCell::new(OptimizationStats::default());
+    let mut imports = RuntimeImports::default();
 
-    // Materialize unique string bytes as local object data.
-    let strings = program_strings(program);
-    let mut str_data: HashMap<String, (DataId, usize)> = HashMap::new();
-    for (i, s) in strings.iter().enumerate() {
-        if str_data.contains_key(s) {
-            continue;
-        }
-        let id = module
-            .declare_data(&format!("str{i}"), Linkage::Local, false, false)
-            .map_err(|e| single(format!("declare_data: {e}")))?;
-        let mut d = DataDescription::new();
-        // Raw bytes are length-delimited rather than NUL-terminated.
-        let bytes = if s.is_empty() {
-            vec![0u8]
-        } else {
-            s.clone().into_bytes()
-        };
-        d.define(bytes.into_boxed_slice());
-        module
-            .define_data(id, &d)
-            .map_err(|e| single(format!("define_data: {e}")))?;
-        str_data.insert(s.clone(), (id, s.len()));
-    }
+    let str_data = constants::define_string_data(&mut module, program)?;
 
     // Declare all functions before definitions for recursion and forward refs.
     // ABI: entry(self, argc, argv) -> Value. Static calls pass NIL as `self`;
@@ -338,7 +344,7 @@ pub fn compile_object_with_options_and_stats(
         };
         match res {
             Ok(()) => {
-                if let Err(e) = module.define_function(id, &mut ctx) {
+                if let Err(e) = runtime_imports::define(&mut module, id, &mut ctx, &mut imports) {
                     diags.push(single_d(format!("define_function {}: {e}", f.name)));
                 }
             }
@@ -380,7 +386,9 @@ pub fn compile_object_with_options_and_stats(
                 };
                 match result {
                     Ok(()) => {
-                        if let Err(error) = module.define_function(id, &mut ctx) {
+                        if let Err(error) =
+                            runtime_imports::define(&mut module, id, &mut ctx, &mut imports)
+                        {
                             diags.push(single_d(format!(
                                 "define_function {} aridade {}: {error}",
                                 function.name,
@@ -423,7 +431,9 @@ pub fn compile_object_with_options_and_stats(
         };
         match res {
             Ok(()) => {
-                if let Err(e) = module.define_function(main_id, &mut ctx) {
+                if let Err(e) =
+                    runtime_imports::define(&mut module, main_id, &mut ctx, &mut imports)
+                {
                     diags.push(single_d(format!("define main: {e}")));
                 }
             }
@@ -438,7 +448,11 @@ pub fn compile_object_with_options_and_stats(
     let object = product
         .emit()
         .map_err(|e| single(format!("emit do objeto: {e}")))?;
-    Ok((object, stats.into_inner()))
+    Ok(CompiledObject {
+        object,
+        stats: stats.into_inner(),
+        runtime_symbols: imports.into_sorted(),
+    })
 }
 
 /// Recur target containing a loop header and slots to rebind.
