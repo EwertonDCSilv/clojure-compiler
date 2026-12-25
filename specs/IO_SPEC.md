@@ -246,10 +246,17 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   U+FFFD.
 - The single-argument `PushbackReader.` returns the native reader itself, which already pushes back
   one character.
+- `(PrintWriter. writer)` returns the native writer itself (#1315), which also takes
+  `.print` (`null` for nil), `.println` with zero or one argument, `.append` and
+  `.flush`; its `class` is the writer's. Another argument is unsupported.
 - `(PushbackReader. reader size)` wraps a reader with a LIFO buffer of the given
   positive UTF-16 capacity. `.read` returns a UTF-16 unit or -1 at EOF, and
-  `.unread` throws IOException when the buffer is full. `.close` closes the
-  wrapped reader. `extend-type` can target the wrapper's nominal class (#827).
+  `.unread` throws IOException when the buffer is full. `(.read r chars off n)`
+  fills a `char-array` and returns the count, or -1 at EOF; unlike the JVM it
+  reads until `n` units or EOF. `(.unread r chars off n)` pushes those units
+  back so the next read returns `chars[off]` first, or throws when they do not
+  fit (#1313). `.close` closes the wrapped reader. `extend-type` can target the
+  wrapper's nominal class (#827).
 - `(clojure.lang.LineNumberingPushbackReader. reader)` (#906) wraps a native
   reader as on the JVM: a one-unit pushback buffer over a line-numbering reader.
   `.read` returns CR, LF and CRLF as one LF. `.getLineNumber` and

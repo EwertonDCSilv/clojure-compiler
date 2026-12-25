@@ -57,3 +57,41 @@ fn only_get_constructors_receives_the_constructor_table() {
     assert!(instance_extra_args("getConstructors", 1, span).is_empty());
     assert!(instance_extra_args("getName", 0, span).is_empty());
 }
+
+/// `(set! (.m target) value)` as written in `source`'s two arguments.
+fn set_args(source: &str) -> Vec<SForm> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let Form::List(items) = forms[0].node.clone() else {
+        panic!("a list");
+    };
+    items[1..].to_vec()
+}
+
+#[test]
+fn a_member_set_becomes_the_one_argument_member_call() {
+    let span = Span::point(0, 0);
+    let args = set_args("(set! (.__methodImplCache g) cache)");
+    let call = member_set(&args, span, JdkEmulation::Enabled).expect("registered setter");
+    let Form::List(items) = call.node else {
+        panic!("a call");
+    };
+    assert_eq!(items[0].node, Form::sym(".__methodImplCache"));
+    assert_eq!(items[1].node, Form::sym("g"));
+    assert_eq!(items[2].node, Form::sym("cache"));
+}
+
+#[test]
+fn a_member_without_a_one_argument_form_is_not_a_member_set() {
+    let span = Span::point(0, 0);
+    for source in [
+        "(set! (.length s) 1)",
+        "(set! x 1)",
+        "(set! (.__methodImplCache g h) 1)",
+        "(set! (.-x p) 1)",
+    ] {
+        assert!(
+            member_set(&set_args(source), span, JdkEmulation::Enabled).is_none(),
+            "{source}"
+        );
+    }
+}

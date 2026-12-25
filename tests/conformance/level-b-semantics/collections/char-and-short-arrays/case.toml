@@ -1,0 +1,11 @@
+id = "b.collections.char_and_short_arrays"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "char-array and short-array with aget, aset and alength, short, String.getChars, (String. chars offset count) and the char[] read and unread of PushbackReader, as clojure.data.json uses them, in both engines (#1313)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1313"

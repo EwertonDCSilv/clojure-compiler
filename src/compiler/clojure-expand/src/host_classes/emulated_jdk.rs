@@ -27,14 +27,35 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub const CLASSES: [HostClass; 23] = [
-    // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
+pub const CLASSES: [HostClass; 30] = [
+    // The class of `#inst` values (#90); `getTime` reads their milliseconds
+    // (#895), `toInstant` gives a java.time.Instant (#1314).
     HostClass {
         name: "java.util.Date",
         constructors: &[],
         statics: &[],
         fields: &[],
-        methods: &[("getTime", 0)],
+        methods: &[("getTime", 0), ("toInstant", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    // A millisecond-precision instant that prints its ISO_INSTANT text (#1314).
+    HostClass {
+        name: "java.time.Instant",
+        constructors: &[],
+        statics: &[("ofEpochMilli", 1)],
+        fields: &[],
+        methods: &[("toEpochMilli", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    // Only `ISO_INSTANT`, as clojure.data.json writes dates (#1314).
+    HostClass {
+        name: "java.time.format.DateTimeFormatter",
+        constructors: &[],
+        statics: &[],
+        fields: &["ISO_INSTANT"],
+        methods: &[("format", 1)],
         superclass: None,
         constructor_family: None,
     },
@@ -87,6 +108,45 @@ pub const CLASSES: [HostClass; 23] = [
         fields: &[],
         methods: &[("setNanos", 1), ("getNanos", 0)],
         superclass: Some("java.util.Date"),
+        constructor_family: None,
+    },
+    // clojure.data.json's default java.sql.Date conversion (#1348):
+    // `(.toInstant (.atStartOfDay (.toLocalDate d) (ZoneId/systemDefault)))`,
+    // in UTC, the native default zone.
+    HostClass {
+        name: "java.sql.Date",
+        constructors: &[1],
+        statics: &[],
+        fields: &[],
+        methods: &[("toLocalDate", 0)],
+        superclass: Some("java.util.Date"),
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.time.LocalDate",
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[("atStartOfDay", 1)],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.time.ZoneId",
+        constructors: &[],
+        statics: &[("systemDefault", 0)],
+        fields: &[],
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.time.ZonedDateTime",
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[("toInstant", 0)],
+        superclass: None,
         constructor_family: None,
     },
     // Formats instants with tools.reader's patterns: letters `y M d H m s S` (#898).
@@ -241,6 +301,17 @@ pub const CLASSES: [HostClass; 23] = [
         fields: &[],
         // Only members other registered classes already name, so a
         // `definterface` method such as `size` keeps its own call.
+        methods: &[("get", 1), ("put", 2), ("remove", 1)],
+        superclass: None,
+        constructor_family: None,
+    },
+    // schema.spec.core's memo (#1345), emulated as the WeakHashMap above:
+    // its keys compare by value, not by identity.
+    HostClass {
+        name: "java.util.IdentityHashMap",
+        constructors: &[0],
+        statics: &[],
+        fields: &[],
         methods: &[("get", 1), ("put", 2), ("remove", 1)],
         superclass: None,
         constructor_family: None,

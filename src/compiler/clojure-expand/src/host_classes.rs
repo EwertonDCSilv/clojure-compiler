@@ -62,11 +62,12 @@ const DEFAULT_IMPORTS: &[&str] = &[
 ];
 
 /// `java.lang.String`: UTF-16 indexed members over native strings (ADR-0021 §5).
-/// `(String. bytes)` and `(String. bytes charset)` decode UTF-8 (#452), and
-/// `String/valueOf` prints one value as `str` does (#1259).
+/// `(String. bytes)` and `(String. bytes charset)` decode UTF-8 (#452),
+/// `(String. chars)` and `(String. chars offset count)` read a char array
+/// (#1313), and `String/valueOf` prints one value as `str` does (#1259).
 const STRING: HostClass = HostClass {
     name: "java.lang.String",
-    constructors: &[1, 2],
+    constructors: &[1, 2, 3],
     statics: &[("valueOf", 1)],
     fields: &[],
     methods: &[
@@ -96,6 +97,8 @@ const STRING: HostClass = HostClass {
         ("toString", 0),
         // ring.util.codec form decoding (#453).
         ("contains", 1),
+        // clojure.data.json's string reader (#1313).
+        ("getChars", 4),
     ],
     superclass: None,
     constructor_family: None,

@@ -8,6 +8,7 @@ use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Prim, RefOp};
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::interop_call::member_set;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -256,6 +257,7 @@ impl Analyzer<'_> {
 
     /// Assigns a writable field or delegates global Var assignment.
     /// An ordinary lexical local cannot be assigned, even if it shadows a Var.
+    /// A registered host member place is its one-argument member call (#1345).
     pub(crate) fn analyze_set_field(
         &mut self,
         args: &[SForm],
@@ -267,6 +269,9 @@ impl Analyzer<'_> {
                 span,
             ));
         };
+        if let Some(call) = member_set(args, span, self.jdk_emulation) {
+            return self.analyze(&call, false);
+        }
         let Form::Symbol(name) = target.node.strip_meta() else {
             return Err(unsupported(
                 "set! requer um campo mutável ou símbolo de Var",

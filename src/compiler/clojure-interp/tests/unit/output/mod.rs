@@ -51,3 +51,20 @@ fn flush_on_newline_is_bindable_and_newline_prints() {
     assert_eq!(value, "false");
     assert_eq!(out, "\n");
 }
+
+#[test]
+fn the_core_writer_primitives_write_and_read_string_writers() {
+    let (value, out, _) = run(
+        "(let [w (string-writer)] (write-to w \"a\") (write-to *out* \"b\") (flush-writer w)
+           [(writer? w) (writer? 1) (writer->string w)])",
+    );
+    assert_eq!(value, "[true false \"a\"]");
+    assert_eq!(out, "b");
+}
+
+#[test]
+fn a_print_writer_writes_through_its_writer() {
+    let (value, _, _) = run("(let [w (java.io.StringWriter.) p (java.io.PrintWriter. w)]
+           (.print p nil) (.println p 1) (.println p) (str w))");
+    assert_eq!(value, "\"null1\\n\\n\"");
+}

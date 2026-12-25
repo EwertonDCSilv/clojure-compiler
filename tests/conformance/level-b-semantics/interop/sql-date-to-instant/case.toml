@@ -1,0 +1,15 @@
+id = "b.interop.sql_date_to_instant"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A minimal java.sql.Date (inst?, inst-ms, .getTime, instance? java.util.Date, its own extend key) and clojure.data.json's default conversion (.toInstant (.atStartOfDay (.toLocalDate d) (ZoneId/systemDefault))) in UTC, the native default zone, with the JVM's output under -Duser.timezone=UTC, in both engines (#1348)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1348"
+
+[run]
+# The JVM reads its default zone from TZ; the native default is always UTC.
+env = { TZ = "UTC" }

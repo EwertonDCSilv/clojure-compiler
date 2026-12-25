@@ -9,10 +9,13 @@
 //! `set!` of another Var works only while it has a thread binding (see
 //! [`crate::dynamic`]) and the change ends with that binding, as on the
 //! JVM; otherwise it throws `IllegalStateException` with the JVM's message,
-//! `Can't change/establish root binding of: <name> with set`. Only a symbol
-//! target is supported: field and instance-member targets are not.
+//! `Can't change/establish root binding of: <name> with set`. A symbol is the
+//! usual target; a registered host member place `(.m target)` is the
+//! one-argument member call `(.m target value)` (#1345), as in the analyzer.
 
 use crate::{EvalError, Interp, E};
+use clojure_expand::host_classes::JdkEmulation;
+use clojure_expand::interop_call::member_set;
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use clojure_value::{Scope, Value};
@@ -34,7 +37,8 @@ pub(crate) fn install(it: &mut Interp) {
 
 impl Interp {
     /// `(set! name value)`: replaces the thread binding of the Var `name`
-    /// names, or stores `value` in a compiler Var, and returns it.
+    /// names, or stores `value` in a compiler Var, and returns it; a host
+    /// member place evaluates its one-argument member call.
     ///
     /// # Errors
     ///
@@ -44,6 +48,9 @@ impl Interp {
         let [target, value] = args else {
             return Err(EvalError::at("set! requer alvo e valor", span).into());
         };
+        if let Some(call) = member_set(args, span, JdkEmulation::Enabled) {
+            return self.eval(&call, env);
+        }
         let Form::Symbol(name) = target.node.strip_meta() else {
             return Err(EvalError::at("set! requer um símbolo no bootstrap", target.span).into());
         };

@@ -318,11 +318,12 @@ fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
     Ok(Value::Bool(true))
 }
 
-/// Installs `long`, `int`, `double`, `num`, the BigInt literal constructor, and the
-/// `Long` range constants (#995).
+/// Installs `long`, `int`, `char` (#1313), `double`, `num`, the BigInt literal
+/// constructor, and the `Long` range constants (#995).
 fn install_conversions(it: &mut Interp) {
     install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
     install_fn(it, "int", |a| int_of(one(a)?).map(Value::Int));
+    install_fn(it, "char", |a| char_of(one(a)?).map(Value::Char));
     install_fn(it, "double", |a| Ok(Value::Float(to_f(as_num(one(a)?)?))));
     // `num` casts to Number, so nil passes through, as on the JVM (#1271).
     install_fn(it, "num", |a| match one(a)? {
@@ -376,6 +377,24 @@ fn int_of(v: &Value) -> Result<i64, String> {
     i32::try_from(n)
         .map(i64::from)
         .map_err(|_| format!("valor fora do intervalo de int: {n}"))
+}
+
+/// `(char v)`: a char unchanged, or the char of the UTF-16 code `(long v)`, as
+/// `RT.charCast` gives it (#1313).
+///
+/// # Errors
+///
+/// Fails for a code outside 0..65535, which the JVM rejects with
+/// `Value out of range for char`, and for a surrogate half, which an
+/// interpreter char cannot hold (#1283).
+fn char_of(v: &Value) -> Result<char, String> {
+    if let Value::Char(c) = v {
+        return Ok(*c);
+    }
+    let n = long_of(v)?;
+    let code = u16::try_from(n).map_err(|_| format!("Value out of range for char: {n}"))?;
+    char::from_u32(u32::from(code))
+        .ok_or_else(|| format!("char: metade de surrogate {code} não suportada (#1283)"))
 }
 
 /// The BigInt that the reader's canonical decimal `text` denotes.

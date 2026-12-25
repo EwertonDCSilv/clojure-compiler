@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 228 | 353 | 208 | 20 | 145 | 178 |
+| `fn` | 551 | 229 | 356 | 209 | 20 | 147 | 175 |
 | `macro` | 79 | 54 | 48 | 43 | 11 | 5 | 20 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 8 | 3 | 5 | 5 | 36 |
-| **all** | 702 | 304 | 431 | 268 | 36 | 163 | 235 |
+| **all** | 702 | 305 | 434 | 269 | 36 | 165 | 232 |
 
 ## Names
 
@@ -194,8 +194,8 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `case` | macro | macro | expander |
 | `cast` | fn | - | - |
 | `cat` | fn | - | core |
-| `char` | fn | - | primitive |
-| `char-array` | fn | - | - |
+| `char` | fn | value | primitive |
+| `char-array` | fn | - | core |
 | `char-escape-string` | var | - | - |
 | `char-name-string` | var | - | - |
 | `char?` | fn | value | primitive |
@@ -602,8 +602,8 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `set-error-mode!` | fn | - | - |
 | `set-validator!` | fn | - | - |
 | `set?` | fn | value | primitive |
-| `short` | fn | - | - |
-| `short-array` | fn | - | - |
+| `short` | fn | - | core |
+| `short-array` | fn | - | core |
 | `shorts` | fn | - | - |
 | `shuffle` | fn | - | - |
 | `shutdown-agents` | fn | - | core |

@@ -128,3 +128,16 @@ fn every_comparison_with_nan_is_false_as_on_the_jvm() {
     );
     assert!(failure("(< 1 :a)").contains("keyword"));
 }
+
+#[test]
+fn char_takes_a_utf16_code_or_a_char() {
+    assert!(matches!(char_of(&Value::Int(65)), Ok('A')));
+    assert!(matches!(char_of(&Value::Float(97.9)), Ok('a')));
+    assert!(matches!(char_of(&Value::Char('z')), Ok('z')));
+    assert_eq!(
+        char_of(&Value::Int(65536)).unwrap_err(),
+        "Value out of range for char: 65536"
+    );
+    assert!(char_of(&Value::Int(-1)).is_err());
+    assert!(char_of(&Value::Int(0xD800)).is_err());
+}

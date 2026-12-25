@@ -2500,7 +2500,7 @@
   java_io, java_nio, java_util and emulated_jdk modules."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
-                java.lang.Error java.lang.ThreadDeath
+                java.lang.Error java.lang.ThreadDeath java.lang.LinkageError
                 java.lang.VirtualMachineError java.lang.StackOverflowError
                 java.lang.IllegalArgumentException clojure.lang.ArityException
                 java.lang.IllegalStateException
@@ -2513,7 +2513,7 @@
                 java.util.concurrent.ExecutionException
                 java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
                 java.lang.ArrayStoreException java.lang.NegativeArraySizeException
-                java.lang.NullPointerException
+                java.lang.NullPointerException java.lang.InterruptedException
                 java.io.UnsupportedEncodingException
                 java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException
                 java.nio.file.FileSystemException java.nio.file.NoSuchFileException}
@@ -2838,6 +2838,18 @@
     (throw (host-throwable 'java.lang.IllegalArgumentException
                            (str "Value out of range for byte: " x) nil nil))))
 
+(defn short
+  "Coerces number or char `x` to a short (#1313): the Long of the same value,
+  where the JVM returns a java.lang.Short, so `class` reads java.lang.Long. A
+  double truncates toward zero. Values outside -32768..32767 throw
+  IllegalArgumentException `Value out of range for short: x`, as on the JVM."
+  [x]
+  (let [n (if (char? x) (int x) x)]
+    (if (and (<= -32768 n) (<= n 32767))
+      (long n)
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Value out of range for short: " x) nil nil)))))
+
 (defn __cljn-inst-literal
   "Returns a java.util.Date host object whose slot 0 is `millis`, the
   milliseconds since the Unix epoch the reader computes from an `#inst`
@@ -2847,21 +2859,37 @@
   [millis]
   (__cljn-host-object 'java.util.Date [millis]))
 
+(defn- date-object?
+  "Whether `x` is a java.util.Date, as an `#inst` literal reads (#90), a
+  java.sql.Timestamp (#897) or a java.sql.Date (#1348), whose slot 0 holds its
+  epoch milliseconds."
+  [x]
+  (contains? '#{java.util.Date java.sql.Timestamp java.sql.Date}
+             (__cljn-host-object-class x)))
+
+(defn- instant-object?
+  "Whether `x` is a java.time.Instant (#1314), whose slots hold its
+  ISO_INSTANT text and its epoch milliseconds."
+  [x]
+  (= 'java.time.Instant (__cljn-host-object-class x)))
+
 (defn inst?
   "Returns true when `x` is an instant: a java.util.Date as an `#inst` literal
-  reads (#90) or a java.sql.Timestamp (#897). java.time.Instant has no native
-  representation."
+  reads (#90), a java.sql.Timestamp (#897), a java.sql.Date (#1348) or a
+  java.time.Instant (#1314)."
   [x]
-  (let [c (__cljn-host-object-class x)]
-    (or (= 'java.util.Date c) (= 'java.sql.Timestamp c))))
+  (or (date-object? x) (instant-object? x)))
 
 (defn inst-ms
-  "Returns the milliseconds since the Unix epoch of instant `inst` (#90). Any
-  other value throws IllegalArgumentException, as the JVM's Inst protocol does
-  for a class without an implementation."
+  "Returns the milliseconds since the Unix epoch of instant `inst` (#90); a
+  java.time.Instant keeps millisecond precision only (#1314). Any other value
+  throws IllegalArgumentException, as the JVM's Inst protocol does for a class
+  without an implementation."
   [inst]
-  (if (inst? inst)
-    (__cljn-host-object-slot inst 0)
+  (cond
+    (date-object? inst) (__cljn-host-object-slot inst 0)
+    (instant-object? inst) (__cljn-host-object-slot inst 1)
+    :else
     (throw (host-throwable 'java.lang.IllegalArgumentException
                            (str "No implementation of method: :inst-ms* of protocol: "
                                 "#'clojure.core/Inst found for class: "
@@ -3295,18 +3323,145 @@
       "s" (zero-padded sec n)
       "S" (zero-padded millis n))))
 
-(defn __cljn-host-format-1
-  "`(.format formatter instant)`: the text of `instant` (a Date, a Timestamp or
-  epoch milliseconds) in the formatter's pattern and zone. Eager. Another
-  receiver or argument throws `:unsupported-host-call`."
+(defn- simple-date-format
+  "The text of `instant` (a Date, a Timestamp or epoch milliseconds) in
+  SimpleDateFormat `f`'s pattern and zone; another argument throws
+  `:unsupported-host-call`."
   [f instant]
-  (when-not (date-format? f) (host-unsupported "format" f))
-  (let [millis (cond (inst? instant) (inst-ms instant)
+  (let [millis (cond (date-object? instant) (inst-ms instant)
                      (integer? instant) instant
                      :else (host-unsupported "format" instant))
         fields (instant-fields millis (__cljn-host-object-slot (__cljn-host-object-slot f 1) 1))]
     (apply str (map (fn [token] (if (string? token) token (date-field-text token fields)))
                     (__cljn-host-object-slot f 0)))))
+
+(defn- iso-year-text
+  "The ISO-8601 text of astronomical `year`: four digits, a `+` above 9999
+  and a `-` before year 0, as java.time prints years."
+  [year]
+  (cond
+    (> year 9999) (str "+" year)
+    (neg? year) (str "-" (zero-padded (- year) 4))
+    :else (zero-padded year 4)))
+
+(defn- iso-instant-text
+  "The DateTimeFormatter/ISO_INSTANT text of epoch `millis` in the proleptic
+  Gregorian calendar, with the milliseconds as a fraction only when nonzero:
+  `2024-01-02T03:04:05.678Z` (#1314)."
+  [millis]
+  (let [days (floor-div millis 86400000)
+        day-time (- millis (* days 86400000))
+        [year month day] (gregorian-date (+ days 719163 305))
+        fraction (mod day-time 1000)]
+    (str (iso-year-text year) "-" (zero-padded month 2) "-" (zero-padded day 2)
+         "T" (zero-padded (quot day-time 3600000) 2)
+         ":" (zero-padded (mod (quot day-time 60000) 60) 2)
+         ":" (zero-padded (mod (quot day-time 1000) 60) 2)
+         (if (zero? fraction) "" (str "." (zero-padded fraction 3))) "Z")))
+
+(defn- instant-of
+  "The java.time.Instant of epoch `millis`: slot 0 holds its text, which `str`
+  and `pr` show, and slot 1 the milliseconds."
+  [millis]
+  (__cljn-host-object 'java.time.Instant [(iso-instant-text millis) millis]))
+
+(defn __cljn-host-Instant-ofEpochMilli-1
+  "`(Instant/ofEpochMilli millis)`: the java.time.Instant of integer `millis`
+  (#1314). Another argument throws `:unsupported-host-call`."
+  [millis]
+  (if (integer? millis)
+    (instant-of millis)
+    (host-unsupported "ofEpochMilli" millis)))
+
+(defn __cljn-host-toInstant-0
+  "`(.toInstant d)`: the java.time.Instant of Date or Timestamp `d`, at
+  millisecond precision (#1314), a Timestamp's nanoseconds dropped, or of
+  ZonedDateTime `d` (#1348). A java.sql.Date throws
+  UnsupportedOperationException without a message, as on the JVM; another
+  receiver throws `:unsupported-host-call`."
+  [d]
+  (cond
+    (= 'java.sql.Date (__cljn-host-object-class d))
+    (throw (host-throwable 'java.lang.UnsupportedOperationException nil nil nil))
+    (date-object? d) (instant-of (inst-ms d))
+    (= 'java.time.ZonedDateTime (__cljn-host-object-class d))
+    (instant-of (__cljn-host-object-slot d 0))
+    :else (host-unsupported "toInstant" d)))
+
+;; -- java.sql.Date and its day in UTC (#1348) ---------------------------------
+;; clojure.data.json converts a java.sql.Date with
+;; `(.toInstant (.atStartOfDay (.toLocalDate d) (ZoneId/systemDefault)))`.
+;; The native default zone is UTC, so a LocalDate is its epoch day (slot 0)
+;; and a ZonedDateTime the epoch milliseconds of its instant (slot 0).
+
+(defn __cljn-host-new-Date-1
+  "`(java.sql.Date. millis)`: the java.sql.Date of epoch `millis`, an `inst?`
+  whose `inst-ms` and `.getTime` are `millis` (#1348). Unlike the JVM it prints
+  as `#object`, not as an `#inst`, and `str` is not its `yyyy-mm-dd` text.
+  Another argument throws `:unsupported-host-call`."
+  [millis]
+  (if (integer? millis)
+    (__cljn-host-object 'java.sql.Date [millis])
+    (host-unsupported "Date." millis)))
+
+(defn __cljn-host-toLocalDate-0
+  "`(.toLocalDate d)`: the java.time.LocalDate of java.sql.Date `d` in UTC, the
+  native default zone (#1348). Another receiver throws `:unsupported-host-call`."
+  [d]
+  (if (= 'java.sql.Date (__cljn-host-object-class d))
+    (__cljn-host-object 'java.time.LocalDate [(floor-div (inst-ms d) 86400000)])
+    (host-unsupported "toLocalDate" d)))
+
+(defn __cljn-host-ZoneId-systemDefault-0
+  "`(ZoneId/systemDefault)`: the native default zone, always UTC (#1348),
+  where the JVM reads `user.timezone` and the TZ environment variable."
+  []
+  (__cljn-host-object 'java.time.ZoneId ["UTC"]))
+
+(defn __cljn-host-atStartOfDay-1
+  "`(.atStartOfDay date zone)`: the java.time.ZonedDateTime of the first instant
+  of LocalDate `date` in ZoneId `zone`, which is always UTC (#1348). Other
+  arguments throw `:unsupported-host-call`."
+  [date zone]
+  (if (and (= 'java.time.LocalDate (__cljn-host-object-class date))
+           (= 'java.time.ZoneId (__cljn-host-object-class zone)))
+    (__cljn-host-object 'java.time.ZonedDateTime
+                        [(* (__cljn-host-object-slot date 0) 86400000)])
+    (host-unsupported "atStartOfDay" date)))
+
+(defn __cljn-host-toEpochMilli-0
+  "`(.toEpochMilli i)`: the epoch milliseconds of java.time.Instant `i`
+  (#1314). Another receiver throws `:unsupported-host-call`."
+  [i]
+  (if (instant-object? i)
+    (inst-ms i)
+    (host-unsupported "toEpochMilli" i)))
+
+(defn __cljn-host-DateTimeFormatter-ISO_INSTANT
+  "`DateTimeFormatter/ISO_INSTANT`: the formatter that `.format` applies to a
+  java.time.Instant (#1314). Each read builds an equal formatter, where the
+  JVM returns one shared object."
+  []
+  (__cljn-host-object 'java.time.format.DateTimeFormatter ["ISO_INSTANT"]))
+
+(defn- iso-instant-format
+  "The ISO_INSTANT text of java.time.Instant `instant`; another argument throws
+  `:unsupported-host-call`."
+  [instant]
+  (if (instant-object? instant)
+    (__cljn-host-object-slot instant 0)
+    (host-unsupported "format" instant)))
+
+(defn __cljn-host-format-1
+  "`(.format formatter instant)`: the text of `instant` (a Date, a Timestamp or
+  epoch milliseconds) in a SimpleDateFormat's pattern and zone, or the
+  ISO_INSTANT text of a java.time.Instant (#1314). Eager. Another receiver or
+  argument throws `:unsupported-host-call`."
+  [f instant]
+  (cond
+    (date-format? f) (simple-date-format f instant)
+    (= 'java.time.format.DateTimeFormatter (__cljn-host-object-class f)) (iso-instant-format instant)
+    :else (host-unsupported "format" f)))
 
 (defn- formatted-instant
   "Returns `[millis offset]` of `%t` argument `arg`: a Calendar's instant and the
@@ -5463,6 +5618,21 @@
   [x]
   (= 'clojure.lang.SeqIterator (__cljn-host-object-class x)))
 
+(defn __cljn-host-__methodImplCache-0
+  "`(.__methodImplCache f)`: nil for every function (#1345), since native
+  protocol dispatch keeps no method cache in the function, so two functions
+  always share it, as schema.macros checks. Another receiver throws
+  `:unsupported-host-call`."
+  [f]
+  (if (fn? f) nil (host-unsupported "__methodImplCache" f)))
+
+(defn __cljn-host-__methodImplCache-1
+  "`(set! (.__methodImplCache f) cache)`: returns `cache` and stores nothing
+  (#1345), since a native function keeps no method cache; the JVM stores it
+  in the function's field. Another receiver throws `:unsupported-host-call`."
+  [f cache]
+  (if (fn? f) cache (host-unsupported "__methodImplCache" f)))
+
 (defn __cljn-host-new-SeqIterator-1
   "`(clojure.lang.SeqIterator. s)`: an iterator over the items of `s`; reading
   its seq realizes the first item of a lazy one."
@@ -5974,14 +6144,23 @@
 ;; has one thread.
 
 (defn- weak-hash-map?
-  "Whether `x` is an emulated WeakHashMap."
+  "Whether `x` is an emulated WeakHashMap or IdentityHashMap (#1345), whose
+  slot 0 holds its entries."
   [x]
-  (= 'java.util.WeakHashMap (__cljn-host-object-class x)))
+  (let [c (__cljn-host-object-class x)]
+    (or (= 'java.util.WeakHashMap c) (= 'java.util.IdentityHashMap c))))
 
 (defn __cljn-host-new-WeakHashMap-0
   "`(WeakHashMap.)`: an empty mutable map that holds its keys strongly."
   []
   (__cljn-host-object 'java.util.WeakHashMap [{}]))
+
+(defn __cljn-host-new-IdentityHashMap-0
+  "`(IdentityHashMap.)`: an empty mutable map, as schema.spec.core memoizes
+  in one (#1345). Its keys compare with `=`, where the JVM compares them by
+  identity."
+  []
+  (__cljn-host-object 'java.util.IdentityHashMap [{}]))
 
 (defn __cljn-host-Collections-synchronizedMap-1
   "`(Collections/synchronizedMap m)`: `m` itself, since the runtime has one
@@ -6011,6 +6190,36 @@
   (if (weak-hash-map? a)
     (weak-map-update! a k #(assoc % k value))
     (mdc-noop a "put")))
+
+(defn- array-list?
+  "Whether `x` is a native java.util.ArrayList (#1345), whose slot 0 holds its
+  items as a transient vector, as a native array's does."
+  [x]
+  (= 'java.util.ArrayList (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-ArrayList-0
+  "`(ArrayList.)`: an empty mutable list (#1345) that `count`, `seq`, `nth`
+  and the sequence functions read as a native array; it prints as
+  `#object[java.util.ArrayList]`, where the JVM prints its items."
+  []
+  (__cljn-host-object 'java.util.ArrayList [(transient [])]))
+
+(defn __cljn-host-add-1
+  "`(.add l x)`: appends `x` to ArrayList `l` and returns true (#1345). Another
+  receiver throws `:unsupported-host-call`. Amortized O(1)."
+  [l x]
+  (when-not (array-list? l) (host-unsupported "add" l))
+  (__cljn-host-object-set! l 0 (conj! (__cljn-host-object-slot l 0) x))
+  true)
+
+(defn __cljn-host-iterator-0
+  "`(.iterator c)`: a SeqIterator over the items of ArrayList or persistent
+  collection `c` (#1345), reading the items `c` holds when it is made.
+  Another receiver throws `:unsupported-host-call`."
+  [c]
+  (if (or (array-list? c) (coll? c))
+    (__cljn-host-new-SeqIterator-1 c)
+    (host-unsupported "iterator" c)))
 
 (defn __cljn-host-new-LinkedList-0
   "Returns an empty mutable LinkedList with its elements in an immutable vector."
@@ -6778,10 +6987,31 @@
   [x]
   (= native-long-array-class (__cljn-host-object-class x)))
 
-(defn- native-array?
-  "Whether `x` is a native Object[] or long[], whose slot 0 holds its items."
+(def ^:private native-char-array-class
+  "The JVM binary class name for char[] (#1313)."
+  (symbol "[C"))
+
+(defn- native-char-array?
+  "Returns true for the native char[] representation, whose items are chars."
   [x]
-  (or (native-object-array? x) (native-long-array? x)))
+  (= native-char-array-class (__cljn-host-object-class x)))
+
+(def ^:private native-short-array-class
+  "The JVM binary class name for short[] (#1313)."
+  (symbol "[S"))
+
+(defn- native-short-array?
+  "Returns true for the native short[] representation, whose items are Longs
+  in -32768..32767."
+  [x]
+  (= native-short-array-class (__cljn-host-object-class x)))
+
+(defn- native-array?
+  "Whether `x` is a native Object[], long[], char[] or short[], whose slot 0
+  holds its items."
+  [x]
+  (or (native-object-array? x) (native-long-array? x)
+      (native-char-array? x) (native-short-array? x)))
 
 (defn seqable?
   "Returns true when `seq` accepts `x`: nil, a persistent collection, seq or
@@ -6815,6 +7045,66 @@
         (vec (repeat n (long init)))
         (let [items (mapv long (take n init))]
           (into items (repeat (- n (count items)) 0))))))))
+
+(defn- typed-array-of
+  "A native array of class symbol `cls` holding vector `items`."
+  [cls items]
+  (__cljn-host-object cls [(transient items)]))
+
+(defn- typed-array
+  "A native array of class symbol `cls` with `size` items: `size` copies of
+  `(coerce init)` when `(fill? init)` holds, else the first `size` items of
+  collection `init` coerced, followed by copies of `zero`. A negative `size`
+  throws NegativeArraySizeException with the JVM's message. Eager, O(size)."
+  [cls size init {:keys [fill? coerce zero]}]
+  (let [n (long size)]
+    (when (neg? n)
+      (throw (host-throwable 'java.lang.NegativeArraySizeException (str n) nil nil)))
+    (typed-array-of
+     cls
+     (if (fill? init)
+       (vec (repeat n (coerce init)))
+       (let [items (mapv coerce (take n init))]
+         (into items (repeat (- n (count items)) zero)))))))
+
+(defn char-array
+  "Returns a fixed-length, mutable native char[] (#1313). `(char-array size)`
+  holds `size` NUL chars; `(char-array coll)` the items of `coll`, so a string
+  gives its UTF-16 units; `(char-array size init)` `size` copies of char
+  `init`, or the first `size` items of collection `init` followed by NULs.
+  Eager, O(n). `aget` reads chars, `aset` stores only chars, and `String.`,
+  `.getChars` and the char[] `.read`/`.unread` of PushbackReader use it; a
+  `^chars` hint has no effect. Items go through `char`, so a number becomes
+  the char of that code, where the JVM throws ClassCastException."
+  ([size-or-coll]
+   (if (number? size-or-coll)
+     (char-array size-or-coll (char 0))
+     (typed-array-of native-char-array-class (mapv #(char %) size-or-coll))))
+  ([size init]
+   (typed-array native-char-array-class size init
+                {:fill? #(char? %) :coerce #(char %) :zero (char 0)})))
+
+(defn- short-item
+  "The low 16 bits of number `x` as a signed value, as Number.shortValue
+  keeps them."
+  [x]
+  (let [m (mod (long x) 65536)]
+    (if (> m 32767) (- m 65536) m)))
+
+(defn short-array
+  "Returns a fixed-length, mutable native short[] (#1313). `(short-array
+  size)` holds `size` zeros; `(short-array coll)` the low 16 bits of each
+  number of `coll`; `(short-array size init)` `size` copies of number `init`,
+  or the first `size` items of collection `init` followed by zeros. Eager,
+  O(n). Items are Longs, where the JVM's are java.lang.Short; `aset` stores an
+  integer in -32768..32767, as `short` returns."
+  ([size-or-coll]
+   (if (number? size-or-coll)
+     (short-array size-or-coll 0)
+     (typed-array-of native-short-array-class (mapv short-item size-or-coll))))
+  ([size init]
+   (typed-array native-short-array-class size init
+                {:fill? #(number? %) :coerce short-item :zero 0})))
 
 (defn- make-object-buffer
   "Builds the private transient storage of a size-based object array."
@@ -6864,26 +7154,36 @@
   [array i v]
   (__cljn-host-object-set! array 0 (assoc! (__cljn-host-object-slot array 0) i v)))
 
+(defn- array-accepts?
+  "Whether native array `array` can hold `v`: a long[] a Long or Byte, a
+  char[] a char, a short[] an integer in -32768..32767 or a Byte (#1313), and
+  an Object[] any value."
+  [array v]
+  (cond
+    (native-long-array? array) (or (int? v) (__cljn-byte? v))
+    (native-char-array? array) (char? v)
+    (native-short-array? array) (or (__cljn-byte? v) (and (int? v) (<= -32768 v 32767)))
+    :else true))
+
 (defn aset
   "Stores and returns v at index i of a native array or Java array handle.
-  Native byte arrays require Bytes, and long arrays a Long or Byte, as on the
-  JVM, which throws IllegalArgumentException for another value. Invalid
-  indices throw ArrayIndexOutOfBoundsException."
+  Native byte arrays require Bytes, long arrays a Long or Byte, char arrays a
+  char and short arrays an integer that fits a short, as on the JVM, which
+  throws IllegalArgumentException for another value. Invalid indices throw
+  ArrayIndexOutOfBoundsException."
   [array i v]
   (cond
-    (and (native-long-array? array) (integer? i))
-    (do (array-index! array i)
-        (when-not (or (int? v) (__cljn-byte? v))
-          (throw (host-throwable 'java.lang.IllegalArgumentException
-                                 "No matching method aset found taking 3 args" nil nil)))
-        (array-store! array i (long v))
-        v)
     (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (array-index! array i)
                                                            (__cljn-bset! array i (byte-octet v))
                                                            v)
-    (and (native-object-array? array) (integer? i))
+    (and (native-array? array) (integer? i))
     (do (array-index! array i)
-        (array-store! array i v)
+        (when-not (array-accepts? array v)
+          (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 "No matching method aset found taking 3 args" nil nil)))
+        (array-store! array i (if (or (native-long-array? array) (native-short-array? array))
+                                 (long v)
+                                 v))
         v)
     (__cljn-jvm 5 array nil) (do (__cljn-jvm 2 "cljn.bridge.Invoke" ["arraySet" array i v])
                                  v)
@@ -6904,14 +7204,13 @@
   (mapv #(aget array %) (range (alength array))))
 
 (defn aclone
-  "Returns a shallow copy of a byte array or native Object[] (#999) or long[]
-  (#1092) of the same length. Eager, O(n). A Java array handle or another value throws
+  "Returns a shallow copy of a byte array or native Object[] (#999), long[]
+  (#1092), char[] or short[] (#1313) of the same length. Eager, O(n). A Java array handle or another value throws
   `:unsupported-host-call`, where the JVM clones every array type."
   [array]
   (cond
     (bytes? array) (byte-array (array-items array))
-    (native-object-array? array) (object-array (array-items array))
-    (native-long-array? array) (long-array-of (array-items array))
+    (native-array? array) (typed-array-of (__cljn-host-object-class array) (array-items array))
     :else (host-unsupported "aclone" array)))
 
 (defn- array-type-text
@@ -6921,6 +7220,8 @@
   (cond
     (native-object-array? array) "object array"
     (native-long-array? array) "long"
+    (native-char-array? array) "char"
+    (native-short-array? array) "short"
     :else "byte"))
 
 (defn- arraycopy-failure
@@ -7151,13 +7452,16 @@
   [bs]
   (if (valid-utf8? bs) (bytes->string bs) (utf8-decode-replacing (bytes->vec bs))))
 
+(declare units->string)
+
 (defn __cljn-host-new-String-1
   "`(String. x)`: byte array `x` decoded as UTF-8 (the JVM default charset), with
-  malformed input replaced by U+FFFD, or a string `x` itself. Other values throw
-  `:unsupported-host-call`."
+  malformed input replaced by U+FFFD, the UTF-16 units of char array `x`
+  (#1313), or a string `x` itself. Other values throw `:unsupported-host-call`."
   [x]
   (cond
     (bytes? x) (decode-utf-8 x)
+    (native-char-array? x) (units->string (map int (array-items x)))
     (string? x) x
     :else (host-unsupported "String." x)))
 
@@ -7173,6 +7477,51 @@
     (string? charset) (throw (host-throwable 'java.io.UnsupportedEncodingException
                                              charset nil nil))
     :else (host-unsupported "String." charset)))
+
+(defn- check-from-size!
+  "Throws `exception-class` with the JVM's message `Range [from, from + size)
+  out of bounds for length length` unless `size` items from index `from` fit
+  in `length` (Preconditions.checkFromIndexSize, #1313)."
+  [exception-class from size length]
+  (when (or (neg? from) (neg? size) (> from (- length size)))
+    (throw (host-throwable exception-class
+                           (str "Range [" from ", " from " + " size ") out of bounds for length "
+                                length)
+                           nil nil))))
+
+(defn __cljn-host-new-String-3
+  "`(String. buffer offset n)`: the string of the `n` UTF-16 units of char
+  array `buffer` from index `offset` (#1313). A range outside `buffer` throws
+  StringIndexOutOfBoundsException with the JVM's message; byte arrays and
+  other values throw `:unsupported-host-call`. O(n)."
+  [buffer offset n]
+  (when-not (native-char-array? buffer)
+    (host-unsupported "String." buffer))
+  (check-from-size! 'java.lang.StringIndexOutOfBoundsException offset n (alength buffer))
+  (units->string (map #(int (aget buffer %)) (range offset (+ offset n)))))
+
+(defn- store-units!
+  "Stores the chars `units` in char array `dst` from index `at`, a range the
+  caller checked. Returns nil."
+  [dst at units]
+  (doseq [[k unit] (map-indexed vector units)]
+    (array-store! dst (+ at k) unit)))
+
+(defn __cljn-host-getChars-4
+  "`(.getChars s begin end dst at)`: copies UTF-16 units `begin` to `end` of
+  string `s` into char array `dst` from index `at` (#1313) and returns nil. A
+  range outside `s` or `dst` throws StringIndexOutOfBoundsException with the
+  JVM's message; other receivers throw `:unsupported-host-call`. O(end -
+  begin)."
+  [s begin end dst at]
+  (when-not (and (string? s) (native-char-array? dst))
+    (host-unsupported "getChars" s))
+  (when (or (neg? begin) (> begin end) (> end (count s)))
+    (throw (host-throwable 'java.lang.StringIndexOutOfBoundsException
+                           (str "Range [" begin ", " end ") out of bounds for length " (count s))
+                           nil nil)))
+  (check-from-size! 'java.lang.StringIndexOutOfBoundsException at (- end begin) (alength dst))
+  (store-units! dst at (map #(nth s %) (range begin end))))
 
 (def ^:private base64-alphabet
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
@@ -7709,6 +8058,49 @@
     (line-numbering-reader? in) (line-numbering-read! in)
     :else (host-unsupported "read" in)))
 
+(defn- pushback-char-array!
+  "Throws `:unsupported-host-call` for `member` unless `r` is a sized
+  PushbackReader and `buffer` a char array (#1313)."
+  [member r buffer]
+  (when-not (and (pushback-reader? r) (native-char-array? buffer))
+    (host-unsupported member r)))
+
+(defn __cljn-host-read-3
+  "`(.read r buffer offset n)`: reads up to `n` UTF-16 units of PushbackReader
+  `r`, its unread units first, into char array `buffer` from `offset` (#1313).
+  Returns the number read, 0 for `n` 0, or -1 at EOF before a unit. Unlike
+  the JVM, which returns what its source has ready, it reads until `n` units
+  or EOF. A range outside `buffer` throws IndexOutOfBoundsException; another
+  receiver or buffer, such as an InputStream, throws
+  `:unsupported-host-call`."
+  [r buffer offset n]
+  (pushback-char-array! "read" r buffer)
+  (check-from-size! 'java.lang.IndexOutOfBoundsException offset n (alength buffer))
+  (loop [k 0]
+    (if (= k n)
+      k
+      (let [unit (read-pushback-unit! r)]
+        (if (neg? unit)
+          (if (zero? k) -1 k)
+          (do (array-store! buffer (+ offset k) (char unit))
+              (recur (inc k))))))))
+
+(defn __cljn-host-unread-3
+  "`(.unread r buffer offset n)`: pushes the `n` units of char array `buffer`
+  from `offset` back into PushbackReader `r`, so the next read returns
+  `buffer[offset]` first (#1313). Returns nil. More units than the free
+  pushback space throw IOException `Pushback buffer overflow`, pushing none."
+  [r buffer offset n]
+  (pushback-char-array! "unread" r buffer)
+  (open-pushback-source r)
+  (let [unread (__cljn-host-object-slot r 1)]
+    (when (> (+ (count unread) n) (__cljn-host-object-slot r 2))
+      (throw (host-throwable 'java.io.IOException "Pushback buffer overflow" nil nil)))
+    (__cljn-host-object-set! r 1 (into unread
+                                       (map #(int (aget buffer %))
+                                            (range (+ offset n -1) (dec offset) -1))))
+    nil))
+
 (defn __cljn-host-unread-1
   "Pushes a byte back into a PushbackInputStream, or a UTF-16 unit into
   a sized PushbackReader or a LineNumberingPushbackReader (#906). A full
@@ -7756,6 +8148,41 @@
   "`(.flush w)`: flushes writer or output stream `w`; returns nil."
   [w]
   (if (writer? w) (flush-writer w) (host-unsupported "flush" w)))
+
+(defn __cljn-host-new-PrintWriter-1
+  "`(PrintWriter. w)`: native writer `w` itself (#1315), which already has the
+  print members, so `class` reads the writer's class, not PrintWriter. Another
+  argument, such as an OutputStream, throws `:unsupported-host-call`."
+  [w]
+  (if (writer? w) w (host-unsupported "PrintWriter." w)))
+
+(defn- print-writer-text
+  "The text PrintWriter.print writes for `x`: `null` for nil, else `(str x)`."
+  [x]
+  (if (nil? x) "null" (str x)))
+
+(defn __cljn-host-print-1
+  "`(.print w x)`: writes the text of `x` to writer `w`, `null` for nil, as
+  java.io.PrintWriter does (#1315); returns nil. Another receiver throws
+  `:unsupported-host-call`."
+  [w x]
+  (when-not (writer? w) (host-unsupported "print" w))
+  (write-to w (print-writer-text x))
+  nil)
+
+(defn __cljn-host-println-0
+  "`(.println w)`: writes a newline to writer `w` (#1315); returns nil."
+  [w]
+  (when-not (writer? w) (host-unsupported "println" w))
+  (write-to w "\n")
+  nil)
+
+(defn __cljn-host-println-1
+  "`(.println w x)`: writes the text of `x`, as `.print` does, and a newline
+  to writer `w` (#1315); returns nil."
+  [w x]
+  (__cljn-host-print-1 w x)
+  (__cljn-host-println-0 w))
 
 (declare __cljn-reader-class!)
 

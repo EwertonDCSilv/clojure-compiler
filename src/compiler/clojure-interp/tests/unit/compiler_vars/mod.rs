@@ -59,3 +59,12 @@ fn malformed_set_is_an_error() {
         "set! requer um símbolo no bootstrap"
     );
 }
+
+#[test]
+fn set_of_a_registered_member_place_calls_its_one_argument_form() {
+    assert_eq!(
+        eval("(defn g [x] x) (set! (.__methodImplCache g) :cache)"),
+        ":cache"
+    );
+    assert!(eval("(set! (.length \"s\") 1)").contains("set! requer um símbolo"));
+}

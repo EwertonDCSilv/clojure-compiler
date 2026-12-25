@@ -403,7 +403,7 @@ fn is_empty(v: &Value) -> bool {
 }
 
 /// The items of a queue or of a native array of the compiled core (#1292).
-fn sequence_items(value: &Value) -> Option<PVec> {
+pub(crate) fn sequence_items(value: &Value) -> Option<PVec> {
     queue_items(value).or_else(|| host_objects::array_items(value))
 }
 

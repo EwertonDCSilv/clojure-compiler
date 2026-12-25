@@ -331,13 +331,12 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
     sb_str(b, "], :trace []}");
 }
 
-/* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
- * and AtomicReference (#1079) (slot 0: its value), Thread (slot 0: its toString text), java.io.File
- * (#431, slot 0: its path), its Path sun.nio.fs.UnixPath (#970, slot 0: the
- * same path), clojure.lang.Namespace (#901, slot 0: its name) and java.net.URI
- * (#1309, slot 0: its text). `str` gives the
- * slot alone; print adds the JVM-like frame without the identity hash. Appends to
- * `b` only. */
+/* Render a host object shown as `#object[cls "text"]` (#326, #358), slot 0
+ * holding the value of AtomicLong and AtomicReference (#1079), the text of Thread,
+ * java.net.URI (#1309) and java.time.Instant (#1314), the path of java.io.File
+ * (#431) and sun.nio.fs.UnixPath (#970), or the name of clojure.lang.Namespace
+ * (#901). `str` gives the slot alone; print adds the JVM-like frame without the
+ * identity hash. Appends to `b` only. */
 static void write_object_form(SB *b, const HostObject *x, int mode) {
     if (mode != PRINT_STR) {
         sb_str(b, "#object[");
@@ -465,6 +464,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         || print_class_is(x->cls, "sun.nio.fs.UnixPath")
         || print_class_is(x->cls, "clojure.lang.Namespace")
         || print_class_is(x->cls, "java.net.URI")
+        || print_class_is(x->cls, "java.time.Instant")
         || print_class_is(x->cls, "sun.nio.cs.UTF_8")) {
         write_object_form(b, x, mode);
         return;

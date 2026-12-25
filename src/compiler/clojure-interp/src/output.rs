@@ -39,12 +39,56 @@ impl Sink {
             self.stdout.borrow_mut().push_str(text);
             return;
         };
-        match &**writer {
+        self.write_to(writer, text);
+    }
+
+    /// Appends `text` to `writer`.
+    fn write_to(&self, writer: &Writer, text: &str) {
+        match writer {
             Writer::Stdout => self.stdout.borrow_mut().push_str(text),
             Writer::Stderr => self.stderr.borrow_mut().push_str(text),
             Writer::Buffer(buffer) => buffer.borrow_mut().push_str(text),
         }
     }
+}
+
+/// Installs the compiled core's writer primitives (#1315): `writer?`,
+/// `write-to`, which appends a string to a writer, `flush-writer`, which has
+/// nothing to flush, and `writer->string`, the text of a string writer.
+fn install_writer_primitives(it: &mut Interp, sink: &Sink) {
+    let is_writer = |args: &[Value]| Ok(Value::Bool(matches!(args, [Value::Writer(_)])));
+    it.define(
+        "writer?",
+        Value::Native(NativeFn::new("writer?", is_writer)),
+    );
+    let target = sink.clone();
+    let write_to = move |args: &[Value]| match args {
+        [Value::Writer(writer), Value::Str(text)] => {
+            target.write_to(writer, text);
+            Ok(Value::Nil)
+        }
+        _ => Err("write-to requer um writer e uma string".to_string()),
+    };
+    it.define(
+        "write-to",
+        Value::Native(NativeFn::new("write-to", write_to)),
+    );
+    let flush = |_: &[Value]| Ok(Value::Nil);
+    it.define(
+        "flush-writer",
+        Value::Native(NativeFn::new("flush-writer", flush)),
+    );
+    let text_of = |args: &[Value]| match args {
+        [Value::Writer(writer)] => writer
+            .text()
+            .map(Value::str)
+            .ok_or_else(|| "writer->string requer um string writer".to_string()),
+        _ => Err("writer->string requer um writer".to_string()),
+    };
+    it.define(
+        "writer->string",
+        Value::Native(NativeFn::new("writer->string", text_of)),
+    );
 }
 
 /// The text of `args`, each printed by `print` and separated by spaces.
@@ -53,8 +97,9 @@ fn joined(args: &[Value], print: fn(&Value) -> String) -> String {
 }
 
 /// Installs the stream Vars, the printing natives, `flush` and
-/// `cljn.io/string-writer`, whose optional non-negative capacity hint is
-/// ignored, as in `cljn.io`.
+/// `cljn.io/string-writer`, also as the compiled core's `string-writer`
+/// primitive, whose optional non-negative capacity hint is ignored, as in
+/// `cljn.io`.
 pub(crate) fn install(it: &mut Interp) {
     let out = stream_var(it, "*out*", Value::Writer(Rc::new(Writer::Stdout)));
     stream_var(it, "*err*", Value::Writer(Rc::new(Writer::Stderr)));
@@ -69,6 +114,7 @@ pub(crate) fn install(it: &mut Interp) {
     printer(it, &sink, "pr", |args| joined(args, pr_str));
     printer(it, &sink, "prn", |args| joined(args, pr_str) + "\n");
     printer(it, &sink, "newline", |_| "\n".to_string());
+    install_writer_primitives(it, &sink);
     let flush = |_: &[Value]| Ok(Value::Nil);
     it.define("flush", Value::Native(NativeFn::new("flush", flush)));
     let string_writer = |args: &[Value]| match args {
@@ -76,7 +122,10 @@ pub(crate) fn install(it: &mut Interp) {
         _ => Err("string-writer aceita só uma capacidade não negativa".to_string()),
     };
     let native = NativeFn::new("cljn.io/string-writer", string_writer);
-    it.define("cljn.io/string-writer", Value::Native(native));
+    it.define("cljn.io/string-writer", Value::Native(native.clone()));
+    // The compiled core's `string-writer` primitive, as `StringWriter.` calls
+    // it (#1315).
+    it.define("string-writer", Value::Native(native));
 }
 
 /// Defines the `^:dynamic` core Var `name` with root `root`, and returns it.

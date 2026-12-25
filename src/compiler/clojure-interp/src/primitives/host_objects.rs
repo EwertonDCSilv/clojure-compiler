@@ -14,8 +14,9 @@
 //! An interpreter exception is the compiled core's Throwable host object
 //! (#1292): its class is the exception's, and its slots 0, 1 and 2 are its
 //! message, cause and data, as `host-throwable` lays them out. A native
-//! Object[], long[] or byte[] of the compiled core ([`array_items`]) is a
-//! sequence of the items of its slot 0, so `count`, `seq` and `alength` read it.
+//! Object[], long[], char[], short[] or byte[] of the compiled core
+//! ([`array_items`]) is a sequence of the items of its slot 0, so `count`,
+//! `seq`, `nth` and `alength` read it.
 
 use super::install_fn;
 use crate::Interp;
@@ -90,11 +91,15 @@ fn exception_slot(thrown: &Thrown, index: i64) -> Result<Value, String> {
     }
 }
 
-/// The classes of the compiled core's native arrays: Object[], long[] and
-/// the byte arrays of [`super::byte_arrays`] (#1312).
-const ARRAY_CLASSES: [&str; 3] = [
+/// The classes of the compiled core's native arrays: Object[], long[],
+/// char[] and short[] (#1313), the byte arrays of [`super::byte_arrays`]
+/// (#1312), and ArrayList (#1345), which keeps its items the same way.
+const ARRAY_CLASSES: [&str; 6] = [
     "[Ljava.lang.Object;",
     "[J",
+    "[C",
+    "[S",
+    "java.util.ArrayList",
     super::byte_arrays::BYTE_ARRAY_CLASS,
 ];
 

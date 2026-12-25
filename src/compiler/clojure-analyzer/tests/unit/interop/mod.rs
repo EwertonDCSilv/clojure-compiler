@@ -100,8 +100,8 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0141 membro do host não suportado: String/valueOf com 2 argumento(s)".into())
     );
     assert_eq!(
-        lowered("(String. \"a\" \"b\" \"c\")"),
-        Err("E0141 membro do host não suportado: String. com 3 argumento(s)".into())
+        lowered("(String. \"a\" \"b\" \"c\" \"d\")"),
+        Err("E0141 membro do host não suportado: String. com 4 argumento(s)".into())
     );
     assert_eq!(
         lowered("(.reverse sb)"),

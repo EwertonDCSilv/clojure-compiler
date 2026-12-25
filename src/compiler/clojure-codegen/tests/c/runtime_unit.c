@@ -3093,6 +3093,21 @@ static int test_protocol_dispatch_reaches_the_nearest_ancestor(void) {
     return 0;
 }
 
+/* Native char[] and short[] (#1313) are host-object arrays, as Object[] and
+ * long[] are, so `count`, `seq` and `nth` read their slot 0; other classes are
+ * not. */
+static int test_char_and_short_arrays_are_native_arrays(void) {
+    Value base = cljn_gc_enter(4);
+    const char *names[] = {"[C", "[S", "[J", "[I", "java.net.URI"};
+    for (int i = 0; i < 5; i++) {
+        Value array = host_object_from(base, names[i], NULL, 0);
+        CHECK(host_object_array_p(array) == (i < 3));
+    }
+    CHECK(!host_object_array_p(MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Embedded resources (#409): only a java.net.URL host object is a resource, and
  * `slurp` returns its content slot, the same string, without I/O. */
 static int test_embedded_resource_slurps_its_content(void) {
@@ -4197,6 +4212,7 @@ int main(void) {
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
+    CHECK(test_char_and_short_arrays_are_native_arrays() == 0);
     CHECK(test_string_writer_and_file_values() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);

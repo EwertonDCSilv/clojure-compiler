@@ -79,7 +79,7 @@ const READER: &str = "java.io.Reader";
 const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.
-pub static CLASSES: [HostClass; 18] = [
+pub static CLASSES: [HostClass; 19] = [
     stream_class(
         INPUT_STREAM,
         &[],
@@ -124,7 +124,8 @@ pub static CLASSES: [HostClass; 18] = [
     stream_class(
         "java.io.PushbackReader",
         &[1, 2],
-        &[("read", 0), ("unread", 1)],
+        // The char[] reads and pushbacks of clojure.data.json (#1313).
+        &[("read", 0), ("read", 3), ("unread", 1), ("unread", 3)],
         Some(READER),
     ),
     // The JVM's line-counting reader over a native reader (#906).
@@ -144,6 +145,13 @@ pub static CLASSES: [HostClass; 18] = [
         "java.io.OutputStreamWriter",
         &[1, 2],
         &[],
+        Some("java.io.Writer"),
+    ),
+    // The writer itself, with the print members clojure.data.json uses (#1315).
+    stream_class(
+        "java.io.PrintWriter",
+        &[1],
+        &[("print", 1), ("println", 0), ("println", 1)],
         Some("java.io.Writer"),
     ),
     throwable_class(IO_EXCEPTION, "java.lang.Exception"),

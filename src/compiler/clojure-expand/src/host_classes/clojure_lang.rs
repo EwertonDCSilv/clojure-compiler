@@ -1,5 +1,6 @@
 //! The `clojure.lang` value classes of the registry whose instances are native
-//! values: map entries, seq iterators, persistent queues and ratios. The
+//! values: map entries, seq iterators, persistent queues, ratios and
+//! functions. The
 //! compiled core implements every member (`__cljn-host-*`).
 
 use super::HostClass;
@@ -53,5 +54,20 @@ const RATIO: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `clojure.lang.AFunction`: native functions, whose protocol method cache
+/// `.__methodImplCache` schema.macros reads (#1345) is always nil, since
+/// native protocol dispatch keeps no cache in the function; its one-argument
+/// form is the `set!` of that cache, which stores nothing.
+const AFUNCTION: HostClass = HostClass {
+    name: "clojure.lang.AFunction",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("__methodImplCache", 0), ("__methodImplCache", 1)],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// The `clojure.lang` value classes of the registry.
-pub(super) static CLASSES: [HostClass; 4] = [MAP_ENTRY, SEQ_ITERATOR, PERSISTENT_QUEUE, RATIO];
+pub(super) static CLASSES: [HostClass; 5] =
+    [MAP_ENTRY, SEQ_ITERATOR, PERSISTENT_QUEUE, RATIO, AFUNCTION];

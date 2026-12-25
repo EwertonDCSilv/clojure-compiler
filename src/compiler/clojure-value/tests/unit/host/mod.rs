@@ -39,6 +39,18 @@ fn a_uri_prints_its_text() {
 }
 
 #[test]
+fn an_instant_prints_its_iso_text() {
+    let text = "2024-01-02T03:04:05.678Z";
+    let instant = HostObject::new(
+        "java.time.Instant",
+        vec![Value::str(text), Value::Int(1_704_164_645_678)],
+    );
+    let mut printed = String::new();
+    write_host(&mut printed, &instant, true);
+    assert_eq!(printed, format!("#object[java.time.Instant \"{text}\"]"));
+}
+
+#[test]
 fn another_host_object_prints_its_class() {
     for object in [
         HostObject::new("clojure.lang.Reduced", vec![Value::str("x")]),

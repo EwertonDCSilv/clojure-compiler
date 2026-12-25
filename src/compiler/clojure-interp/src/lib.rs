@@ -777,8 +777,8 @@ pub(crate) fn read_error(name: &str, diagnostics: clojure_diagnostics::Diagnosti
 
 /// Materializes a sequential bootstrap value for `apply` and rest binding.
 ///
-/// Returns `None` for maps, scalars, and functions. The result is eager and
-/// cloned; this interpreter does not model lazy sequences.
+/// Also reads a queue or native array (#1313); `None` for maps, scalars and
+/// functions. Eager and cloned; this interpreter has no lazy sequences.
 pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
     match v.unmeta() {
         Value::Nil => Some(vec![]),
@@ -786,7 +786,7 @@ pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
         Value::Vector(v) => Some(v.to_vec()),
         Value::Set(s) => Some(s.to_vec()),
         Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
-        _ => None,
+        other => primitives::sequence_items(other).map(|items| items.to_vec()),
     }
 }
 

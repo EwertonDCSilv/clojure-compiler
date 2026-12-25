@@ -352,7 +352,8 @@ fn java_io_file_has_the_ring_members_and_separator_fields() {
 #[test]
 fn ring_codec_byte_and_charset_members_are_registered() {
     let string = find_class("String").expect("String registered");
-    assert_eq!(string.constructors, &[1, 2]);
+    assert_eq!(string.constructors, &[1, 2, 3]);
+    assert!(string.methods.contains(&("getChars", 4)));
     assert!(has_instance_method("contains", 1));
     assert!(!has_instance_method("contains", 2));
     let integer = find_class("Integer").expect("Integer registered");
@@ -462,7 +463,7 @@ fn emulated_date_classes_resolve_only_with_emulation_enabled() {
     let date = find_class("java.util.Date").expect("registered");
     assert_eq!(
         subclasses_of(date),
-        vec!["java.util.Date", "java.sql.Timestamp"]
+        vec!["java.util.Date", "java.sql.Timestamp", "java.sql.Date"]
     );
 }
 
@@ -681,4 +682,46 @@ fn value_of_copy_of_range_and_is_infinite_are_registered() {
     let arrays = super::find_class("java.util.Arrays", JdkEmulation::Enabled).expect("registered");
     assert!(arrays.statics.contains(&("copyOfRange", 3)));
     assert!(has_instance_method("isInfinite", 0));
+}
+
+/// The schema.core members (#1345): the function method cache and its
+/// `set!`, the two rethrown Throwables, `IdentityHashMap` and `ArrayList`.
+#[test]
+fn schema_core_host_members_are_registered() {
+    assert!(has_instance_method("__methodImplCache", 0));
+    assert!(has_instance_method("__methodImplCache", 1));
+    for (name, full) in [
+        ("InterruptedException", "java.lang.InterruptedException"),
+        ("LinkageError", "java.lang.LinkageError"),
+    ] {
+        assert_eq!(throwable_class_name(name), Some(full));
+    }
+    let class = |name| super::find_class(name, JdkEmulation::Enabled).expect("registered");
+    let list = class("java.util.ArrayList");
+    assert!(list.constructors.contains(&0));
+    assert!(list.methods.contains(&("add", 1)) && list.methods.contains(&("iterator", 0)));
+    let identity = class("java.util.IdentityHashMap");
+    assert!(identity.constructors.contains(&0));
+    assert!(super::find_class("java.util.IdentityHashMap", JdkEmulation::Disabled).is_none());
+}
+
+/// clojure.data.json's java.sql.Date conversion (#1348): a `java.util.Date`
+/// subclass, `LocalDate`, `ZoneId/systemDefault` and `ZonedDateTime`.
+#[test]
+fn sql_date_conversion_members_are_registered() {
+    let class = |name| super::find_class(name, JdkEmulation::Enabled).expect("registered");
+    let sql_date = class("java.sql.Date");
+    assert_eq!(sql_date.superclass, Some("java.util.Date"));
+    assert!(sql_date.constructors.contains(&1));
+    assert!(sql_date.methods.contains(&("toLocalDate", 0)));
+    assert!(class("java.time.LocalDate")
+        .methods
+        .contains(&("atStartOfDay", 1)));
+    assert!(class("java.time.ZoneId")
+        .statics
+        .contains(&("systemDefault", 0)));
+    assert!(class("java.time.ZonedDateTime")
+        .methods
+        .contains(&("toInstant", 0)));
+    assert!(super::find_class("java.sql.Date", JdkEmulation::Disabled).is_none());
 }

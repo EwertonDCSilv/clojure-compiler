@@ -180,7 +180,8 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
         handler("(try a (catch Exception e 1))").as_deref(),
         Some(
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
-             java.lang.RuntimeException java.lang.IllegalArgumentException clojure.lang.ArityException \
+             java.lang.RuntimeException java.lang.InterruptedException \
+             java.lang.IllegalArgumentException clojure.lang.ArityException \
              java.lang.IllegalStateException java.lang.UnsupportedOperationException \
              java.lang.ClassCastException \
              java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArrayStoreException \

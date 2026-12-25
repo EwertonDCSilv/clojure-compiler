@@ -130,11 +130,11 @@ static int host_class_p(Value v, const char *name) {
     return cls->len == strlen(name) && memcmp(cls->data, name, cls->len) == 0;
 }
 
-/* Whether v is a native java.lang.Object or long array (#1092) rather than a
- * JVM handle. Both keep their items in a transient vector in slot 0, so
- * sequence functions, `count` and `nth` read them alike. Does not allocate. */
+/* Whether v is a native Object, long (#1092), char or short (#1313) array or an ArrayList
+ * (#1345), whose slot 0 holds its items as a transient vector. Does not allocate. */
 static int host_object_array_p(Value v) {
-    return host_class_p(v, "[Ljava.lang.Object;") || host_class_p(v, "[J");
+    return host_class_p(v, "[Ljava.lang.Object;") || host_class_p(v, "[J") ||
+           host_class_p(v, "[C") || host_class_p(v, "[S") || host_class_p(v, "java.util.ArrayList");
 }
 
 /* The private mutable storage of a checked native object array. No allocation. */

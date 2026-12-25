@@ -413,6 +413,35 @@ pub fn static_field_read(
         .then(|| core_call(static_field_function(host, field), Vec::new(), span))
 }
 
+/// `(set! (.member target) value)` as the one-argument member call
+/// `(.member target value)`, the native counterpart of the JVM bridge's field
+/// write (#1345). `None` unless `args` is that place and value and the
+/// registry has `member` with one argument, so the caller keeps its own
+/// `set!` diagnostic for every other target.
+pub fn member_set(args: &[SForm], span: Span, emulation: JdkEmulation) -> Option<SForm> {
+    let [place, value] = args else {
+        return None;
+    };
+    let Form::List(items) = place.node.strip_meta() else {
+        return None;
+    };
+    let [head, target] = items.as_slice() else {
+        return None;
+    };
+    let Form::Symbol(Name { ns: None, name }) = head.node.strip_meta() else {
+        return None;
+    };
+    let Some(Operator::Instance(member)) = classify(None, name) else {
+        return None;
+    };
+    has_instance_method(member, 1, emulation).then(|| {
+        Spanned::new(
+            Form::List(vec![head.clone(), target.clone(), value.clone()]),
+            span,
+        )
+    })
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/interop_call/mod.rs"]
 mod tests;

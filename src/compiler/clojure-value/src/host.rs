@@ -54,7 +54,7 @@ impl HostObject {
 /// Classes whose slot 0 holds their text, which `str` gives and `pr` frames
 /// as `#object[class "text"]`, as `write_object_form` in the native
 /// runtime's `90_print.c` prints them.
-const TEXT_CLASSES: [&str; 1] = ["java.net.URI"];
+const TEXT_CLASSES: [&str; 2] = ["java.net.URI", "java.time.Instant"];
 
 /// Writes host `object` as `pr` (`readable`) or `str` prints it: the text
 /// of a [`TEXT_CLASSES`] object, framed by `pr`; `#object[class]` otherwise.

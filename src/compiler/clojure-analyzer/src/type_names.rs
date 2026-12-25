@@ -100,14 +100,11 @@ pub(crate) fn interface_codes(typename: &str) -> Option<&'static [i64]> {
 /// JDK classes that no native value is an instance of, so an `extend-type`
 /// of them can never dispatch and compiles to nothing (#1260): the boxed
 /// `Short` and `Float`, which native numbers never produce, and the
-/// `AtomicInteger`, `java.time.Instant` and `java.sql.Date` that the runtime
-/// does not emulate.
-const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 5] = [
+/// `AtomicInteger` that the runtime does not emulate.
+const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 3] = [
     "java.lang.Short",
     "java.lang.Float",
     "java.util.concurrent.atomic.AtomicInteger",
-    "java.time.Instant",
-    "java.sql.Date",
 ];
 
 /// Whether `typename`, by fully qualified name or a `java.lang` short name,
@@ -128,11 +125,14 @@ pub(crate) fn without_native_values(typename: &str) -> bool {
 /// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
 /// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
 /// falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 21] = [
+const HOST_OBJECT_CLASSES: [&str; 23] = [
     "clojure.lang.Var",
-    // The emulated UUID and Date of the compiled core (#896, #1260).
+    // The emulated UUID, Dates and Instant of the compiled core (#896, #1260,
+    // #1314, #1348).
     "java.util.UUID",
     "java.util.Date",
+    "java.sql.Date",
+    "java.time.Instant",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
     "org.slf4j.Logger",

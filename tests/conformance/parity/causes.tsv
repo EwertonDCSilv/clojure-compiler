@@ -51,6 +51,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	operação requer 
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
 # the interpreter has no java.lang.Byte value: a byte array item is a Long
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_array_indexed_access
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_values
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	##NaN
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-bigdec-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-ratio-literal
@@ -187,6 +188,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não 
 
 # runtime primitives the interpreter does not provide yet (#1281)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: string-reader
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	found for class java.util.regex.Pattern
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	não suportado em build-time para #object[java.util.UUID]
 
@@ -203,6 +205,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indispon
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_utf16_units
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_sequences
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_members
+# `(char code)` of a surrogate half: an interpreter char is a Unicode scalar (#1283)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	metade de surrogate
 
 # missing or divergent clojure.core functions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent

@@ -225,3 +225,23 @@ fn an_exception_is_the_throwable_host_object_of_its_class() {
     assert_eq!(eval("(__cljn-host-object-slot (Exception.) 0)"), "nil");
     assert!(eval("(__cljn-host-object-slot (Exception.) 3)").starts_with("erro:"));
 }
+
+#[test]
+fn char_and_short_arrays_read_as_sequences() {
+    assert_eq!(
+        eval("(let [a (char-array \"ab\")] [(count a) (nth a 1) (vec a) (apply str a)])"),
+        "[2 \\b [\\a \\b] \"ab\"]"
+    );
+    assert_eq!(
+        eval("(let [s (short-array [1 70000])] (aset s 0 (short 5)) [(vec s) (alength s)])"),
+        "[[5 4464] 2]"
+    );
+    assert_eq!(
+        eval("(let [b (char-array 4)] (.getChars \"json\" 1 3 b 2) (String. b 2 2))"),
+        "\"so\""
+    );
+    assert_eq!(
+        eval("(try (aset (char-array 1) 0 65) (catch IllegalArgumentException _ :iae))"),
+        ":iae"
+    );
+}

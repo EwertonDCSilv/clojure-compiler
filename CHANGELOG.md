@@ -1019,6 +1019,31 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- `char-array`, `short-array` and `short`, with `aget`, `aset`, `alength` and
+  `aclone` over char[] and short[], `String.getChars`, `(String. chars offset
+  count)` and the char[] `.read`/`.unread` of `PushbackReader`, in both
+  engines; `clojure.data.json` builds past them (#1313).
+- `.toInstant` of `java.util.Date`, a millisecond-precision `java.time.Instant`
+  (`Instant/ofEpochMilli`, `.toEpochMilli`, `inst?`, `inst-ms`, `extend`) and
+  `DateTimeFormatter/ISO_INSTANT` with `.format`, with the JVM's text, in both
+  engines (#1314).
+- `clojure.pprint/formatter-out` with logical blocks and conditional
+  newlines laid out at the right margin as the JVM's pretty writer does,
+  `with-pprint-dispatch`, `*print-pprint-dispatch*`, and `(PrintWriter.
+  writer)` with `.print`/`.println`, in both engines; `clojure.data.json`'s
+  `pprint` matches the JVM's text (#1315).
+- The host members `schema.core` uses, in both engines (#1345):
+  `(.__methodImplCache f)` (always nil) and its `set!`, which stores nothing;
+  `java.lang.InterruptedException` and `java.lang.LinkageError`;
+  `java.util.IdentityHashMap` (keys compared by value, as `WeakHashMap`); and
+  `java.util.ArrayList` with `.add` and `.iterator`, a native array for `count`,
+  `seq` and `nth` that prints as `#object`. `(set! (.m target) value)` lowers to
+  the one-argument member call `(.m target value)` when the registry has it.
+- A minimal `java.sql.Date` (`(java.sql.Date. millis)`, `inst?`, `inst-ms`,
+  `.getTime`, its own `extend` key) and `.toLocalDate`, `.atStartOfDay`,
+  `ZoneId/systemDefault` (always UTC) and the `.toInstant` of the resulting
+  `ZonedDateTime`, in both engines; `clojure.data.json` now builds unmodified and
+  writes a `java.sql.Date` as the JVM does in UTC (#1348).
 - `uri?` and a minimal `java.net.URI` in both engines (#1309): `URI/create`
   and `(URI. s)` keep the text, which `str` and `.toString` return and `pr`
   frames as `#object[java.net.URI "..."]`. The text is not parsed, and two

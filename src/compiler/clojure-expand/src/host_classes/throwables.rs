@@ -94,16 +94,20 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub static CLASSES: [HostClass; 25] = [
+pub static CLASSES: [HostClass; 27] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
+    // The interrupt that schema.macros' `try-catchall` rethrows (#1345).
+    throwable_class("java.lang.InterruptedException", "java.lang.Exception"),
     // The Error branch, which test.check's properties rethrow (#1002).
     throwable_class("java.lang.Error", "java.lang.Throwable"),
     HostClass {
         constructors: &[0],
         ..throwable_class("java.lang.ThreadDeath", "java.lang.Error")
     },
+    // The other Error schema.macros' `try-catchall` rethrows (#1345).
+    throwable_class("java.lang.LinkageError", "java.lang.Error"),
     // Thrown when generated code exhausts the native stack (#1100).
     throwable_class("java.lang.VirtualMachineError", "java.lang.Error"),
     throwable_class(

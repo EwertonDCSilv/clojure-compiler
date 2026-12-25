@@ -52,9 +52,23 @@ fn a_class_without_native_values_registers_nothing_and_skips_its_body() {
     // The bodies call members the registry lacks; they are never analyzed.
     let source = format!(
         "{PROTOCOL} (extend-protocol P java.lang.Short (p [x] (.shortValue x))
-                       java.time.Instant (p [x] (.toEpochMilli x)) Long (p [x] 9))"
+                       java.util.concurrent.atomic.AtomicInteger (p [x] (.intValue x))
+                       Long (p [x] 9))"
     );
     assert_eq!(keys(&source), ["1000"]);
+}
+
+#[test]
+fn an_emulated_instant_dispatches_by_its_class_name() {
+    let source = format!("{PROTOCOL} (extend-protocol P java.time.Instant (p [x] 1))");
+    assert_eq!(keys(&source), ["java.time.Instant"]);
+}
+
+#[test]
+fn an_emulated_sql_date_dispatches_apart_from_util_date() {
+    let source =
+        format!("{PROTOCOL} (extend-protocol P java.sql.Date (p [x] 1) java.util.Date (p [x] 2))");
+    assert_eq!(keys(&source), ["java.sql.Date", "java.util.Date"]);
 }
 
 #[test]
