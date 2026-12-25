@@ -1526,6 +1526,10 @@ fc16f29fb1de113d9d86d3f2d3834fbdd5be8b428e45ff2afed0b21bca04347e  level-b-semant
 6bcb7493c6e49c83494fd7668607b9bda2507ec977335682c85228fdcc455979  level-b-semantics/macros/protocol-helpers/input.clj
 5fbc1b4a5fa2f608ee21085c014903d16d523418266acb45b9aee306b8979d1b  level-b-semantics/macros/protocol-helpers/lib/conv.clj
 02708ed808288a7394ecd2198fe5eec837cee801f83bdf024dc86ccf71956f37  level-b-semantics/macros/protocol-helpers/lib/sep.clj
+af200094dbe3445dc4c93e4453d0f8f32dd65b610834f4b56d9d27cabb38edff  level-b-semantics/macros/quoted-var-in-expansion/case.toml
+10bdbd9130634aa8f2f464325a10e467cefecb7be4ed94d4f0eea1e4eb423d45  level-b-semantics/macros/quoted-var-in-expansion/expected.stdout
+f970523621c35ea59204e071f78ec3fcaaaf4588d24466e6a76dc0841f399d16  level-b-semantics/macros/quoted-var-in-expansion/input.clj
+a5be2a406f1f8f41492702b371693a1c353c55542504e0ef759e3456ce79c080  level-b-semantics/macros/quoted-var-in-expansion/lib/quoted_vars.clj
 106a66b036d6d4eb588a30d4f7c65a08e1b0fbe1f7a02b5dd0fece39d636c278  level-b-semantics/macros/resolve-class-values/case.toml
 d50c1571e52bd72d00b60944fbaa86d195a660faab1d5b7487765212e6b0b7e1  level-b-semantics/macros/resolve-class-values/expected.stdout
 a3055dd5ed7dbd48448449be4093fe4840a7415c2e82e3417dd5fa170a3e24b6  level-b-semantics/macros/resolve-class-values/input.clj

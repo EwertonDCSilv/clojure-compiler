@@ -7,15 +7,19 @@
 //! of the macro call, because bootstrap values carry no source positions,
 //! while [`value_to_form_from`] gives the collections a macro received back
 //! their own spans through [`Origins`]. Metadata becomes a `^` wrapper again (#994); functions and atoms
-//! have no source representation and are rejected. A BigInt literal within the
+//! have no source representation and are rejected. Quoted data that holds a
+//! Var is rebuilt by an expression, so the program reads the Var (#1287). A BigInt literal within the
 //! 128-bit range becomes a [`Value::BigInt`] and back (#995); ratio and
-//! BigDecimal literals stay the reader's constructor calls.
+//! BigDecimal literals stay the reader's constructor calls. Source text holds
+//! no lone surrogate half, so a string or char that holds one (#1283) becomes
+//! its output text, the half as `?`.
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{big_number_form, BigNumber, BigNumberKind, Form, Name, SForm};
 use clojure_value::{List, Value};
 
 mod origins;
+mod quoted_vars;
 pub use origins::Origins;
 
 /// Converts `value` and every nested element into a form spanning `span`.
@@ -47,12 +51,15 @@ pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Resul
         Value::Int(n) => Form::Int(*n),
         Value::BigInt(n) => big_number_form(BigNumberKind::BigInt, &[&n.to_string()], span).node,
         Value::Float(x) => Form::Float(*x),
-        Value::Char(c) => Form::Char(*c),
-        Value::Str(s) => Form::Str(s.to_string()),
+        Value::Char(c) => Form::Char(clojure_value::utf16::escaped_unit(*c).map_or(*c, |_| '?')),
+        Value::Str(s) => Form::Str(crate::output::encoded(s.to_string())),
         Value::Regex(pattern) => Form::Regex(pattern.clone()),
         Value::Symbol(name) => Form::Symbol(name.as_ref().clone()),
         Value::Keyword(name) => Form::Keyword(name.as_ref().clone()),
-        Value::List(list) => Form::List(list.iter().map(to_form).collect::<Result<_, _>>()?),
+        Value::List(list) => match quoted_vars::quoted_var_data(list) {
+            Some(data) => return quoted_vars::constructor(data, span, &to_form),
+            None => Form::List(list.iter().map(to_form).collect::<Result<_, _>>()?),
+        },
         Value::Vector(items) => Form::Vector(items.iter().map(to_form).collect::<Result<_, _>>()?),
         Value::Set(items) => Form::Set(items.iter().map(to_form).collect::<Result<_, _>>()?),
         Value::Map(pairs) => Form::Map(

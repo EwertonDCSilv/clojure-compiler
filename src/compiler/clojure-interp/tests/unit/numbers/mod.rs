@@ -139,5 +139,7 @@ fn char_takes_a_utf16_code_or_a_char() {
         "Value out of range for char: 65536"
     );
     assert!(char_of(&Value::Int(-1)).is_err());
-    assert!(char_of(&Value::Int(0xD800)).is_err());
+    // A surrogate half is its escape (#1283), whose code is the half again.
+    let half = char_of(&Value::Int(0xD800)).expect("metade de surrogate");
+    assert_eq!(clojure_value::utf16::char_code(half), 0xD800);
 }

@@ -192,11 +192,9 @@ impl Interp {
     /// A `(fn name ...)` closure sees itself under `name`, which its
     /// parameters shadow.
     fn run_method(&mut self, closure: &Rc<Closure>, mut args: Vec<Value>, span: Option<Span>) -> E {
-        let method = closure.method_for(args.len()).ok_or_else(|| {
-            let name = closure.name.as_deref().unwrap_or("fn");
-            let msg = format!("aridade errada: {name} recebeu {} args", args.len());
-            Control::Err(EvalError { msg, span })
-        })?;
+        let Some(method) = closure.method_for(args.len()) else {
+            return Err(self.closure_arity_failure(closure, args.len(), span));
+        };
         let outer = match &closure.local_name {
             Some(local) => {
                 let itself = vec![(local.clone(), Value::Fn(Rc::clone(closure)))];

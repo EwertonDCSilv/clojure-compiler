@@ -6,13 +6,17 @@
 //! source call-site when it converts them to `EvalError`.
 
 use crate::Interp;
-use clojure_value::{pr_str, print_str, List, NativeFn, PMap, PSet, PVec, Value};
+use clojure_value::{pr_str, print_str, utf16, List, NativeFn, PMap, PSet, PVec, Value};
 use std::rc::Rc;
 
+#[path = "primitives/big_integers.rs"]
+mod big_integers;
 #[path = "primitives/bits.rs"]
 mod bits;
 #[path = "primitives/byte_arrays.rs"]
 mod byte_arrays;
+#[path = "primitives/class_codes.rs"]
+mod class_codes;
 #[path = "primitives/collections.rs"]
 mod collections;
 #[path = "primitives/decimal_text.rs"]
@@ -86,6 +90,8 @@ pub(crate) fn install(it: &mut Interp) {
     string_builders::install(it);
     runtime_regex::install(it);
     uuids::install(it);
+    big_integers::install(it);
+    class_codes::install(it);
     runtime_math::install(it);
     ordering::install(it);
 
@@ -120,16 +126,12 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "neg?", |a| {
         Ok(Value::Bool(to_f(as_num(one(a)?)?) < 0.0))
     });
-    install_fn(it, "even?", |a| Ok(Value::Bool(int1(a)? % 2 == 0)));
-    install_fn(it, "odd?", |a| Ok(Value::Bool(int1(a)? % 2 != 0)));
-    install_fn(it, "number?", |a| {
-        Ok(Value::Bool(matches!(
-            one(a)?,
-            Value::Int(_) | Value::BigInt(_) | Value::Float(_)
-        )))
-    });
+    install_fn(it, "even?", |a| Ok(Value::Bool(!is_odd(one(a)?)?)));
+    install_fn(it, "odd?", |a| Ok(Value::Bool(is_odd(one(a)?)?)));
+    // A boxed Byte or BigInteger is a number too (#1359).
+    install_fn(it, "number?", |a| Ok(Value::Bool(as_num(one(a)?).is_ok())));
     install_fn(it, "int?", |a| {
-        Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
+        Ok(Value::Bool(matches!(as_num(one(a)?), Ok(Num::I(_)))))
     });
     // Doubles are the interpreter's only floating-point class (#1259).
     install_fn(it, "float?", |a| {
@@ -138,11 +140,11 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "double?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Float(_))))
     });
-    // A Long or a BigInt, the interpreter's integer classes (#1200).
+    // A Long, a BigInt or a boxed Byte or BigInteger (#1200, #1359).
     install_fn(it, "integer?", |a| {
         Ok(Value::Bool(matches!(
-            one(a)?,
-            Value::Int(_) | Value::BigInt(_)
+            as_num(one(a)?),
+            Ok(Num::I(_) | Num::B(_))
         )))
     });
     // Interpreter seqs are lists, cons cells and lazy seqs (#1198).
@@ -207,7 +209,7 @@ pub(crate) fn install(it: &mut Interp) {
                 _ => s.push_str(&clojure_value::str_text(v)),
             }
         }
-        Ok(Value::str(s))
+        Ok(Value::str(utf16::joined(&s)))
     });
     install_element_fn(it, "pr-str", |a| {
         Ok(Value::str(
@@ -310,11 +312,14 @@ pub(crate) fn install(it: &mut Interp) {
         }
         let mut coll = a[0].unmeta().clone();
         for x in &a[1..] {
-            coll = conj(coll, x.clone());
+            coll = conj(coll, x.clone())?;
         }
         Ok(coll)
     });
-    install_fn(it, "count", |a| Ok(Value::Int(count(one(a)?) as i64)));
+    install_fn(it, "count", |a| match one(a)? {
+        v if is_uncounted(v) => Err(format!("count: tipo sem contagem: {}", v.type_name())),
+        v => Ok(Value::Int(count(v) as i64)),
+    });
     install_fn(it, "nth", |a| {
         two(a)?;
         let idx = match &a[1] {
@@ -389,9 +394,11 @@ fn two(a: &[Value]) -> Result<(), String> {
     }
 }
 /// The first argument as an integer.
-fn int1(a: &[Value]) -> Result<i64, String> {
-    match one(a)? {
-        Value::Int(n) => Ok(*n),
+/// Whether integer `v`, a long or a BigInt, is odd.
+fn is_odd(v: &Value) -> Result<bool, String> {
+    match v {
+        Value::Int(n) => Ok(n % 2 != 0),
+        Value::BigInt(n) => Ok(n % 2 != 0),
         _ => Err("esperava inteiro".into()),
     }
 }
@@ -424,7 +431,33 @@ pub(crate) fn sequence_items(value: &Value) -> Option<PVec> {
         .or_else(|| string_builders::chars(value))
 }
 
-/// Item count, or character count of a string; 0 for nil and non-collections.
+/// The items of a native array of the compiled core (#1292).
+pub(crate) fn array_items(value: &Value) -> Option<PVec> {
+    host_objects::array_items(value)
+}
+
+/// The UTF-16 length of a string builder, a CharSequence (#1281).
+pub(crate) fn char_sequence_length(value: &Value) -> Option<usize> {
+    string_builders::chars(value).map(|chars| chars.len())
+}
+
+/// Whether `count` rejects `v`, a scalar the JVM does not count (#1282).
+fn is_uncounted(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::Bool(_)
+            | Value::Int(_)
+            | Value::BigInt(_)
+            | Value::Float(_)
+            | Value::Char(_)
+            | Value::Keyword(_)
+            | Value::Symbol(_)
+            | Value::Fn(_)
+            | Value::Native(_)
+    )
+}
+
+/// Item count, or character count of a string; 0 for nil and other values.
 fn count(v: &Value) -> usize {
     match v {
         Value::Nil => 0,
@@ -432,7 +465,7 @@ fn count(v: &Value) -> usize {
         Value::Vector(v) => v.len(),
         Value::Set(s) => s.len(),
         Value::Map(m) => m.len(),
-        Value::Str(s) => s.chars().count(),
+        Value::Str(s) => utf16::unit_count(s),
         other => sequence_items(other).map_or(0, |items| items.len()),
     }
 }
@@ -444,7 +477,7 @@ fn first(v: &Value) -> Value {
         Value::Vector(v) => v.first().cloned().unwrap_or(Value::Nil),
         Value::Set(s) => s.first().cloned().unwrap_or(Value::Nil),
         Value::Map(m) => m.first().map(map_entry).unwrap_or(Value::Nil),
-        Value::Str(s) => s.chars().next().map(Value::Char).unwrap_or(Value::Nil),
+        Value::Str(s) => utf16::unit_at(s, 0).map_or(Value::Nil, Value::Char),
         other => sequence_items(other)
             .and_then(|items| items.first().cloned())
             .unwrap_or(Value::Nil),
@@ -463,7 +496,11 @@ fn rest(v: &Value) -> Value {
         Value::Vector(v) => v.iter().skip(1).cloned().collect(),
         Value::Set(s) => s.iter().skip(1).cloned().collect(),
         Value::Map(m) => m.iter().skip(1).map(map_entry).collect(),
-        Value::Str(s) => s.chars().skip(1).map(Value::Char).collect(),
+        Value::Str(s) => utf16::unit_chars(s)
+            .into_iter()
+            .skip(1)
+            .map(Value::Char)
+            .collect(),
         other => sequence_items(other)
             .map_or_else(Vec::new, |items| items.iter().skip(1).cloned().collect()),
     };
@@ -487,27 +524,49 @@ fn cons(x: Value, coll: &Value) -> Value {
 }
 
 /// Adds `x` at the list front, vector end, set (if absent) or map (entry or map).
-fn conj(coll: Value, x: Value) -> Value {
-    match coll {
+///
+/// # Errors
+///
+/// Fails for a string or scalar `coll`, and for a map given a scalar `x`,
+/// which the JVM rejects (#1282).
+fn conj(coll: Value, x: Value) -> Result<Value, String> {
+    Ok(match coll {
         Value::LazySeq(_) | Value::Cons(_) => clojure_value::cons_cell(x, coll),
         Value::Nil => Value::List(List::cons(x, List::empty())),
         Value::List(l) => Value::List(List::cons(x, l)),
         Value::Vector(v) => Value::Vector(v.push(x)),
         Value::Set(s) => Value::Set(s.insert(x)),
-        // A map conjoins a [key value] vector or the entries of another map
-        // or of a record (#1280).
-        Value::Map(m) => Value::Map(match x.unmeta() {
-            Value::Vector(kv) if kv.len() == 2 => m.assoc(kv[0].clone(), kv[1].clone()),
-            Value::Map(other) => other
-                .iter()
-                .fold(m, |m, (k, v)| m.assoc(k.clone(), v.clone())),
-            _ => m,
-        }),
+        Value::Map(m) => Value::Map(map_conj(m, &x)?),
         other => match queue_items(&other) {
             Some(items) => queue_of(items.push(x)),
+            None if matches!(other, Value::Str(_)) || is_uncounted(&other) => {
+                return Err(format!(
+                    "conj: coleção não suportada: {}",
+                    other.type_name()
+                ))
+            }
             None => other,
         },
-    }
+    })
+}
+
+/// Map `m` with `x` conjoined: a `[key value]` vector, or the entries of
+/// another map or of a record (#1280); nil and other collections add nothing.
+///
+/// # Errors
+///
+/// Fails for a scalar `x`, which is not seqable.
+fn map_conj(m: clojure_value::PMap, x: &Value) -> Result<clojure_value::PMap, String> {
+    Ok(match x.unmeta() {
+        Value::Vector(kv) if kv.len() == 2 => m.assoc(kv[0].clone(), kv[1].clone()),
+        Value::Map(other) => other
+            .iter()
+            .fold(m, |m, (k, v)| m.assoc(k.clone(), v.clone())),
+        item if is_uncounted(item) => {
+            return Err(format!("conj: não é sequenciável: {}", item.type_name()))
+        }
+        _ => m,
+    })
 }
 
 /// Item `idx` of a vector, list, string, native array or string builder,
@@ -523,7 +582,7 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
     let got = match v {
         Value::Vector(v) => v.get(i).cloned(),
         Value::List(l) => l.iter().nth(i).cloned(),
-        Value::Str(s) => s.chars().nth(i).map(Value::Char),
+        Value::Str(s) => utf16::unit_at(s, i).map(Value::Char),
         _ => None,
     };
     got.or(default)
@@ -556,7 +615,7 @@ pub(crate) fn get(coll: &Value, key: &Value) -> Value {
         Value::Str(text) => match key {
             Value::Int(i) => usize::try_from(*i)
                 .ok()
-                .and_then(|i| text.chars().nth(i))
+                .and_then(|i| utf16::unit_at(text, i))
                 .map_or(Value::Nil, Value::Char),
             _ => Value::Nil,
         },
@@ -681,7 +740,7 @@ fn seq_items_opt(v: &Value) -> Option<Vec<Value>> {
         Value::Vector(v) => Some(v.to_vec()),
         Value::Set(s) => Some(s.to_vec()),
         Value::Map(m) => Some(m.iter().map(map_entry).collect()),
-        Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
+        Value::Str(s) => Some(utf16::unit_chars(s).into_iter().map(Value::Char).collect()),
         other => sequence_items(other).map(|items| items.to_vec()),
     }
 }

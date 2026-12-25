@@ -301,7 +301,9 @@ fn seq_predicate_and_nthnext() {
         "[(3) (1 2) nil nil]"
     );
     assert_eq!(printed("(partition 2 [1 2 3 4])"), "((1 2) (3 4))");
-    assert!(eval_err("(partition 0 [1])").msg.contains("positivos"));
+    // The compiled core's lazy `partition` (#1285) repeats an empty chunk
+    // for a zero size, as on the JVM.
+    assert_eq!(printed("(take 2 (partition 0 [1]))"), "(() ())");
 }
 
 #[test]

@@ -11,6 +11,8 @@
 //!
 //! The tranche holds pure map and sequence functions whose bodies use only
 //! forms the interpreter evaluates, the lazy ones on [`crate::lazy`] (#1198).
+//! The lazy `partition`, `partition-by` and `tree-seq` replace the interpreter's eager
+//! copies, which a session without the compiled core keeps (#1285).
 //! `filter`, `iterate` and `repeat` stay the interpreter's, since their
 //! compiled definitions use runtime objects, and so does the eager `concat`,
 //! which syntax-quote expansions call.
@@ -21,7 +23,7 @@ use clojure_syntax::{Form, SForm};
 use std::collections::{HashMap, HashSet};
 
 /// The compiled-core functions the interpreter takes from `core_compiled.clj`.
-pub(crate) const TRANCHE: [&str; 62] = [
+pub(crate) const TRANCHE: [&str; 65] = [
     "get-in",
     "assoc-in",
     "update-in",
@@ -62,6 +64,9 @@ pub(crate) const TRANCHE: [&str; 62] = [
     "reductions",
     "cycle",
     "partition-all",
+    "partition",
+    "partition-by",
+    "tree-seq",
     "butlast",
     "drop-last",
     "nthrest",

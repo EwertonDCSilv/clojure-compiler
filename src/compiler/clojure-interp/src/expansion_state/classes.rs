@@ -46,7 +46,11 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
     Some(match class {
         "java.lang.Object" => !matches!(value, V::Nil),
         "java.lang.String" | "java.lang.CharSequence" => matches!(value, V::Str(_)),
-        "java.lang.Number" => matches!(value, V::Int(_) | V::BigInt(_) | V::Float(_)),
+        "java.lang.Number" => match value {
+            V::Int(_) | V::BigInt(_) | V::Float(_) => true,
+            V::Host(object) => object.boxed_number().is_some(),
+            _ => false,
+        },
         "java.lang.Long" => matches!(value, V::Int(_)),
         "java.lang.Double" => matches!(value, V::Float(_)),
         "clojure.lang.BigInt" => matches!(value, V::BigInt(_)),

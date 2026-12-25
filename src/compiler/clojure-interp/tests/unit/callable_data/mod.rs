@@ -48,13 +48,38 @@ fn vectors_index_and_reject_bad_indices() {
 }
 
 #[test]
-fn keywords_keep_their_single_argument_lookup() {
-    let map = Value::Map(clojure_value::PMap::from_pairs(vec![(
-        kw("a"),
-        Value::Int(1),
-    )]));
-    assert_eq!(call(&kw("a"), &[map]), Ok(Value::Int(1)));
-    assert!(call(&kw("a"), &[]).unwrap_err().contains("keyword como fn"));
+fn keywords_and_symbols_look_up_with_an_optional_default() {
+    let symbol = Value::symbol(clojure_syntax::Name::simple("s"));
+    let map = Value::Map(clojure_value::PMap::from_pairs(vec![
+        (kw("a"), Value::Int(1)),
+        (symbol.clone(), Value::Int(3)),
+    ]));
+    assert_eq!(
+        call(&kw("a"), std::slice::from_ref(&map)),
+        Ok(Value::Int(1))
+    );
+    assert_eq!(
+        call(&kw("b"), &[map.clone(), Value::Int(2)]),
+        Ok(Value::Int(2))
+    );
+    assert_eq!(call(&symbol, std::slice::from_ref(&map)), Ok(Value::Int(3)));
+    assert_eq!(
+        call(&symbol, &[Value::Nil, Value::Int(4)]),
+        Ok(Value::Int(4))
+    );
+    assert!(call(&kw("a"), &[]).unwrap_err().contains("aridade errada"));
+    assert!(call(&symbol, &[map.clone(), map.clone(), map]).is_err());
+}
+
+#[test]
+fn rejected_counts_follow_the_jvm_arities_of_data() {
+    let set = Value::Set(clojure_value::PSet::from(vec![kw("a")]));
+    let vector = Value::Vector(clojure_value::PVec::from(vec![Value::Int(1)]));
+    assert!(rejects_count(&kw("a"), 0) && rejects_count(&kw("a"), 3));
+    assert!(!rejects_count(&kw("a"), 1) && !rejects_count(&kw("a"), 2));
+    assert!(rejects_count(&set, 2) && !rejects_count(&set, 1));
+    assert!(rejects_count(&vector, 0) && !rejects_count(&vector, 1));
+    assert!(!rejects_count(&Value::Int(1), 0));
 }
 
 #[test]

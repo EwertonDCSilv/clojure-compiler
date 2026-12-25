@@ -87,3 +87,22 @@ fn a_tranche_function_ignores_a_later_namespace_s_definition_of_a_core_name() {
     let value = interp.eval_file("t.clj", source).expect("evaluates");
     assert_eq!(clojure_value::pr_str(&value), "[10 :b]");
 }
+
+#[test]
+fn partition_partition_by_and_cycle_are_lazy_over_an_infinite_source() {
+    let mut interp = Interp::with_core().expect("core");
+    interp
+        .load_compiled_tranche(&read(CORE_COMPILED))
+        .expect("tranche loads");
+    let source = "[(take 2 (partition 2 (range))) (take 2 (partition 2 1 (range)))
+                   (take 1 (partition 2 2 [:p] (range))) (partition 2 2 [:p] [1 2 3])
+                   (take 3 (partition-by #(quot % 3) (range))) (take 4 (cycle (range)))
+                   (partition-by odd? [1 3 2 4 5])
+                   (take 3 (tree-seq (constantly true) (fn [n] [(inc n)]) 0))]";
+    let value = interp.eval_file("t.clj", source).expect("evaluates");
+    let value = interp.realize_value(&value).expect("realizes");
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        "[((0 1) (2 3)) ((0 1) (1 2)) ((0 1)) ((1 2) (3 :p)) ((0 1 2) (3 4 5) (6 7 8)) (0 1 2 3) ((1 3) (2 4) (5)) (0 1 2)]"
+    );
+}

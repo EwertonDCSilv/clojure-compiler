@@ -35,7 +35,7 @@ impl Control {
     /// class without one), and a `recur` as the error `recur` builds.
     pub(crate) fn into_error(self, recur: impl FnOnce() -> EvalError) -> EvalError {
         match self {
-            Control::Err(error) => error,
+            Control::Err(error) | Control::Typed(error, _) => error,
             Control::Thrown(value, span) => EvalError {
                 msg: uncaught_message(&value),
                 span,
@@ -81,7 +81,7 @@ impl Interp {
         let imports = &self.referrals.imports;
         let parts = try_parts(args, span, &|short| imports.get(short).cloned())?;
         let outcome = match self.sf_do(parts.body, env) {
-            Err(failure @ (Control::Err(_) | Control::Thrown(..))) => {
+            Err(failure @ (Control::Err(_) | Control::Thrown(..) | Control::Typed(..))) => {
                 self.handle(failure, &parts.catches, env)
             }
             other => other,
@@ -114,7 +114,7 @@ impl Interp {
 /// `RuntimeException` with the message of an interpreter error.
 fn caught_value(failure: &Control) -> Value {
     match failure {
-        Control::Thrown(value, _) => value.clone(),
+        Control::Thrown(value, _) | Control::Typed(_, value) => value.clone(),
         Control::Err(error) => {
             exception(RUNTIME_EXCEPTION, Some(&error.msg), Value::Nil, Value::Nil)
         }

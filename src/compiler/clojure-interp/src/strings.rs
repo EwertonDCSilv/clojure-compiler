@@ -119,10 +119,22 @@ fn capitalize(args: &[Value]) -> Result<Value, String> {
     ))
 }
 
-/// `trim` removes Unicode whitespace at both ends, as `clojure.string/trim`.
+/// `trim` removes the whitespace the runtime's `__cljn-str-trim` removes at
+/// both ends: ASCII space, `\t` through `\r` and U+001C through U+001F. A
+/// string without any is returned itself.
 fn trim(args: &[Value]) -> Result<Value, String> {
     let [s] = arity("trim", args)?;
-    Ok(Value::str(string("trim", s)?.trim()))
+    let text = string("trim", s)?;
+    let kept = text.trim_matches(is_trimmed_space);
+    Ok(match kept.len() == text.len() {
+        true => s.clone(),
+        false => Value::str(kept),
+    })
+}
+
+/// Whether `c` is whitespace that `trim` removes.
+fn is_trimmed_space(c: char) -> bool {
+    c == ' ' || ('\t'..='\r').contains(&c) || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
 /// `blank?`: nil, or a string of whitespace only.

@@ -13,7 +13,7 @@
 
 use super::{install_fn, one, two};
 use crate::Interp;
-use clojure_value::Value;
+use clojure_value::{utf16, Value};
 use std::cmp::Ordering;
 
 #[path = "promoting.rs"]
@@ -29,13 +29,19 @@ pub(super) enum Num {
     F(f64),
 }
 
-/// Numeric view of `v`, or an `esperava número` error.
+/// Numeric view of `v`, the integer of a boxed Byte or BigInteger (#1359),
+/// or an `esperava número` error.
 pub(super) fn as_num(v: &Value) -> Result<Num, String> {
+    let not_a_number = || format!("esperava número, recebeu {}", v.type_name());
     match v {
         Value::Int(n) => Ok(Num::I(*n)),
         Value::BigInt(n) => Ok(Num::B(*n)),
         Value::Float(x) => Ok(Num::F(*x)),
-        other => Err(format!("esperava número, recebeu {}", other.type_name())),
+        Value::Host(object) => match object.boxed_number() {
+            Some(number) => as_num(&number),
+            None => Err(not_a_number()),
+        },
+        _ => Err(not_a_number()),
     }
 }
 
@@ -319,7 +325,7 @@ fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
 }
 
 /// Installs `long`, `int`, `char` (#1313), `double`, `num`, the BigInt literal
-/// constructor, and the `Long` range constants (#995).
+/// constructor, and the `Long` (#995) and `Byte` (#1359) range constants.
 fn install_conversions(it: &mut Interp) {
     install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
     install_fn(it, "int", |a| int_of(one(a)?).map(Value::Int));
@@ -341,6 +347,16 @@ fn install_conversions(it: &mut Interp) {
         it.define(format!("{class}/MAX_VALUE"), Value::Int(i64::MAX));
         it.define(format!("{class}/MIN_VALUE"), Value::Int(i64::MIN));
     }
+    for class in ["Byte", "java.lang.Byte"] {
+        it.define(format!("{class}/MAX_VALUE"), boxed_byte(i8::MAX));
+        it.define(format!("{class}/MIN_VALUE"), boxed_byte(i8::MIN));
+    }
+}
+
+/// The `java.lang.Byte` of `n`, a host object boxing it (#1359).
+fn boxed_byte(n: i8) -> Value {
+    let object = clojure_value::HostObject::new("java.lang.Byte", vec![Value::Int(i64::from(n))]);
+    Value::Host(std::rc::Rc::new(object))
 }
 
 /// `(long v)`: a long unchanged, a BigInt in the long range, a double
@@ -354,7 +370,7 @@ fn long_of(v: &Value) -> Result<i64, String> {
     const BOUND: f64 = 9_223_372_036_854_775_808.0;
     let out_of_range = |shown: String| format!("valor fora do intervalo de long: {shown}");
     if let Value::Char(c) = v {
-        return Ok(i64::from(u32::from(*c)));
+        return Ok(i64::from(utf16::char_code(*c)));
     }
     let n = as_num(v).map_err(|_| format!("long: esperava número, recebeu {}", v.type_name()))?;
     match n {
@@ -385,16 +401,15 @@ fn int_of(v: &Value) -> Result<i64, String> {
 /// # Errors
 ///
 /// Fails for a code outside 0..65535, which the JVM rejects with
-/// `Value out of range for char`, and for a surrogate half, which an
-/// interpreter char cannot hold (#1283).
+/// `Value out of range for char`. A surrogate half is its escape
+/// ([`utf16::unit_char`], #1283).
 fn char_of(v: &Value) -> Result<char, String> {
     if let Value::Char(c) = v {
         return Ok(*c);
     }
     let n = long_of(v)?;
     let code = u16::try_from(n).map_err(|_| format!("Value out of range for char: {n}"))?;
-    char::from_u32(u32::from(code))
-        .ok_or_else(|| format!("char: metade de surrogate {code} não suportada (#1283)"))
+    Ok(utf16::unit_char(code))
 }
 
 /// The BigInt that the reader's canonical decimal `text` denotes.

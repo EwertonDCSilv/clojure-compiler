@@ -171,3 +171,33 @@ fn an_object_and_a_queue_print_their_class_name() {
         );
     }
 }
+
+#[test]
+fn boxed_numbers_equal_hash_and_print_as_their_integer() {
+    let byte = Value::Host(Rc::new(HostObject::new(
+        "java.lang.Byte",
+        vec![Value::Int(-128)],
+    )));
+    let big = Value::Host(Rc::new(HostObject::new(
+        "java.math.BigInteger",
+        vec![Value::BigInt(1 << 70)],
+    )));
+    let one = Value::Host(Rc::new(HostObject::new(
+        "java.math.BigInteger",
+        vec![Value::BigInt(1)],
+    )));
+    assert_eq!(byte, Value::Int(-128));
+    assert_eq!(Value::Int(-128), byte);
+    assert_eq!(one, Value::Int(1));
+    assert_eq!(one, Value::BigInt(1));
+    assert_ne!(one, byte);
+    assert_eq!(crate::hasheq(&one), crate::hasheq(&Value::Int(1)));
+    assert_eq!(crate::pr_str(&byte), "-128");
+    assert_eq!(crate::pr_str(&big), "1180591620717411303424");
+    assert_eq!(crate::str_text(&one), "1");
+    let reduced = Value::Host(Rc::new(HostObject::new(
+        "clojure.lang.Reduced",
+        vec![Value::Int(1)],
+    )));
+    assert_ne!(reduced, Value::Int(1));
+}

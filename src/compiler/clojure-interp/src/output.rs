@@ -12,12 +12,22 @@
 use crate::{Interp, E};
 use clojure_span::Span;
 use clojure_syntax::{Name, SForm};
-use clojure_value::{pr_str, print_str, NativeFn, Scope, Value, Var, Writer};
+use clojure_value::{pr_str, print_str, utf16, NativeFn, Scope, Value, Var, Writer};
 use std::cell::RefCell;
 use std::rc::Rc;
 
 /// The namespace of the stream Vars.
 const CORE_NS: &str = "clojure.core";
+
+/// `text` as the JVM's UTF-8 output encodes it: the two halves of a pair
+/// written apart form their character, and a lone surrogate half is `?`
+/// (#1283).
+pub(crate) fn encoded(text: String) -> String {
+    match utf16::joined(&text) {
+        std::borrow::Cow::Borrowed(_) => text,
+        std::borrow::Cow::Owned(joined) => utf16::printable(&joined).into_owned(),
+    }
+}
 
 /// Where the printing natives write: the Writer `out` holds now.
 #[derive(Clone)]

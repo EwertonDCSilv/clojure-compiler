@@ -1,0 +1,11 @@
+id = "b.macros.quoted_var_in_expansion"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A Var inside the quoted data of a macro expansion (a vector, list, map, set and a vector with metadata) reaches the program as the Var, as the JVM embeds it; quoted data without a Var keeps its quote."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1287"

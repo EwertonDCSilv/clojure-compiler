@@ -31,12 +31,14 @@ mod host;
 mod host_interop;
 mod host_methods;
 mod inventory;
+mod jvm_errors;
 mod lazy;
 mod lazy_steps;
 mod literals;
 mod loader;
 mod multimethods;
 mod namespace;
+mod native_errors;
 mod output;
 mod pattern;
 mod primitives;
@@ -97,6 +99,9 @@ enum Control {
     Recur(Vec<Value>),
     /// An exception raised by `throw`, with the span of that `throw` (#921).
     Thrown(Value, Option<Span>),
+    /// An interpreter error that a `catch` sees as the JVM exception value,
+    /// such as an `ArityException` (#1282); uncaught, it reports the error.
+    Typed(EvalError, Value),
 }
 
 impl From<EvalError> for Control {
@@ -222,14 +227,15 @@ impl Interp {
         self.stack = stack_guard::StackGuard::new(bytes);
     }
 
-    /// Removes and returns all captured program output.
+    /// Removes and returns all captured program output, encoded as the JVM
+    /// writes it ([`output::encoded`]).
     pub fn take_output(&self) -> String {
-        std::mem::take(&mut self.output.borrow_mut())
+        output::encoded(std::mem::take(&mut self.output.borrow_mut()))
     }
 
-    /// Removes and returns all text printed to `*err*`.
+    /// Removes and returns all text printed to `*err*`, encoded as output.
     pub fn take_errors(&self) -> String {
-        std::mem::take(&mut self.errors.borrow_mut())
+        output::encoded(std::mem::take(&mut self.errors.borrow_mut()))
     }
 
     /// Clones the captured output without clearing it.
@@ -712,9 +718,7 @@ impl Interp {
             }
             Value::Fn(_) if self.stack.exhausted() => Err(stack_guard::overflow(span)),
             Value::Fn(closure) => self.invoke_closure(closure, args, span),
-            other => callable_data::invoke(other, &args)
-                .unwrap_or_else(|| Err(format!("{} não é chamável", other.type_name())))
-                .map_err(|msg| Control::Err(EvalError { msg, span })),
+            other => self.invoke_data(other, args, span),
         }
     }
 
@@ -785,7 +789,12 @@ pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
         Value::List(l) => Some(l.iter().cloned().collect()),
         Value::Vector(v) => Some(v.to_vec()),
         Value::Set(s) => Some(s.to_vec()),
-        Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
+        Value::Str(s) => Some(
+            clojure_value::utf16::unit_chars(s)
+                .into_iter()
+                .map(Value::Char)
+                .collect(),
+        ),
         other => primitives::sequence_items(other).map(|items| items.to_vec()),
     }
 }

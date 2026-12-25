@@ -6,13 +6,13 @@
 //! `__cljn-str-trim`, `__cljn-str-replace`, `__cljn-str-upper` and
 //! `__cljn-str-lower` as the executable calls the C runtime. Indices count
 //! UTF-16 code units, as the runtime's do; a bound inside a character outside
-//! the BMP, which the runtime keeps as a surrogate half (WTF-8), becomes
-//! U+FFFD here. Upper and lower case are ASCII only, as in the runtime.
+//! the BMP keeps a surrogate half, as the runtime's WTF-8 does, through
+//! [`clojure_value::utf16`] (#1283). Upper and lower case are ASCII only, as in the runtime.
 //! Failures the runtime treats as fatal are errors with its message.
 
 use super::install_fn;
 use crate::Interp;
-use clojure_value::Value;
+use clojure_value::{utf16, Value};
 
 /// `__cljn-str-trim` mode bit: trim the start.
 const TRIM_LEFT: i64 = 1;
@@ -43,9 +43,9 @@ fn text_arg<'v>(value: Option<&'v Value>, what: &str) -> Result<&'v str, String>
     }
 }
 
-/// A string value of UTF-16 units; unpaired surrogates become U+FFFD.
+/// A string value of UTF-16 units, a lone surrogate kept as its escape.
 fn from_units(units: &[u16]) -> Value {
-    Value::Str(String::from_utf16_lossy(units).into())
+    Value::Str(utf16::from_units(units).into())
 }
 
 /// A `subs` bound: an integer, or a double truncated toward zero.
@@ -60,7 +60,7 @@ fn bound(value: Option<&Value>) -> Result<i64, String> {
 /// `(__cljn-str-sub s start end)`: the UTF-16 units of `s` from `start` to
 /// `end`; out-of-range bounds fail with the runtime's message.
 fn sub(args: &[Value]) -> Result<Value, String> {
-    let units: Vec<u16> = text_arg(args.first(), "subs")?.encode_utf16().collect();
+    let units = utf16::units(text_arg(args.first(), "subs")?);
     let out_of_bounds = || "subs: índices fora dos limites".to_string();
     let from = usize::try_from(bound(args.get(1))?).map_err(|_| out_of_bounds())?;
     let to = usize::try_from(bound(args.get(2))?).map_err(|_| out_of_bounds())?;
@@ -73,8 +73,8 @@ fn sub(args: &[Value]) -> Result<Value, String> {
 /// `(__cljn-str-index-of s sub from)`: the UTF-16 index of `sub` in `s` at or
 /// after `from`, clamped to `[0, length]`, or nil.
 fn index_of(args: &[Value]) -> Result<Value, String> {
-    let hay: Vec<u16> = text_arg(args.first(), "index-of")?.encode_utf16().collect();
-    let needle: Vec<u16> = text_arg(args.get(1), "index-of")?.encode_utf16().collect();
+    let hay = utf16::units(text_arg(args.first(), "index-of")?);
+    let needle = utf16::units(text_arg(args.get(1), "index-of")?);
     let from = match args.get(2) {
         Some(Value::Int(n)) => usize::try_from(*n).unwrap_or(0).min(hay.len()),
         _ => 0,

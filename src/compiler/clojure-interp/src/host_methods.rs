@@ -21,7 +21,7 @@
 //! name; the JVM would find the method by reflection.
 
 use crate::Interp;
-use clojure_value::{NativeFn, Value};
+use clojure_value::{utf16, NativeFn, Value};
 
 /// Signature of a string method: the receiver's UTF-16 units and the
 /// remaining arguments.
@@ -65,11 +65,11 @@ pub(crate) fn install(it: &mut Interp) {
         let name = format!(".{method}");
         let call = move |args: &[Value]| match args.split_first() {
             Some((Value::Str(receiver), rest)) => {
-                run(&receiver.encode_utf16().collect::<Vec<_>>(), rest)
+                run(&utf16::units(receiver), rest).map(|result| unchanged_or(receiver, result))
             }
             Some((receiver, rest)) if BUILDER_METHODS.contains(&method) => {
                 match builder_text(receiver) {
-                    Some(text) => run(&text.encode_utf16().collect::<Vec<_>>(), rest),
+                    Some(text) => run(&utf16::units(&text), rest),
                     None => Err(unsupported(method, receiver)),
                 }
             }
@@ -95,6 +95,16 @@ pub(crate) fn install(it: &mut Interp) {
     );
 }
 
+/// The receiver itself when a method's string `result` equals it, as
+/// `String.trim`, `substring(0)` and the case conversions return `this`, so
+/// `identical?` sees the receiver; otherwise `result`.
+fn unchanged_or(receiver: &std::rc::Rc<str>, result: Value) -> Value {
+    match &result {
+        Value::Str(text) if text == receiver => Value::Str(std::rc::Rc::clone(receiver)),
+        _ => result,
+    }
+}
+
 /// The error for `method` called on a receiver that lacks it.
 fn unsupported(method: &str, receiver: &Value) -> String {
     format!(
@@ -103,9 +113,10 @@ fn unsupported(method: &str, receiver: &Value) -> String {
     )
 }
 
-/// A string value of UTF-16 units; unpaired surrogates become U+FFFD.
+/// A string value of UTF-16 units, a lone surrogate kept as its escape
+/// (#1283).
 fn text(units: &[u16]) -> Value {
-    Value::Str(String::from_utf16_lossy(units).into())
+    Value::Str(utf16::from_units(units).into())
 }
 
 /// A JVM `int` result.
@@ -117,8 +128,8 @@ fn int(count: usize) -> Value {
 /// a character or of a code point, as the JVM's `indexOf(int ch)`.
 fn units_arg(method: &str, value: Option<&Value>, chars: bool) -> Result<Vec<u16>, String> {
     match value {
-        Some(Value::Str(text)) => Ok(text.encode_utf16().collect()),
-        Some(Value::Char(c)) if chars => Ok(c.encode_utf16(&mut [0; 2]).to_vec()),
+        Some(Value::Str(text)) => Ok(utf16::units(text)),
+        Some(Value::Char(c)) if chars => Ok(utf16::units(c.encode_utf8(&mut [0; 4]))),
         Some(Value::Int(code)) if chars => code_point_units(method, *code),
         _ => Err(format!(".{method} requer uma string como argumento")),
     }
@@ -168,9 +179,7 @@ fn char_at(units: &[u16], args: &[Value]) -> Result<Value, String> {
     let message = || format!("Index {index} out of bounds for length {}", units.len());
     let at = position(index, units.len(), message)?;
     let unit = units.get(at).copied().ok_or_else(message)?;
-    Ok(Value::Char(
-        char::from_u32(unit.into()).unwrap_or('\u{fffd}'),
-    ))
+    Ok(Value::Char(utf16::unit_char(unit)))
 }
 
 /// `(.substring s begin)` and `(.substring s begin end)`.
@@ -249,9 +258,15 @@ fn contains(units: &[u16], args: &[Value]) -> Result<Value, String> {
     Ok(Value::Bool(find_from(units, &part, 0).is_some()))
 }
 
+/// `(.startsWith s prefix)` and `(.startsWith s prefix offset)`: whether
+/// `prefix` occurs at UTF-16 index `offset`, false outside the string.
 fn starts_with(units: &[u16], args: &[Value]) -> Result<Value, String> {
     let part = units_arg("startsWith", args.first(), false)?;
-    Ok(Value::Bool(units.starts_with(&part)))
+    let offset = from_arg("startsWith", args.get(1), 0)?;
+    let at = usize::try_from(offset).ok().filter(|&at| at <= units.len());
+    Ok(Value::Bool(
+        at.is_some_and(|at| units[at..].starts_with(&part)),
+    ))
 }
 
 fn ends_with(units: &[u16], args: &[Value]) -> Result<Value, String> {
@@ -260,15 +275,11 @@ fn ends_with(units: &[u16], args: &[Value]) -> Result<Value, String> {
 }
 
 fn to_upper_case(units: &[u16], _: &[Value]) -> Result<Value, String> {
-    Ok(Value::Str(
-        String::from_utf16_lossy(units).to_uppercase().into(),
-    ))
+    Ok(Value::Str(utf16::from_units(units).to_uppercase().into()))
 }
 
 fn to_lower_case(units: &[u16], _: &[Value]) -> Result<Value, String> {
-    Ok(Value::Str(
-        String::from_utf16_lossy(units).to_lowercase().into(),
-    ))
+    Ok(Value::Str(utf16::from_units(units).to_lowercase().into()))
 }
 
 /// `(.trim s)`: without leading and trailing units up to U+0020, as the JVM.
@@ -282,7 +293,7 @@ fn trim(units: &[u16], _: &[Value]) -> Result<Value, String> {
 /// `(.equals s other)`: true only for an equal string.
 fn equals(units: &[u16], args: &[Value]) -> Result<Value, String> {
     Ok(Value::Bool(match args.first() {
-        Some(Value::Str(other)) => other.encode_utf16().eq(units.iter().copied()),
+        Some(Value::Str(other)) => utf16::units(other) == units,
         _ => false,
     }))
 }

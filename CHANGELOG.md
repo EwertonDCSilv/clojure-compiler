@@ -47,6 +47,57 @@ tags.
   `(str ["a" \x])` is `["a" \x]`, not `[a x]` (#1291). `format`'s `%s` and
   duplicate-key messages use the same text. Fixture
   `c.clojure_core.str_of_collections` runs equal in both engines and on the JVM.
+- A `catch` in the bootstrap interpreter sees the JVM's exception for the
+  interpreter's own errors, built by the compiled core's runtime hooks as in
+  compiled code (#1282). A call with a wrong argument count throws
+  `ArityException` (`Wrong number of args (1) passed to: ns/f`), also for a
+  keyword, symbol, map, set or vector called as a function. Natives given a
+  wrong receiver throw the C runtime's `ClassCastException`,
+  `NullPointerException`, `IllegalArgumentException` or
+  `UnsupportedOperationException`. Examples are `subs`, `keys`, `dissoc`,
+  `assoc`, `conj`, `count`, `name`, `symbol`, `char`, arithmetic on a char
+  and bit operations on a double. `int` out of range throws
+  `ArithmeticException`, an invalid `re-pattern` throws
+  `PatternSyntaxException`, and a bad `str/replace` replacement throws
+  `IllegalArgumentException` or `IndexOutOfBoundsException`. An uncaught
+  error keeps its Portuguese diagnostic. A keyword or symbol called as a
+  function takes a default, and `count` and `conj` reject scalars instead
+  of returning 0 or the scalar. Transients are still the persistent
+  collections (#1360). The parity baseline goes from 519 to 527
+  agreeing cases.
+- Strings in the bootstrap interpreter are sequences of UTF-16 units, as on
+  the JVM and in compiled code (#1283). `count`, `nth`, `get`, `first`,
+  `rest`, `seq`, `subs`, `StringBuilder` and the `String` members count a
+  character outside the BMP as two units. A lone surrogate half, from `nth`,
+  `subs` or `(char 55357)`, is kept rather than becoming U+FFFD. Two halves
+  joined by `str` form their character again, and a lone half prints as
+  `?`. `.startsWith` takes an offset, and `nth` past the end of a string or
+  StringBuilder throws `StringIndexOutOfBoundsException`. Indexing still
+  costs O(n) per unit (#1361). The parity baseline goes from 527 to
+  535 agreeing cases.
+- `partition`, `partition-by` and `tree-seq` in a build session of the
+  bootstrap interpreter are the compiled core's lazy functions (#1285), so
+  `(take 2 (partition 2 (range)))`, `(take 3 (partition-by f (range)))` and
+  an infinite `tree-seq` terminate as on the JVM; `cycle` already was.
+  Pipelines over a million items still exceed the case time limit, because
+  the interpreter expands macros on every evaluation (#1362). The parity
+  baseline goes from 535 to 537 agreeing cases.
+- A Var inside the quoted data of a macro expansion, as in
+  `(list 'quote [(var x)])`, reaches the program as the Var itself, printed
+  `#'ns/x` and `var?`, in compiled code and in the bootstrap interpreter, as
+  the JVM embeds it (#1287). It used to arrive as the list `(var ns/x)`.
+  Fixture `b.macros.quoted_var_in_expansion` runs equal in both engines and
+  on the JVM.
+- The bootstrap interpreter has `java.lang.Byte` and `java.math.BigInteger`
+  values (#1359): `Byte/MIN_VALUE`, `Byte/MAX_VALUE` and `biginteger` give
+  them, `instance?`, `number?` and `integer?` see them, and they compute,
+  compare, hash and print as their integer, a BigInteger without the `N`.
+  The interpreter also provides the runtime's `__cljn-class-code`,
+  `__cljn-bigint-parse` and `__cljn-integer-to-string`, so the compiled
+  core's `biginteger`, `ratio?`, `decimal?` and BigInteger members run there.
+  `c.clojure_core.long_byte_statics` agrees in both engines;
+  `c.clojure_core.test_check_host_members` now stops at the interpreter's
+  128-bit BigInt, tracked in #1253.
 
 - Protocol dispatch of map entries follows the JVM's superclass-first order
   in both engines (#1356): an extension to `java.util.Map$Entry` or

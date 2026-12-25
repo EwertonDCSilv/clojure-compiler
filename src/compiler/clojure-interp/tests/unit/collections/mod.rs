@@ -3,9 +3,11 @@
 use super::*;
 use clojure_value::pr_str;
 
+/// The printed value of `src`, its lazy seqs realized.
 fn printed(src: &str) -> String {
     let mut it = crate::test_support::with_core().expect("core deve carregar");
-    pr_str(&it.eval_source("test", src).expect("deve avaliar"))
+    let value = it.eval_source("test", src).expect("deve avaliar");
+    pr_str(&it.realize_value(&value).expect("deve realizar"))
 }
 
 fn ints(items: &[i64]) -> Value {

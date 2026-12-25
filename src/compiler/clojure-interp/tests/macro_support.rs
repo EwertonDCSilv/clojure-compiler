@@ -254,3 +254,16 @@ fn def_with_a_docstring_binds_the_value_not_the_docstring() {
     assert_eq!(eval("(do (def ^:private y \"doc\" 2) y)"), "2");
     assert_eq!(eval("(do (def z \"only a value\") z)"), "\"only a value\"");
 }
+
+#[test]
+fn a_lone_surrogate_half_becomes_its_output_text_in_a_form() {
+    let span = Span::new(0, 0, 0);
+    let halves = clojure_value::utf16::from_units(&[97, 0xD83D]);
+    let joined: String = clojure_value::utf16::unit_chars("😀").into_iter().collect();
+    let form = |value: Value| value_to_form(&value, span).unwrap().node;
+    assert_eq!(form(Value::str(halves.as_str())), Form::Str("a?".into()));
+    assert_eq!(form(Value::str(joined.as_str())), Form::Str("😀".into()));
+    let half = clojure_value::utf16::unit_char(0xDE00);
+    assert_eq!(form(Value::Char(half)), Form::Char('?'));
+    assert_eq!(form(Value::Char('λ')), Form::Char('λ'));
+}

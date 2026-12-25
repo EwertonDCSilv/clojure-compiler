@@ -9,13 +9,14 @@
 //! whose slot 0 is its text and slot 1 its JVM logical capacity, which
 //! follows the runtime's rule: the requested value, then on overflow
 //! max(needed, 2 * old + 2). Lengths and indices count UTF-16 units; a
-//! surrogate half that an edit leaves alone becomes U+FFFD, where the
-//! runtime keeps it in WTF-8 (#1283). Failures the runtime treats as fatal
-//! are errors with its message.
+//! surrogate half that an edit leaves alone stays one, as the runtime's
+//! WTF-8 does, through [`clojure_value::utf16`] (#1283). Each edit copies the
+//! text, so building a long string is quadratic (#1361). Failures the
+//! runtime treats as fatal are errors with its message.
 
 use super::install_fn;
 use crate::Interp;
-use clojure_value::{HostObject, Value};
+use clojure_value::{utf16, HostObject, Value};
 use std::rc::Rc;
 
 /// The class of a builder object.
@@ -50,7 +51,12 @@ pub(super) fn install(it: &mut Interp) {
 /// CharSequence for `seq`, `count`, `first` and `empty?`.
 pub(super) fn chars(value: &Value) -> Option<clojure_value::PVec> {
     let target = builder(Some(value)).ok()?;
-    Some(text(target).chars().map(Value::Char).collect())
+    Some(
+        utf16::unit_chars(&text(target))
+            .into_iter()
+            .map(Value::Char)
+            .collect(),
+    )
 }
 
 /// The builder argument `value`, or the runtime's error.
@@ -71,7 +77,7 @@ fn text(builder: &HostObject) -> String {
 
 /// The UTF-16 units of the text of `builder`.
 fn units(builder: &HostObject) -> Vec<u16> {
-    text(builder).encode_utf16().collect()
+    utf16::units(&text(builder))
 }
 
 /// The logical capacity of `builder`.
@@ -100,7 +106,7 @@ fn next_capacity(old: i64, units: usize) -> i64 {
 /// Replaces the text of `builder` with `units`, growing its capacity.
 fn store(builder: &HostObject, units: &[u16]) {
     let grown = next_capacity(capacity(builder), units.len());
-    builder.set_slot(TEXT, Value::Str(String::from_utf16_lossy(units).into()));
+    builder.set_slot(TEXT, Value::Str(utf16::from_units(units).into()));
     builder.set_slot(CAPACITY, Value::Int(grown));
 }
 
@@ -123,7 +129,7 @@ fn append(args: &[Value]) -> Result<Value, String> {
         return Err("StringBuilder.append: esperava string".to_string());
     };
     let mut content = units(target);
-    content.extend(addition.encode_utf16());
+    content.extend(utf16::units(addition));
     store(target, &content);
     Ok(Value::Host(Rc::clone(target)))
 }

@@ -9,7 +9,9 @@
 //! native runtime treats as values: UUIDs, Dates, tagged literals, reader
 //! conditionals and files compare by their first two slots, and those, the
 //! atomics and the classes with a text slot print as the runtime prints them
-//! (#1280).
+//! (#1280). A `java.lang.Byte` or `java.math.BigInteger` object boxes the
+//! integer in its slot 0 (#1359): it equals, hashes and prints as that
+//! integer, without the `N` of a BigInt.
 //!
 //! A slot can be replaced in place, as the compiled core's
 //! `__cljn-host-object-set!` does to a `core.async` channel's state (#1247);
@@ -88,6 +90,36 @@ const VALUE_CLASSES: [&str; 6] = [
     "sun.nio.fs.UnixPath",
 ];
 
+/// Classes whose objects box the integer in slot 0, as the native runtime's
+/// Byte and BigInteger-flavored BigInt do (#461, ADR-0027).
+const BOXED_NUMBER_CLASSES: [&str; 2] = ["java.lang.Byte", "java.math.BigInteger"];
+
+impl HostObject {
+    /// The integer a [`BOXED_NUMBER_CLASSES`] object boxes, or `None` for an
+    /// object of another class.
+    pub fn boxed_number(&self) -> Option<Value> {
+        BOXED_NUMBER_CLASSES
+            .contains(&self.class.as_str())
+            .then(|| self.slot(0))
+            .flatten()
+    }
+}
+
+/// Whether host `object` equals `other`: as its boxed integer for a
+/// [`HostObject::boxed_number`] object, so `(= (biginteger 1) 1)` holds as on
+/// the JVM, and otherwise as [`host_eq`] decides.
+pub(crate) fn host_equals(object: &Rc<HostObject>, other: &Value) -> bool {
+    let unboxed = |value: &Value| match value {
+        Value::Host(host) => host.boxed_number(),
+        _ => None,
+    };
+    match (object.boxed_number(), other) {
+        (Some(number), other) => unboxed(other).unwrap_or_else(|| other.clone()) == number,
+        (None, Value::Host(host)) => host_eq(object, host),
+        (None, _) => false,
+    }
+}
+
 /// Whether `object` is of a [`VALUE_CLASSES`] class.
 fn is_value_class(object: &HostObject) -> bool {
     VALUE_CLASSES.contains(&object.class.as_str())
@@ -103,9 +135,13 @@ pub(crate) fn host_eq(a: &Rc<HostObject>, b: &Rc<HostObject>) -> bool {
             && a.slot(1) == b.slot(1))
 }
 
-/// The hash of a value-class `object` from its slots 0 and 1, as the native
-/// runtime combines them, or `None` for an object hashed by identity.
+/// The hash of a boxed number as its integer's, of a value-class `object`
+/// from its slots 0 and 1, as the native runtime combines them, or `None`
+/// for an object hashed by identity.
 pub(crate) fn host_hash(object: &HostObject) -> Option<i32> {
+    if let Some(number) = object.boxed_number() {
+        return Some(crate::hasheq(&number));
+    }
     if !is_value_class(object) {
         return None;
     }
@@ -118,7 +154,7 @@ pub(crate) fn host_hash(object: &HostObject) -> Option<i32> {
 }
 
 /// Writes host `object` as `pr` (`readable`) or `print` prints it, as the
-/// native runtime's `write_host_object` does: a Date, Timestamp or UUID as
+/// native runtime's `write_host_object` does: a boxed number as its digits, a Date, Timestamp or UUID as
 /// its literal, a tagged literal or reader conditional in its reader syntax,
 /// an [`OBJECT_FORM_CLASSES`] object with its text, a [`CLASS_FORM_CLASSES`]
 /// object with its class name, and any other as `#object[class]`.
@@ -126,6 +162,10 @@ pub(crate) fn host_hash(object: &HostObject) -> Option<i32> {
 /// reader value print; [`host_str`] gives the `str` text.
 pub(crate) fn write_host(out: &mut String, object: &HostObject, readable: bool) {
     let class = object.class.as_str();
+    if let Some(number) = object.boxed_number() {
+        out.push_str(&boxed_text(&number));
+        return;
+    }
     if write_instant(out, object) || write_reader_value(out, object, readable) {
         return;
     }
@@ -164,6 +204,9 @@ pub(crate) fn write_host(out: &mut String, object: &HostObject, readable: bool) 
 /// the `print` form of any other.
 pub(crate) fn host_str(object: &HostObject) -> String {
     let class = object.class.as_str();
+    if let Some(number) = object.boxed_number() {
+        return boxed_text(&number);
+    }
     match (class, object.slot(0)) {
         ("java.util.Date", Some(Value::Int(millis))) => crate::instant_text::date_string(millis),
         ("java.util.UUID", Some(Value::Str(text))) => text.to_string(),
@@ -175,6 +218,14 @@ pub(crate) fn host_str(object: &HostObject) -> String {
             write_host(&mut out, object, false);
             out
         }
+    }
+}
+
+/// The decimal digits of a boxed integer, without the `N` of a BigInt.
+fn boxed_text(number: &Value) -> String {
+    match number {
+        Value::BigInt(n) => n.to_string(),
+        other => crate::pr_str(other),
     }
 }
 

@@ -30,17 +30,19 @@ pub(crate) fn install(it: &mut Interp) {
     );
 }
 
-/// `(re-pattern s)`: the regex of source `s`; a regex is returned unchanged.
-/// The source is parsed when the regex is first used, so a construct outside
-/// the build-time subset fails there rather than here, unlike the JVM.
+/// `(re-pattern s)`: the regex of source `s`, which is compiled now, as on
+/// the JVM; a regex is returned unchanged.
 ///
 /// # Errors
 ///
-/// Returns a Portuguese message for a wrong argument count or a value that is
-/// neither a string nor a regex.
+/// Returns a Portuguese message for a source that does not compile, which
+/// a `catch` sees as the JVM's `PatternSyntaxException` (#1282), for a wrong
+/// argument count, or for a value that is neither a string nor a regex.
 fn re_pattern(args: &[Value]) -> Result<Value, String> {
     match args {
-        [Value::Str(source)] => Ok(Value::Regex(source.as_ref().into())),
+        [Value::Str(source)] => Pattern::compile(source)
+            .map(|_| Value::Regex(source.as_ref().into()))
+            .map_err(|message| format!("re-pattern: {message}")),
         [regex @ Value::Regex(_)] => Ok(regex.clone()),
         [other] => Err(format!(
             "re-pattern: esperava string, recebeu {}",

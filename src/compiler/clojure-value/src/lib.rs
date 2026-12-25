@@ -29,6 +29,7 @@ mod number_text;
 mod pmap;
 mod pvec;
 mod record;
+pub mod utf16;
 mod var;
 mod writer;
 pub use closure::{Closure, FnMethod};
@@ -378,7 +379,7 @@ impl PartialEq for Value {
             (Var(a), Var(b)) => Rc::ptr_eq(a, b),
             (Namespace(a), Namespace(b)) => Rc::ptr_eq(a, b),
             (Writer(a), Writer(b)) => Rc::ptr_eq(a, b),
-            (Host(a), Host(b)) => host::host_eq(a, b),
+            (Host(a), b) | (b, Host(a)) => host::host_equals(a, b),
             (Delay(a), Delay(b)) => Rc::ptr_eq(a, b),
             (a @ (LazySeq(_) | Cons(_)), b) | (a, b @ (LazySeq(_) | Cons(_))) => {
                 lazy::lazy_eq(a, b)

@@ -58,6 +58,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-bigdec-lite
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-ratio-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	BigInt
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	símbolo não resolvido: __cljn-to-bigdec
+# BigIntegers past 128 bits: the interpreter's BigInt is an i128 (#1253, after #1359)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	case=c.clojure_core.test_check_host_members
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	overflow em
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	esperava número, recebeu string
 
@@ -117,7 +119,11 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1} #{2} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{2} #{3} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1285	program timed out
+# interpreter cost per item: macros expanded on every evaluation (#1362),
+# string indexing O(n) per unit (#1361)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1362	case=c.clojure_core.lazy_concat_family_large
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1362	case=c.clojure_core.lazy_sequence_functions_million_items
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1361	case=c.clojure_core.string_ascii_index_linear
 
 # host interop and exceptions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
@@ -167,14 +173,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 
 
-# interpreter errors that are not the JVM's exceptions yet (#1282)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.exceptions.arity_exception
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.interop.character_class
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.regex_api
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_string.replace_regex
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.wrong_receiver_errors
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.unchecked_int_num_keywordize
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	operação de bits não suportada para float
+# transients of the interpreter are its persistent collections (#1360)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1360	case=c.clojure_core.wrong_receiver_errors
 
 # `binding` of a dynamic var another namespace defines (#1257)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 
@@ -187,9 +187,6 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: bytes->string
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: file-exists?
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	case=e.java_interop.ring_codec_tokens
-# Byte, BigInteger and class codes in the interpreter (#1359)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1359	case=c.clojure_core.long_byte_statics
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1359	símbolo não resolvido: __cljn-class-code
 
 # runtime primitives the interpreter does not provide yet (#1281)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
@@ -204,17 +201,6 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1357	case=b.records_pro
 https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
 
-# interpreter strings indexed by char, not by UTF-16 unit (#1283)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_starts_ends_with
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=b.interop.string_builder_edits
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_builder
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_ascii_index_linear
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=b.interop.string_builder_char_sequence
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_utf16_units
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_sequences
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_members
-# `(char code)` of a surrogate half: an interpreter char is a Unicode scalar (#1283)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	metade de surrogate
 
 # missing or divergent clojure.core functions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent

@@ -92,3 +92,58 @@ fn host_values_equal_by_their_class_and_text() {
     assert_eq!(printed(&format!("(.equals {uuid} {other})")), "false");
     assert_eq!(printed(&format!("(.equals {uuid} \"x\")")), "false");
 }
+
+#[test]
+fn strings_are_sequences_of_utf16_units() {
+    let cases = [
+        (
+            r#"(let [s "a😀b"] [(count s) (count (seq s)) (= s (apply str (seq s)))])"#,
+            "[4 4 true]",
+        ),
+        (
+            r#"(let [s "a😀b"] [(int (nth s 1)) (int (nth s 2)) (int (get s 3))])"#,
+            "[55357 56832 98]",
+        ),
+        (
+            r#"(let [s "a😀b"] (= (str (nth s 1) (nth s 2)) "😀"))"#,
+            "true",
+        ),
+        (r#"(vec (map int "😀"))"#, "[55357 56832]"),
+        (
+            r#"[(count (subs "a😀b" 0 2)) (= "😀" (str (subs "a😀b" 1 2) (subs "a😀b" 2 3)))]"#,
+            "[2 true]",
+        ),
+        (
+            r#"[(int (.charAt "héllo😀" 5)) (.length (.substring "héllo😀" 3))]"#,
+            "[55357 4]",
+        ),
+        (
+            r#"[(.startsWith "abc" "bc" 1) (.startsWith "abc" "" 4) (.startsWith "ação 😀!" (subs "😀" 0 1) 5)]"#,
+            "[true false true]",
+        ),
+        (
+            r#"[(count "λé") (first "λé") (count (rest "😀"))]"#,
+            "[2 \\λ 1]",
+        ),
+        (r#"(int (char 55357))"#, "55357"),
+    ];
+    for (src, expected) in cases {
+        assert_eq!(printed(src), expected, "{src}");
+    }
+}
+
+#[test]
+fn trim_keeps_an_unchanged_string_and_removes_the_runtime_whitespace() {
+    assert_eq!(
+        printed(r#"(let [u "😀"] (identical? u (.trim u)))"#),
+        "true"
+    );
+    assert_eq!(
+        printed(r#"(mapv int (clojure.string/trim (str " a " (char 31))))"#),
+        "[97]"
+    );
+    assert_eq!(
+        printed(r#"(let [u "a"] (identical? u (clojure.string/trim u)))"#),
+        "true"
+    );
+}

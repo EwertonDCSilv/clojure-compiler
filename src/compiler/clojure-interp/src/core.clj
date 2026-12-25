@@ -588,7 +588,9 @@
 
 (defn partition-by
   "A list of lists, one per run of consecutive items of `coll` for which `f`
-  returns the same value. Eager, unlike the JVM's lazy sequence (#1221)."
+  returns the same value. Eager, unlike the JVM's lazy sequence (#1221); a
+  build session replaces it with the compiled core's lazy `partition-by`
+  (#1285)."
   [f coll]
   (loop [xs (seq coll) runs [] run [] run-key nil]
     (if xs
@@ -601,7 +603,8 @@
 (defn tree-seq
   "The nodes of the tree at `root` in depth-first pre-order: `children` gives
   the children of each node for which `branch?` is true. Eager, unlike the
-  JVM's lazy sequence (#1221)."
+  JVM's lazy sequence (#1221); a build session replaces it with the compiled
+  core's lazy `tree-seq` (#1285)."
   [branch? children root]
   (loop [stack (list root) nodes []]
     (if (seq stack)

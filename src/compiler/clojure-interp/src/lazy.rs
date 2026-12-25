@@ -189,7 +189,8 @@ impl Interp {
         } else {
             self.realize_args(args, span)?
         };
-        call_native(native, &args).map_err(|msg| Control::Err(EvalError { msg, span }))
+        call_native(native, &args)
+            .map_err(|msg| self.native_failure(name, &args, EvalError { msg, span }))
     }
 
     /// Realizes the body of `lazy` once and returns its seq: `nil`, a
