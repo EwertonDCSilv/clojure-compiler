@@ -2075,6 +2075,17 @@
   [s begin end]
   (if (string? s) (host-substring s begin end) (host-unsupported "substring" s)))
 
+(defn __cljn-host-subSequence-2
+  "`(.subSequence s begin end)` of a String or StringBuilder `s`: its UTF-16
+  units `begin` (inclusive) to `end` (exclusive) as a new string, as
+  `.substring` (#1294). A bad range throws `:index-out-of-bounds`; other
+  receivers `:unsupported-host-call`."
+  [s begin end]
+  (cond
+    (string? s) (host-substring s begin end)
+    (__cljn-sb? s) (host-substring (str s) begin end)
+    :else (host-unsupported "subSequence" s)))
+
 (defn __cljn-host-contains-1
   "`(.contains s sub)`: whether string `sub` occurs in string `s`; the empty
   string occurs in every string. A non-string `sub` throws
@@ -2431,7 +2442,8 @@
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
                 java.lang.IndexOutOfBoundsException java.io.IOException
-                java.io.EOFException java.util.concurrent.ExecutionException
+                java.io.EOFException java.io.FileNotFoundException
+                java.util.concurrent.ExecutionException
                 java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
                 java.lang.ArrayStoreException java.lang.NegativeArraySizeException
                 java.lang.NullPointerException
@@ -3350,13 +3362,27 @@
   [t]
   (throwable-slot t 1 "getCause"))
 
-(declare thread?)
+(declare thread? object-array)
+
+(defn- unknown-frame
+  "A StackTraceElement of method `method-name` of class `class-name`, without
+  file or line (-1)."
+  [class-name method-name]
+  (__cljn-host-object 'java.lang.StackTraceElement [class-name method-name nil -1]))
 
 (defn __cljn-host-getStackTrace-0
-  "`(.getStackTrace t)` of a Throwable or Thread `t`: an empty vector, since native
-  frames are not reported; the JVM returns an array of StackTraceElement."
+  "`(.getStackTrace t)` of a Throwable or Thread `t`: a fresh native Object[] of
+  StackTraceElements (#1292), as `alength`, `aget` and `Arrays/copyOfRange`
+  take it. Native frames are not reported, so a Throwable's array is empty and
+  a Thread's holds only the two frames the JVM's starts with:
+  `java.lang.Thread.getStackTrace` and its caller, `cljn.native.unknown`,
+  both without file or line."
   [t]
-  (if (or (throwable? t) (thread? t)) [] (host-unsupported "getStackTrace" t)))
+  (cond
+    (throwable? t) (object-array 0)
+    (thread? t) (object-array [(unknown-frame "java.lang.Thread" "getStackTrace")
+                               (unknown-frame "cljn.native" "unknown")])
+    :else (host-unsupported "getStackTrace" t)))
 
 (defn __cljn-host-setStackTrace-1
   "`(.setStackTrace t frames)` of a Throwable `t`: returns nil and discards
@@ -4256,6 +4282,16 @@
     (float? d) (or (== d ##Inf) (== d ##-Inf))
     (nil? d) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
     :else (host-unsupported "isInfinite" d)))
+
+(defn __cljn-host-isNaN-0
+  "`(.isNaN d)`: true when double `d` is NaN, as Double.isNaN (#1294). nil
+  throws NullPointerException; another receiver, an integer included, throws
+  `:unsupported-host-call`, where the JVM's reflection finds no such method."
+  [d]
+  (cond
+    (float? d) (not (== d d))
+    (nil? d) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    :else (host-unsupported "isNaN" d)))
 
 (defn __cljn-host-Double-valueOf-1
   "`(Double/valueOf x)`: double `x` itself, or string `x` read as
@@ -5885,6 +5921,42 @@
     (contains? namespaces x) (__cljn-namespace x)
     :else (throw (host-throwable 'java.lang.Exception (str "No namespace: " x " found")
                                  nil nil))))
+
+(defn- required-libs
+  "The namespace symbols that libspec `spec` of a run-time `require` names: a
+  symbol itself, the first symbol of a vector without `:as-alias`, or each
+  `prefix.suffix` of a prefix list. Flags such as `:reload` name none."
+  [spec]
+  (cond
+    (symbol? spec) [spec]
+    (vector? spec) (if (some #{:as-alias} spec) [] (required-libs (first spec)))
+    (seq? spec) (mapcat (fn [suffix]
+                          (map #(symbol (str (first spec) "." %)) (required-libs suffix)))
+                        (rest spec))
+    :else []))
+
+(defn __cljn-require
+  "Internal: `(require spec...)` called at run time (#1288), with the libspecs
+  `specs` and the set `namespaces` of the build's namespace symbols. Loads
+  nothing: every namespace is compiled into the program or absent. Returns nil
+  when each named namespace is in `namespaces`; otherwise throws
+  java.io.FileNotFoundException with the JVM's `Could not locate ...` message,
+  which adds the dashes hint when the path has an underscore.
+  `:as` and `:refer` do not change the namespace at run time."
+  [specs namespaces]
+  (reduce (fn [_ lib]
+            (when-not (contains? namespaces lib)
+              (let [path (__cljn-str-replace (__cljn-str-replace (str lib) "." "/") "-" "_")]
+                (throw (host-throwable
+                        'java.io.FileNotFoundException
+                        (str "Could not locate " path "__init.class, " path ".clj or " path
+                             ".cljc on classpath."
+                             (when (__cljn-str-index-of path "_" 0)
+                               (str " Please check that namespaces with dashes use"
+                                    " underscores in the Clojure file name.")))
+                        nil nil)))))
+          nil
+          (mapcat required-libs specs)))
 
 (defn __cljn-ns-aliases-of
   "Internal: `(ns-aliases n)` (#901): the map from each `require :as` alias of

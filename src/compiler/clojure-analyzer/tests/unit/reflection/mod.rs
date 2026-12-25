@@ -93,3 +93,23 @@ fn unmapped_definitions_leave_the_mapping_table() {
     assert!(!source.contains("(var a/f)"), "{source}");
     assert!(source.contains("(quote x) (var a/x)"), "{source}");
 }
+
+#[test]
+fn a_require_call_checks_its_libspecs_against_the_build_namespaces() {
+    let args = forms("(symbol s) (quote [a.b :as b]) :reload");
+    let span = args[0].span;
+    assert_eq!(
+        require_call(&args, span).node.to_string(),
+        "(clojure.core/__cljn-require [(symbol s) (quote [a.b :as b]) :reload] \
+         (clojure.core/__cljn-namespaces))"
+    );
+    assert_eq!(
+        require_call(&[], span).node.to_string(),
+        "(clojure.core/__cljn-require [] (clojure.core/__cljn-namespaces))"
+    );
+}
+
+#[test]
+fn a_require_call_gets_the_namespace_table() {
+    assert!(!tables("(ns a) (defn f [s] (require s))").is_empty());
+}

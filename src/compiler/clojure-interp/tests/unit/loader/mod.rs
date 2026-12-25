@@ -207,3 +207,33 @@ fn a_form_evaluated_with_aliases_expands_an_aliased_core_macro() {
         "without the aliases c/and is unresolved"
     );
 }
+
+/// The printed value of `source` run with the source root `root`.
+fn printed_with_root(root: &TempDir, source: &str) -> String {
+    let mut it = crate::test_support::with_core().unwrap();
+    it.declare_source_roots(vec![root.0.clone()]);
+    clojure_value::pr_str(&it.eval_file("main.clj", source).unwrap())
+}
+
+#[test]
+fn with_roots_requiring_an_unknown_namespace_throws_file_not_found() {
+    let root = TempDir::new("missing");
+    let source = "(try (require (symbol \"no.such-lib\")) \
+                  (catch java.io.FileNotFoundException e (.getMessage e)))";
+    assert_eq!(
+        printed_with_root(&root, source),
+        "\"Could not locate no/such_lib__init.class, no/such_lib.clj or no/such_lib.cljc \
+         on classpath. Please check that namespaces with dashes use underscores in the \
+         Clojure file name.\""
+    );
+}
+
+#[test]
+fn with_roots_requiring_a_loaded_or_provided_namespace_returns_nil() {
+    let root = TempDir::new("known");
+    root.write("lib/empty.clj", "(ns lib.empty)");
+    let source = "(ns m) (defn f [] 1) (ns n) \
+                  [(require 'lib.empty) (require 'lib.empty) (require 'm) \
+                   (require 'clojure.string :reload) (require 'n)]";
+    assert_eq!(printed_with_root(&root, source), "[nil nil nil nil nil]");
+}

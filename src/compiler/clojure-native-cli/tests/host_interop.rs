@@ -139,7 +139,7 @@ fn run(name: &str, source: &str) -> (bool, String, String) {
 fn throwables_print_without_native_frames() {
     let source = "(defn -main []\n  \
                   (let [e (RuntimeException. \"outer\" (ex-info \"inner\" {:k 1}))]\n    \
-                  (println (.getStackTrace e) (count (.getStackTrace (Exception.))))\n    \
+                  (println (vec (.getStackTrace e)) (alength (.getStackTrace (Exception.))))\n    \
                   (println e)\n    \
                   (println (StackTraceElement. \"a.B\" \"m\" \"b.clj\" -1)\n             \
                   (str (StackTraceElement. \"a.B\" \"m\" \"b.clj\" -1))\n             \

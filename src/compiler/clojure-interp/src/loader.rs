@@ -6,9 +6,10 @@
 //! `lib/path.cljc`, as the JVM's class path does: `app.text-util` is
 //! `app/text_util.clj`. A namespace loads once, and is marked loaded before
 //! its forms run, so a cyclic require does not recurse. A namespace without a
-//! file is not loaded and is not an error: it may name a library the
-//! interpreter provides, such as `clojure.string`. Without roots nothing
-//! loads. The build's macro interpreters get the build's roots once it has
+//! file that defines a name the interpreter provides, such as
+//! `clojure.string`, is not loaded and is not an error; any other throws the
+//! JVM's `FileNotFoundException` (#1288). Without roots nothing loads and
+//! nothing is missing. The build's macro interpreters get the build's roots once it has
 //! loaded the program, with the namespaces it loaded itself marked loaded
 //! ([`Interp::mark_namespaces_loaded`]), so a macro body's `require` of
 //! another namespace loads it (#1246).
@@ -47,7 +48,10 @@ use std::rc::Rc;
 #[derive(Default)]
 pub(crate) struct SourceLoader {
     /// Directories searched in order.
-    roots: Vec<PathBuf>,
+    pub(crate) roots: Vec<PathBuf>,
+    /// The build's resource directories, which `io/resource` searches
+    /// before `roots` (#1228).
+    pub(crate) resources: Vec<PathBuf>,
     /// The compiler's embedded namespaces, name to source (#1236).
     builtins: Rc<HashMap<&'static str, &'static str>>,
     /// Namespaces already loaded or being loaded, or that the embedder
@@ -62,9 +66,11 @@ const EXTENSIONS: [&str; 2] = ["clj", "cljc"];
 
 impl Interp {
     /// Makes `ns` and `require` load required namespaces from `roots`,
-    /// first root first.
+    /// first root first, and `io/resource` search them after the resource
+    /// roots, as the JVM classpath holds the source directories (#1228).
     pub fn declare_source_roots(&mut self, roots: Vec<PathBuf>) {
         self.loader.roots = roots;
+        self.install_resource_lookup();
     }
 
     /// Makes `ns` and `require` treat each of `libs` as loaded, as the
@@ -147,6 +153,16 @@ impl Interp {
         let kept = self.names_defined_in(lib);
         self.load_source(&name, &text, &kept)?;
         Ok(true)
+    }
+
+    /// Whether a `require` of `lib` finds no namespace (#1288): source roots
+    /// are declared, yet `lib` was not loaded, is not embedded and defines no
+    /// name. Without roots nothing loads, so no namespace is missing.
+    pub(crate) fn is_missing_namespace(&self, lib: &str) -> bool {
+        !self.loader.roots.is_empty()
+            && !self.loader.loaded.contains(lib)
+            && !self.is_builtin_namespace(lib)
+            && !self.known_namespace(lib)
     }
 
     /// Whether `lib` is one of the compiler's embedded namespaces.

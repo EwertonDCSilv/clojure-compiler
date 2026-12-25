@@ -1,6 +1,6 @@
 //! Unit tests for the build-time exception class table.
 
-use super::{depth, is_a, resolve_class};
+use super::{depth, from_host_object, is_a, resolve_class};
 use clojure_value::Value;
 
 #[test]
@@ -81,4 +81,32 @@ fn a_cause_alone_gives_its_description_as_the_message() {
         Some("java.lang.RuntimeException: boom")
     );
     assert!(matches!(wrapped.cause, Value::Exception(_)));
+}
+
+/// A host object of class `class` with `slots`.
+fn host(class: &str, slots: Vec<Value>) -> Value {
+    Value::Host(std::rc::Rc::new(clojure_value::HostObject::new(
+        class, slots,
+    )))
+}
+
+#[test]
+fn a_throwable_host_object_becomes_its_exception() {
+    let cause = super::exception("java.lang.Exception", Some("c"), Value::Nil, Value::Nil);
+    let object = host(
+        "java.lang.IllegalArgumentException",
+        vec![Value::str("m"), cause.clone(), Value::Nil],
+    );
+    let Some(Value::Exception(thrown)) = from_host_object(&object) else {
+        panic!("not an exception");
+    };
+    assert_eq!(&*thrown.class, "java.lang.IllegalArgumentException");
+    assert_eq!(thrown.message.as_deref(), Some("m"));
+    assert_eq!(thrown.cause, cause);
+}
+
+#[test]
+fn other_host_objects_and_values_are_no_exception() {
+    assert!(from_host_object(&host("a.B", vec![Value::Nil])).is_none());
+    assert!(from_host_object(&Value::Int(1)).is_none());
 }

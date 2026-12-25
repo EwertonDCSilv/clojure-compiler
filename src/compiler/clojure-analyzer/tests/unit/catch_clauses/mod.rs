@@ -189,7 +189,7 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.concurrent.ExecutionException \
              java.util.regex.PatternSyntaxException java.io.IOException \
-             java.io.EOFException java.io.UnsupportedEncodingException \
+             java.io.EOFException java.io.FileNotFoundException java.io.UnsupportedEncodingException \
              java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException \
              java.nio.file.FileSystemException java.nio.file.NoSuchFileException nil}) \
              (clojure.core/__cljn-host-object-class __cljn-caught)) \

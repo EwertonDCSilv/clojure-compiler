@@ -3,7 +3,8 @@
 //! A macro helper may read a project file while it expands, as cljfmt's
 //! `(comp read-string slurp io/resource)` does. `io/resource` searches the
 //! resource roots the embedder declared with
-//! [`Interp::declare_resource_roots`], in order, and returns the first match
+//! [`Interp::declare_resource_roots`], in order, then the source roots, as a
+//! JVM classpath holds both (#1228), and returns the first match
 //! as a `file:` URL string, since the interpreter has no `java.net.URL`
 //! values; a missing name, an absolute name or one that leaves its root with
 //! `..` returns nil, as the JVM's class loader does. `slurp` reads a path or a
@@ -28,9 +29,24 @@ pub(crate) fn install(it: &mut Interp) {
 
 impl Interp {
     /// Makes `clojure.java.io/resource` search `roots`, the build's resource
-    /// directories, first root first. It is also defined as `resource`, so a
-    /// `:refer [resource]` and any qualifier of it reach the same lookup.
+    /// directories, first root first, then the source roots
+    /// ([`Interp::declare_source_roots`]), as a JVM classpath holds both
+    /// (#1228). It is also defined as `resource`, so a `:refer [resource]`
+    /// and any qualifier of it reach the same lookup.
     pub fn declare_resource_roots(&mut self, roots: Vec<PathBuf>) {
+        self.loader.resources = roots;
+        self.install_resource_lookup();
+    }
+
+    /// Defines `io/resource` over the resource roots, then the source roots.
+    pub(crate) fn install_resource_lookup(&mut self) {
+        let roots: Vec<PathBuf> = self
+            .loader
+            .resources
+            .iter()
+            .chain(&self.loader.roots)
+            .cloned()
+            .collect();
         let roots = Rc::new(roots);
         for name in ["clojure.java.io/resource", "resource"] {
             let roots = Rc::clone(&roots);

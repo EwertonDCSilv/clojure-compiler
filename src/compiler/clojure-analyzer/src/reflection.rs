@@ -27,6 +27,10 @@
 //!   Var objects for definitions and class values for imports and records.
 //!   `(class? x)` holds for class values: an unqualified dotted symbol whose last
 //!   segment is capitalized, or the name keyword of a program record.
+//! - `(require spec...)` called at run time (#1288): nothing is loaded; the
+//!   call lowers to `__cljn-require`, which returns nil when each named
+//!   namespace is in the build and throws the JVM's
+//!   `java.io.FileNotFoundException` "Could not locate ..." otherwise.
 //! - `Class/forName` (#907) and constructor reflection (#933) are interop calls
 //!   that read the class and constructor tables of [`crate::class_names`], which
 //!   these functions include.
@@ -41,12 +45,13 @@ use crate::primitives::unsupported;
 use crate::top_level::{form_aliases, form_ns};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, SForm};
+use clojure_syntax::{Form, Name, SForm};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The reflection forms, which trigger the synthesized table; the analyzer lowers
 /// each one through [`Analyzer::analyze_reflection`].
-pub(crate) const REFLECTION_FORMS: [&str; 11] = [
+pub(crate) const REFLECTION_FORMS: [&str; 12] = [
+    "require",
     "resolve",
     "requiring-resolve",
     "find-ns",
@@ -159,6 +164,18 @@ fn mapping_template(name: &str) -> &'static str {
     }
 }
 
+/// `(clojure.core/__cljn-require [args...] (clojure.core/__cljn-namespaces))`,
+/// the run-time check of the libspecs `args` of a `require` call (#1288).
+fn require_call(args: &[SForm], span: Span) -> SForm {
+    let core = |name: &str| Spanned::new(Form::Symbol(Name::qualified("clojure.core", name)), span);
+    let namespaces = Spanned::new(Form::List(vec![core("__cljn-namespaces")]), span);
+    let specs = Spanned::new(Form::Vector(args.to_vec()), span);
+    Spanned::new(
+        Form::List(vec![core("__cljn-require"), specs, namespaces]),
+        span,
+    )
+}
+
 /// Replaces the placeholder symbol `__cljn_arg` in `template` by `arg`.
 fn substitute(template: SForm, arg: &SForm) -> SForm {
     let span = template.span;
@@ -175,7 +192,8 @@ fn substitute(template: SForm, arg: &SForm) -> SForm {
 
 impl Analyzer<'_> {
     /// Lowers `(resolve s)`, `(requiring-resolve s)`, `(find-ns s)`, `(the-ns x)`,
-    /// `(ns-aliases x)`, a namespace mapping form or `(class? x)`.
+    /// `(ns-aliases x)`, a namespace mapping form, `(class? x)` or a run-time
+    /// `(require spec...)`.
     ///
     /// # Errors
     ///
@@ -186,8 +204,10 @@ impl Analyzer<'_> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        if name == "ns-resolve" {
-            return self.analyze_ns_resolve(args, span);
+        match name {
+            "ns-resolve" => return self.analyze_ns_resolve(args, span),
+            "require" => return self.analyze(&require_call(args, span), false),
+            _ => {}
         }
         let [arg] = args else {
             return Err(unsupported(format!("{name} requer um argumento"), span));

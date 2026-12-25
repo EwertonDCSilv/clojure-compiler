@@ -27,9 +27,11 @@
 //! [`crate::host_interop`]).
 //!
 //! A `require` call outside the `ns` form (#1233) adds the aliases and
-//! referrals of its libspecs to those of the current namespace.
+//! referrals of its libspecs to those of the current namespace; one that
+//! names an unknown namespace throws `java.io.FileNotFoundException` (#1288).
 
-use crate::{EvalError, Interp, E};
+use crate::exceptions::exception;
+use crate::{Control, EvalError, Interp, E};
 use clojure_expand::namespace_decl::{
     core_refers, libspec, libspecs, short_class_name, Clause, Libspec,
 };
@@ -87,15 +89,17 @@ impl Interp {
     /// `:require` clause records them. Returns nil.
     ///
     /// A namespace that a declared source root holds is loaded once (see
-    /// [`crate::loader`]); naming one without a file is not an error, unlike
-    /// the JVM's `FileNotFoundException`, as it may name a namespace whose
-    /// functions the interpreter provides. Flags such as `:reload` and prefix
-    /// lists are ignored.
+    /// [`crate::loader`]). With source roots declared, naming one that has no
+    /// file, is not loaded and defines no name the interpreter provides
+    /// throws the JVM's
+    /// `java.io.FileNotFoundException` `Could not locate ...` (#1288). Flags
+    /// such as `:reload` and prefix lists are ignored.
     ///
     /// # Errors
     ///
-    /// Returns the failure of an argument, or an error for a libspec that has
-    /// no source form, such as a function.
+    /// Returns the failure of an argument, an error for a libspec that has
+    /// no source form, such as a function, or the exception of an unknown
+    /// namespace.
     pub(crate) fn sf_require(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         for arg in args {
             let value = self.eval(arg, env)?;
@@ -109,6 +113,9 @@ impl Interp {
             self.referrals.add(&spec);
             self.record_referrals();
             self.load_libs(std::slice::from_ref(&spec))?;
+            if self.is_missing_namespace(&spec.lib) {
+                return Err(Control::Thrown(missing_namespace(&spec.lib), Some(span)));
+            }
         }
         Ok(Value::Nil)
     }
@@ -309,6 +316,27 @@ impl Referrals {
             .chain(self.all.iter().map(move |ns| format!("{ns}/{name}")))
             .chain(core)
     }
+}
+
+/// The `java.io.FileNotFoundException` the JVM throws when `require` finds
+/// no source for namespace `lib`, with its `Could not locate ...` message and,
+/// as `RT.load` adds it, the dashes hint when the path has an underscore.
+fn missing_namespace(lib: &str) -> Value {
+    let path = lib.replace('.', "/").replace('-', "_");
+    let hint = if path.contains('_') {
+        " Please check that namespaces with dashes use underscores in the Clojure file name."
+    } else {
+        ""
+    };
+    let message = format!(
+        "Could not locate {path}__init.class, {path}.clj or {path}.cljc on classpath.{hint}"
+    );
+    exception(
+        "java.io.FileNotFoundException",
+        Some(&message),
+        Value::Nil,
+        Value::Nil,
+    )
 }
 
 #[cfg(test)]

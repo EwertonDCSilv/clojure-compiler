@@ -214,3 +214,12 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	read-string
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciável
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	fn: método deve ser
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	true nil 3
+# cases the bootstrap now runs further since #1292 (host throwables, arrays)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_normal
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.statics_atomic_long
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.interop.host_parse_arrays_itype
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.double_statics
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.string_double_value_of
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_interop.arrays_copy_of_range
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=c.clojure_core.native_object_arrays
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1311	case=e.dynamic_loading.top_level_require

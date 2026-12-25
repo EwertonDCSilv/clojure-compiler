@@ -96,10 +96,8 @@ pub(crate) fn declaration(field: &SForm) -> Option<FieldDeclaration> {
             (None, "unsynchronized-mutable", Form::Bool(true)) => policy.mutable = true,
             (None, "tag", Form::Symbol(tag)) if tag.ns.is_none() => {
                 policy.kind = match tag.name.as_str() {
-                    "String" | "java.lang.String" | "InputStream" | "java.io.InputStream" => {
-                        FieldKind::Value
-                    }
                     "long" => FieldKind::Long,
+                    class if is_class_name(class) => FieldKind::Value,
                     _ => return None,
                 };
             }
@@ -112,6 +110,15 @@ pub(crate) fn declaration(field: &SForm) -> Option<FieldDeclaration> {
         }
     }
     Some(policy)
+}
+
+/// Whether field hint `tag` names a class, such as `String` or
+/// `java.io.PushbackReader` (#1294): a capitalized or dotted name. A class hint
+/// stores the field boxed, as an unhinted one; primitive hints such as `int`
+/// and array aliases such as `longs`, which would change the field's value,
+/// are not class names.
+fn is_class_name(tag: &str) -> bool {
+    tag.contains('.') || tag.starts_with(|c: char| c.is_ascii_uppercase())
 }
 
 /// Marks a generated writable binding with its policy without exposing its cell.

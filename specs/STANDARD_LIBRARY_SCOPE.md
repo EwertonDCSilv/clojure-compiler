@@ -48,7 +48,7 @@ O arquivo de bootstrap define 30 funções:
 | Redução/construção | `reduce`, `into`, `count-if` |
 | Sequência | `reverse`, `rseq` (eager on vectors, sorted maps and sorted sets, #849), `take`, `drop`, `range`, `second`, `last`, `concat` |
 | Predicados/HOF | `every?`, `some`, `comp`, `identity`, `special-symbol?` (#852) |
-| Exceptions | `ex-info`, `ex-data`, `ex-message`; `Throwable->map` with an empty `:trace` and no `:at` (#1219); `.getStackTrace` is empty and `.setStackTrace` discards its frames (#1230) |
+| Exceptions | `ex-info`, `ex-data`, `ex-message`; `Throwable->map` with an empty `:trace` and no `:at` (#1219); `.getStackTrace` is an empty Object[] for a Throwable and holds the first two frames for a Thread (#1292), and `.setStackTrace` discards its frames (#1230) |
 | Runtime reader | `read`; `reader-conditional` and `reader-conditional?` for printable values with `:form` and `:splicing?` lookup (#851) |
 | Regex (ADR-0022, #371/#372) | `re-pattern`, `re-matches`, `re-find` (pattern and string; no Matcher arity), `re-seq` (eager); `#"…"` literals and run-time patterns as `java.util.regex.Pattern` values in a closed dialect, checked at build time (E0150/E0151) or throwing PatternSyntaxException; `Pattern/compile` (1 arity), `Pattern/quote`, `.pattern`; `re-matcher`, `re-groups` and Matcher objects are outside |
 

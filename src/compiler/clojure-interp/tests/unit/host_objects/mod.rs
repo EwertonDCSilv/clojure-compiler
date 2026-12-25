@@ -195,3 +195,33 @@ fn an_empty_persistent_queue_is_empty_and_pops_to_itself() {
         "[false 0]"
     );
 }
+
+#[test]
+fn a_native_array_is_a_sequence_of_its_items() {
+    assert_eq!(
+        eval("(let [a (object-array [1 2 3])] [(count a) (alength a) (seq a) (first a) (rest a) (aget a 2)])"),
+        "[3 3 (1 2 3) 1 (2 3) 3]"
+    );
+    assert_eq!(
+        eval("[(count (object-array 0)) (seq (object-array 0))]"),
+        "[0 nil]"
+    );
+    assert_eq!(
+        eval("(count (__cljn-host-object (symbol \"[Ljava.lang.Object;\") [nil]))"),
+        "0"
+    );
+}
+
+#[test]
+fn an_exception_is_the_throwable_host_object_of_its_class() {
+    assert_eq!(
+        eval(
+            "(let [e (ex-info \"m\" {:a 1} (Exception. \"c\"))] \
+              [(__cljn-host-object-class e) (__cljn-host-object-slot e 0) \
+               (ex-message (__cljn-host-object-slot e 1)) (__cljn-host-object-slot e 2)])"
+        ),
+        "[clojure.lang.ExceptionInfo \"m\" \"c\" {:a 1}]"
+    );
+    assert_eq!(eval("(__cljn-host-object-slot (Exception.) 0)"), "nil");
+    assert!(eval("(__cljn-host-object-slot (Exception.) 3)").starts_with("erro:"));
+}

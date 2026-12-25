@@ -1,0 +1,4 @@
+2 2 (\a \b) \a (\b) \b :none false
+"Index 5 out of bounds for length 2"
+5 [\a \b \? \? \d] "d??ba" (97 98 55357 56832 100) "ab😀d"
+0 nil nil () true

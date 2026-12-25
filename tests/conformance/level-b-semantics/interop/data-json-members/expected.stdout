@@ -1,0 +1,4 @@
+1 2
+world  hello
+:out-of-bounds
+(1.5 :nan :infinite :infinite -0.0)

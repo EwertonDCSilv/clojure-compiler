@@ -10,11 +10,17 @@
 //! lazy seq `clojure.lang.LazySeq` and a cons cell `clojure.lang.Iterate`,
 //! the classes the compiled core takes a lazy prefix of (#1198): a cons cell
 //! starts `iterate` here and may hold an infinite tail.
+//!
+//! An interpreter exception is the compiled core's Throwable host object
+//! (#1292): its class is the exception's, and its slots 0, 1 and 2 are its
+//! message, cause and data, as `host-throwable` lays them out. A native
+//! Object[] or long[] of the compiled core ([`array_items`]) is a sequence of
+//! the items of its slot 0, so `count`, `seq` and `alength` read it.
 
 use super::install_fn;
 use crate::Interp;
 use clojure_syntax::Name;
-use clojure_value::{HostObject, Value};
+use clojure_value::{HostObject, PVec, Thrown, Value};
 use std::rc::Rc;
 
 /// Installs the host-object primitives into `it`.
@@ -35,6 +41,7 @@ pub(crate) fn install(it: &mut Interp) {
     });
     install_fn(it, "__cljn-host-object-slot", |a| match a {
         [Value::Host(object), Value::Int(index)] => slot(object, *index),
+        [Value::Exception(thrown), Value::Int(index)] => exception_slot(thrown, *index),
         _ => Err("__cljn-host-object-slot requer um objeto de host e um índice".into()),
     });
     install_fn(it, "__cljn-host-object-set!", |a| match a {
@@ -57,6 +64,7 @@ fn host_object(class: &Name, slots: &[Value]) -> Value {
 fn class_of(value: &Value) -> Option<&str> {
     match value {
         Value::Host(object) => Some(&object.class),
+        Value::Exception(thrown) => Some(&thrown.class),
         Value::LazySeq(_) => Some("clojure.lang.LazySeq"),
         Value::Cons(_) => Some("clojure.lang.Iterate"),
         _ => None,
@@ -69,6 +77,32 @@ fn slot(object: &HostObject, index: i64) -> Result<Value, String> {
         .ok()
         .and_then(|i| object.slot(i))
         .ok_or_else(|| format!("{} não tem o campo {index}", object.class))
+}
+
+/// The slot `index` of the Throwable host object that `thrown` stands for:
+/// its message, cause or data.
+fn exception_slot(thrown: &Thrown, index: i64) -> Result<Value, String> {
+    match index {
+        0 => Ok(thrown.message.as_deref().map_or(Value::Nil, Value::str)),
+        1 => Ok(thrown.cause.clone()),
+        2 => Ok(thrown.data.clone()),
+        _ => Err(format!("{} não tem o campo {index}", thrown.class)),
+    }
+}
+
+/// The classes of the compiled core's native arrays: Object[] and long[].
+const ARRAY_CLASSES: [&str; 2] = ["[Ljava.lang.Object;", "[J"];
+
+/// The items of `value`, in index order, when it is a native array of the
+/// compiled core, whose slot 0 holds them as a vector.
+pub(crate) fn array_items(value: &Value) -> Option<PVec> {
+    match value.unmeta() {
+        Value::Host(object) if ARRAY_CLASSES.contains(&&*object.class) => match object.slot(0) {
+            Some(Value::Vector(items)) => Some(items),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Replaces the slot `index` of `object` with `value` and returns `value`,

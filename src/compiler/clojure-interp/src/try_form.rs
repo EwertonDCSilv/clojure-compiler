@@ -58,7 +58,8 @@ fn uncaught_message(value: &Value) -> String {
 }
 
 impl Interp {
-    /// `(throw e)`: raises the exception `e`.
+    /// `(throw e)`: raises the exception `e`, or the exception that a
+    /// Throwable host object of the compiled core stands for (#1292).
     pub(crate) fn sf_throw(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let [form] = args else {
             return Err(EvalError::at("throw requer 1 argumento", span).into());
@@ -66,6 +67,9 @@ impl Interp {
         match self.eval(form, env)? {
             value @ Value::Exception(_) => Err(Control::Thrown(value, Some(span))),
             other => {
+                if let Some(thrown) = crate::exceptions::from_host_object(&other) {
+                    return Err(Control::Thrown(thrown, Some(span)));
+                }
                 let message = format!("throw requer uma exceção, não {}", other.type_name());
                 Err(EvalError::at(message, span).into())
             }

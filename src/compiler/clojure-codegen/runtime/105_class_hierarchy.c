@@ -212,6 +212,8 @@ static const ClassParents class_parents[] = {
      "java.lang.RuntimeException clojure.lang.IExceptionInfo"},
     {"java.io.EOFException",
      "java.io.IOException"},
+    {"java.io.FileNotFoundException",
+     "java.io.IOException"},
     {"java.io.IOException",
      "java.lang.Exception"},
     {"java.io.UnsupportedEncodingException",

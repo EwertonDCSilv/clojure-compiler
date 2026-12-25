@@ -87,7 +87,7 @@ section:
 | AD2 | `&env` maps each visible local to `nil`, not to a `clojure.lang.Compiler$LocalBinding` | `bootstrap` | no compiler objects exist at build time; the keys are the contract (#1152) |
 | AD3 | Messages that native code produces (Rust or C) are worded differently from the JVM's, and compiler diagnostics are in Portuguese | `aot`, `bootstrap` | project language rule; compare class and `ex-data` |
 | AD4 | `#=` (reader eval) is rejected | `aot`, `bootstrap` | no code runs while reading (E0032) |
-| AD5 | `.getStackTrace` returns an empty array, and `.setStackTrace` discards its frames | `aot` | no JVM frames exist (#1230) |
+| AD5 | `.getStackTrace` of a Throwable returns an empty Object[], that of a Thread only its first two frames (#1292), and `.setStackTrace` discards its frames | `aot`, `bootstrap` | no JVM frames exist (#1230) |
 | AD6 | Generated names (`gensym`, `x#`, `G__N`) have other numbers | all | numbering is not observable by a correct program |
 | AD7 | Iteration order of a hash map or set larger than 8 entries | all | JVM hash order is an implementation detail; ADR-0016 already declares it |
 | AD8 | The build-time interpreter is single-threaded: `future` and agents run on the calling thread | `bootstrap` | no threads during a build (3.2 of the parity plan) |

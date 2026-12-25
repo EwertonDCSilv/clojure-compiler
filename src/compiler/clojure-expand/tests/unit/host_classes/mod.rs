@@ -494,7 +494,7 @@ fn double_registers_range_constants_and_non_finite_tests() {
                 ("isInfinite", 1)
             ]
         );
-        assert_eq!(double.methods, &[("isInfinite", 0)]);
+        assert_eq!(double.methods, &[("isInfinite", 0), ("isNaN", 0)]);
         assert!(double.fields.contains(&"MAX_VALUE") && double.fields.contains(&"MIN_VALUE"));
     }
 }

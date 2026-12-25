@@ -465,8 +465,10 @@ Class-based `catch` follows the registered host-class hierarchy (ADR-0021 slice 
 the value is rethrown after `finally`. Throwables are `T_HOST` objects
 (`runtime/98_host_objects.c`) holding their class symbol, message, cause and, for
 `ExceptionInfo`, data; `type` returns the class, `str` the JVM `toString`, and print a
-one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` is empty because native
-frames are not reported. Values thrown directly (data maps, keywords) have no class:
+one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` returns a native Object[]
+of StackTraceElements (#1292): empty for a Throwable, because native frames are not
+reported, and for a Thread the two frames the JVM's starts with,
+`java.lang.Thread.getStackTrace` and an unknown caller `cljn.native.unknown`. Values thrown directly (data maps, keywords) have no class:
 `catch Exception` and `catch Throwable` select them, narrower classes do not. A class
 name outside the registry (for example `cljn.io/IOException`) still catches every value.
 

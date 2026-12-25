@@ -394,6 +394,7 @@ Value cljn_emptyp(Value v) {
     }
     switch (obj_type(v)) {
         case T_STR: return b2v(((Str *)v)->len == 0);
+        case T_SBUILDER: return b2v(((StrBuilder *)v)->len == 0); /* a CharSequence (#1293) */
         case T_SET: return b2v(((Vec *)v)->len == 0);
         case T_HSET: return b2v(((HMap *)v)->count == 0);
         case T_VEC: return b2v(((PVec *)v)->count == 0);
@@ -462,6 +463,7 @@ Value cljn_first(Value v) {
     if (obj_type(v) == T_CONS) {
         return ((Cons *)v)->head;
     }
+    if (obj_type(v) == T_SBUILDER) return cljn_first(cljn_seq(v)); /* #1293 */
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_first(v);
     if (v == EMPTY || v == NIL) return NIL;
@@ -514,6 +516,7 @@ Value cljn_rest(Value v) {
     if (obj_type(v) == T_CONS) {
         return ((Cons *)v)->tail;
     }
+    if (obj_type(v) == T_SBUILDER) return cljn_rest(cljn_seq(v)); /* #1293 */
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_rest(v);
     if (v == EMPTY || v == NIL) return EMPTY;
@@ -585,6 +588,9 @@ Value cljn_seq(Value v) {
     if (obj_type(v) == T_CONS) return v;
     if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
     if (host_eduction_p(v)) v = host_eduction_seq(v); /* a fresh seq (#885) */
+    /* A StringBuilder is a CharSequence: its units at this moment (#1293). GC:
+     * the caller roots the builder; the snapshot is rooted below. */
+    if (obj_type(v) == T_SBUILDER) v = cljn_sb_to_string(v);
     cljn_gc_push(v);
     Value result = cljn_truthy(cljn_emptyp(v)) ? NIL : seq_nonempty(v);
     cljn_gc_popn(1);
@@ -622,7 +628,8 @@ static int64_t count_seq(Value v) {
  *
  * Flat and tree collections are O(1); cons lists are O(n). A string counts its
  * UTF-16 units, as on the JVM (#216, #322): O(n) on the first call, which
- * caches the count in the string header, and O(1) afterwards (#1099). An
+ * caches the count in the string header, and O(1) afterwards (#1099); a
+ * StringBuilder its UTF-16 units in O(1) (#1293). An
  * infinite repeat (#415) throws the catchable :infinite-sequence error, where
  * the JVM never returns. A number, boolean, keyword or symbol throws the JVM's
  * UnsupportedOperationException (#1063).
@@ -637,6 +644,7 @@ Value cljn_count(Value v) {
     }
     switch (obj_type(v)) {
         case T_STR: return MK_FIX(str_units_before((Str *)v, ((Str *)v)->len));
+        case T_SBUILDER: return MK_FIX(((StrBuilder *)v)->units); /* #1293 */
         case T_BYTES: return MK_FIX(((Bytes *)v)->len);
         case T_SET: return MK_FIX(((Vec *)v)->len);
         case T_HSET: return MK_FIX(((HMap *)v)->count);

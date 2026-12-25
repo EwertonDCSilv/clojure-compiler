@@ -324,7 +324,7 @@ impl Interp {
 
     /// Whether the namespace `name` is known: current, the core, or one that
     /// defines a name.
-    fn known_namespace(&self, name: &str) -> bool {
+    pub(crate) fn known_namespace(&self, name: &str) -> bool {
         let prefix = format!("{name}/");
         name == self.current_ns
             || name == CORE_NS

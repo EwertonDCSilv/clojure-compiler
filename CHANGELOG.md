@@ -9,6 +9,33 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- Compiled `deftype` fields accept any class tag, such as data.json's
+  `^PushbackReader rdr`, and keep the boxed value (#1294). `.subSequence` of a
+  String or StringBuilder and `.isNaN` of a Double are registered host
+  members.
+- In compiled code a `StringBuilder` is a CharSequence (#1293): `count` gives
+  its UTF-16 units in O(1), and `seq`, `first`, `rest`, `nth` and `empty?`
+  read its text at the moment of the call, instead of 0 and
+  `Don't know how to create ISeq from: java.lang.StringBuilder`.
+- `.getStackTrace` returns a native `Object[]` of `StackTraceElement`s, in both
+  engines, instead of a vector (#1292): empty for a Throwable, and the two
+  frames the JVM's starts with for a Thread, so `alength`, `aget` and
+  `Arrays/copyOfRange` take it and slingshot's `throw+` no longer fails.
+  Under `run`, `ex-info` keeps the metadata and record type of its data, a
+  native array is a sequence for `count` and `seq`, and a Throwable host object
+  of the compiled core is thrown as its exception.
+- A `require` call in compiled code, such as `(require (symbol ns))` in the
+  `dynaload` of clojure.spec.gen.alpha, returns nil for a namespace of the
+  program and throws `java.io.FileNotFoundException` with the JVM's
+  `Could not locate ...` message for any other, instead of failing the build
+  with E0101 (#1288). Under `run`, `require` of a namespace that no source root
+  holds and the interpreter does not provide throws the same exception
+  instead of returning nil. `java.io.FileNotFoundException` is a registered
+  host class.
+- At build time and under `run`, `clojure.java.io/resource` also finds files
+  in the `--source-path` roots, after the `--resource-path` ones, as the JVM
+  classpath holds the source directories (#1228). cljfmt's `read-resource`
+  now reads its indent files without `--resource-path`.
 - `defn` and `defn-` with `^:dynamic` or `^{:dynamic true}` define dynamic
   Vars in compiled code that `binding` rebinds for calls from other
   functions, as math.combinatorics binds a memoized `defn-` (#875).

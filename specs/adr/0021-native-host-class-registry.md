@@ -95,7 +95,7 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    - The `Throwable` hierarchy (`Throwable` → `Exception` → `RuntimeException` →
      `IllegalArgumentException`/`IllegalStateException`, plus `ExceptionInfo`) is a
      registry hierarchy over the runtime's exception values, with class name,
-     message, cause and data. `getStackTrace` returns an empty array-like vector;
+     message, cause and data. `getStackTrace` returns an empty Object[] (#1292);
      `StackTraceElement` values can be constructed and read but native frames are
      not reported. `catch` clauses match by this hierarchy, which closes the
      single-catch-all limit.

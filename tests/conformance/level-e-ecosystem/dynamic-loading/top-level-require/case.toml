@@ -1,0 +1,11 @@
+id = "e.dynamic_loading.top_level_require"
+level = "E"
+area = "ecosystem/dynamic-loading"
+status = "xfail"
+class = "unsupported"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A top-level require outside the ns form neither loads its library into the build nor records its :as alias, so set/union is E0101 (#1311). clojure-native run already loads it."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1311"

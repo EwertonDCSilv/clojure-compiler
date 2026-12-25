@@ -47,3 +47,31 @@ fn malformed_clauses_are_rejected() {
         assert!(error.contains(fragment), "{source}: {error}");
     }
 }
+
+/// The printed value of `source`, or the interpreter's error message.
+fn printed(source: &str) -> Result<String, String> {
+    let mut interp = crate::test_support::with_core().expect("core");
+    interp
+        .eval_source("t.clj", source)
+        .map(|value| clojure_value::pr_str(&value))
+        .map_err(|error| error.msg)
+}
+
+#[test]
+fn a_throwable_host_object_is_thrown_as_its_exception() {
+    let source =
+        "(try (throw (__cljn-host-object 'java.lang.IllegalStateException [\"m\" nil nil])) \
+                  (catch IllegalStateException e [(ex-message e) (instance? RuntimeException e)]))";
+    assert_eq!(printed(source).unwrap(), "[\"m\" true]");
+    let error = printed("(throw (__cljn-host-object 'a.B [\"m\" nil nil]))").unwrap_err();
+    assert!(error.contains("throw requer uma exceção"), "{error}");
+}
+
+#[test]
+fn ex_info_keeps_the_metadata_and_record_type_of_its_data() {
+    let meta = "(meta (ex-data (ex-info \"m\" ^:w {:a 1})))";
+    assert_eq!(printed(meta).unwrap(), "{:w true}");
+    let record =
+        "(defrecord R [a]) (let [d (ex-data (ex-info \"m\" (->R 1)))] [(instance? R d) (:a d)])";
+    assert_eq!(printed(record).unwrap(), "[true 1]");
+}

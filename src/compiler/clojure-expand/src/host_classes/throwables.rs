@@ -27,7 +27,7 @@ pub const fn throwable_class(name: &'static str, superclass: &'static str) -> Ho
 }
 
 /// `java.lang.Throwable`, the root of the exception hierarchy over native host
-/// objects holding a message, a cause and, for `ExceptionInfo`, data (#325).
+/// `getStackTrace` is an empty Object[] (#1292): native frames are not reported, and
 /// `getStackTrace` is empty: native frames are not reported, and
 /// `setStackTrace` (#1230) accepts and discards the frames it is given.
 const THROWABLE: HostClass = HostClass {

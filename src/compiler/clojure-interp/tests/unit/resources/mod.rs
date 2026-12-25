@@ -99,3 +99,20 @@ fn slurp_reads_paths_and_reports_failures() {
     assert!(it.eval_source("t", "(slurp 1)").is_err());
     assert!(it.eval_source("t", "(io/resource 1)").is_err());
 }
+
+#[test]
+fn source_roots_hold_resources_after_the_resource_roots() {
+    let resources = TempDir::new();
+    let sources = TempDir::new();
+    std::fs::write(resources.path().join("both.txt"), "recurso").unwrap();
+    std::fs::write(sources.path().join("both.txt"), "fonte").unwrap();
+    std::fs::write(sources.path().join("only.edn"), "[1 2]").unwrap();
+    let mut it = interp(&[resources.path()]);
+    it.declare_source_roots(vec![sources.path().to_path_buf()]);
+    assert_eq!(
+        pr_str(&eval(&mut it, "(slurp (io/resource \"both.txt\"))")),
+        "\"recurso\""
+    );
+    let read = "((comp read-string slurp io/resource) \"only.edn\")";
+    assert_eq!(pr_str(&eval(&mut it, read)), "[1 2]");
+}

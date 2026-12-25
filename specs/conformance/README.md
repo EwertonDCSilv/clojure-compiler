@@ -50,8 +50,8 @@ instead of calling `read-string`, so the native reader is what is exercised:
 - `level-b-semantics/official-reader/` holds the 5 assertions whose subject is not the
   reader. They cover empty-sequence equality (#736), division by a core function value
   (#737), the symbolic `##Inf`/`##NaN` values and the `Date`/`UUID` classes (#738).
-  `instants-class` and `strings-empty` are active; `division`, `numbers-symbolic`
-  and `uuid-class` remain `xfail`.
+  `instants-class`, `strings-empty` and `numbers-symbolic` (#1294) are active;
+  `division` and `uuid-class` remain `xfail`.
 - Not ported:
   - `t-nil`, `t-Booleans`, `t-Lists`, `t-Vectors`, `t-Maps`, `t-Sets`, `t-Quote`,
     `t-Character`, `t-Comment`, `t-Deref`, `t-Regex`, `t-Var-quote` and `t-read` have

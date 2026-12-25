@@ -654,6 +654,18 @@ static void nth_out_of_bounds(Value coll, int64_t i) {
                          : "java.lang.IndexOutOfBoundsException", NULL);
 }
 
+/* `nth` of StringBuilder `sb`, a CharSequence (#1293): unit `idx` of a snapshot
+ * of its text, as String's; past the bounds `nf` when `has_default`, else the
+ * String's StringIndexOutOfBoundsException, as the JVM's charAt throws. GC: the
+ * caller roots `sb`; the snapshot is rooted across the lookup. O(length). */
+static Value sb_nth(Value sb, Value idx, Value nf, int has_default) {
+    Value text = cljn_sb_to_string(sb);
+    cljn_gc_push(text);
+    Value r = has_default ? cljn_nth_or(text, idx, nf) : cljn_nth(text, idx);
+    cljn_gc_popn(1);
+    return r;
+}
+
 /* Indexed lookup. An index past the bounds throws the JVM's exception (#966);
  * a non-integer index or an unsupported receiver is fatal. A Java handle is
  * indexed by the bridge (#600); one without an indexed interface throws the
@@ -661,6 +673,7 @@ static void nth_out_of_bounds(Value coll, int64_t i) {
 Value cljn_nth(Value coll, Value idx) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return NIL;
+    if (obj_type(coll) == T_SBUILDER) return sb_nth(coll, idx, NIL, 0);
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
     if (r == MNODEKEY && obj_type(coll) == T_JAVA) r = java_collection(JAVA_NTH, coll, idx, MNOTFOUND);
@@ -679,6 +692,7 @@ Value cljn_nth(Value coll, Value idx) {
 Value cljn_nth_or(Value coll, Value idx, Value nf) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return nf;
+    if (obj_type(coll) == T_SBUILDER) return sb_nth(coll, idx, nf, 1);
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
     if (r == MNODEKEY && obj_type(coll) == T_JAVA) return java_collection(JAVA_NTH, coll, idx, nf);

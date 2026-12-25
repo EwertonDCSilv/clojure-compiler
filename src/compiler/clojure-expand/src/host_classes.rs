@@ -74,6 +74,7 @@ const STRING: HostClass = HostClass {
         ("charAt", 1),
         ("substring", 1),
         ("substring", 2),
+        ("subSequence", 2),
         ("indexOf", 1),
         ("indexOf", 2),
         ("lastIndexOf", 1),
@@ -224,7 +225,7 @@ const BYTE: HostClass = HostClass {
 
 /// Non-finite `java.lang.Double` constants used by tools.reader (#816), and the
 /// range constants and non-finite tests of rewrite-clj and test.check (#992),
-/// and the `valueOf` and `.isInfinite` of slingshot and data.json (#1259).
+/// and the `valueOf`, `.isInfinite` and `.isNaN` of slingshot and data.json (#1259, #1294).
 const DOUBLE: HostClass = HostClass {
     name: "java.lang.Double",
     constructors: &[],
@@ -242,7 +243,7 @@ const DOUBLE: HostClass = HostClass {
         "MAX_VALUE",
         "MIN_VALUE",
     ],
-    methods: &[("isInfinite", 0)],
+    methods: &[("isInfinite", 0), ("isNaN", 0)],
     superclass: None,
     constructor_family: None,
 };

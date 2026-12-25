@@ -61,6 +61,22 @@ pub(crate) fn exception(class: &str, message: Option<&str>, data: Value, cause: 
     }))
 }
 
+/// The exception a Throwable host object of the compiled core stands for
+/// (#1292), whose slots are the message, cause and data `host-throwable`
+/// gives it; `None` for any other value.
+pub(crate) fn from_host_object(value: &Value) -> Option<Value> {
+    let Value::Host(object) = value else {
+        return None;
+    };
+    let class = resolve_class(&object.class)?;
+    let message = match object.slot(0) {
+        Some(Value::Str(text)) => Some(text),
+        _ => None,
+    };
+    let [cause, data] = [1, 2].map(|i| object.slot(i).unwrap_or(Value::Nil));
+    Some(exception(class, message.as_deref(), data, cause))
+}
+
 /// Installs the constructors of every known class and the `ex-*` functions.
 pub(crate) fn install(it: &mut Interp) {
     for class in known_classes().filter(|class| *class != "clojure.lang.ExceptionInfo") {
@@ -73,7 +89,12 @@ pub(crate) fn install(it: &mut Interp) {
             it.define(constructor, Value::Native(native));
         }
     }
-    define(it, "ex-info", ex_info);
+    // The data map keeps its metadata and record type, as slingshot's
+    // `^::wrapper?` map and a thrown record need (#1292).
+    it.define(
+        "ex-info",
+        Value::Native(NativeFn::keeping_meta("ex-info", ex_info)),
+    );
     define(it, "ex-message", |args| {
         field(args, "ex-message", ex_message)
     });
