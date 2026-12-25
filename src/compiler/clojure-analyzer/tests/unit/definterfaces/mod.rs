@@ -35,6 +35,18 @@ fn an_interface_becomes_a_protocol_of_hidden_methods() {
 }
 
 #[test]
+fn reify_sections_of_an_interface_are_renamed() {
+    let forms = rewritten(
+        "(ns app.core) (definterface I (size []))\n\
+         (defn f [n] (reify I (size [_] n) P (size [_] 1)))",
+    );
+    assert_eq!(
+        forms[2],
+        "(defn f [n] (reify I (__cljn-iface-I-size [_] n) P (size [_] 1)))"
+    );
+}
+
+#[test]
 fn method_calls_name_the_interface_function() {
     let forms = rewritten(
         "(ns app.core) (definterface I (readChar []) (toString []))\n\

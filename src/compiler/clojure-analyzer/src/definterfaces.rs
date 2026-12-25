@@ -3,14 +3,15 @@
 //! [`rewrite`] runs on the macro-expanded program before `deftype` lowers. It
 //! replaces each top-level `(definterface I sigs...)` with the protocol of
 //! [`clojure_expand::definterfaces`], renames the methods of the `I` sections
-//! of `deftype`, `defrecord` and `extend-type` forms, and turns `(.m x args)` into the call
+//! of `deftype`, `defrecord`, `extend-type` and `reify` forms, and turns `(.m x args)` into the call
 //! of `I`'s method function when `x` is hinted with `I`, or when `m` is no
 //! registered host member of its arity and exactly one interface declares
 //! it. Quoted data stays unchanged. A program without interfaces is returned
 //! as is.
 //!
-//! Limits: `reify` of an interface is unsupported, as `reify` of any protocol
-//! is (#540), and the `:implements` methods of `deftype*` keep their names.
+//! A `reify` of an interface is then a `reify` of its protocol, which
+//! [`crate::reify_protocols`] lowers (#1365). Limit: the `:implements`
+//! methods of `deftype*` keep their names.
 
 use crate::top_level::form_ns;
 use crate::JdkEmulation;
@@ -103,6 +104,7 @@ impl Program<'_> {
         let sections = match () {
             () if names_form(head, "deftype") || names_form(head, "defrecord") => 3,
             () if names_form(head, "extend-type") => 2,
+            () if names_form(head, "reify") => 1,
             () => 0,
         };
         if sections > 0 && items.len() > sections {

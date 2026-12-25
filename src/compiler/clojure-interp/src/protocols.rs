@@ -209,27 +209,47 @@ impl Builder<'_> {
         self.call("__extend!", vec![protocol.clone(), quoted, methods])
     }
 
-    /// `{"m" (fn [this] ...) ...}` for method forms `(m [this] ...)`.
+    /// `{"m" (fn ...) ...}` for method forms `(m [this] ...)` or
+    /// `(m ([this] ...) ...)`. The arities of a method written in several
+    /// forms, as `reify` and `deftype` write them, join one `fn` (#1365).
     fn method_map(&self, methods: &[SForm]) -> SForm {
-        let entries = methods
-            .iter()
-            .filter_map(|method| {
-                let Form::List(items) = method.node.strip_meta() else {
-                    return None;
-                };
-                let (name, tail) = items.split_first()?;
-                let Form::Symbol(name) = name.node.strip_meta() else {
-                    return None;
-                };
+        let mut grouped: Vec<(&str, Vec<SForm>)> = Vec::new();
+        for (name, arities) in methods.iter().filter_map(method_arities) {
+            match grouped.iter_mut().find(|(known, _)| *known == name) {
+                Some((_, all)) => all.extend(arities),
+                None => grouped.push((name, arities)),
+            }
+        }
+        let entries = grouped
+            .into_iter()
+            .map(|(name, arities)| {
                 // Core-qualified: a namespace may exclude `fn` (#1296).
                 let mut function =
                     vec![self.node(Form::Symbol(Name::qualified("clojure.core", "fn")))];
-                function.extend(tail.iter().cloned());
-                Some((self.text(&name.name), self.list(function)))
+                function.extend(arities);
+                (self.text(name), self.list(function))
             })
             .collect();
         self.node(Form::Map(entries))
     }
+}
+
+/// The name and the `([params] body...)` arities of the method form
+/// `(m [params] body...)` or `(m ([params] body...) ...)`, or `None` for
+/// another shape.
+fn method_arities(method: &SForm) -> Option<(&str, Vec<SForm>)> {
+    let Form::List(items) = method.node.strip_meta() else {
+        return None;
+    };
+    let (name, tail) = items.split_first()?;
+    let Form::Symbol(name) = name.node.strip_meta() else {
+        return None;
+    };
+    let arities = match tail.first().map(|first| first.node.strip_meta()) {
+        Some(Form::Vector(_)) => vec![Spanned::new(Form::List(tail.to_vec()), method.span)],
+        _ => tail.to_vec(),
+    };
+    Some((name.name.as_str(), arities))
 }
 
 /// The method names declared after a protocol's name: list forms, skipping

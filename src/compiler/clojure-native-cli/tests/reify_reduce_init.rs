@@ -33,7 +33,10 @@ fn reify_of_another_interface_is_a_build_error_naming_it() {
     assert!(!output.status.success(), "build unexpectedly succeeded");
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(
-        stderr.contains("reify não suportado para java.lang.Runnable: só clojure.lang.IReduceInit"),
+        stderr.contains(
+            "reify não suportado para java.lang.Runnable: só protocolos do programa ou \
+             clojure.lang.IReduceInit"
+        ),
         "{stderr}"
     );
     assert!(stderr.contains("main.clj:1:8"), "{stderr}");

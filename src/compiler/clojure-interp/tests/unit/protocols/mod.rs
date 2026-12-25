@@ -130,3 +130,13 @@ fn a_protocol_without_extensions_has_empty_impls() {
         "{}"
     );
 }
+
+#[test]
+fn reify_merges_the_arities_of_one_method_written_apart() {
+    let src = format!(
+        "{SEPARATOR}
+         (def r (reify Sep (label [_] :one) (label [_ x] [:two x]) (split [_ s] s)))
+         [(label r) (label r 7) (split r \"s\")]"
+    );
+    assert_eq!(printed(&src), "[:one [:two 7] \"s\"]");
+}

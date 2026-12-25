@@ -1208,6 +1208,16 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- Compiled programs support `reify` of protocols the program or its libraries
+  define (#1365). Each `reify` site becomes a type of its own, `ns$reify__N`,
+  declared before its top-level form; its methods close over the enclosing
+  locals, may have several arities written apart, and dispatch, `satisfies?`
+  and `class` work as for a `deftype`. In the bootstrap interpreter, the
+  arities of one method written apart now join one function instead of
+  failing with `Duplicate key`. In the compendium, malli goes from 58 to 25
+  build errors and spec.alpha from 13 to 3; the `reify` errors left are of
+  `clojure.lang` function and lookup interfaces (#1366) and of Java interfaces.
+  The parity baseline goes from 576 to 577 agreeing cases.
 - `char-array`, `short-array` and `short`, with `aget`, `aset`, `alength` and
   `aclone` over char[] and short[], `String.getChars`, `(String. chars offset
   count)` and the char[] `.read`/`.unread` of `PushbackReader`, in both

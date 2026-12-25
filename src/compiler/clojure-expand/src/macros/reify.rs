@@ -20,8 +20,9 @@
 //!
 //! First, the destructured parameters of any `reify` method move into an
 //! inner `let`, as `defrecord` methods do (`crate::destructure`, #1350).
-//! Any other interface, method or arity stays unexpanded; the analyzer then
-//! reports the unsupported `reify` or `reify*` by its interface.
+//! Any other interface, method or arity stays unexpanded. The analyzer gives
+//! a `reify` of program protocols a type of its own (#1365) and reports any
+//! other `reify` or `reify*` by its interface.
 
 use super::named_fn::mentions;
 use super::{auto_gensym, Gensym};
@@ -60,15 +61,15 @@ fn reduce_method(form: &SForm) -> Option<(&SForm, Vec<SForm>, &[SForm])> {
     Some((&ps[0], ps[1..].to_vec(), body))
 }
 
-/// The diagnostic of a `reify` that [`expand`] does not support, naming its
-/// first interface.
+/// The diagnostic of a `reify` that neither [`expand`] nor the analyzer's
+/// lowering of program protocols (#1365) supports, naming its first interface.
 pub fn unsupported_message(args: &[SForm]) -> String {
     let interface = args
         .first()
         .map_or_else(|| "(nenhuma)".to_string(), |f| f.node.to_string());
     format!(
-        "reify não suportado para {interface}: só clojure.lang.IReduceInit com \
-         (reduce [this f init] ...)"
+        "reify não suportado para {interface}: só protocolos do programa ou \
+         clojure.lang.IReduceInit com (reduce [this f init] ...)"
     )
 }
 

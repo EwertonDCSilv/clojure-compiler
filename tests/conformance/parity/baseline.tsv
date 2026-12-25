@@ -346,6 +346,7 @@ b.records_protocols.record	bootstrap-gap	pass	fail:compare	fail:compare	specs/CO
 b.records_protocols.record_factory_type	agree	pass	pass	pass	-	-
 b.records_protocols.record_field_access	agree	pass	pass	pass	-	-
 b.records_protocols.records_are_maps	agree	pass	pass	pass	-	-
+b.records_protocols.reify_protocol	agree	pass	pass	pass	-	-
 b.records_protocols.reify_star	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.records_protocols.reify_star_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.references.atoms_volatiles_delays	agree	pass	pass	pass	-	-

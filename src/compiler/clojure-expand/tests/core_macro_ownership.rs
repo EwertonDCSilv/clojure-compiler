@@ -21,7 +21,7 @@ const CONSUMERS: [&str; 3] = [
 ];
 
 /// `(file, name, reason)`: a use of a core macro name that is not an expansion.
-const ALLOWED: [(&str, &str, &str); 11] = [
+const ALLOWED: [(&str, &str, &str); 12] = [
     (
         "clojure-analyzer/src/analysis.rs",
         "case",
@@ -46,6 +46,11 @@ const ALLOWED: [(&str, &str, &str); 11] = [
         "clojure-analyzer/src/analysis.rs",
         "reify",
         "diagnostic of a form the expander declined",
+    ),
+    (
+        "clojure-analyzer/src/reify_protocols.rs",
+        "reify",
+        "protocol reify the shared expander declined, given a type for build-time dispatch (#1365)",
     ),
     (
         "clojure-interp/src/protocols.rs",

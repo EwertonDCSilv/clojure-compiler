@@ -54,8 +54,8 @@ fn the_unsupported_message_names_the_interface() {
     };
     assert_eq!(
         unsupported_message(&items[1..]),
-        "reify não suportado para java.lang.Runnable: só clojure.lang.IReduceInit com \
-         (reduce [this f init] ...)"
+        "reify não suportado para java.lang.Runnable: só protocolos do programa ou \
+         clojure.lang.IReduceInit com (reduce [this f init] ...)"
     );
     assert!(unsupported_message(&[]).contains("(nenhuma)"));
 }

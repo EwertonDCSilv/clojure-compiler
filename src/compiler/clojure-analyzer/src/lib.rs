@@ -68,6 +68,7 @@ mod redefinitions;
 mod refers;
 mod reflection;
 mod regex_dialect;
+mod reify_protocols;
 mod runtime_macroexpand;
 mod top_level;
 mod top_level_do;
