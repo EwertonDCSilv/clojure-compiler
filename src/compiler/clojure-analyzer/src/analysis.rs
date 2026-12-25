@@ -412,8 +412,8 @@ impl<'a> Analyzer<'a> {
             if self.globals.contains_key(&sym) || self.sigs.contains_key(&sym) {
                 return Some(sym);
             }
-            // Fall back to a project-global name referenced through a namespace.
-            if self.sigs.contains_key(name) {
+            // A project-global name through a namespace; `Math/floor` is static (#1304).
+            if self.sigs.contains_key(name) && !crate::interop::looks_like_class(q) {
                 return Some(name.to_string());
             }
             return None;

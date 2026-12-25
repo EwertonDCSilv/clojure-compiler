@@ -26,6 +26,7 @@
 //! - [`reify`]: `reify` of `clojure.lang.IReduceInit`;
 //! - [`host_macros`]: `time`, `memfn`, `locking` and `with-redefs`;
 //! - [`proxy`]: `proxy` of a `ThreadLocal`;
+//! - [`definline`]: `definline` with a syntax-quote template;
 //! - [`threading`]: one threading step for the user-macro stage.
 //!
 //! [`expand`] tries every family in one fixed order, and [`CORE_MACROS`] names
@@ -38,6 +39,7 @@ pub mod case_star;
 mod case_table;
 pub mod comprehension;
 pub mod conditional;
+pub mod definline;
 mod exact_number;
 pub mod fn_conditions;
 pub mod host_macros;
@@ -56,7 +58,7 @@ use clojure_syntax::{Form, SForm};
 /// `defn-`, which [`expand`] rewrites only for a name or condition map, and the
 /// `dissoc` function are not listed: their other forms belong to
 /// [`crate::destructure`] and to the analyzer's primitives.
-pub const CORE_MACROS: [&str; 43] = [
+pub const CORE_MACROS: [&str; 44] = [
     "when",
     "when-not",
     "if-not",
@@ -100,6 +102,7 @@ pub const CORE_MACROS: [&str; 43] = [
     "case*",
     "reify",
     "proxy",
+    "definline",
 ];
 
 /// One expansion step of core form `name` with operands `args`, from the
@@ -116,6 +119,7 @@ pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -
         .or_else(|| loops::expand(name, args, span, gensym))
         .or_else(|| host_macros::expand(name, args, span, gensym))
         .or_else(|| proxy::expand(name, args, span))
+        .or_else(|| definline::expand(name, args, span))
         .or_else(|| basic::expand(name, args, span, gensym))
 }
 

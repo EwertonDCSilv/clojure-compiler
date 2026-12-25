@@ -247,3 +247,23 @@ fn character_static_reader_method_uses_native_core() {
         Ok("(clojure.core/__cljn-host-Character-isDigit-1 c)".into())
     );
 }
+
+/// The compiled core is not loaded here, so a static call reports its
+/// missing `__cljn-host-*` function, where a protocol method call would not.
+#[test]
+fn a_class_qualified_call_is_static_whatever_protocol_method_shares_its_name() {
+    let forms = read("(defprotocol MF (floor [n])) (Math/floor 2.7)");
+    let diagnostics = crate::analyze(&forms).expect_err("needs the compiled core");
+    assert!(
+        diagnostics
+            .items
+            .iter()
+            .any(|d| d.message.contains("__cljn-host-Math-floor-1")),
+        "{:?}",
+        diagnostics
+            .items
+            .iter()
+            .map(|d| &d.message)
+            .collect::<Vec<_>>()
+    );
+}

@@ -1,0 +1,11 @@
+id = "b.macros.set_macro_var_alias"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A def whose value is the Var of a macro, then .setMacro of its Var, expands as that macro, in its namespace and from requiring namespaces by alias or :refer, as state-flow.api re-exports its macros; (var m) of a user macro is a Var in compiled code (#1308)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1308"

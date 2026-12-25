@@ -3775,6 +3775,16 @@
   [r]
   (or (__cljn-ratio-part r 1) (ratio-cast-error r)))
 
+(defn __cljn-host-numerator-0
+  "`(.numerator r)`: the numerator of Ratio `r`, as `numerator` (#1304)."
+  [r]
+  (numerator r))
+
+(defn __cljn-host-denominator-0
+  "`(.denominator r)`: the denominator of Ratio `r`, as `denominator` (#1304)."
+  [r]
+  (denominator r))
+
 (defn- integer-tower-coerce
   "Converts number or string `x` to the integer of its value, a
   java.math.BigInteger when `java?` and otherwise a clojure.lang.BigInt, as
@@ -3846,6 +3856,38 @@
                                    "No matching ctor found for class java.math.BigDecimal"
                                    nil nil)))))
 
+(defn- ten-power
+  "10 to the nonnegative integer `n`, a clojure.lang.BigInt."
+  [n]
+  (reduce * 1N (repeat n 10)))
+
+(defn- decimal-ratio
+  "The exact rational value of BigDecimal `d` (#1304), read from its text
+  `[sign]digits[.digits][E[sign]n]`: a Ratio, or a clojure.lang.BigInt when
+  integral, as the JVM's `rationalize` divides the unscaled value by 10 to the
+  scale."
+  [d]
+  (let [text (str d)
+        e (__cljn-str-index-of text "E" 0)
+        mantissa (if e (subs text 0 e) text)
+        dot (__cljn-str-index-of mantissa "." 0)
+        digits (if dot (str (subs mantissa 0 dot) (subs mantissa (inc dot))) mantissa)
+        scale (- (if dot (- (count mantissa) dot 1) 0) (if e (long (bigint (subs text (inc e)))) 0))]
+    (if (pos? scale)
+      (/ (bigint digits) (ten-power scale))
+      (* (bigint digits) (ten-power (- scale))))))
+
+(defn rationalize
+  "Returns the exact rational value of number `n` (#1304): a double through
+  its shortest decimal text, as `BigDecimal/valueOf`, and a BigDecimal as a
+  Ratio, or a clojure.lang.BigInt when integral; any other number unchanged.
+  Eager, as on the JVM."
+  [n]
+  (cond
+    (float? n) (decimal-ratio (bigdec n))
+    (decimal? n) (decimal-ratio n)
+    :else n))
+
 (defn __cljn-bigdec-literal
   "The java.math.BigDecimal of a BigDecimal literal (#15) such as `3.14M`,
   which the reader encodes as this call with the token's `text` without the
@@ -3899,10 +3941,11 @@
 
 (defn __cljn-host-bitLength-0
   "`(.bitLength b)`: the bits of the minimal two's-complement form of
-  BigInteger `b`, sign excluded: those of `b`, or of `-b - 1` when negative.
-  Another receiver throws `:unsupported-host-call`."
+  BigInteger or clojure.lang.BigInt (#1304) `b`, sign excluded: those of `b`,
+  or of `-b - 1` when negative. Another receiver throws
+  `:unsupported-host-call`."
   [b]
-  (let [x (big-integer-receiver "bitLength" b)
+  (let [x (if (__cljn-bigint? b) b (big-integer-receiver "bitLength" b))
         m (if (neg? x) (- -1 x) x)]
     (if (zero? m) 0 (count (__cljn-integer-to-string m 2)))))
 
@@ -4017,6 +4060,53 @@
   `:unsupported-host-call`."
   [x]
   (if (or (string? x) (integer? x)) (bigdec x) (host-unsupported "BigDecimal." x)))
+
+;; The directed rounding modes of java.math.BigDecimal (#1304), whose
+;; values are the JVM's legacy `ROUND_*` constants.
+(defn __cljn-host-BigDecimal-ROUND_UP
+  "`BigDecimal/ROUND_UP`: 0, rounding away from zero."
+  []
+  0)
+
+(defn __cljn-host-BigDecimal-ROUND_DOWN
+  "`BigDecimal/ROUND_DOWN`: 1, rounding toward zero."
+  []
+  1)
+
+(defn __cljn-host-BigDecimal-ROUND_CEILING
+  "`BigDecimal/ROUND_CEILING`: 2, rounding toward positive infinity."
+  []
+  2)
+
+(defn __cljn-host-BigDecimal-ROUND_FLOOR
+  "`BigDecimal/ROUND_FLOOR`: 3, rounding toward negative infinity."
+  []
+  3)
+
+(defn- decimal-integer-part
+  "The integer BigDecimal `d` rounds to under directed mode `mode`, one of
+  the `ROUND_*` values 0 to 3: `d` truncated toward zero, moved one step away
+  from zero when the mode asks and `d` is not integral."
+  [d mode]
+  (let [t (__cljn-bigdec-integer d)
+        away (if (neg? d) (dec t) (inc t))]
+    (cond
+      (== d t) t
+      (= mode 0) away
+      (= mode 1) t
+      (= mode 2) (if (pos? d) (inc t) t)
+      :else (if (neg? d) (dec t) t))))
+
+(defn __cljn-host-setScale-2
+  "`(.setScale d scale mode)`: BigDecimal `d` at scale 0 rounded with directed
+  mode `mode`, `ROUND_UP`, `ROUND_DOWN`, `ROUND_CEILING` or `ROUND_FLOOR`
+  (#1304). Another scale or mode, or another receiver, throws
+  `:unsupported-host-call`, since the native BigDecimal has no general
+  rescaling."
+  [d scale mode]
+  (if (and (decimal? d) (= scale 0) (contains? #{0 1 2 3} mode))
+    (bigdec (decimal-integer-part d mode))
+    (host-unsupported "setScale" d)))
 
 (defn +'
   "Returns the sum of the numbers, folded eagerly from the left. Unlike `+`, a
@@ -5441,7 +5531,8 @@
 
 (defn __cljn-macro-var
   "Internal: `(var m)` and `(resolve 'm)` of `clojure.core` macro `m` (#1301),
-  with `sym` its qualified symbol: the interned Var, whose metadata holds
+  and `(var m)` of a user macro (#1308), with `sym` its qualified symbol: the
+  interned Var, whose metadata holds
   `:macro true`. A compiled program has no macro functions, so its setter slot
   holds `:macro` instead of a function and deref throws ex-info
   `:kind :unsupported`, where the JVM returns the macro's function."

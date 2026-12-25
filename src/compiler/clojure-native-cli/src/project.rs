@@ -67,6 +67,10 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/clojure/core/reducers.clj"),
     ),
     (
+        "clojure.core.rrb-vector",
+        include_str!("../../../stdlib/clojure/core/rrb_vector.clj"),
+    ),
+    (
         "clojure.java.browse",
         include_str!("../../../stdlib/clojure/java/browse.clj"),
     ),

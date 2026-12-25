@@ -31,7 +31,7 @@ use clojure_span::Span;
 use clojure_syntax::SForm;
 
 /// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
-pub(crate) const SHARED_MACROS: [&str; 37] = [
+pub(crate) const SHARED_MACROS: [&str; 38] = [
     "for",
     "doseq",
     "lazy-seq",
@@ -69,6 +69,8 @@ pub(crate) const SHARED_MACROS: [&str; 37] = [
     "amap",
     "letfn",
     "assert",
+    // A template is evaluated symbolically, as in the analyzer (#1303).
+    "definline",
 ];
 
 impl Interp {

@@ -7,6 +7,7 @@
 //! JVM's `(seq [1])` is not.
 
 use crate::exceptions;
+use clojure_expand::class_hierarchy;
 use clojure_expand::host_classes::{find_class, superclass_name, JdkEmulation};
 use clojure_value::{CellKind, Value};
 
@@ -148,22 +149,20 @@ fn host_class_instance(class: &str, value: &Value) -> Option<bool> {
 }
 
 /// Whether class name `child` is `ancestor` or below it, as `isa?` compares
-/// classes (#1272): through the superclass chain of the host registry, which
-/// holds the Throwable family, or `java.lang.Object` for a known class.
-/// Unlike the native runtime's table, interfaces and the other JVM
-/// superclasses, such as `java.lang.Number` of `Long`, are not known (#1305).
+/// classes (#1272): through the native runtime's parent table of superclasses
+/// and interfaces ([`clojure_expand::class_hierarchy`], #1305) and the
+/// superclass chain of the host registry, or `java.lang.Object` for a known
+/// class. Terminates because both hierarchies are acyclic.
 pub(super) fn class_isa(child: &str, ancestor: &str) -> bool {
     if ancestor == "java.lang.Object" && child.contains('.') && known(child) {
         return true;
     }
-    let mut current = Some(child);
-    while let Some(name) = current {
-        if name == ancestor {
-            return true;
-        }
-        current = superclass_name(name);
-    }
-    false
+    child == ancestor
+        || class_hierarchy::parents(child)
+            .iter()
+            .copied()
+            .chain(superclass_name(child))
+            .any(|parent| class_isa(parent, ancestor))
 }
 
 /// Packages whose classes a protocol extension may name by their simple

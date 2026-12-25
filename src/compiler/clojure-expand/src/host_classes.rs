@@ -260,18 +260,6 @@ const FLOAT: HostClass = HostClass {
     constructor_family: None,
 };
 
-/// `clojure.lang.MapEntry`: `(MapEntry. k v)` is the native `[k v]` entry
-/// vector (RUNTIME_SPEC), so `key` and `val` apply (#453).
-const MAP_ENTRY: HostClass = HostClass {
-    name: "clojure.lang.MapEntry",
-    constructors: &[2],
-    statics: &[],
-    fields: &[],
-    methods: &[],
-    superclass: None,
-    constructor_family: None,
-};
-
 /// `clojure.lang.Sorted` (#1132): `.comparator` of a sorted map or set, the
 /// function a `-by` constructor received or `compare` for natural order, and
 /// `.entryKey` of a sorted map, the key of a map entry. Its instance test stays
@@ -334,18 +322,6 @@ const ATOMIC_REFERENCE: HostClass = HostClass {
         ("getAndSet", 1),
         ("compareAndSet", 2),
     ],
-    superclass: None,
-    constructor_family: None,
-};
-
-/// `clojure.lang.SeqIterator`: a `java.util.Iterator` over a seq, with
-/// `hasNext` and `next` (#1079); written by its full name.
-const SEQ_ITERATOR: HostClass = HostClass {
-    name: "clojure.lang.SeqIterator",
-    constructors: &[1],
-    statics: &[],
-    fields: &[],
-    methods: &[("hasNext", 0), ("next", 0)],
     superclass: None,
     constructor_family: None,
 };
@@ -450,18 +426,6 @@ const COMPILER: HostClass = HostClass {
     constructor_family: None,
 };
 
-/// `clojure.lang.PersistentQueue`, for its `EMPTY` field (#363): a FIFO queue
-/// that `conj`, `peek`, `pop` and the sequence functions accept.
-const PERSISTENT_QUEUE: HostClass = HostClass {
-    name: "clojure.lang.PersistentQueue",
-    constructors: &[],
-    statics: &[],
-    fields: &["EMPTY"],
-    methods: &[],
-    superclass: None,
-    constructor_family: None,
-};
-
 /// `clojure.lang.Var` (#366): the object `(var x)` interns for a top-level
 /// definition; `deref` reads its current value, the `ns` and `sym` fields
 /// give its Namespace and simple name (#902), `isBound`, `hasRoot` and
@@ -558,14 +522,12 @@ pub const REGISTRY: &[HostClass] = &[
     STRING_BUILDER,
     ATOMIC_LONG,
     ATOMIC_REFERENCE,
-    SEQ_ITERATOR,
     OBJECT,
     CLASS,
     THREAD,
     CLASS_LOADER,
     REFLECT_METHOD,
     COMPILER,
-    PERSISTENT_QUEUE,
     static_class("clojure.lang.PersistentList", &[("create", 1)]),
     static_class("clojure.lang.PersistentHashSet", &[("createWithCheck", 1)]),
     static_class(
@@ -578,7 +540,6 @@ pub const REGISTRY: &[HostClass] = &[
         &[("invokeConstructor", 2), ("invokeStaticMethod", 3)],
     ),
     REFLECT_CONSTRUCTOR,
-    MAP_ENTRY,
     SORTED,
     COMPARATOR,
     VAR,
@@ -655,7 +616,8 @@ pub const REGISTRY: &[HostClass] = &[
 /// `java.io` stream views (#413), the `java.nio` buffers, channels and charsets
 /// (#422, #452), the `java.util` codec classes (#452, #453), the emulated JDK
 /// classes (#893), whatever the [`JdkEmulation`] of the build, and the library
-/// classes of slf4j (#367) and specter (#1299).
+/// classes of slf4j (#367) and specter (#1299), and the `clojure.lang`
+/// value classes.
 pub fn registry() -> impl Iterator<Item = &'static HostClass> {
     throwables::CLASSES
         .iter()
@@ -666,6 +628,7 @@ pub fn registry() -> impl Iterator<Item = &'static HostClass> {
         .chain(emulated_jdk::CLASSES.iter())
         .chain(slf4j::CLASSES.iter())
         .chain(specter::CLASSES.iter())
+        .chain(clojure_lang::CLASSES.iter())
 }
 
 /// The registered classes that resolve under `emulation` (#893).
@@ -775,6 +738,8 @@ pub fn constructor_function(host: &HostClass, arity: usize) -> (String, bool) {
     }
 }
 
+#[path = "host_classes/clojure_lang.rs"]
+mod clojure_lang;
 #[path = "host_classes/emulated_jdk.rs"]
 mod emulated_jdk;
 pub use emulated_jdk::admits_constructor;

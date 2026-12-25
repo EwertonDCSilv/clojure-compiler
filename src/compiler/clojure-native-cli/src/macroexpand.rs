@@ -63,7 +63,7 @@ use definition::{
 use helpers::Helpers;
 use namespace::NamespaceMacros;
 use requires::Refs;
-use set_macro::{defines_macro, set_macro_target};
+use set_macro::{defines_macro, set_macro_target, var_alias};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Maximum chain of nested expansions of one call before E0131.
@@ -153,6 +153,7 @@ impl Build<'_> {
             registry: &mut self.registry,
             sources: self.sources,
             pending: pending_macros(&forms),
+            var_aliases: HashMap::new(),
             threading_locals: 0,
             session: self.session,
         };
@@ -205,6 +206,7 @@ fn pending_macros(forms: &[SForm]) -> HashSet<String> {
 }
 
 /// Which namespace's interpreter runs a resolved macro.
+#[derive(Clone)]
 enum Owner {
     Own,
     Foreign(String),
@@ -229,6 +231,9 @@ struct GroupExpander<'r> {
     sources: &'r SourceMap,
     /// Macros defined later in this group, so earlier calls are rejected.
     pending: HashSet<String>,
+    /// Names whose top-level `def` made their value another Var, with that
+    /// Var's symbol, for a later `.setMacro` (#1308).
+    var_aliases: HashMap<String, Name>,
     /// Numbers the locals of threading macros expanded here (#379).
     threading_locals: u64,
     /// The build's shared counter, for scratch interpreters (#1091).
@@ -312,9 +317,11 @@ impl GroupExpander<'_> {
 
     /// Updates the interpreter after the top-level `form`: enters its namespace,
     /// remembers its definition, declares its record or type class or the
-    /// aliases of its `alias` calls, so later macro bodies can use them.
+    /// aliases of its `alias` calls, so later macro bodies can use them, and
+    /// notes a `def` whose value is another Var, for a later `.setMacro`.
     fn record(&mut self, form: &SForm) {
         self.classes.extend(caller_classes::declared_classes(form));
+        self.var_aliases.extend(var_alias(form));
         let Some(own) = self.own.as_mut() else {
             return;
         };
@@ -401,7 +408,8 @@ impl GroupExpander<'_> {
     }
 
     /// Expands list `items`: a `macroexpand` call on a quoted user-macro call
-    /// is folded (see `runtime_calls`); a macro call, then a core threading
+    /// is folded (see `runtime_calls`) and `(var m)` of a user macro becomes
+    /// its compiled Var (see `set_macro`); a macro call, then a core threading
     /// macro, expand and are expanded again; `quote` and `ns` are kept; any other list has
     /// its operands expanded in the scope its head sets up.
     fn expand_list(
@@ -413,6 +421,9 @@ impl GroupExpander<'_> {
     ) -> Result<SForm, Diagnostic> {
         if let Some(folded) = self.fold_runtime_call(&items, span, depth, scope)? {
             return Ok(folded);
+        }
+        if let Some(var) = self.macro_var(&items, span, scope) {
+            return Ok(var);
         }
         if let Some((owner, name)) = self.resolve(&items, span, scope)? {
             let call = Spanned::new(Form::List(items), span);
@@ -593,7 +604,9 @@ impl GroupExpander<'_> {
         }
         self.session
             .set_caller(&self.namespace, self.classes.clone());
-        let macros = match owner {
+        let (owner, name) = self.dealiased(owner.clone(), name.to_owned());
+        let name = name.as_str();
+        let macros = match &owner {
             Owner::Own => self.own.as_mut(),
             Owner::Foreign(target) => self.registry.get_mut(target),
         }

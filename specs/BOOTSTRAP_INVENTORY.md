@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 227 | 351 | 207 | 20 | 144 | 180 |
-| `macro` | 79 | 53 | 47 | 42 | 11 | 5 | 21 |
+| `fn` | 551 | 227 | 352 | 207 | 20 | 145 | 179 |
+| `macro` | 79 | 54 | 48 | 43 | 11 | 5 | 20 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 8 | 3 | 5 | 5 | 36 |
-| **all** | 702 | 302 | 428 | 266 | 36 | 162 | 238 |
+| **all** | 702 | 303 | 430 | 267 | 36 | 163 | 236 |
 
 ## Names
 
@@ -244,7 +244,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `declare` | macro | macro | expander |
 | `dedupe` | fn | - | core |
 | `default-data-readers` | var | - | - |
-| `definline` | macro | - | - |
+| `definline` | macro | macro | expander |
 | `definterface` | macro | - | - |
 | `defmacro` | macro | - | - |
 | `defmethod` | macro | macro | - |
@@ -528,7 +528,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `range` | fn | value | core |
 | `ratio?` | fn | - | core |
 | `rational?` | fn | - | core |
-| `rationalize` | fn | - | - |
+| `rationalize` | fn | - | core |
 | `re-find` | fn | value | core |
 | `re-groups` | fn | - | - |
 | `re-matcher` | fn | - | - |

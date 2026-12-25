@@ -1,0 +1,11 @@
+id = "b.multimethods.class_hierarchy_isa"
+level = "B"
+area = "semantics/multimethods"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "isa? between classes reaches superclasses and interfaces (Long to Number, PersistentVector to IPersistentVector, String to CharSequence), and a multimethod dispatching on class finds the method of an ancestor class, in both engines from the runtime's single class parent table (#1305)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1305"

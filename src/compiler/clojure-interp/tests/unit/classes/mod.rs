@@ -71,6 +71,17 @@ fn class_isa_follows_the_registry_superclasses_and_object() {
         "java.lang.IllegalArgumentException"
     ));
     assert!(!class_isa("app.Unknown", "java.lang.Object"));
-    // Interfaces and the other JVM superclasses wait for #1305.
-    assert!(!class_isa("java.lang.Long", "java.lang.Number"));
+}
+
+#[test]
+fn class_isa_follows_the_runtime_parent_table() {
+    // Superclasses and interfaces from the runtime's table (#1305).
+    assert!(class_isa("java.lang.Long", "java.lang.Number"));
+    assert!(class_isa(
+        "clojure.lang.PersistentVector",
+        "clojure.lang.IPersistentVector"
+    ));
+    assert!(class_isa("java.lang.String", "java.lang.CharSequence"));
+    assert!(!class_isa("java.lang.Number", "java.lang.Long"));
+    assert!(!class_isa("java.lang.String", "java.lang.Number"));
 }

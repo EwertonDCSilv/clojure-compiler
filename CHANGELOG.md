@@ -9,6 +9,27 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- A `def` whose value is the Var of a macro, followed by `.setMacro` of its
+  Var, now expands as that macro in compiled programs, in its own namespace
+  and from namespaces that require it, as `state-flow.api` re-exports
+  `state-flow.core/flow` (#1308). `(var m)` of a program macro is now a Var
+  with `:macro true` in compiled code instead of error E0100.
+- `isa?` between classes, such as `(isa? Long Number)` and
+  `(isa? clojure.lang.PersistentVector clojure.lang.IPersistentVector)`, and
+  multimethod dispatch on a class now reach superclasses and interfaces in
+  `clojure-native run` and macro bodies, as in compiled code (#1305). The
+  interpreter reads the native runtime's class parent table from its C source,
+  so both engines share one table.
+- clojure.math.numeric-tower compiles and runs natively (#1304):
+  `BigDecimal/ROUND_UP`, `ROUND_DOWN`, `ROUND_CEILING` and `ROUND_FLOOR`,
+  `.setScale` to scale 0 with those modes, `.numerator` and `.denominator`
+  of a Ratio, `.bitLength` of a `clojure.lang.BigInt`, and `rationalize`. A
+  class-qualified call such as `Math/floor` is now a static member call even
+  when a protocol of the program declares a method of that name, instead of
+  calling the protocol method (which recursed forever in numeric-tower's
+  `floor` of a double). `clojure.lang.MapEntry`, `SeqIterator`,
+  `PersistentQueue` and the new `Ratio` entry move to their own registry
+  module.
 - `#'and`, `(var when)` and `(resolve 'cond)` of a `clojure.core` macro
   compile outside macro bodies (#1301): they give one interned Var per macro,
   whose metadata holds `:macro true`, so midje's `(= (resolve f) #'and)`
@@ -981,6 +1002,17 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- `definline` in both engines (#1303): a syntax-quote template is evaluated
+  symbolically on the parameters into the body of a `defn`, so the function
+  is called directly and used as a value, as clojure.data.xml's
+  `element-nss*`, `decode-uri` and `encode-uri` are. The `:inline` metadata is
+  not stored.
+- An embedded `clojure.core.rrb-vector` (#1302): `catvec`, `subvec`,
+  `vector`, `vec` and `vector-of` over native persistent vectors, in place of
+  the library's source, which needs the JVM vector internals (`mk-am`,
+  `VecNode`). fipp and puget pass this blocker; `catvec` and `subvec` take
+  linear time instead of logarithmic. Their builds next stop at #1346 and at
+  the destructured `defmethod` parameters of `fipp.engine` (#1323).
 - `clojure-native run` reads the data readers of the `data_readers.clj` and
   `data_readers.cljc` files at its source roots, as `build` does (#1246). A
   tag calls its Var just before the top-level form holding it runs, so a

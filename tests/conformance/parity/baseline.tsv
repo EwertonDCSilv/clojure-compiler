@@ -11,7 +11,7 @@ a.official_reader.literals	agree	pass	pass	pass	-	-
 a.official_reader.metadata	agree	pass	pass	pass	-	-
 a.official_reader.namespaced_maps	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
 a.official_reader.numbers	agree	pass	pass	pass	-	-
-a.official_reader.numbers_bigdecimal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+a.official_reader.numbers_bigdecimal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	símbolo não resolvido: __cljn-to-bigdec
 a.official_reader.numbers_bigint	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	BigInt
 a.official_reader.numbers_double	agree	pass	pass	pass	-	-
 a.official_reader.numbers_long_range	agree	pass	pass	pass	-	-
@@ -43,6 +43,7 @@ b.arithmetic.numeric_overflow_exceptions	bootstrap-gap	pass	fail:run	fail:build	
 b.arithmetic.numeric_predicates	agree	pass	pass	pass	-	-
 b.arithmetic.numeric_promotion_matrix	agree	pass	pass	pass	-	-
 b.arithmetic.numeric_tower_matrix	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
+b.arithmetic.numeric_tower_members	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	símbolo não resolvido: __cljn-to-bigdec
 b.arithmetic.overflow	agree	pass	pass	pass	-	-
 b.arithmetic.quot_mod	agree	pass	pass	pass	-	-
 b.arithmetic.subtraction	agree	pass	pass	pass	-	-
@@ -215,6 +216,7 @@ b.macros.core_macro_vars	agree	pass	pass	pass	-	-
 b.macros.cross_namespace	agree	pass	pass	pass	-	-
 b.macros.cross_namespace_helpers	agree	pass	pass	pass	-	-
 b.macros.current_core_macros	agree	pass	pass	pass	-	-
+b.macros.definline	agree	pass	pass	pass	-	-
 b.macros.defmacro_from_expansion	agree	pass	pass	pass	-	-
 b.macros.destructured_parameters	agree	pass	pass	pass	-	-
 b.macros.dynamic_binding_across_namespaces	agree	pass	pass	pass	-	-
@@ -259,10 +261,12 @@ b.macros.resolve_class_values	agree	pass	pass	pass	-	-
 b.macros.resolve_in_caller_namespace	agree	pass	pass	pass	-	-
 b.macros.resolve_with_environment	agree	pass	pass	pass	-	-
 b.macros.runtime_macroexpand	agree	pass	pass	pass	-	-
+b.macros.set_macro_var_alias	agree	pass	pass	pass	-	-
 b.macros.source_path_resource	agree	pass	pass	pass	-	-
 b.macros.threading_user_macros	agree	pass	pass	pass	-	-
 b.macros.user_defmacro	agree	pass	pass	pass	-	-
 b.macros.var_methods_core_alias	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.multimethods.class_hierarchy_isa	agree	pass	pass	pass	-	-
 b.multimethods.hierarchy_dispatch	agree	pass	pass	pass	-	-
 b.multimethods.keyword_and_default_dispatch	agree	pass	pass	pass	-	-
 b.multimethods.keyword_dispatch_function	agree	pass	pass	pass	-	-
@@ -718,6 +722,7 @@ c.clojure_core.zipmap	agree	pass	pass	pass	-	-
 c.clojure_core_async.channels_and_go	agree	pass	pass	pass	-	-
 c.clojure_core_protocols.reduce_protocols	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 c.clojure_core_reducers.views_and_fold	agree	pass	pass	pass	-	-
+c.clojure_core_rrb_vector.catvec_subvec	agree	pass	pass	pass	-	-
 c.clojure_data.diff_structures	agree	pass	pass	pass	-	-
 c.clojure_edn.read-string	pending	pending	pending	pending	-	-
 c.clojure_edn.read.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -796,7 +801,7 @@ d.external.exercism.cars_assemble	both-gap	fail:run	fail:run	fail:build	https://
 d.external.exercism.coordinate_transformation	agree	pass	pass	pass	-	-
 d.external.exercism.date_parser	both-gap	fail:build	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 d.external.exercism.elyses_destructured_enchantments	agree	pass	pass	pass	-	-
-d.external.exercism.interest_is_interesting	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+d.external.exercism.interest_is_interesting	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	símbolo não resolvido: __cljn-to-bigdec
 d.external.exercism.international_calling_connoisseur	agree	pass	pass	pass	-	-
 d.external.exercism.log_levels	agree	pass	pass	pass	-	-
 d.external.exercism.lucians_luscious_lasagna	agree	pass	pass	pass	-	-

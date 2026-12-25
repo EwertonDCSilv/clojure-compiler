@@ -158,13 +158,15 @@ pub const CLASSES: [HostClass; 22] = [
         superclass: None,
         constructor_family: None,
     },
-    // `(BigDecimal. s)` over the native T_BIGDEC (#914, #917).
+    // `(BigDecimal. s)` over the native T_BIGDEC (#914, #917); `.setScale`
+    // to scale 0 with the directed rounding modes, as
+    // clojure.math.numeric-tower's `floor` and `ceil` (#1304).
     HostClass {
         name: "java.math.BigDecimal",
         constructors: &[1],
         statics: &[],
-        fields: &[],
-        methods: &[],
+        fields: &["ROUND_UP", "ROUND_DOWN", "ROUND_CEILING", "ROUND_FLOOR"],
+        methods: &[("setScale", 2)],
         superclass: None,
         constructor_family: None,
     },

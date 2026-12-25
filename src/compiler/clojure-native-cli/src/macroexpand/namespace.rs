@@ -39,6 +39,9 @@ pub(super) struct NamespaceMacros {
     /// Methods evaluated here for another namespace's multimethod, which
     /// numbers their hidden globals.
     foreign_methods: usize,
+    /// Macros of this namespace that stand for another namespace's macro,
+    /// by name, with that namespace and macro name (#1308).
+    aliases: HashMap<String, (String, String)>,
 }
 
 impl NamespaceMacros {
@@ -58,6 +61,7 @@ impl NamespaceMacros {
             skipped: Vec::new(),
             multimethods: HashSet::new(),
             foreign_methods: 0,
+            aliases: HashMap::new(),
         })
     }
 
@@ -75,18 +79,70 @@ impl NamespaceMacros {
         private: bool,
         function: &SForm,
     ) -> Result<(), String> {
-        let mut interp = self.interp.borrow_mut();
-        let value = interp
+        let value = self
+            .interp
+            .borrow_mut()
             .eval_top_with_aliases(function)
             .map_err(|error| error.msg)?;
-        interp.define_macro(name, value.clone());
-        interp.define_macro(format!("{namespace}/{name}"), value.clone());
-        drop(interp);
-        self.macros.insert(name.to_owned(), value);
+        self.install_value(namespace, name, value);
         if private {
             self.private.insert(name.to_owned());
         }
         Ok(())
+    }
+
+    /// Registers macro function `value` under `name`, also in the
+    /// interpreter under `name` and `namespace/name`, as [`Self::install`]
+    /// does for an evaluated `fn` form.
+    pub(super) fn install_value(&mut self, namespace: &str, name: &str, value: Value) {
+        let mut interp = self.interp.borrow_mut();
+        interp.define_macro(name, value.clone());
+        interp.define_macro(format!("{namespace}/{name}"), value.clone());
+        drop(interp);
+        self.macros.insert(name.to_owned(), value);
+    }
+
+    /// Makes `name` a macro of this namespace that stands for macro
+    /// `target` of namespace `owner` (#1308): calls of it run there, where
+    /// `*ns*` and `*file*` are set up, and this interpreter sees `forwarded`,
+    /// its forwarding native, for `macroexpand` in macro bodies.
+    pub(super) fn install_alias(
+        &mut self,
+        namespace: &str,
+        name: &str,
+        (owner, target): (String, String),
+        forwarded: Value,
+    ) {
+        self.install_value(namespace, name, forwarded);
+        self.aliases.insert(name.to_owned(), (owner, target));
+    }
+
+    /// The namespace and name of the macro that this namespace's macro
+    /// `name` stands for, or `None` when it is no alias.
+    pub(super) fn alias_target(&self, name: &str) -> Option<(String, String)> {
+        self.aliases.get(name).cloned()
+    }
+
+    /// The function of this namespace's macro `name`, or `None`.
+    pub(super) fn own_macro(&self, name: &str) -> Option<Value> {
+        self.macros.get(name).cloned()
+    }
+
+    /// The function of this namespace's public macro `name` as another
+    /// namespace's table calls it: a native, qualified as `namespace/name`,
+    /// that runs it in this namespace's interpreter, where its helpers
+    /// resolve. `None` for a missing or private macro.
+    pub(super) fn forwarded_macro(&self, namespace: &str, name: &str) -> Option<Value> {
+        let function = self
+            .own_macro(name)
+            .filter(|_| !self.private.contains(name))?;
+        let qualified = format!("{namespace}/{name}");
+        Some(forwarding_call(
+            &qualified,
+            &self.interp,
+            &self.caller,
+            function,
+        ))
     }
 
     /// Whether `name` is a macro of this namespace.

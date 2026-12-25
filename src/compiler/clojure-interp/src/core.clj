@@ -472,13 +472,14 @@
 (defn __multi-method
   "The method of multimethod state `state` for `dispatch-value`: the exact
   one, else the one of the dispatch value it reaches by `isa?` in its
-  hierarchy once hierarchy dispatch is active (#1272), else its default
-  method, else nil. Bootstrap helper."
+  hierarchy once hierarchy dispatch is active (#1272) or for a class name
+  symbol, which reaches its superclasses and interfaces as in the native
+  runtime (#1305), else its default method, else nil. Bootstrap helper."
   [state dispatch-value]
   (let [table (:methods state)]
     (if (contains? table dispatch-value)
       (get table dispatch-value)
-      (let [k (when (deref __multi-isa-active)
+      (let [k (when (or (deref __multi-isa-active) (symbol? dispatch-value))
                 (__cljn-multi-isa-key (:hierarchy state) (:prefers state)
                                       dispatch-value (keys table)))]
         (get table (if (nil? k) (:default state) k))))))

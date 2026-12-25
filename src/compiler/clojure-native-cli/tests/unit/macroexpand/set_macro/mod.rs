@@ -36,3 +36,42 @@ fn other_forms_name_no_macro() {
         assert!(!defines_macro(&form(source)), "{source}");
     }
 }
+
+#[test]
+fn a_def_of_another_var_records_its_target() {
+    assert_eq!(
+        var_alias(&form("(def flow #'state-flow.core/flow)")),
+        Some((
+            "flow".to_owned(),
+            Name::qualified("state-flow.core", "flow")
+        ))
+    );
+    assert_eq!(
+        var_alias(&form("(def flow (var local))")),
+        Some(("flow".to_owned(), Name::simple("local")))
+    );
+    let compiled = macro_var_form("lib.flows", "twice", form("x").span);
+    let def = Spanned::new(
+        Form::List(vec![form("def"), form("twice"), compiled]),
+        form("x").span,
+    );
+    assert_eq!(
+        var_alias(&def),
+        Some(("twice".to_owned(), Name::qualified("lib.flows", "twice")))
+    );
+}
+
+#[test]
+fn other_defs_record_no_target() {
+    for source in [
+        "(def flow other)",
+        "(def flow (var a b))",
+        "(def ns/flow #'other)",
+        "(def flow #'other 1)",
+        "(def flow (quote #'other))",
+        "(defn flow [] #'other)",
+        "(def flow (clojure.core/__cljn-macro-var other))",
+    ] {
+        assert_eq!(var_alias(&form(source)), None, "{source}");
+    }
+}

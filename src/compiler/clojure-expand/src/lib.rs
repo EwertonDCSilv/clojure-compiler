@@ -10,6 +10,8 @@
 //!
 //! It provides:
 //!
+//! - [`class_hierarchy`]: the parent table of the JVM classes that native
+//!   values report, read from the runtime's own source (#1305);
 //! - [`class_values`]: the value of a JVM class name written in code, the
 //!   symbol `class` returns, and the built-in type predicates (#1235);
 //! - [`core_names`]: how a `clojure.core`-qualified or unqualified symbol
@@ -44,6 +46,7 @@
 //! **Planned** (ADR-0029): one macro-expansion engine for both engines
 //! (#1151 to #1153).
 
+pub mod class_hierarchy;
 pub mod class_values;
 pub mod core_names;
 pub mod definterfaces;

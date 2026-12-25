@@ -1,0 +1,11 @@
+id = "b.arithmetic.numeric_tower_members"
+level = "B"
+area = "semantics/arithmetic"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The host members clojure.math.numeric-tower calls, in its protocol shapes: BigDecimal .setScale to scale 0 with the ROUND_* modes, (. r numerator)/(.denominator r) of a Ratio, .bitLength of a BigInt, rationalize, and Math/floor inside a protocol method named floor (#1304)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1304"

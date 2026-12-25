@@ -20,6 +20,12 @@
  * Protocol dispatch also walks the table (#1056): a host class without its
  * own implementation uses the one of its nearest listed ancestor.
  *
+ * The bootstrap interpreter reads this same array from this source text
+ * (clojure-expand's `class_hierarchy` module, #1305), so `isa?` and class
+ * dispatch agree in both engines. ABI: keep each row as
+ * `{"class", "parent parent ..."}` string literals, with comments only between
+ * rows, and update RUNTIME_ROWS in that module's unit test with the row count.
+ *
  * Ownership: static constant data; nothing here allocates.
  * ABI: cljn_class_code and cljn_class_isa back the compiled-core primitives
  * `__cljn-class-code` and `__cljn-class-isa?`; counterparts `class_code` and
