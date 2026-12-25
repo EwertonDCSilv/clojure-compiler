@@ -1211,6 +1211,14 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- The project site has a secondary page, `docs/libraries.html`, linked from the
+  navigation and the footer. It lists the 15 compendium libraries whose smoke
+  program the v0.0.5 release compiles from upstream source, with output equal
+  byte for byte to Clojure 1.12.5 on the JVM: core.unify, data.csv, data.json,
+  data.zip, failjure, fipp, inflections, math.combinatorics,
+  math.numeric-tower, regal, rewrite-clj, schema, slingshot, test.check and
+  tools.reader. It also lists the first build diagnostic of the other 35
+  projects. The page is translated into the site's seven languages.
 - `reify` of the `clojure.lang` interfaces `Counted`, `ILookup`, `Indexed`,
   `Seqable`, `IFn`, `Fn`, `IDeref` and `IHashEq` and of the `Object` methods
   `toString`, `equals` and `hashCode` works in both engines (#1366): `count`,
@@ -2328,6 +2336,11 @@ tags.
 
 ### Changed
 
+- The project site marks release 0.0.5. Its release badge and stats note read
+  the newest release tag from the GitHub API (pre-releases included, cached
+  for one hour) and keep the built-in version when GitHub is unreachable or
+  behind the page. The site stylesheet moved, unchanged, from `index.html` to
+  `docs/assets/site.css`, shared by both pages.
 - A native Linux build links the platform libraries of its link plan (#1207)
   instead of linking without libm and retrying with `-lm` when that failed:
   the driver now runs once. `System/nanoTime` and `System/currentTimeMillis`
