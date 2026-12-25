@@ -73,3 +73,28 @@ fn a_user_definition_does_not_hide_a_core_helper() {
     let source = "(defn helper [x] (scaled x)) (helper 2)";
     assert_eq!(printed_in(&mut interp, source), Ok("20".to_string()));
 }
+
+#[test]
+fn a_core_definition_loads_while_the_namespace_excludes_its_defining_forms() {
+    // schema.core excludes `defn` and `fn`; a core function it calls still
+    // loads, since clojure.core declares no referrals (#1349).
+    let mut interp = Interp::with_core().expect("core");
+    let core = read("(defn scaled [x] (let [f (fn [y] (* 10 y))] (f x)))");
+    interp.declare_compiled_definitions(Rc::new(CompiledDefinitions::new(&core)));
+    let source = "(ns s (:refer-clojure :exclude [defn fn let])) (scaled 2)";
+    assert_eq!(printed_in(&mut interp, source), Ok("20".to_string()));
+}
+
+#[test]
+fn resolving_a_core_name_loads_its_definition_first() {
+    let mut interp = Interp::with_core().expect("core");
+    let core = read("(defn scaled [x] (* 10 x))");
+    interp.declare_compiled_definitions(Rc::new(CompiledDefinitions::new(&core)));
+    assert_eq!(
+        printed_in(
+            &mut interp,
+            "[(@(resolve 'scaled) 2) (@(resolve 'clojure.core/scaled) 3)]"
+        ),
+        Ok("[20 30]".to_string())
+    );
+}

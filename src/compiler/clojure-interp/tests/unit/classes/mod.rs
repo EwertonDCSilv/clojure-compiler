@@ -109,3 +109,21 @@ fn delays_and_lazy_seqs_are_ipending() {
         Some(false)
     );
 }
+
+#[test]
+fn no_value_is_a_struct_map_or_an_agent() {
+    let map = Value::Map(Default::default());
+    for class in ["clojure.lang.PersistentStructMap", "clojure.lang.Agent"] {
+        assert_eq!(instance(class, &map), Some(false), "{class}");
+    }
+}
+
+#[test]
+fn an_array_class_is_its_binary_name() {
+    let longs = Value::Host(std::rc::Rc::new(clojure_value::HostObject::new(
+        "[J",
+        vec![Value::Vector(Default::default())],
+    )));
+    assert_eq!(instance("[J", &longs), Some(true));
+    assert_ne!(instance("[B", &longs), Some(true));
+}

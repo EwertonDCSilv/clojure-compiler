@@ -290,9 +290,10 @@ pub(crate) fn install(it: &mut Interp) {
         two(a)?;
         Ok(cons(a[0].clone(), a[1].unmeta()))
     });
+    // `(conj)` is `[]`, the init a transducing `conj` step needs (#1350).
     install_element_fn(it, "conj", |a| {
         if a.is_empty() {
-            return Err("conj requer ao menos a coleção".into());
+            return Ok(Value::Vector(Default::default()));
         }
         let mut coll = a[0].unmeta().clone();
         for x in &a[1..] {

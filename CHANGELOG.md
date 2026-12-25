@@ -9,6 +9,14 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+
+- A namespace that excludes `fn`, `defn`, `let` or `loop` no longer breaks
+  destructured `clojure.core/fn` parameters, `condp` and variadic primitives
+  used as values, and the bootstrap interpreter loads compiled-core
+  definitions and keeps another namespace's `fn` macro from capturing the
+  core's in such a program (#1349).
+- A direct `(print-method x w)` call writes `x` readably, as the JVM does,
+  instead of in the `print` style (#1349).
 - A top-level `require` loads its namespace where it stands, between the
   forms of the requiring namespace, and a require of a namespace whose `ns`
   form already ran loads nothing, as the JVM's `*loaded-libs*` does, so an
@@ -1066,11 +1074,47 @@ tags.
   `set!` changes as `(set! Class/F v)` or `(set! (. Class F) v)`, in both
   engines (#1353).
 - The `fipp.ednize` and `fipp.ednize.instant` members, in both engines (#1351):
-  `extend-protocol` of `java.sql.Timestamp`, and of `java.lang.Class`, which
-  is never reached because class values are symbols; `instance?` of
+  `extend-protocol` of `java.sql.Timestamp`; `instance?` of
   `clojure.lang.IPending` with `.isRealized`; and `Instant` `.atZone` in a
   UTC `ZoneId/of` zone, formatted by `DateTimeFormatter/ofPattern`,
   `ISO_LOCAL_DATE_TIME` and `ISO_INSTANT`.
+- The `schema.core` members, in both engines (#1349): class values dispatch
+  to a protocol's `java.lang.Class` extension (runtime `cljn_protocol_key`);
+  `instance?` of `Class`, `IDeref`, `Atom` and `PersistentStructMap`; the
+  protocol interface `ns.Proto` as a class value; `prefer-method` and
+  `get-method` on a multimethod known only at run time; and
+  `clojure.pprint/simple-dispatch` as a multimethod with a public
+  `write-out`; `extend-primitive` followed with #1355.
+- The `schema.core` extensions of primitive coercions, in both engines
+  (#1355): `extend-type`, `extend-protocol` and `extend` of a type computed
+  by a call, such as `(class @(resolve 'double))`, registered at run time for
+  the class value's dispatch keys (a function class extends nothing);
+  namespace-qualified method names in `extend-protocol`; `(resolve 'inc)` and
+  `(var inc)` of core primitives as Vars holding the function; `float`; the
+  array casts `doubles`, `floats`, `longs`, `ints`, `shorts`, `chars` and
+  `booleans`; `java.lang.Short` as a class value; `Class/forName` of array
+  classes; `class` of a byte array (`[B`); and `bytes` in the interpreter.
+  The unmodified `schema.core` now builds and validates as on the JVM.
+- The `fipp.engine` and `fipp.edn` members, in both engines (#1350):
+  `defmethod` with destructured, variadic or multi-arity parameters, also
+  inside a function; destructured parameters in the inline methods of
+  `defrecord`, `deftype`, `extend-type`, `extend-protocol` and `reify`;
+  `(interpose sep)` as a transducer; `run!`; `(conj)`; the
+  `*print-readably*`, `*print-dup*` and `*print-meta*` Vars with their JVM
+  defaults, bindable but not consulted by the native printer; and
+  `(instance? clojure.lang.Agent x)`, always false, with `agent-error`
+  throwing as for a non-agent. `fipp.edn/pprint` now builds and stops at run
+  time on requiring `clojure.instant` (#1354).
+- An embedded `clojure.instant`, in both engines (#1354): `parse-timestamp`,
+  `validated`, `read-instant-date`, `read-instant-calendar` and
+  `read-instant-timestamp` from the pinned Clojure source, over the emulated
+  calendar classes; and a literal `require` inside a top-level `def`, `and`,
+  `or`, `if` or `let` value now loads its namespace at build time. With them
+  `fipp.util/instant-supported?` is true and `fipp.edn/pprint` runs as on the
+  JVM in a native build; the interpreter still lacks the writer primitives
+  (#1281). The interpreter's `resolve` and `Class/forName` also find a record
+  or type by its fully qualified class name, and `Class/forName` of a short
+  name such as `"String"` throws ClassNotFoundException there, as on the JVM.
 - `uri?` and a minimal `java.net.URI` in both engines (#1309): `URI/create`
   and `(URI. s)` keep the text, which `str` and `.toString` return and `pr`
   frames as `#object[java.net.URI "..."]`. The text is not parsed, and two

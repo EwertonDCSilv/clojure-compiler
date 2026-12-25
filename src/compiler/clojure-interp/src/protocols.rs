@@ -10,7 +10,8 @@
 //! - `(extend-type T P (m [this] ...) ...)`, `(extend-protocol P T (m ...)
 //!   ...)` and `(extend T P {:m f} ...)` become `(__extend! P 'T {"m" f})`
 //!   calls, `nil` standing for the nil type; `extend` is a macro here, so its
-//!   type must be written as a symbol or nil;
+//!   type must be written as a symbol, nil, or a call that computes it, which
+//!   becomes `(__extend-computed! P (class x) {"m" f})` (#1355);
 //! - `(reify P (m [this] ...) ...)` becomes `(__reify [P {"m" (fn ...)}] ...)`,
 //!   a map from `:clojure.core/reify` to its methods, since natives drop the
 //!   metadata of the values they return; a section for `Object` is ignored.
@@ -152,8 +153,13 @@ impl Builder<'_> {
         Some(self.call("__reify", pairs))
     }
 
-    /// `(__extend! P 'T methods)`, with `T` resolved to its full class.
+    /// `(__extend! P 'T methods)`, with `T` resolved to its full class, or
+    /// `(__extend-computed! P T methods)` for a type computed by a call (#1355).
     fn extension(&self, protocol: &SForm, class: &SForm, methods: SForm) -> SForm {
+        if matches!(class.node.strip_meta(), Form::List(items) if !items.is_empty()) {
+            let args = vec![protocol.clone(), class.clone(), methods];
+            return self.call("__extend-computed!", args);
+        }
         let resolved = match class.node.strip_meta() {
             Form::Symbol(name) if name.ns.is_none() => (self.resolve)(&name.name),
             _ => None,

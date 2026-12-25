@@ -326,7 +326,7 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "binding" => self.analyze_binding(args, span),
-            n @ ("defmethod" | "extend" | "__cljn-extend!") => self.register(n, args, span),
+            n if crate::lexical_extend::is_registration(n) => self.register(n, args, span),
             "set!" => self.analyze_set_field(args, span),
             "with-open" => self.analyze_with_open(args, span),
             "with-in-str" => {

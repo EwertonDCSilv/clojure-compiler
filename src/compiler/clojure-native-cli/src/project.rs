@@ -43,6 +43,10 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/clojure/pprint.clj"),
     ),
     (
+        "clojure.instant",
+        include_str!("../../../stdlib/clojure/instant.clj"),
+    ),
+    (
         "clojure.template",
         include_str!("../../../stdlib/clojure/template.clj"),
     ),

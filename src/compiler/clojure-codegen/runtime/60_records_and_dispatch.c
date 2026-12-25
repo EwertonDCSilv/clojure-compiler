@@ -195,8 +195,10 @@ enum {
     TYPE_KEY_VECTOR = 1005,    /* vectors; map entries fall back to it */
     TYPE_KEY_MAP = 1006,       /* every native map; records fall back to it */
     TYPE_KEY_NIL = 1010,       /* nil, never covered by Object */
+    TYPE_KEY_SYMBOL = 1012,    /* symbols; class values fall back to it */
     TYPE_KEY_OBJECT = 1020,    /* extend-type Object: every non-nil value */
     TYPE_KEY_MAP_ENTRY = 1027, /* map entries: MapEntry, IMapEntry, Map$Entry (#1116) */
+    TYPE_KEY_CLASS = 1030,     /* java.lang.Class: symbols that are class values (#1349) */
 };
 /* Host classes of native seqs, which are clojure.lang.ISeq on the JVM (#977).
  * INVARIANT: the same classes that cljn_seqp accepts as host objects. */
@@ -234,7 +236,41 @@ static Value protocol_parent_key(Value key) {
     if (seq_class_key_p(key)) {
         return MK_FIX(TYPE_KEY_SEQ);
     }
+    if (key == MK_FIX(TYPE_KEY_CLASS)) {
+        return MK_FIX(TYPE_KEY_SYMBOL);
+    }
     return NIL;
+}
+
+/* Whether symbol `v` is a class value, as the core's `__cljn-class-value?`
+ * decides (#1349): unqualified, with a last dotted segment that starts with an
+ * ASCII upper-case letter, such as `java.lang.String`. Does not allocate.
+ * O(length of the symbol). */
+static int class_symbol_p(Value v) {
+    const Str *s = (const Str *)v;
+    size_t dot = s->len;
+    for (size_t i = 0; i < s->len; i++) {
+        if (s->data[i] == '/') {
+            return 0;
+        }
+        if (s->data[i] == '.') {
+            dot = i;
+        }
+    }
+    return dot + 1 < s->len && s->data[dot + 1] >= 'A' && s->data[dot + 1] <= 'Z';
+}
+
+/* The protocol dispatch key of `v` (#1349): cljn_type_key's, except that a
+ * class value (class_symbol_p) has the java.lang.Class key, whose parent key
+ * is the Symbol one, so a protocol extended to Class reaches class values
+ * first, as on the JVM, where they are Classes. Does not allocate.
+ * ABI: counterpart `protocol_key` in clojure-codegen/src/runtime_abi.rs. */
+Value cljn_protocol_key(Value v) {
+    Value key = cljn_type_key(v);
+    if (key == MK_FIX(TYPE_KEY_SYMBOL) && class_symbol_p(v)) {
+        return MK_FIX(TYPE_KEY_CLASS);
+    }
+    return key;
 }
 static Value protocol_ancestor_impl(Value method_id, Value key); /* fwd (105) */
 static Value protocol_fallback_impl(Value method_id, Value key);
@@ -729,7 +765,7 @@ Value cljn_setp(Value x) {
  * ABI: counterpart `satisfies` in clojure-codegen/src/runtime_abi.rs (issue #290).
  */
 Value cljn_satisfies(Value method_id, Value x) {
-    return b2v(cljn_lookup_protocol(FIX(method_id), cljn_type_key(x)) != NIL);
+    return b2v(cljn_lookup_protocol(FIX(method_id), cljn_protocol_key(x)) != NIL);
 }
 
 /*

@@ -333,8 +333,8 @@ impl Interp {
     /// The user macro `head` names: by its qualifier, resolved through the
     /// current aliases; unqualified, the one of the code namespace, then one
     /// the current `ns` form refers, then any by its simple name, except a
-    /// name of a core macro, which another namespace's macro does not
-    /// capture (#1307).
+    /// name of a core macro or of a head the interpreter evaluates, which
+    /// another namespace's macro does not capture (#1307, #1349).
     pub(crate) fn user_macro(&self, head: &Name) -> Option<Value> {
         let found = match head.ns.as_deref() {
             Some(qualifier) => {
@@ -354,8 +354,11 @@ impl Interp {
                 })
                 .or_else(|| {
                     let name = head.name.as_str();
+                    // A head the interpreter evaluates itself, such as `fn`,
+                    // is not captured either (#1349).
                     let core = self.macros.contains(name)
-                        || clojure_expand::macros::CORE_MACROS.contains(&name);
+                        || clojure_expand::macros::CORE_MACROS.contains(&name)
+                        || self.support(name) == crate::inventory::Support::Head;
                     (!core).then(|| self.user_macros.get(&head.name))?
                 }),
         };
@@ -495,7 +498,9 @@ impl Interp {
     /// qualified name symbol compiled code uses
     /// ([`clojure_expand::class_values`]): a record or type of the current
     /// namespace or one of its `:import`s, as `(ns-resolve *ns* name)` finds
-    /// it, else a known class; `None` for any other name (#1258, #1259).
+    /// it, else a known class, else the fully qualified name of a record or
+    /// type any namespace declares (#1354); `None` for any other name (#1258,
+    /// #1259).
     pub(crate) fn class_named(&self, name: &Name) -> Option<Value> {
         if name.ns.is_some() {
             return None;
@@ -504,6 +509,7 @@ impl Interp {
         let full = match imported {
             Some(full) => full.clone(),
             None if classes::known(&name.name) => qualified_class(&name.name),
+            None if self.declares_class(&name.name) => name.name.clone(),
             None => return None,
         };
         Some(Value::symbol(Name::simple(&full)))

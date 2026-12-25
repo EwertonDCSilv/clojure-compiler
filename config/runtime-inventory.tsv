@@ -609,6 +609,7 @@ define	60_records_and_dispatch.c	COUNT_UNSUPPORTED_PREFIX	local
 define	60_records_and_dispatch.c	NOT_SEQABLE_PREFIX	local
 define	60_records_and_dispatch.c	NTH_UNSUPPORTED_PREFIX	local
 define	60_records_and_dispatch.c	bytes_at	local
+define	60_records_and_dispatch.c	class_symbol_p	local
 define	60_records_and_dispatch.c	cljn_assoc	export
 define	60_records_and_dispatch.c	cljn_conj	export
 define	60_records_and_dispatch.c	cljn_contains	export
@@ -624,6 +625,7 @@ define	60_records_and_dispatch.c	cljn_make_record	export
 define	60_records_and_dispatch.c	cljn_no_method	export
 define	60_records_and_dispatch.c	cljn_nth	export
 define	60_records_and_dispatch.c	cljn_nth_or	export
+define	60_records_and_dispatch.c	cljn_protocol_key	export
 define	60_records_and_dispatch.c	cljn_record_map	export
 define	60_records_and_dispatch.c	cljn_record_type	export
 define	60_records_and_dispatch.c	cljn_register_method	export

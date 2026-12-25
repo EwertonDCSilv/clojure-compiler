@@ -11,7 +11,9 @@
 //!   name symbol;
 //! - every `deftype` class to its class symbol, the munged namespace and name;
 //! - every record of namespace `a.b-c` named `R`, JVM class `a.b_c.R`, to its
-//!   name keyword `:R`, as `class` returns it.
+//!   name keyword `:R`, as `class` returns it;
+//! - the primitive and Object array classes, such as `[J`, to their binary
+//!   name symbol (#1355).
 //!
 //! The interop lowering passes the table to the compiled-core `forName`
 //! functions as their last argument (see
@@ -50,6 +52,20 @@ pub(crate) fn uses_class_tables(name: &Name) -> bool {
     }
 }
 
+/// The JVM binary names of the primitive and Object array classes, which
+/// `Class/forName` finds; `class` of a native array gives the same symbol.
+const ARRAY_CLASSES: [&str; 9] = [
+    "[B",
+    "[C",
+    "[D",
+    "[F",
+    "[I",
+    "[J",
+    "[S",
+    "[Z",
+    "[Ljava.lang.Object;",
+];
+
 /// The JVM class name of record `name` defined in namespace `ns`.
 fn record_class_name(ns: &str, name: &str) -> String {
     format!("{}.{name}", ns.replace('-', "_"))
@@ -64,6 +80,14 @@ fn class_entries(forms: &[SForm], classes: &BuildClasses<'_>) -> BTreeMap<String
         .chain(HIERARCHY_CLASSES.iter().map(|name| quoted(name)))
         .chain(classes.deftypes.values().map(|class| quoted(class)))
         .collect();
+    // Array classes, whose binary names the reader cannot write as symbols
+    // (#1355); only some have native instances.
+    for array in ARRAY_CLASSES {
+        entries.insert(
+            format!("{array:?}"),
+            format!("(clojure.core/symbol {array:?})"),
+        );
+    }
     let mut ns = String::from("user");
     for form in forms {
         if let Some(name) = form_ns(form) {

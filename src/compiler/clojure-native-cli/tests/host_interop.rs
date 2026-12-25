@@ -38,9 +38,16 @@ fn an_unregistered_class_is_e0140_with_its_span() {
         "{stderr}"
     );
     assert!(stderr.contains("main.clj:1:12"), "{stderr}");
-    let stderr = build_error("static", "(println (Short/valueOf \"7\"))\n");
+    let stderr = build_error("static", "(println (StringBuffer/valueOf \"7\"))\n");
     assert!(
-        stderr.contains("error[E0140]: classe do host não suportada: Short"),
+        stderr.contains("error[E0140]: classe do host não suportada: StringBuffer"),
+        "{stderr}"
+    );
+    // java.lang.Short is a registered class value since #1355, so its
+    // unsupported member is E0141 instead.
+    let stderr = build_error("member", "(println (Short/valueOf \"7\"))\n");
+    assert!(
+        stderr.contains("error[E0141]: membro do host não suportado: Short/valueOf"),
         "{stderr}"
     );
 }

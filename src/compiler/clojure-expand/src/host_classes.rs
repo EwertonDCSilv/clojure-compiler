@@ -567,6 +567,9 @@ pub const REGISTRY: &[HostClass] = &[
     INTEGER,
     DOUBLE,
     FLOAT,
+    // `java.lang.Short` (#1355): a class value without native instances, as
+    // `short` returns a long.
+    marker_class("java.lang.Short", None),
     LONG,
     BYTE,
     static_class("java.lang.Boolean", &[("valueOf", 1)]),

@@ -55,3 +55,9 @@ fn nth_get_and_contains_read_a_byte_array_by_index() {
     assert!(contains(&bytes, &Value::Int(1)));
     assert!(!contains(&bytes, &Value::Int(2)));
 }
+
+#[test]
+fn bytes_of_a_string_are_its_utf8_encoding() {
+    assert_eq!(signed(&utf8_bytes("aé")), vec![97, -61, -87]);
+    assert!(signed(&utf8_bytes("")).is_empty());
+}

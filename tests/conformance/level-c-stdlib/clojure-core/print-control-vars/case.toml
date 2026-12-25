@@ -1,0 +1,11 @@
+id = "c.clojure_core.print_control_vars"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "*print-readably*, *print-dup* and *print-meta* read their JVM defaults and accept binding to them, and instance? of clojure.lang.Agent is false with agent-error throwing for a non-agent, as fipp needs, in both engines (#1350)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1350"

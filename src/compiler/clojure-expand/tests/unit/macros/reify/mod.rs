@@ -119,3 +119,14 @@ fn the_reify_star_message_names_the_interface_vector() {
          (reduce [this f init] ...)"
     );
 }
+
+#[test]
+fn destructured_method_parameters_of_any_reify_move_into_an_inner_let() {
+    let form = expanded("(reify P (m [_ {:keys [a]}] a))").expect("rewritten");
+    assert!(
+        form.starts_with("(reify P (m [_ ") && form.contains("(clojure.core/let [{:keys [a]} "),
+        "{form}"
+    );
+    assert_eq!(expanded("(reify P (m [_ a] a))"), None);
+    assert_eq!(expanded("(reify* [P] (m [_ {:keys [a]}] a))"), None);
+}

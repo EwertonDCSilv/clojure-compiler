@@ -34,6 +34,12 @@ pub(crate) fn install(it: &mut Interp) {
             bytes.iter().map(|b| Value::Int(octet(b))).collect(),
         ))
     });
+    // The compiled core's `bytes` primitive: the UTF-8 bytes of a string
+    // (#1355), where the JVM's `bytes` casts a byte[].
+    install_fn(it, "bytes", |a| match one(a, "bytes")? {
+        Value::Str(text) => Ok(utf8_bytes(text)),
+        _ => Err("bytes: esperava string".into()),
+    });
     install_fn(it, "bytes?", |a| {
         Ok(Value::Bool(byte_items(one(a, "bytes?")?).is_ok()))
     });
@@ -84,6 +90,16 @@ fn bytes_of_octets(octets: &PVec) -> Result<Value, String> {
         .collect::<Result<PVec, String>>()?;
     let object = HostObject::new(BYTE_ARRAY_CLASS, vec![Value::Vector(signed)]);
     Ok(Value::Host(Rc::new(object)))
+}
+
+/// The byte array of the UTF-8 encoding of `text`.
+fn utf8_bytes(text: &str) -> Value {
+    let signed = text
+        .bytes()
+        .map(|byte| Value::Int(i64::from(byte as i8)))
+        .collect();
+    let object = HostObject::new(BYTE_ARRAY_CLASS, vec![Value::Vector(signed)]);
+    Value::Host(Rc::new(object))
 }
 
 /// The signed bytes of byte array `value`.

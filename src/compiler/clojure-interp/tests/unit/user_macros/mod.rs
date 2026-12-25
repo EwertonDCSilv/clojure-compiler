@@ -117,3 +117,11 @@ fn a_macro_of_another_namespace_does_not_capture_a_core_macro() {
                   [(f \"a\") (when true :core) (lib.shadow/extend)]";
     assert_eq!(printed(source).unwrap(), "[:core :core :shadowed]");
 }
+
+#[test]
+fn another_namespace_macro_named_fn_does_not_capture_the_core_fn() {
+    // schema.core excludes `fn` and defines its own `s/fn` (#1349).
+    let source = "(ns a (:refer-clojure :exclude [fn])) (defmacro fn [& _] :captured)
+                  (ns b) [(fn? (fn [x] x)) (macroexpand-1 '(fn [x] x))]";
+    assert_eq!(printed(source).unwrap(), "[true (fn* ([x] x))]");
+}

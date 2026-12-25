@@ -31,6 +31,7 @@ mod binding;
 mod catch_clauses;
 mod class_names;
 mod compiler_control;
+mod computed_extend;
 mod constructor_table;
 mod core_aliases;
 mod definterfaces;

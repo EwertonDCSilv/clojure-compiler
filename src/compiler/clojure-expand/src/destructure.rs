@@ -1,8 +1,9 @@
 //! Sequential and associative destructuring for the compiled pipeline.
 //!
 //! Core-macro expansion calls this module to rewrite vector and map binding
-//! patterns in `let`, `loop`, `fn`, `defn`, and `defn-` into simple-symbol
-//! bindings before semantic analysis. Patterns follow the Clojure 1.12.5
+//! patterns in `let`, `loop`, `fn`, `defn`, `defn-`, `defmethod`, and inline
+//! methods (`defrecord`, `deftype`, `extend-type`, `extend-protocol`, `reify`)
+//! into simple-symbol bindings before semantic analysis. Patterns follow the Clojure 1.12.5
 //! `destructure` grammar, nested to any depth: `[binding* (& binding)? (:as
 //! name)?]` for vectors and `:keys`/`:strs`/`:as`/`:or` plus explicit
 //! `binding key` entries for maps (see `associative`).
@@ -133,10 +134,91 @@ pub fn expand_fn(
     let Some(methods) = rewrite_methods(&args[prefix..], span, gensym)? else {
         return Ok(None);
     };
-    let mut items = vec![symbol(head, span)];
+    // The head names clojure.core's form, which a namespace may exclude (#1349).
+    let mut items = vec![core_symbol(head, span)];
     items.extend(args[..prefix].iter().cloned());
     items.extend(methods);
     Ok(Some(list(items, span)))
+}
+
+/// Rewrites destructured parameters of `(defmethod name dispatch-value fn-tail)`.
+///
+/// The fn tail is rewritten as [`expand_fn`] rewrites one, so a pattern
+/// parameter becomes a generated parameter bound by an inner `let` (#1350).
+/// `None` when the form is too short or no parameter is a pattern.
+///
+/// # Errors
+///
+/// Returns the E0110/E0100 diagnostic of the first invalid parameter.
+pub fn expand_defmethod(
+    args: &[SForm],
+    span: Span,
+    gensym: &mut Gensym<'_>,
+) -> Result<Option<SForm>, Diagnostic> {
+    let Some(tail) = args.get(2..).filter(|tail| !tail.is_empty()) else {
+        return Ok(None);
+    };
+    let Some(methods) = rewrite_methods(tail, span, gensym)? else {
+        return Ok(None);
+    };
+    let mut items = vec![core_symbol("defmethod", span)];
+    items.extend(args[..2].iter().cloned());
+    items.extend(methods);
+    Ok(Some(list(items, span)))
+}
+
+/// Rewrites destructured parameters of the inline methods of `defrecord`,
+/// `deftype`, `extend-type`, `extend-protocol`, or `reify` named `head`.
+///
+/// Each list operand after the form's fixed prefix (the name and fields, the
+/// type, or the protocol) is a method `(name fn-tail)`, whose fn tail is
+/// rewritten as [`expand_fn`] rewrites one (#1350). The head stays the
+/// unqualified symbol, which the analyzer's record and type lowering expect.
+/// `None` for another head or when no parameter is a pattern.
+///
+/// # Errors
+///
+/// Returns the E0110/E0100 diagnostic of the first invalid parameter.
+pub fn expand_inline_methods(
+    head: &str,
+    args: &[SForm],
+    span: Span,
+    gensym: &mut Gensym<'_>,
+) -> Result<Option<SForm>, Diagnostic> {
+    let prefix = match head {
+        "defrecord" | "deftype" => 2,
+        "extend-type" | "extend-protocol" => 1,
+        "reify" => 0,
+        _ => return Ok(None),
+    };
+    let Some(specs) = args.get(prefix..) else {
+        return Ok(None);
+    };
+    let mut changed = false;
+    let mut items = vec![symbol(head, span)];
+    items.extend(args[..prefix].iter().cloned());
+    for spec in specs {
+        let rewritten = inline_method(spec, gensym)?;
+        changed |= rewritten.is_some();
+        items.push(rewritten.unwrap_or_else(|| spec.clone()));
+    }
+    Ok(changed.then(|| list(items, span)))
+}
+
+/// The method `(name fn-tail)` with its patterns rewritten, or `None` for
+/// another operand or a method without patterns.
+fn inline_method(spec: &SForm, gensym: &mut Gensym<'_>) -> Result<Option<SForm>, Diagnostic> {
+    let Form::List(parts) = spec.node.strip_meta() else {
+        return Ok(None);
+    };
+    let Some((name, tail)) = parts.split_first().filter(|(_, tail)| !tail.is_empty()) else {
+        return Ok(None);
+    };
+    let Some(methods) = rewrite_methods(tail, spec.span, gensym)? else {
+        return Ok(None);
+    };
+    let items = [vec![name.clone()], methods].concat();
+    Ok(Some(list(items, spec.span)))
 }
 
 /// Diagnoses a non-symbol `let`/`loop` binding that expansion did not rewrite.

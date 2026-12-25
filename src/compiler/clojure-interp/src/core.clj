@@ -398,6 +398,18 @@
                           entry))))
     nil))
 
+(defn __extend-computed!
+  "Extends `protocol` with `method-map` for class value `extended`, computed
+  at run time, such as `(class x)` (#1355). A class of functions extends
+  nothing: each JVM function has its own class, which reaches no other
+  function, while every function here shares one, as in compiled code.
+  Bootstrap helper of `extend-type`, `extend-protocol` and `extend`."
+  [protocol extended method-map]
+  (when-not (contains? #{'clojure.lang.AFunction 'clojure.lang.AFn
+                         'clojure.lang.IFn 'clojure.lang.Fn}
+                       extended)
+    (__extend! protocol extended method-map)))
+
 (defn __reify
   "A value implementing each `[protocol methods]` section. Bootstrap helper
   of `reify`."
@@ -410,8 +422,9 @@
 (defn __protocol-impls
   "The method maps of protocol state `state` that apply to `x`, most specific
   first: its reified methods, then the types other than `Object`, a protocol
-  interface the type of `x` implements inline among them, its own
-  class first, such as a record's (#1267), then a subclass before its
+  interface the type of `x` implements inline among them, `Class` first for
+  a class value (#1349), then its own class, such as a record's (#1267),
+  then a subclass before its
   superclass and else the type extended last first, then `Object`.
   Bootstrap helper."
   [state x]
@@ -421,7 +434,11 @@
                            (:impls state))
         object? (fn [impl] (contains? #{"Object" "java.lang.Object"} (first impl)))
         own (__class-name x)
-        depth (fn [tname] (if (= tname own) Long/MAX_VALUE (__class-depth tname)))
+        ;; A class value is a Class before it is a Symbol (#1349).
+        class-impl? (fn [tname] (and (symbol? x) (contains? #{"Class" "java.lang.Class"} tname)))
+        depth (fn [tname] (cond (class-impl? tname) Long/MAX_VALUE
+                                (= tname own) (dec Long/MAX_VALUE)
+                                :else (__class-depth tname)))
         specific (sort-by (fn [impl] (- (depth (first impl))))
                           (reverse (remove object? applicable)))]
     (concat (if reified (list reified) ())
@@ -665,3 +682,52 @@
   installer, which `(Timestamp. millis)` calls."
   []
   nil)
+
+(defmulti print-method
+  "Writes the printed form of `x` to the writer `writer`; returns nil.
+  Dispatches on `(class x)`, as the compiled core's multimethod, so a
+  program's `defmethod`, `prefer-method` and explicit calls work (#1349).
+  The `:default` method prints `x` with `pr`. Unlike the compiled core and
+  the JVM, the bootstrap printer does not call it: `pr` and `str` of a value
+  ignore its methods (#1280)."
+  (fn [x _writer] (class x)))
+
+(defmethod print-method :default [x writer]
+  (binding [*out* writer] (pr x))
+  nil)
+
+(def __array-classes
+  "The JVM binary names of the array classes `Class/forName` finds, as the
+  compiled build's class table holds them (#1355)."
+  #{"[B" "[C" "[D" "[F" "[I" "[J" "[S" "[Z" "[Ljava.lang.Object;"})
+
+(defn __cljn-class-names
+  "The class table that `Class/forName` calls receive in compiled code; empty
+  here, since the bootstrap interpreter finds classes by name (#1355)."
+  []
+  {})
+
+(defn __class-for-name
+  "The class value of class name string `class-name`: an array class of
+  `__array-classes` as its binary name symbol, else the class `resolve`
+  finds for the name when that is its full name, so \"String\" is no class.
+  Throws ClassNotFoundException with the name otherwise, as on the JVM
+  (#1355). Bootstrap helper of `Class/forName`."
+  [class-name]
+  (if (contains? __array-classes class-name)
+    (symbol class-name)
+    (let [found (resolve (symbol class-name))]
+      (if (and (symbol? found) (= (name found) class-name))
+        found
+        (throw (ClassNotFoundException. class-name))))))
+
+(defn __cljn-host-Class-forName-1
+  "`(Class/forName name)` with the compiled build's table `_classes`, which
+  the bootstrap interpreter does not need (#1355)."
+  [class-name _classes]
+  (__class-for-name class-name))
+
+(defn __cljn-host-Class-forName-3
+  "`(Class/forName name initialize loader)`: `(Class/forName name)` (#1355)."
+  [class-name _initialize _loader _classes]
+  (__class-for-name class-name))

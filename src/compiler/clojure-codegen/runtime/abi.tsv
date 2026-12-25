@@ -275,6 +275,7 @@ fn	cljn_assoc_bang	Value	Value t, Value k, Value v
 fn	cljn_dissoc_bang	Value	Value t, Value k
 fn	cljn_make_record	Value	Value type_name, Value map
 fn	cljn_type_key	Value	Value v
+fn	cljn_protocol_key	Value	Value v
 fn	cljn_class_code	Value	Value v
 fn	cljn_zerop	Value	Value v
 fn	cljn_seq	Value	Value v

@@ -197,6 +197,92 @@ fn expansions_without_patterns_or_with_malformed_bindings_return_none() {
 }
 
 #[test]
+fn a_destructured_fn_keeps_its_head_qualified_through_clojure_core() {
+    // A namespace that excludes `fn` from clojure.core, as schema.core does,
+    // still writes `(clojure.core/fn [[a b]] ...)` (#1349).
+    let mut gensym = |prefix: &str| format!("g_{prefix}");
+    let span = form("x").span;
+    let args = items("([[a b]] a)");
+    let expanded = expand_fn("fn", &args, span, &mut gensym)
+        .unwrap()
+        .expect("a pattern parameter is rewritten");
+    let Form::List(parts) = &expanded.node else {
+        panic!("list")
+    };
+    assert_eq!(
+        parts[0].node,
+        Form::Symbol(clojure_syntax::Name::qualified("clojure.core", "fn"))
+    );
+}
+
+#[test]
+fn defmethod_patterns_move_into_an_inner_let_keeping_name_and_dispatch_value() {
+    let mut gensym = |prefix: &str| format!("g_{prefix}");
+    let span = form("x").span;
+    let expanded = expand_defmethod(&items("(node :text [[_ & text]] text)"), span, &mut gensym)
+        .unwrap()
+        .expect("a pattern parameter is rewritten");
+    let printed = expanded.node.to_string();
+    assert!(
+        printed == "(clojure.core/defmethod node :text [g_p__] (clojure.core/let [[_ & text] g_p__] text))",
+        "{printed}"
+    );
+    for simple in [
+        "(node :rest [& more] more)",
+        "(node :a ([v] v) ([v w] w))",
+        "(node :k)",
+    ] {
+        let unchanged = expand_defmethod(&items(simple), span, &mut gensym).unwrap();
+        assert!(unchanged.is_none(), "{simple}");
+    }
+    let invalid = expand_defmethod(&items("(node :k [[x 1]] x)"), span, &mut gensym);
+    assert_eq!(invalid.unwrap_err().code, "E0110");
+}
+
+#[test]
+fn inline_method_patterns_move_into_an_inner_let_after_the_form_prefix() {
+    let mut gensym = |prefix: &str| format!("g_{prefix}");
+    let span = form("x").span;
+    let cases = [
+        (
+            "defrecord",
+            "(R [k] P (m [this {:keys [a]}] a) (n [_ x] x))",
+            "(defrecord R [k] P (m [this g_p__] (clojure.core/let [{:keys [a]} g_p__] a)) (n [_ x] x))",
+        ),
+        (
+            "extend-type",
+            "(String P (m ([s [a]] a) ([s x y] y)))",
+            "(extend-type String P (m ([s g_p__] (clojure.core/let [[a] g_p__] a)) ([s x y] y)))",
+        ),
+        (
+            "reify",
+            "(P (m [_ [x]] x))",
+            "(reify P (m [_ g_p__] (clojure.core/let [[x] g_p__] x)))",
+        ),
+    ];
+    for (head, args, expected) in cases {
+        let expanded = expand_inline_methods(head, &items(args), span, &mut gensym)
+            .unwrap()
+            .expect("a pattern parameter is rewritten");
+        assert_eq!(expanded.node.to_string(), expected);
+    }
+    for (head, args) in [
+        ("deftype", "(T [k] P (m [_ x] x))"),
+        ("defmethod", "(m :k [[a]] a)"),
+    ] {
+        let unchanged = expand_inline_methods(head, &items(args), span, &mut gensym).unwrap();
+        assert!(unchanged.is_none(), "{head}");
+    }
+    let invalid = expand_inline_methods(
+        "deftype",
+        &items("(T [k] P (m [_ [x 1]] x))"),
+        span,
+        &mut gensym,
+    );
+    assert_eq!(invalid.unwrap_err().code, "E0110");
+}
+
+#[test]
 fn expansions_propagate_the_first_pattern_error() {
     let mut gensym = |prefix: &str| format!("g_{prefix}");
     let span = form("x").span;
@@ -310,7 +396,7 @@ fn keyword_arguments_after_rest_are_accepted_and_coerced() {
     // coerces the keyword-argument seq (see the map-pattern test above).
     assert_eq!(
         expanded,
-        "(fn [a & p__1] (clojure.core/let [{:keys [b]} p__1] b))"
+        "(clojure.core/fn [a & p__1] (clojure.core/let [{:keys [b]} p__1] b))"
     );
 }
 

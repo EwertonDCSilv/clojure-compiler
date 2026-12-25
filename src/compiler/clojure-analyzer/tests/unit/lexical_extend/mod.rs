@@ -61,3 +61,23 @@ fn extend_rejects_unknown_protocols_and_malformed_pairs() {
         assert_eq!(diagnostics(&source), vec![message.to_string()], "{extend}");
     }
 }
+
+#[test]
+fn only_the_four_registration_heads_are_registrations() {
+    for head in [
+        "defmethod",
+        "extend",
+        "__cljn-extend!",
+        "__cljn-extend-key!",
+    ] {
+        assert!(super::is_registration(head), "{head}");
+    }
+    for head in [
+        "extend-type",
+        "extend-protocol",
+        "__cljn-extend",
+        "defmulti",
+    ] {
+        assert!(!super::is_registration(head), "{head}");
+    }
+}

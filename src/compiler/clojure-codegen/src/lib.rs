@@ -1234,12 +1234,12 @@ impl<'a> FnGen<'a> {
 
     /// Resolves a protocol implementation and forwards the original arguments.
     ///
-    /// The lookup is `lookup_protocol(mid, type_key(argv[0]))` (Map/Object fallbacks).
+    /// The lookup is `lookup_protocol(mid, protocol_key(argv[0]))` (Map/Object fallbacks).
     /// Without an implementation, `no_method` receives the `missing` message
     /// prefix and the receiver and throws (#1057).
     fn gen_dispatch(&mut self, mid: i64, missing: &str, argc_v: CValue, argv_v: CValue) {
         let arg0 = self.builder.ins().load(types::I64, M::trusted(), argv_v, 0);
-        let key = self.call1(self.rt.type_key, arg0);
+        let key = self.call1(self.rt.protocol_key, arg0);
         let mid_v = self.builder.ins().iconst(types::I64, mid);
         let impl_v = self.call2(self.rt.lookup_protocol, mid_v, key);
         let is_nil = self.builder.ins().icmp_imm_s(IntCC::Equal, impl_v, NIL);

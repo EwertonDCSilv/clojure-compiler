@@ -98,8 +98,14 @@ impl Interp {
             .insert(self.current_ns.clone(), self.referrals.clone());
     }
 
-    /// The referrals of namespace `ns`, if it declared any.
+    /// The referrals of namespace `ns`, if it declared any. `clojure.core`
+    /// declares none: entering it to load core definitions keeps the
+    /// caller's referrals current, which must not hide its `defn` or `fn`
+    /// (#1349).
     pub(crate) fn referrals_of(&self, ns: &str) -> Option<&Referrals> {
+        if ns == CORE_NS {
+            return None;
+        }
         if ns == self.current_ns {
             return Some(&self.referrals);
         }

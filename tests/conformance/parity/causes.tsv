@@ -11,6 +11,7 @@ ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
 ADR-0030 AD1	case=c.clojure_java_browse.open_url_script
 ADR-0030 AD1	classe desconhecida no bootstrap: java.io.File
 ADR-0030 AD1	cljn.io/
+ADR-0030 AD1	bytes: esperava string
 ADR-0030 AD1	cljn.process/
 ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 ADR-0030 AD1	símbolo não resolvido: byte-output-stream
@@ -167,6 +168,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são s
 # host-object values the interpreter's primitives do not treat yet (#1280)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_normal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_boundary
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.calendar_construction
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.print_method_str
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_boundary
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.hierarchies_multimethod_dispatch
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reader_conditional

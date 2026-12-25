@@ -111,3 +111,11 @@ fn double_value_of_reads_decimal_text_without_big_decimal() {
         "[-2.25 2.5 1000.0 true true false \":k\" true false false]"
     );
 }
+
+#[test]
+fn a_protocol_interface_name_is_its_class_value() {
+    // schema.core names its Schema protocol's interface (#1349).
+    let source = "(ns my-lib.core) (defprotocol Schema (explain [x])) my_lib.core.Schema";
+    assert_eq!(printed(source).unwrap(), "my_lib.core.Schema");
+    assert!(printed("(ns my-lib.core) my_lib.core.Missing").is_err());
+}

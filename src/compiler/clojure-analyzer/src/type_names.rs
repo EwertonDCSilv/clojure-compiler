@@ -43,7 +43,9 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `IMapEntry` and `java.util.Map$Entry` share the key 1027 of the entries
 /// that maps produce, which fall back to the vector key (#1116). `Double`,
 /// `Ratio`, `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal` have
-/// the keys of their native numbers (ADR-0027, #1260).
+/// the keys of their native numbers (ADR-0027, #1260). `Class` has the key
+/// 1030 that `cljn_protocol_key` gives class value symbols, which falls back
+/// to the Symbol key (#1349).
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     match typename {
         "java.util.Map" => return Some(1006), // every native map; a record falls back to it (#462)
@@ -74,6 +76,9 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "BigInt" => 1021,
         "Ratio" => 1023,
         "Double" => 1028,
+        // Class values, symbols such as `java.lang.String`, which fall back to
+        // the Symbol key (#1349).
+        "Class" => 1030,
         // The default of every non-nil value without a more specific key (#462).
         "Object" => 1020,
         _ => return None,
@@ -118,15 +123,12 @@ pub(crate) fn interface_host_classes(typename: &str) -> &'static [&'static str] 
 
 /// JDK classes that no native value is an instance of, so an `extend-type`
 /// of them can never dispatch and compiles to nothing (#1260): the boxed
-/// `Short` and `Float`, which native numbers never produce, the
-/// `AtomicInteger` that the runtime does not emulate, and `java.lang.Class`,
-/// since native class values are symbols (#1351): fipp.ednize's extension of
-/// Class is never reached, and a symbol takes its own or the Object one.
-const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 4] = [
+/// `Short` and `Float`, which native numbers never produce, and the
+/// `AtomicInteger` that the runtime does not emulate.
+const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 3] = [
     "java.lang.Short",
     "java.lang.Float",
     "java.util.concurrent.atomic.AtomicInteger",
-    "java.lang.Class",
 ];
 
 /// Whether `typename`, by fully qualified name or a `java.lang` short name,
@@ -276,8 +278,19 @@ impl Analyzer<'_> {
         }
         let full = self.imported_name(name);
         class_value(name, &full, &|c| self.host_class(c))
+            .or_else(|| self.protocol_interface(&full))
             .or_else(|| self.jvm_class_value(name, &full))
             .map(Ast::Symbol)
+    }
+
+    /// The interface `defprotocol` generates on the JVM, written by its
+    /// package-qualified name `ns.Proto`, as schema.core names `Schema` to
+    /// define and prefer `print-method` methods on it (#1349): the class name
+    /// symbol itself, when `Proto` is a protocol of the program. Protocol names
+    /// are project-global, so the package is not checked.
+    fn protocol_interface(&self, full: &str) -> Option<String> {
+        let (package, short) = full.rsplit_once('.')?;
+        (!package.is_empty() && self.protocols.contains_key(short)).then(|| full.to_string())
     }
 
     /// With `--jvm-interop` (#604), the Java name of a class the registry does

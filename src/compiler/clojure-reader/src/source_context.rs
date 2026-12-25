@@ -5,8 +5,8 @@
 //! to later forms, from `:require` and from `:use` (`:as`, `:only`; #1256). So is a top-level `(alias 'a 'ns.name)` call with quoted
 //! symbols, also inside a top-level `do`, `try` (its body, `catch` and
 //! `finally`), `when` or `when-not` (#1127), and the `:as` of a top-level
-//! `(require '[lib :as a])` there (#1311), as the JVM reads and evaluates a
-//! file form by form. Other dynamic declarations and `:refer :all` require
+//! `(require '[lib :as a])` there (#1311) or in a load-time expression
+//! (#1354), as the JVM reads and evaluates a file form by form. Other dynamic declarations and `:refer :all` require
 //! evaluation and are deliberately outside this reader boundary.
 
 use crate::Resolver;
@@ -123,7 +123,7 @@ pub(super) fn after_form(
 /// `when-not`. Arguments other than quoted simple symbols, and libspecs other
 /// than quoted vectors, are skipped (#1127).
 pub fn top_level_aliases(form: &SForm) -> Vec<(String, String)> {
-    let aliases = top_level_calls(form, "alias")
+    let aliases = top_level_calls(form, "alias", Reach::Body)
         .into_iter()
         .filter_map(alias_call);
     let required = top_level_requires(form);
@@ -133,12 +133,13 @@ pub fn top_level_aliases(form: &SForm) -> Vec<(String, String)> {
 }
 
 /// The libspecs of the top-level `(require 'spec ...)` calls in `form`,
-/// found as [`top_level_aliases`] finds `alias` calls, each without its
-/// quote: `lib` or `[lib & options]`. A call that also passes an unquoted
+/// found as [`top_level_aliases`] finds `alias` calls and also, outside any
+/// `fn`, in the value of a `def` and in `and`, `or`, `if` and `let` (#1354),
+/// each without its quote: `lib` or `[lib & options]`. A call that also passes an unquoted
 /// argument, such as a computed libspec, is evaluated only at run time, so
 /// none of its libspecs is returned (#1311).
 pub fn top_level_requires(form: &SForm) -> Vec<SForm> {
-    top_level_calls(form, "require")
+    top_level_calls(form, "require", Reach::LoadTime)
         .into_iter()
         .filter_map(|args| {
             args.iter()
@@ -160,10 +161,22 @@ fn require_argument(arg: &SForm) -> Option<Option<SForm>> {
     }
 }
 
+/// Which nested calls [`top_level_calls`] finds.
+#[derive(Clone, Copy, PartialEq)]
+enum Reach {
+    /// Calls in the body of a top-level `do`, `try` (with its `catch` and
+    /// `finally`), `when` or `when-not`.
+    Body,
+    /// Those and the calls that also run when the form loads: in the value
+    /// of a `def`, an operand of `and`, `or` and `if`, or a binding value or
+    /// the body of `let` (#1354).
+    LoadTime,
+}
+
 /// The argument lists of the calls of `clojure.core` function `name` that
-/// `form` makes at top level: `form` itself, or a call in the body of a
-/// top-level `do`, `try` (with its `catch` and `finally`), `when` or `when-not`.
-fn top_level_calls<'f>(form: &'f SForm, name: &str) -> Vec<&'f [SForm]> {
+/// `form` makes at top level: `form` itself, or a nested call that `reach`
+/// covers. A function body runs later, so calls inside `fn` are not found.
+fn top_level_calls<'f>(form: &'f SForm, name: &str, reach: Reach) -> Vec<&'f [SForm]> {
     let Form::List(items) = form.node.strip_meta() else {
         return Vec::new();
     };
@@ -173,16 +186,38 @@ fn top_level_calls<'f>(form: &'f SForm, name: &str) -> Vec<&'f [SForm]> {
     if head.ns.as_deref().is_some_and(|ns| ns != "clojure.core") {
         return Vec::new();
     }
-    let body = match head.name.as_str() {
-        called if called == name => return vec![&items[1..]],
-        "do" | "try" | "finally" => &items[1..],
-        "when" | "when-not" => items.get(2..).unwrap_or_default(),
-        "catch" => items.get(3..).unwrap_or_default(),
-        _ => return Vec::new(),
-    };
-    body.iter()
-        .flat_map(|item| top_level_calls(item, name))
+    if head.name == name {
+        return vec![&items[1..]];
+    }
+    load_time_operands(&head.name, items, reach)
+        .into_iter()
+        .flat_map(|item| top_level_calls(item, name, reach))
         .collect()
+}
+
+/// The operands of the list `items`, headed by core form `head`, that run
+/// when it runs at load time and `reach` covers; none for another head.
+fn load_time_operands<'f>(head: &str, items: &'f [SForm], reach: Reach) -> Vec<&'f SForm> {
+    let rest = |from: usize| items.get(from..).unwrap_or_default().iter();
+    let deep = reach == Reach::LoadTime;
+    match head {
+        "do" | "try" | "finally" => rest(1).collect(),
+        "when" | "when-not" => rest(2).collect(),
+        "catch" => rest(3).collect(),
+        "and" | "or" | "if" if deep => rest(1).collect(),
+        "def" if deep => rest(2).collect(),
+        "let" | "let*" if deep => binding_values(items.get(1)).chain(rest(2)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The value forms of binding vector `bindings`: every second item.
+fn binding_values(bindings: Option<&SForm>) -> impl Iterator<Item = &SForm> {
+    let values = match bindings.map(|form| form.node.strip_meta()) {
+        Some(Form::Vector(pairs)) => pairs.as_slice(),
+        _ => &[],
+    };
+    values.iter().skip(1).step_by(2)
 }
 
 /// The form that `(quote form)` quotes, else `None`.

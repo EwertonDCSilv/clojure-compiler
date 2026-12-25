@@ -29,7 +29,8 @@ pub(super) fn instance(class: &str, value: &Value) -> Option<bool> {
         }
     }
     let value = value.unmeta();
-    let qualified = match class.contains('.') {
+    // An array class such as `[J` is a binary name, not a java.lang one (#1355).
+    let qualified = match class.contains('.') || class.starts_with('[') {
         true => class.to_string(),
         false => format!("java.lang.{class}"),
     };
@@ -67,6 +68,13 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
                 || matches!(value, V::Host(object) if object.class == "clojure.lang.Reduced")
         }
         "clojure.lang.Delay" => matches!(value, V::Delay(cell) if !cell.future),
+        // Struct maps (#1349) and agents (#1350) are not native.
+        "clojure.lang.PersistentStructMap" | "clojure.lang.Agent" => false,
+        // Class values are dotted symbols with a capitalized last segment, as
+        // the runtime's protocol key decides (#1349).
+        "java.lang.Class" => matches!(value, V::Symbol(n) if n.ns.is_none()
+            && n.name.contains('.')
+            && clojure_expand::interop_call::looks_like_class(&n.name)),
         // Delays, futures and lazy seqs report whether they are realized (#1351).
         "clojure.lang.IPending" => matches!(value, V::Delay(_) | V::LazySeq(_)),
         "java.util.concurrent.Future" => matches!(value, V::Delay(cell) if cell.future),

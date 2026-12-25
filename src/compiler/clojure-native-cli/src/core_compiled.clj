@@ -1264,6 +1264,26 @@
   [x]
   (= 'clojure.lang.Var (__cljn-host-object-class x)))
 
+(defn __cljn-atom-instance?
+  "Whether `x` is a clojure.lang.Atom, the `instance?` test of that class
+  (#1349); volatiles and delays are not."
+  [x]
+  (= 0 (__cljn-ref-kind x)))
+
+(defn __cljn-ideref?
+  "Whether `x` is a clojure.lang.IDeref, the `instance?` test of that class
+  (#1349): an atom, volatile or delay, a Var, a `reduced` value or a native
+  future. Unlike the JVM, promises are not IDerefs."
+  [x]
+  (or (not= -1 (__cljn-ref-kind x)) (var? x) (reduced? x) (future-object? x)))
+
+(defn __cljn-no-instance?
+  "False for every `x`: the `instance?` test of a class without native
+  instances, such as clojure.lang.PersistentStructMap, since struct maps are
+  not native (#1349)."
+  [_x]
+  false)
+
 (defn __cljn-uuid-literal
   "Returns a java.util.UUID host object whose slot 0 is `canonical`, the
   lower-case 8-4-4-4-12 hexadecimal text the reader produces from a `#uuid`
@@ -1510,6 +1530,25 @@
   "Maximum nesting depth the printer shows; nil (unlimited). The native printer
   does not consult it; it exists so code can bind it (#293)."
   nil)
+
+(def ^:dynamic *print-readably*
+  "Whether `pr` prints strings and characters readably; true at the root, as on
+  the JVM. The native printer does not consult it: compiled `pr` always prints
+  readably, where the JVM prints a falsy binding as `print` does. The Var exists
+  so code such as fipp can read and bind it (#1350)."
+  true)
+
+(def ^:dynamic *print-dup*
+  "Whether the printer writes values by `print-dup`; false at the root, as on
+  the JVM. The native printer does not consult it; it exists so code can read
+  and bind it (#1350)."
+  false)
+
+(def ^:dynamic *print-meta*
+  "Whether the printer writes metadata before values; false at the root, as on
+  the JVM. The native printer does not consult it; it exists so code can read
+  and bind it (#1350)."
+  false)
 
 (def ^:dynamic *clojure-version*
   "The Clojure version this compiler follows, as the map of the JVM's
@@ -1834,6 +1873,21 @@
                                       " cannot be cast to class clojure.lang.IReference")
                                  nil nil))))
 
+(defn agent-error
+  "Returns the error of agent `a`. Agents are not native, so no value is one and
+  every call throws as the JVM does for a value that is not an agent:
+  NullPointerException for nil, ClassCastException otherwise. It exists so code
+  such as fipp, which calls it after `(instance? clojure.lang.Agent x)`,
+  compiles (#1350)."
+  [a]
+  (if (nil? a)
+    (throw (host-throwable 'java.lang.NullPointerException
+                           "Cannot invoke \"clojure.lang.Agent.getError()\" because \"a\" is null"
+                           nil nil))
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " (class a) " cannot be cast to class clojure.lang.Agent")
+                           nil nil))))
+
 (defn reset-meta!
   "Replaces the metadata of atom `iref` with map `m` and returns `m` (#903).
   Eager. A value that is not a reference throws ClassCastException; a Var
@@ -1973,7 +2027,9 @@
   `clojure.lang.IFn` and subvectors and map entries
   `clojure.lang.PersistentVector`. Characters report `java.lang.Character`
   (#1094). Instances of registered host classes such as the Throwable family
-  return their class name symbol (#325)."
+  return their class name symbol (#325), and native arrays their JVM binary
+  class name, such as `[J` and, for byte arrays, `[B` (#1355), where the JVM
+  prints the class as `long/1`."
   [x]
   (let [k (__cljn-class-code x)]
     (cond
@@ -1981,6 +2037,7 @@
       (symbol? k) k
       (nil? x) nil
       (float? x) 'java.lang.Double
+      (bytes? x) (symbol "[B")
       :else (builtin-type k))))
 
 (defn class
@@ -2881,6 +2938,20 @@
       (long n)
       (throw (host-throwable 'java.lang.IllegalArgumentException
                              (str "Value out of range for short: " x) nil nil)))))
+
+(defn float
+  "Coerces number `x` to a float (#1355): the double of the same value, where
+  the JVM returns a java.lang.Float of reduced precision, so `class` reads
+  java.lang.Double and no precision is lost. A value of larger magnitude
+  than Float/MAX_VALUE, infinities included, throws IllegalArgumentException
+  `Value out of range for float: x`, as on the JVM; NaN passes."
+  [x]
+  (let [d (double x)
+        limit 3.4028234663852886E38]
+    (if (< limit (abs d))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Value out of range for float: " x) nil nil))
+      d)))
 
 (defn __cljn-inst-literal
   "Returns a java.util.Date host object whose slot 0 is `millis`, the
@@ -6751,8 +6822,9 @@
   every namespace, or of the namespace the prefix names. A name the lookup
   misses that `macros`, the map from each symbol naming a core macro there to
   that macro, holds, unqualified or with its alias resolved, gives the macro's
-  Var (#1301). Returns nil otherwise,
-  also for core primitives such as `inc`, which are not Vars.
+  Var (#1301). Returns nil otherwise, also for core primitives such as `inc`,
+  which are not Vars: the build resolves a literal `'inc` before this call
+  (#1355).
 
   The JVM's `resolve` reads `*ns*` at run time; natively, the namespace is
   fixed where the call is compiled."
@@ -6777,6 +6849,13 @@
       (and (symbol? x)
            (nil? (namespace x))
            (some? (re-find #"\.[A-Z][^.]*$" (name x))))))
+
+(defn __cljn-class-instance?
+  "Whether `x` is a java.lang.Class, the `instance?` test of that class
+  (#1349): a class value symbol, as `__cljn-class-value?` decides without the
+  record classes, whose name keywords are not Classes here."
+  [x]
+  (__cljn-class-value? x #{}))
 
 (defn gensym
   "Returns a fresh symbol named `prefix` (default `G__`) followed by a number
@@ -7189,6 +7268,48 @@
   "A native long[] holding vector `items`, all Longs."
   [items]
   (__cljn-host-object native-long-array-class [(transient items)]))
+
+(defn booleans
+  "Returns `xs` unchanged (#1355): the JVM casts it to boolean[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
+
+(defn chars
+  "Returns `xs` unchanged (#1355): the JVM casts it to char[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
+
+(defn doubles
+  "Returns `xs` unchanged (#1355): the JVM casts it to double[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
+
+(defn floats
+  "Returns `xs` unchanged (#1355): the JVM casts it to float[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
+
+(defn ints
+  "Returns `xs` unchanged (#1355): the JVM casts it to int[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
+
+(defn longs
+  "Returns `xs` unchanged (#1355): the JVM casts it to long[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
+
+(defn shorts
+  "Returns `xs` unchanged (#1355): the JVM casts it to short[] and throws
+  ClassCastException for another value. Natively it checks nothing."
+  [xs]
+  xs)
 
 (defn long-array
   "Returns a fixed-length, mutable native long[] (#1092). `(long-array size)`
@@ -9367,13 +9488,39 @@
     (when-let [s (seq coll)]
       (cons sep (cons (first s) (interpose-rest sep (rest s)))))))
 
+(defn- interpose-step
+  "Reduces `input` into `result` with `rf`, after `sep` unless `started` (a
+  volatile) shows no input came before. Stops after `sep` when it is reduced."
+  [rf sep started result input]
+  (if (deref started)
+    (let [separated (rf result sep)]
+      (if (reduced? separated) separated (rf separated input)))
+    (do (vreset! started true) (rf result input))))
+
 (defn interpose
   "Returns a lazy seq of the items of `coll` separated by `sep`; `()` when
-  empty. No transducer arity."
-  [sep coll]
-  (lazy-seq
-    (when-let [s (seq coll)]
-      (cons (first s) (interpose-rest sep (rest s))))))
+  empty. `(interpose sep)` returns a stateful transducer that puts `sep`
+  between inputs; each application to a reducing function starts afresh
+  (#1350)."
+  ([sep]
+   (fn [rf]
+     (let [started (volatile! false)]
+       (fn
+         ([] (rf))
+         ([result] (rf result))
+         ([result input] (interpose-step rf sep started result input))))))
+  ([sep coll]
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (cons (first s) (interpose-rest sep (rest s)))))))
+
+(defn run!
+  "Calls `proc` on each item of `coll`, in order, for side effects, and returns
+  nil. Eager; goes through `reduce`, so a `reduced` result of `proc` stops
+  it, as on the JVM (#1350)."
+  [proc coll]
+  (reduce (fn [_ x] (proc x)) nil coll)
+  nil)
 
 (defn partition
   "Returns a lazy seq of lists of `n` items taken every `step` items (default
@@ -9579,6 +9726,25 @@
            (let [table (get tables mid {})]
              (assoc tables mid (assoc table x (conj (get table x #{}) y))))))
   nil)
+
+(defn prefer-method
+  "Makes multimethod `multifn` prefer dispatch value `x` to `y` when both match
+  a call by hierarchy (#1272) and returns `multifn`. The analyzer lowers a call
+  on a named multimethod directly; this function serves any other value, such
+  as a multimethod taken from a collection (#1349), and throws
+  `:unsupported-host-call` for a value that is not one. Unlike the JVM, a
+  preference that contradicts an earlier one is not rejected."
+  [multifn x y]
+  (__cljn-multi-prefer! (multi-id "prefer-method" multifn) x y)
+  multifn)
+
+(defn get-method
+  "The method multimethod `multifn` would run for dispatch value `dv`, as a
+  call chooses it, or nil. The analyzer lowers a call on a named multimethod
+  directly; this function serves any other value (#1349), and throws
+  `:unsupported-host-call` for a value that is not one."
+  [multifn dv]
+  (__cljn-multi-method (multi-id "get-method" multifn) dv))
 
 (defn __cljn-multi-hierarchy!
   "Makes multimethod number `mid` dispatch by hierarchy reference `h`, the

@@ -1,0 +1,11 @@
+id = "b.interop.class_for_name_arrays"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Class/forName of the primitive and Object array classes gives the class value class returns for a native array, and an unknown name throws ClassNotFoundException, in both engines (#1355)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1355"

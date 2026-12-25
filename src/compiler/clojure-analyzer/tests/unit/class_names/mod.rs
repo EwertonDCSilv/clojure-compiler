@@ -49,6 +49,18 @@ fn the_table_maps_registered_hierarchy_deftype_and_record_classes() {
 }
 
 #[test]
+fn array_classes_map_to_their_binary_name_symbols() {
+    let table = entries("", JdkEmulation::Disabled);
+    assert_eq!(table["\"[J\""], "(clojure.core/symbol \"[J\")");
+    assert_eq!(table["\"[D\""], "(clojure.core/symbol \"[D\")");
+    assert_eq!(
+        table["\"[Ljava.lang.Object;\""],
+        "(clojure.core/symbol \"[Ljava.lang.Object;\")"
+    );
+    assert!(!table.contains_key("\"[Ljava.lang.String;\""));
+}
+
+#[test]
 fn emulated_classes_are_absent_without_emulation() {
     let table = entries("", JdkEmulation::Disabled);
     assert!(!table.contains_key("\"java.util.Date\""));

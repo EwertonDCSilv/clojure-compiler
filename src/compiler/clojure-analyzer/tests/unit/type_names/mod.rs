@@ -97,6 +97,23 @@ fn instance_tests_prefer_records_then_types_then_host_classes() {
         test("Byte", "java.lang.Byte"),
         Some(InstanceTest::Predicate("__cljn-byte?"))
     );
+    // schema.core tests refs, atoms and struct maps (#1349).
+    assert_eq!(
+        test("IDeref", "clojure.lang.IDeref"),
+        Some(InstanceTest::Predicate("__cljn-ideref?"))
+    );
+    assert_eq!(
+        test("Atom", "clojure.lang.Atom"),
+        Some(InstanceTest::Predicate("__cljn-atom-instance?"))
+    );
+    assert_eq!(
+        test("PersistentStructMap", "clojure.lang.PersistentStructMap"),
+        Some(InstanceTest::Predicate("__cljn-no-instance?"))
+    );
+    assert_eq!(
+        test("Agent", "clojure.lang.Agent"),
+        Some(InstanceTest::Predicate("__cljn-no-instance?"))
+    );
     let Some(InstanceTest::Classes(classes)) = test("RuntimeException", "RuntimeException") else {
         panic!("RuntimeException is a registered host class");
     };
@@ -359,10 +376,19 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
         assert!(run_time_class(class));
     }
     assert_eq!(
-        class_value("clojure.lang.Agent", "clojure.lang.Agent", none),
+        class_value(
+            "clojure.lang.LockingTransaction",
+            "clojure.lang.LockingTransaction",
+            none
+        ),
         None
     );
-    assert!(!run_time_class("clojure.lang.Agent"));
+    assert!(!run_time_class("clojure.lang.LockingTransaction"));
+    // No value is an agent, so `instance?` tests false (#1350).
+    assert_eq!(
+        type_predicate("clojure.lang.Agent"),
+        Some("__cljn-no-instance?")
+    );
     // Ratio became a native value class with a predicate (ADR-0027, #912).
     assert_eq!(type_predicate("clojure.lang.Ratio"), Some("ratio?"));
     assert!(run_time_class("clojure.lang.Ratio"));
@@ -376,7 +402,9 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
         codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Cons x))"),
         Vec::<String>::new()
     );
-    let unknown = codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Agent x))");
+    let unknown = codes(
+        "(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.LockingTransaction x))",
+    );
     assert!(
         unknown.len() == 1 && unknown[0].starts_with("E0140"),
         "{unknown:?}"
@@ -384,8 +412,37 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
 }
 
 #[test]
-fn class_values_are_symbols_so_class_has_no_native_values() {
-    assert!(without_native_values("java.lang.Class"));
-    assert!(without_native_values("Class"));
-    assert!(!without_native_values("java.lang.String"));
+fn class_values_dispatch_on_the_class_key() {
+    // schema.core extends its Schema protocol to Class (#1349).
+    assert_eq!(dispatch_code("java.lang.Class"), Some(1030));
+    assert_eq!(dispatch_code("Class"), Some(1030));
+    assert!(!without_native_values("java.lang.Class"));
+}
+
+/// The debug text of the analyzed program `source`, or its diagnostics.
+fn analyzed(source: &str) -> Result<String, Vec<String>> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    crate::analyze(&forms)
+        .map(|program| format!("{program:?}"))
+        .map_err(|diagnostics| {
+            diagnostics
+                .items
+                .iter()
+                .map(|d| d.message.clone())
+                .collect()
+        })
+}
+
+#[test]
+fn a_protocol_interface_name_is_its_class_value() {
+    // schema.core names its Schema protocol's interface (#1349).
+    let text =
+        analyzed("(ns my-lib.core) (defprotocol Schema (explain [x])) (def t my_lib.core.Schema)")
+            .expect("analyzed");
+    assert!(text.contains("Symbol(\"my_lib.core.Schema\")"), "{text}");
+    let errors = analyzed("(ns my-lib.core) (def t my_lib.core.Missing)").unwrap_err();
+    assert!(
+        errors.iter().any(|e| e.contains("my_lib.core.Missing")),
+        "{errors:?}"
+    );
 }

@@ -18,6 +18,8 @@
 //! body...))`, which the JVM `reify` macro emits, has the same lowering
 //! (issue #730).
 //!
+//! First, the destructured parameters of any `reify` method move into an
+//! inner `let`, as `defrecord` methods do (`crate::destructure`, #1350).
 //! Any other interface, method or arity stays unexpanded; the analyzer then
 //! reports the unsupported `reify` or `reify*` by its interface.
 
@@ -95,10 +97,26 @@ fn interface_and_method<'a>(head: &str, args: &'a [SForm]) -> Option<(&'a SForm,
     }
 }
 
-/// Rewrites `(reify clojure.lang.IReduceInit (reduce [this f init] body...))` or
-/// `(reify* [clojure.lang.IReduceInit] (reduce [this f init] body...))`, or
-/// returns `None` for another head, interface or shape.
+/// The `reify` whose destructured method parameters move into an inner `let`
+/// (#1350), or `None` when every parameter is a symbol or one is invalid; the
+/// analysis of the unchanged form then reports an invalid one.
+fn destructured(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
+    if head != "reify" {
+        return None;
+    }
+    crate::destructure::expand_inline_methods(head, args, span, gensym)
+        .ok()
+        .flatten()
+}
+
+/// Rewrites a `reify` with destructured method parameters (see
+/// [`destructured`]), then `(reify clojure.lang.IReduceInit (reduce [this f
+/// init] body...))` or `(reify* [clojure.lang.IReduceInit] (reduce [this f
+/// init] body...))`, or returns `None` for another head, interface or shape.
 pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
+    if let Some(form) = destructured(head, args, span, gensym) {
+        return Some(form);
+    }
     let (interface, method) = interface_and_method(head, args)?;
     if !is_reduce_init(interface) {
         return None;

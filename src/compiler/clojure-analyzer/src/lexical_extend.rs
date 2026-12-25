@@ -31,9 +31,26 @@ use clojure_syntax::{Form, Name, SForm};
 /// The pseudo-form that registers one method implementation for a type.
 const REGISTER: &str = "__cljn-extend!";
 
+/// The pseudo-form that registers one method implementation for a dispatch
+/// key computed at run time (#1355).
+const REGISTER_KEY: &str = "__cljn-extend-key!";
+
+/// The local holding a computed `extend` type.
+const COMPUTED_TYPE: &str = "__cljn-extend-type";
+
+/// The local holding the dispatch keys of a computed `extend` type.
+const COMPUTED_KEYS: &str = "__cljn-extend-keys";
+
+/// Whether `head` is a run-time registration form that
+/// [`Analyzer::register`] analyzes: `defmethod`, `extend`, [`REGISTER`] or
+/// [`REGISTER_KEY`].
+pub(crate) fn is_registration(head: &str) -> bool {
+    matches!(head, "defmethod" | "extend" | REGISTER | REGISTER_KEY)
+}
+
 impl Analyzer<'_> {
-    /// Analyzes the run-time registration form `head`, `defmethod`, `extend`
-    /// or [`REGISTER`], with its `args`.
+    /// Analyzes the run-time registration form `head` (see
+    /// [`is_registration`]) with its `args`.
     ///
     /// # Errors
     ///
@@ -47,6 +64,7 @@ impl Analyzer<'_> {
         match head {
             "defmethod" => self.analyze_lexical_defmethod(args, span),
             "extend" => self.analyze_lexical_extend(args, span),
+            REGISTER_KEY => self.analyze_keyed_registration(args, span),
             _ => self.analyze_register_extension(args, span),
         }
     }
@@ -72,6 +90,21 @@ impl Analyzer<'_> {
         let build = Builder { span };
         let mut bindings = Vec::new();
         let mut body = Vec::new();
+        // A computed type registers for the keys of its class value (#1355).
+        let target = if crate::computed_extend::is_computed(target) {
+            let table = crate::computed_extend::class_keys_table(self, span);
+            bindings.extend([build.symbol(COMPUTED_TYPE), target.clone()]);
+            let lookup = build.list(vec![
+                clojure_expand::core_symbol("get", span),
+                table,
+                build.symbol(COMPUTED_TYPE),
+                build.node(Form::Vector(vec![build.symbol(COMPUTED_TYPE)])),
+            ]);
+            bindings.extend([build.symbol(COMPUTED_KEYS), lookup]);
+            None
+        } else {
+            Some(target)
+        };
         for (index, pair) in pairs.chunks_exact(2).enumerate() {
             let impls = format!("__cljn-extend-impls-{index}");
             let methods = self.protocol_methods(&pair[0])?;
@@ -83,7 +116,11 @@ impl Analyzer<'_> {
                     method: &method,
                     protocol: &protocol,
                 };
-                build.registration(target, &lookup, &arities)
+                let function = build.method_function(&lookup, &arities);
+                match target {
+                    Some(target) => build.registration(target, lookup.method, function),
+                    None => build.keyed_registration(lookup.method, function),
+                }
             }));
         }
         body.push(build.node(Form::Nil));
@@ -127,6 +164,40 @@ impl Analyzer<'_> {
             .collect();
         registrations.push(Ast::Nil);
         Ok(Ast::Do(registrations))
+    }
+
+    /// Analyzes `(__cljn-extend-key! key m impl)`: the registration of
+    /// function `impl` as method `m` for the dispatch key `key` evaluates to.
+    ///
+    /// # Errors
+    ///
+    /// E0100 for a malformed form or an unknown method, and analysis errors of
+    /// `key` and `impl`.
+    fn analyze_keyed_registration(
+        &mut self,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<Ast, Diagnostic> {
+        let [key, method, impl_fn] = args else {
+            return Err(unsupported("registro de extend malformado", span));
+        };
+        let Form::Symbol(method) = &method.node else {
+            return Err(unsupported("registro de extend malformado", span));
+        };
+        let mid = crate::extend_type::method_id(self, &method.name).ok_or_else(|| {
+            unsupported(
+                format!("método de protocolo desconhecido: {}", method.name),
+                span,
+            )
+        })?;
+        Ok(Ast::Do(vec![
+            Ast::RegisterMethod {
+                method_id: mid,
+                key: Box::new(self.analyze(key, false)?),
+                impl_fn: Box::new(self.analyze(impl_fn, false)?),
+            },
+            Ast::Nil,
+        ]))
     }
 
     /// The methods of the program protocol `protocol` names, each with its
@@ -229,8 +300,46 @@ impl Builder {
         self.list(items)
     }
 
-    /// `(__cljn-extend! target m (fn ([a0 ...] (lookup a0 ...)) ...))`.
-    fn registration(&self, target: &SForm, lookup: &Lookup<'_>, arities: &[usize]) -> SForm {
+    /// `(__cljn-extend! target m function)`.
+    fn registration(&self, target: &SForm, method: &str, function: SForm) -> SForm {
+        self.list(vec![
+            self.symbol(REGISTER),
+            target.clone(),
+            self.symbol(method),
+            function,
+        ])
+    }
+
+    /// The registration of `function` as method `m` for each key of
+    /// [`COMPUTED_KEYS`]: `(let [f function] (reduce (fn [_ k]
+    /// (__cljn-extend-key! k m f)) nil keys))`, so `function` is made once.
+    fn keyed_registration(&self, method: &str, function: SForm) -> SForm {
+        let (implementation, key) = ("__cljn-extend-impl", "__cljn-extend-key");
+        let step = self.list(vec![
+            clojure_expand::core_symbol("fn", self.span),
+            self.node(Form::Vector(vec![self.symbol("_"), self.symbol(key)])),
+            self.list(vec![
+                self.symbol(REGISTER_KEY),
+                self.symbol(key),
+                self.symbol(method),
+                self.symbol(implementation),
+            ]),
+        ]);
+        let registrations = self.list(vec![
+            clojure_expand::core_symbol("reduce", self.span),
+            step,
+            self.node(Form::Nil),
+            self.symbol(COMPUTED_KEYS),
+        ]);
+        self.let_form(
+            vec![self.symbol(implementation), function],
+            vec![registrations],
+        )
+    }
+
+    /// `(fn ([a0 ...] (lookup a0 ...)) ...)`: the function registered for a
+    /// method, which calls the implementation its map holds.
+    fn method_function(&self, lookup: &Lookup<'_>, arities: &[usize]) -> SForm {
         let mut function = vec![clojure_expand::core_symbol("fn", self.span)];
         for &arity in arities {
             let params: Vec<SForm> = (0..arity).map(|i| self.symbol(&format!("a{i}"))).collect();
@@ -249,12 +358,7 @@ impl Builder {
                 .collect();
             function.push(self.list(vec![self.node(Form::Vector(params)), self.list(call)]));
         }
-        self.list(vec![
-            self.symbol(REGISTER),
-            target.clone(),
-            self.symbol(lookup.method),
-            self.list(function),
-        ])
+        self.list(function)
     }
 }
 

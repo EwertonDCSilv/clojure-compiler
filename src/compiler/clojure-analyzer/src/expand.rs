@@ -6,9 +6,10 @@
 //! shared expanders in [`clojure_expand::macros`] (#1148); the others are still
 //! rewritten by analyzer modules. Top-level `extend-protocol` becomes ordered `extend-type`
 //! declarations, and so does `extend` with literal method maps
-//! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
-//! patterns are rewritten by [`clojure_expand::destructure`]; without patterns they remain
-//! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
+//! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, `defn-`, `defmethod`, and
+//! the inline methods of records, types, extensions and (through the shared `reify` expander) `reify` with vector or map binding
+//! patterns are rewritten by [`clojure_expand::destructure`] (#1350); without patterns they
+//! remain intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
 //! [`clojure_expand::macros::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
 //! [`clojure_expand::macros::proxy`] (#899), and `time`, `memfn`, `locking` and `with-redefs` by
 //! [`clojure_expand::macros::host_macros`] (#999). Other special forms are kept, and quoted data
@@ -58,10 +59,12 @@ pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
 
 /// Desugars a top-level protocol extension without crossing expression boundaries.
 ///
-/// Targets and method forms retain their original spans. Validate every target
+/// Targets and method forms retain their original spans. A target is `nil`, a
+/// type name or, in target position, a call that computes it (#1355). Validate every method
 /// before returning any declarations so malformed tails cannot be discarded.
 /// A method is `(name [params] body...)` or, with several arities (#364),
-/// `(name ([params] body...) ...)`; parameters are simple symbols without `&`.
+/// `(name ([params] body...) ...)`; parameters are symbols without `&` or
+/// binding patterns, which each `extend-type` then rewrites (#1350).
 fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
     let Form::List(items) = &form.node else {
         return None;
@@ -76,8 +79,13 @@ fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
     }
     let mut output = Vec::new();
     let mut index = 2;
+    // As the JVM's `parse-impls`, the form after a target's methods is the
+    // next target, which may be a call that computes it (`(class x)`, #1355).
     while let Some(target) = items.get(index) {
-        if !matches!(target.node.strip_meta(), Form::Nil | Form::Symbol(_)) {
+        if !matches!(
+            target.node.strip_meta(),
+            Form::Nil | Form::Symbol(_) | Form::List(_)
+        ) {
             return None;
         }
         let mut declaration = vec![
@@ -90,13 +98,10 @@ fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
             let Form::List(parts) = method.node.strip_meta() else {
                 break;
             };
-            if !matches!(parts.first()?.node.strip_meta(), Form::Symbol(n) if n.ns.is_none()) {
+            if !method_arities_ok(parts.get(1..)?) {
                 return None;
             }
-            if !method_arities_ok(&parts[1..]) {
-                return None;
-            }
-            declaration.push(method.clone());
+            declaration.push(unqualified_method(parts, method.span)?);
             index += 1;
         }
         output.push(Spanned::new(Form::List(declaration), form.span));
@@ -104,14 +109,32 @@ fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
     Some(output)
 }
 
-/// Whether `params` is a vector of simple, non-`&` symbols.
-fn simple_params(params: &SForm) -> bool {
+/// Method `(name tail...)` with `name` unqualified: the JVM keys a method by
+/// its name alone, so a syntax-quoted macro may write `ns/m` (#1355). `None`
+/// when the head is no symbol.
+fn unqualified_method(parts: &[SForm], span: clojure_span::Span) -> Option<SForm> {
+    let (head, tail) = parts.split_first()?;
+    let Form::Symbol(name) = head.node.strip_meta() else {
+        return None;
+    };
+    let head = Spanned::new(
+        Form::Symbol(clojure_syntax::Name::simple(name.name.clone())),
+        head.span,
+    );
+    let items = std::iter::once(head).chain(tail.iter().cloned()).collect();
+    Some(Spanned::new(Form::List(items), span))
+}
+
+/// Whether `params` is a vector of unqualified non-`&` symbols or patterns.
+fn method_params_ok(params: &SForm) -> bool {
     let Form::Vector(params) = params.node.strip_meta() else {
         return false;
     };
-    params
-        .iter()
-        .all(|p| matches!(p.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&"))
+    params.iter().all(|p| match p.node.strip_meta() {
+        Form::Symbol(n) => n.ns.is_none() && n.name != "&",
+        Form::Vector(_) | Form::Map(_) => true,
+        _ => false,
+    })
 }
 
 /// Whether the forms after a protocol method name are `[params] body...` or one
@@ -121,10 +144,10 @@ fn method_arities_ok(forms: &[SForm]) -> bool {
         return false;
     };
     if matches!(first.node.strip_meta(), Form::Vector(_)) {
-        return simple_params(first);
+        return method_params_ok(first);
     }
     forms.iter().all(|arity| match arity.node.strip_meta() {
-        Form::List(parts) => parts.first().is_some_and(simple_params),
+        Form::List(parts) => parts.first().is_some_and(method_params_ok),
         _ => false,
     })
 }
@@ -208,10 +231,19 @@ impl Expander {
         if let Some(expanded) = crate::var_objects::expand(name, args, span) {
             return Some(expanded);
         }
+        if name == "extend-type" {
+            if let Some(expanded) = crate::computed_extend::expand_extend_type(args, span) {
+                return Some(expanded);
+            }
+        }
         let destructured = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),
             "fn" | "defn" | "defn-" => destructure::expand_fn(name, args, span, &mut gensym),
+            "defmethod" => destructure::expand_defmethod(args, span, &mut gensym),
+            "defrecord" | "deftype" | "extend-type" | "extend-protocol" => {
+                destructure::expand_inline_methods(name, args, span, &mut gensym)
+            }
             _ => Ok(None),
         };
         destructured.ok().flatten()

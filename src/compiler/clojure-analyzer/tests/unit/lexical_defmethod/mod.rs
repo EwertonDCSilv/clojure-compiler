@@ -57,3 +57,26 @@ fn defmethod_does_not_reach_an_unreferred_multimethod_of_another_namespace() {
         vec!["E0100 defmethod para multimethod desconhecido: report"]
     );
 }
+
+#[test]
+fn defmethod_accepts_destructured_variadic_and_multi_arity_parameters() {
+    for method in [
+        "(defmethod report :a [[_ & text]] text)",
+        "(defmethod report :b [[a :as all]] all)",
+        "(defmethod report :c [& more] more)",
+        "(defmethod report :d ([v] v) ([v w] w))",
+        "(let [k :e] (defmethod report k [[_ v]] v))",
+        "(let [k :f] (defmethod report k [m & more] more))",
+    ] {
+        let source = format!("{LIBRARY}{method}");
+        assert_eq!(diagnostics(&source), Vec::<String>::new(), "{method}");
+    }
+}
+
+#[test]
+fn defmethod_still_reports_an_invalid_parameter_pattern() {
+    let source = format!("{LIBRARY}(defmethod report :a [[x 1]] x)");
+    let found = diagnostics(&source);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("E0110"), "{found:?}");
+}

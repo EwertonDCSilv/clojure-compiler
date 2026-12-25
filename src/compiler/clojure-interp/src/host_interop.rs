@@ -116,12 +116,24 @@ impl Interp {
             return None;
         }
         let full = self.imported_class(&n.name).unwrap_or(&n.name);
-        if self.types.declares(full) {
+        if self.types.declares(full) || self.protocol_interface(full) {
             return Some(Value::symbol(Name::simple(full)));
         }
         let host = |class: &str| self.host_class(class);
         let class = class_value(&n.name, full, &host)?;
         Some(Value::symbol(Name::simple(class)))
+    }
+
+    /// Whether `full`, `pkg.Proto`, names the interface of protocol `Proto`
+    /// that namespace `pkg` (with `_` for `-`) defines, as schema.core writes
+    /// `schema.core.Schema` (#1349): its global holds the protocol's state
+    /// atom.
+    fn protocol_interface(&self, full: &str) -> bool {
+        let Some((package, short)) = full.rsplit_once('.') else {
+            return false;
+        };
+        let global = format!("{}/{short}", package.replace('_', "-"));
+        matches!(self.globals.get(&global), Some(Value::Atom(_)))
     }
 
     /// Whether `name` is a local of `env` or a global, which an interop

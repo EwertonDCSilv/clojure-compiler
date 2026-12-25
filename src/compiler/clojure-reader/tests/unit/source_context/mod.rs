@@ -115,3 +115,38 @@ fn top_level_requires_unquote_literal_libspecs_only() {
     assert!(specs("(require 'a.b lib)").is_empty());
     assert!(specs("(defn f [] (require 'a.b))").is_empty());
 }
+
+#[test]
+fn requires_in_load_time_expressions_are_top_level() {
+    let specs = |source: &str| {
+        let form = crate::read_all(0, source).expect("reader").remove(0);
+        top_level_requires(&form)
+            .iter()
+            .map(|spec| format!("{:?}", spec.node))
+            .collect::<Vec<_>>()
+    };
+    let read = |source: &str| {
+        format!(
+            "{:?}",
+            crate::read_all(0, source).expect("reader").remove(0).node
+        )
+    };
+    assert_eq!(
+        specs("(def ok? (and (try (require '[a.b]) true (catch Exception _ false)) x))"),
+        [read("[a.b]")]
+    );
+    assert_eq!(
+        specs("(def ^:private x \"doc\" (or y (require 'c.d)))"),
+        [read("c.d")]
+    );
+    assert_eq!(
+        specs("(if t (require 'e) (require 'f))"),
+        [read("e"), read("f")]
+    );
+    assert_eq!(
+        specs("(let [x (require 'g)] (require 'h))"),
+        [read("g"), read("h")]
+    );
+    assert!(specs("(def f (fn [] (require 'i)))").is_empty());
+    assert!(specs("(let [f #(require 'j)] f)").is_empty());
+}

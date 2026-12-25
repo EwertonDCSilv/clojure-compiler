@@ -15,7 +15,9 @@
 //!   clojure.core without the excluded names), a qualified one through the
 //!   namespace's aliases; a `clojure.core` macro the lookup misses gives its
 //!   macro Var (#1301); or nil. Nothing is loaded at run time. Core
-//!   primitives such as `inc` are not vars natively and resolve to nil.
+//!   primitives such as `inc` are not vars natively: a literal `(resolve
+//!   'inc)` gives the Var of [`Analyzer::primitive_var_form`] (#1355), and a
+//!   symbol computed at run time resolves to nil.
 //! - `(find-ns s)`: the interned `clojure.lang.Namespace` object of `s` when it
 //!   names a program namespace, else nil (#901). `(the-ns x)` returns a Namespace
 //!   `x` itself, or finds a symbol's namespace and throws `No namespace: x found`
@@ -177,6 +179,22 @@ fn require_call(args: &[SForm], span: Span) -> SForm {
     )
 }
 
+/// The symbol of the quoted-symbol form `(quote sym)`, or `None`.
+fn quoted_symbol(form: &SForm) -> Option<&Name> {
+    let Form::List(items) = form.node.strip_meta() else {
+        return None;
+    };
+    match items.as_slice() {
+        [quote, operand] if matches!(&quote.node, Form::Symbol(q) if q.ns.is_none() && q.name == "quote") => {
+            match operand.node.strip_meta() {
+                Form::Symbol(name) => Some(name),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 /// Replaces the placeholder symbol `__cljn_arg` in `template` by `arg`.
 fn substitute(template: SForm, arg: &SForm) -> SForm {
     let span = template.span;
@@ -229,6 +247,10 @@ impl Analyzer<'_> {
             "ns-interns" | "ns-publics" | "ns-refers" | "ns-map" => mapping_template(name),
             "class?" => "(clojure.core/__cljn-class-value? __cljn_arg (clojure.core/__cljn-record-classes))",
             _ => {
+                // A literal core primitive resolves to its Var (#1355).
+                if let Some(var) = quoted_symbol(arg).and_then(|s| self.primitive_var_form(s, span)) {
+                    return self.analyze(&var, false);
+                }
                 let ns = current_ns_form(&self.cur_ns, span);
                 let macros = self.current_macro_table(span);
                 return self.analyze_resolve_in(&ns, arg, &macros, span);

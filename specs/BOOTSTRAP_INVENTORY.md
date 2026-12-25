@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 229 | 358 | 209 | 20 | 149 | 173 |
+| `fn` | 551 | 230 | 370 | 212 | 18 | 158 | 163 |
 | `macro` | 79 | 54 | 48 | 43 | 11 | 5 | 20 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
-| `var` | 49 | 8 | 8 | 3 | 5 | 5 | 36 |
-| **all** | 702 | 305 | 436 | 269 | 36 | 167 | 230 |
+| `var` | 49 | 9 | 11 | 4 | 5 | 7 | 33 |
+| **all** | 702 | 307 | 451 | 273 | 34 | 178 | 217 |
 
 ## Names
 
@@ -77,12 +77,12 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `*math-context*` | var | - | - |
 | `*ns*` | var | value | core |
 | `*out*` | var | value | - |
-| `*print-dup*` | var | - | - |
+| `*print-dup*` | var | - | core |
 | `*print-length*` | var | - | core |
 | `*print-level*` | var | - | core |
-| `*print-meta*` | var | - | - |
+| `*print-meta*` | var | - | core |
 | `*print-namespace-maps*` | var | - | - |
-| `*print-readably*` | var | - | - |
+| `*print-readably*` | var | - | core |
 | `*read-eval*` | var | - | core |
 | `*reader-resolver*` | var | - | - |
 | `*repl*` | var | - | - |
@@ -126,7 +126,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `add-tap` | fn | - | - |
 | `add-watch` | fn | value | core |
 | `agent` | fn | - | - |
-| `agent-error` | fn | - | - |
+| `agent-error` | fn | - | core |
 | `agent-errors` | fn | - | - |
 | `aget` | fn | - | core |
 | `alength` | fn | - | core |
@@ -181,7 +181,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `boolean` | fn | value | core |
 | `boolean-array` | fn | - | - |
 | `boolean?` | fn | value | core |
-| `booleans` | fn | - | - |
+| `booleans` | fn | - | core |
 | `bound-fn` | macro | - | - |
 | `bound-fn*` | fn | - | - |
 | `bound?` | fn | value | core |
@@ -189,7 +189,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `butlast` | fn | - | core |
 | `byte` | fn | - | core |
 | `byte-array` | fn | - | core |
-| `bytes` | fn | - | primitive |
+| `bytes` | fn | value | primitive |
 | `bytes?` | fn | value | primitive |
 | `case` | macro | macro | expander |
 | `cast` | fn | - | - |
@@ -199,7 +199,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `char-escape-string` | var | - | - |
 | `char-name-string` | var | - | - |
 | `char?` | fn | value | primitive |
-| `chars` | fn | - | - |
+| `chars` | fn | - | core |
 | `chunk` | fn | - | - |
 | `chunk-append` | fn | - | - |
 | `chunk-buffer` | fn | - | - |
@@ -279,7 +279,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `double` | fn | value | primitive |
 | `double-array` | fn | - | - |
 | `double?` | fn | value | core |
-| `doubles` | fn | - | - |
+| `doubles` | fn | - | core |
 | `drop` | fn | - | core |
 | `drop-last` | fn | - | core |
 | `drop-while` | fn | - | core |
@@ -317,10 +317,10 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `find-var` | fn | - | - |
 | `first` | fn | value | primitive |
 | `flatten` | fn | value | core |
-| `float` | fn | - | - |
+| `float` | fn | - | core |
 | `float-array` | fn | - | - |
 | `float?` | fn | value | primitive |
-| `floats` | fn | - | - |
+| `floats` | fn | - | core |
 | `flush` | fn | value | primitive |
 | `fn` | macro | head | expander |
 | `fn?` | fn | value | primitive |
@@ -341,7 +341,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `gensym` | fn | value | core |
 | `get` | fn | value | primitive |
 | `get-in` | fn | - | core |
-| `get-method` | fn | value | - |
+| `get-method` | fn | value | core |
 | `get-proxy-class` | fn | - | - |
 | `get-thread-bindings` | fn | - | - |
 | `get-validator` | fn | - | - |
@@ -380,7 +380,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `interpose` | fn | - | core |
 | `into` | fn | value | core |
 | `into-array` | fn | - | core |
-| `ints` | fn | - | - |
+| `ints` | fn | - | core |
 | `io!` | macro | - | - |
 | `isa?` | fn | - | core |
 | `iterate` | fn | value | core |
@@ -410,7 +410,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `locking` | macro | - | expander |
 | `long` | fn | value | primitive |
 | `long-array` | fn | - | core |
-| `longs` | fn | - | - |
+| `longs` | fn | - | core |
 | `loop` | macro | head | expander |
 | `macroexpand` | fn | head | - |
 | `macroexpand-1` | fn | head | - |
@@ -494,13 +494,13 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `pos?` | fn | value | core |
 | `pr` | fn | value | primitive |
 | `pr-str` | fn | value | core |
-| `prefer-method` | fn | value | - |
+| `prefer-method` | fn | value | core |
 | `prefers` | fn | - | - |
 | `primitives-classnames` | var | - | - |
 | `print` | fn | value | primitive |
 | `print-ctor` | fn | - | - |
 | `print-dup` | var | - | core |
-| `print-method` | var | - | core |
+| `print-method` | var | value | core |
 | `print-simple` | fn | - | - |
 | `print-str` | fn | value | core |
 | `printf` | fn | - | core |
@@ -581,7 +581,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `reversible?` | fn | - | - |
 | `rseq` | fn | - | core |
 | `rsubseq` | fn | - | - |
-| `run!` | fn | - | - |
+| `run!` | fn | - | core |
 | `satisfies?` | fn | value | - |
 | `second` | fn | value | core |
 | `select-keys` | fn | - | core |
@@ -604,7 +604,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `set?` | fn | value | primitive |
 | `short` | fn | - | core |
 | `short-array` | fn | - | core |
-| `shorts` | fn | - | - |
+| `shorts` | fn | - | core |
 | `shuffle` | fn | - | - |
 | `shutdown-agents` | fn | - | core |
 | `simple-ident?` | fn | - | core |

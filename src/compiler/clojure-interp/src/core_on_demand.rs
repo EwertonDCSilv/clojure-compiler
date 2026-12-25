@@ -125,7 +125,7 @@ impl Interp {
     /// unqualified, where `(:refer-clojure :exclude ...)` does not hide it,
     /// or as `clojure.core/n`, and defined by the compiled core but not by
     /// this interpreter.
-    fn load_on_demand(&mut self, n: &Name) -> Result<bool, Control> {
+    pub(crate) fn load_on_demand(&mut self, n: &Name) -> Result<bool, Control> {
         let core_name = match n.ns.as_deref() {
             None => !self.code_shadows_core(&n.name),
             Some(ns) => ns == crate::namespace::CORE_NS,

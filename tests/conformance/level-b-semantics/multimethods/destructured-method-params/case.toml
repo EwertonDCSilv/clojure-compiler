@@ -1,0 +1,11 @@
+id = "b.multimethods.destructured_method_params"
+level = "B"
+area = "semantics/multimethods"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "defmethod with vector and map patterns, a variadic tail and several arities, at top level and inside a function, as fipp's serialize-node methods write them, in both engines (#1350)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1350"

@@ -2,7 +2,8 @@
 ;;
 ;; Embedded like `clojure.string`: `(:require [clojure.pprint ...])` and qualified
 ;; `clojure.pprint/...` references resolve offline to this file. It provides
-;; `pprint`, `simple-dispatch`, `write`, `*print-pprint-dispatch*`,
+;; `pprint`, the `simple-dispatch` multimethod (#1349), `write`, `write-out`,
+;; `*print-pprint-dispatch*`,
 ;; `with-pprint-dispatch` and `formatter-out`, on top of the native `pr` and the
 ;; `*out*` rebinding of `binding` and `with-out-str`.
 ;;
@@ -16,7 +17,8 @@
 ;; and enters the session when the next token or the dispatch's end arrives.
 ;;
 ;; Differences from Clojure/JVM 1.12.5, all explicit:
-;; - `simple-dispatch` prints with the single-line `pr`: collections are not
+;; - `simple-dispatch`'s `:default` method prints with the single-line `pr`,
+;;   which every value without its own method uses: collections are not
 ;;   laid out across lines, and nested elements are not dispatched again;
 ;; - `formatter-out` accepts only the directives `~w`, `~_` (with `:` and
 ;;   `@`), `~^`, `~%`, `~~`, `~{…~}` (with `@`) and the logical block
@@ -28,12 +30,16 @@
 (ns clojure.pprint
   (:require [clojure.string :as str]))
 
-(defn simple-dispatch
-  "Prints `object` to `*out*` with `pr` on one line and returns nil.
+(defmulti simple-dispatch
+  "Prints `object` to `*out*` and returns nil, dispatched on `(class object)`
+  as on the JVM, so a program's `defmethod` prints its own types (#1349).
 
-  Accepts any value. Unlike the JVM, collections are not laid out across lines
-  and their elements are not dispatched again."
-  [object]
+  Accepts any value. The `:default` method prints with `pr` on one line:
+  unlike the JVM, collections are not laid out across lines and their
+  elements are not dispatched again."
+  class)
+
+(defmethod simple-dispatch :default [object]
   (pr object))
 
 (def ^:dynamic *print-pprint-dispatch*
@@ -363,10 +369,17 @@
     (f)
     (flush-capture!)))
 
-(defn- write-out
-  "Prints `object` in the session with `*print-pprint-dispatch*`."
+(defn write-out
+  "Prints `object` with `*print-pprint-dispatch*` in the current
+  pretty-writer session, as a dispatch method does for a nested value, and
+  returns nil. Unlike the JVM, which throws ClassCastException when `*out*` is
+  not a pretty writer, outside `pprint`, `write` and `formatter-out` it prints
+  straight to `*out*`."
   [object]
-  (captured #(*print-pprint-dispatch* object)))
+  (if *session*
+    (captured #(*print-pprint-dispatch* object))
+    (*print-pprint-dispatch* object))
+  nil)
 
 (defn- with-pretty-writer
   "Calls `f` in a pretty-writer session over `*out*`, or in the current one;

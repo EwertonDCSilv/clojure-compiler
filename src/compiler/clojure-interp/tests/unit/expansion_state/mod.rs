@@ -163,7 +163,19 @@ fn resolve_finds_functions_only_the_compiled_core_defines() {
     assert_eq!(resolve("(resolve 'clojure.core/missing-fn)"), "nil");
     assert_eq!(resolve("(resolve 'other.ns/hash-unordered-coll)"), "nil");
     assert_eq!(resolve("(some? (resolve 'inc))"), "true");
-    assert_eq!(printed("(resolve 'hash-unordered-coll)"), "nil");
+    // Without the compiled definitions, nothing defines the name.
+    let mut bare = crate::Interp::with_core().expect("core deve carregar");
+    let value = bare.eval_source("test", "(resolve 'hash-unordered-coll)");
+    assert_eq!(pr_str(&value.expect("deve avaliar")), "nil");
+    // With them, resolving loads the definition (#1355).
+    assert_eq!(printed("(fn? @(resolve 'hash-unordered-coll))"), "true");
+}
+
+#[test]
+fn resolve_finds_a_record_by_its_fully_qualified_class_name() {
+    let src = "(ns a.b-c) (defrecord Point [x]) \
+               [(resolve 'a.b_c.Point) (= Point (resolve 'a.b_c.Point)) (resolve 'a.b_c.Missing)]";
+    assert_eq!(printed(src), "[a.b_c.Point true nil]");
 }
 
 #[test]

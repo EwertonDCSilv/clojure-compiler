@@ -1,3 +1,3 @@
 (ns c.invalid-arity)
-(defn -main [] (println (interpose 0)))
+(defn -main [] (println (interpose)))
 (-main)

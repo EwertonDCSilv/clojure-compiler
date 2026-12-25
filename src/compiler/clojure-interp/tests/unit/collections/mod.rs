@@ -102,3 +102,11 @@ fn get_returns_the_default_only_for_an_absent_key() {
     assert_eq!(printed("(get nil :a 9)"), "9");
     assert_eq!(printed("(get [1 2] 5 :none)"), ":none");
 }
+
+#[test]
+fn conj_without_arguments_is_an_empty_vector_for_transducing_contexts() {
+    assert_eq!(
+        printed("[(conj) (conj [1]) (transduce (interpose :s) conj [1 2])]"),
+        "[[] [1] [1 :s 2]]"
+    );
+}

@@ -46,6 +46,12 @@ pub fn type_predicate(full: &str) -> Option<&'static str> {
         "java.io.Closeable" => "__cljn-closeable-instance?",
         // Delays, futures, LazySeqs and Iterates (#1351).
         "clojure.lang.IPending" => "__cljn-pending?",
+        "clojure.lang.IDeref" => "__cljn-ideref?",
+        "clojure.lang.Atom" => "__cljn-atom-instance?",
+        // Struct maps (#1349) and agents (#1350) are not native.
+        "clojure.lang.PersistentStructMap" | "clojure.lang.Agent" => "__cljn-no-instance?",
+        // Class values are symbols, which the protocol key also tests (#1349).
+        "java.lang.Class" => "__cljn-class-instance?",
         // Native comparators are functions, as AFunctions are on the JVM (#1132).
         "java.util.Comparator" => "fn?",
         _ => return None,

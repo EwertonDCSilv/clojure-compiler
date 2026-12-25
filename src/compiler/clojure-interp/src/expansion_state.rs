@@ -156,8 +156,10 @@ impl Interp {
 
     /// `(resolve sym)`: the Var `sym` names in the current namespace, else
     /// the class value it names ([`Interp::class_named`], #1258), or nil
-    /// (see [`crate::vars`]). A function only the compiled core defines
-    /// resolves to an unbound Var (see [`Interp::declare_compiled_core`]).
+    /// (see [`crate::vars`]). A function only the compiled core defines is
+    /// loaded first, so its Var holds the function (#1355); without the
+    /// compiled definitions it resolves to an unbound Var (see
+    /// [`Interp::declare_compiled_core`]).
     /// `(resolve locals sym)` is nil when the map `locals`, such as `&env`,
     /// has `sym` as a key, as on the JVM (#1264).
     pub(crate) fn sf_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
@@ -173,6 +175,7 @@ impl Interp {
         if locals.is_some_and(|locals| crate::primitives::contains(&locals, &symbol)) {
             return Ok(Value::Nil);
         }
+        self.load_on_demand(&name)?;
         let var = self.resolve_var(&name).map(Value::Var);
         Ok(var
             .or_else(|| self.class_named(&name))

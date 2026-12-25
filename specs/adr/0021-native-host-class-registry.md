@@ -336,8 +336,10 @@ Object[]. A duplicate key or missing value is rejected during construction.
 `Class/forName` (#907) resolves only the build's classes. The analyzer appends a
 synthesized `name -> class value` table, holding the registered classes that the
 build's JDK emulation admits, the value-hierarchy classes, deftypes and records,
-and passes it to the compiled-core function as an extra argument. An unknown
-name throws `ClassNotFoundException`. `RT/baseLoader` returns one opaque
+and the primitive and Object array classes by binary name (`[J`, #1355), and
+passes it to the compiled-core function as an extra argument. An unknown
+name throws `ClassNotFoundException`. The bootstrap interpreter finds the same
+array classes and otherwise the class `resolve` finds for the name. `RT/baseLoader` returns one opaque
 `clojure.lang.DynamicClassLoader` object, because native programs load no
 classes.
 

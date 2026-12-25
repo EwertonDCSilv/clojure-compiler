@@ -337,7 +337,10 @@ pub(crate) struct Runtime {
     pub(crate) dissoc_bang: FuncId, // (t,k)->t
     pub(crate) make_record: FuncId, // (type_name,map)->record
     // Protocol and capability dispatch.
-    pub(crate) type_key: FuncId,   // (v)->key
+    pub(crate) type_key: FuncId, // (v)->key
+    /// `cljn_protocol_key`: the type key, or the `java.lang.Class` key of a
+    /// class value symbol, for protocol dispatch (#1349).
+    pub(crate) protocol_key: FuncId,
     pub(crate) class_code: FuncId, // (v)->key|concrete class code (#417)
     /// Numeric zero predicate (cljn_zerop, runtime/29_bigdec.c).
     pub(crate) zerop: FuncId,
@@ -654,6 +657,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         dissoc_bang: f("cljn_dissoc_bang"),
         make_record: f("cljn_make_record"),
         type_key: f("cljn_type_key"),
+        protocol_key: f("cljn_protocol_key"),
         class_code: f("cljn_class_code"),
         zerop: f("cljn_zerop"),
         seq: f("cljn_seq"),

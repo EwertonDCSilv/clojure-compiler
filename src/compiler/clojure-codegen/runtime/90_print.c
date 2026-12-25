@@ -557,10 +557,10 @@ static void write_char(SB *b, uint32_t cp, int mode) {
  * leaks its malloc'd text buffer; GC roots are restored by the handler.
  */
 static Value print_hook = 0;
-/* INVARIANT: the print mode (enum print_mode) of the value whose
- * hook call started last; cljn_print_native consumes it and resets it to 0, so
- * a direct (print-method x w) call uses the print style. */
-static int print_hook_mode = 0;
+/* INVARIANT: the print mode of the innermost hook call in progress, restored
+ * when it returns (not when a print-method throws), else PRINT_READABLE, so a
+ * direct (print-method x w) writes readably, as on the JVM (#1349). */
+static int print_hook_mode = PRINT_READABLE;
 static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
 static void write_native(SB *b, Value v, int mode);
 
@@ -582,8 +582,10 @@ static int print_hooked(Value v, int mode) {
 
 /* Append the hook's text for `v`; a non-string result is a runtime error. */
 static void write_hooked(SB *b, Value v, int mode) {
+    int outer = print_hook_mode;
     print_hook_mode = mode;
     Value text = call_fn1(print_hook, v);
+    print_hook_mode = outer;
     if (obj_type(text) != T_STR) die("print-method: o gancho de impressão não devolveu string");
     Str *s = (Str *)text;
     sb_write(b, s->data, s->len);
@@ -708,15 +710,13 @@ Value cljn_print_set_hook(Value fn) {
 
 /*
  * Write the native form of `v` to Writer `w` without the hook for `v` itself:
- * the :default print-method. Uses and resets the pending str/print style.
+ * the :default print-method, in the style of the hook call in progress.
  * Returns nil; a non-Writer `w` is a runtime error. GC: `w` and `v` must be
  * rooted by the caller (elements of `v` may run user print-methods).
  */
 Value cljn_print_native(Value w, Value v) {
     if (obj_type(w) != T_WRITER) die("print-method: esperava java.io.Writer");
-    int mode = print_hook_mode;
-    print_hook_mode = 0;
-    SB b; sb_init(&b); write_native(&b, v, mode);
+    SB b; sb_init(&b); write_native(&b, v, print_hook_mode);
     writer_write(w, b.p, b.len);
     free(b.p);
     return NIL;

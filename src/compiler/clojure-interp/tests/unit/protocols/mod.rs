@@ -98,3 +98,14 @@ fn malformed_protocol_forms_do_not_expand() {
     assert!(expand("other", &forms, span, &|_| None).is_none());
     assert!(eval("(defprotocol)").is_err());
 }
+
+#[test]
+fn a_type_computed_by_a_call_is_extended_unless_it_is_a_function_class() {
+    let src = "(defprotocol K (kind [x]))
+               (extend-type (class 1) K (kind [x] [:long x]))
+               (extend-protocol K (class {}) (kind [m] [:map (count m)]))
+               (extend (class \"s\") K {:kind (fn [s] [:str s])})
+               (extend-protocol K (class inc) (kind [f] :fn))
+               [(kind 5) (kind {:a 1}) (kind \"q\") (satisfies? K inc)]";
+    assert_eq!(printed(src), "[[:long 5] [:map 1] [:str \"q\"] false]");
+}

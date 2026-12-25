@@ -3122,6 +3122,26 @@ static int test_refs_have_the_ideref_type_key(void) {
     return 0;
 }
 
+/* A class value, an unqualified symbol whose last dotted segment is
+ * capitalized, has the java.lang.Class protocol key, which falls back to the
+ * Symbol key; other symbols keep the Symbol key (#1349). */
+static int test_class_symbols_have_the_class_protocol_key(void) {
+    static const char *classes[] = {"java.lang.String", "a.b.C$D"};
+    static const char *symbols[] = {"string", "java.lang.string", "a/b.C", "/", "a.", "."};
+    for (size_t i = 0; i < sizeof classes / sizeof *classes; i++) {
+        Value v = cljn_sym(classes[i], (long)strlen(classes[i]));
+        CHECK(cljn_protocol_key(v) == MK_FIX(TYPE_KEY_CLASS));
+        CHECK(cljn_type_key(v) == MK_FIX(TYPE_KEY_SYMBOL));
+    }
+    for (size_t i = 0; i < sizeof symbols / sizeof *symbols; i++) {
+        Value v = cljn_sym(symbols[i], (long)strlen(symbols[i]));
+        CHECK(cljn_protocol_key(v) == MK_FIX(TYPE_KEY_SYMBOL));
+    }
+    CHECK(protocol_parent_key(MK_FIX(TYPE_KEY_CLASS)) == MK_FIX(TYPE_KEY_SYMBOL));
+    CHECK(cljn_protocol_key(MK_FIX(3)) == cljn_type_key(MK_FIX(3)));
+    return 0;
+}
+
 /* A recorded multimethod function finds its number and dispatch function
  * (#1347); another value finds none, and the record survives a collection. */
 static int test_multi_record_finds_the_number_of_its_function(void) {
@@ -3156,6 +3176,20 @@ static int test_embedded_resource_slurps_its_content(void) {
     CHECK(host_class_p(other, "java.net.URI") && !host_class_p(other, "java.net.UR"));
     cljn_gc_force();
     CHECK(cljn_slurp(url) == cljn_host_object_slot(url, MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A direct `(print-method x w)` outside any printer writes `x` readably, as
+ * the JVM's default `*print-readably*` does (#1349). */
+static int test_direct_print_method_is_readable(void) {
+    Value base = cljn_gc_enter(2);
+    Value w = cljn_string_writer();
+    cljn_gc_set(base, w);
+    Value v = cljn_str_from("a", 1);
+    cljn_gc_set(base + 1, v);
+    cljn_print_native(w, v);
+    CHECK(str_is(cljn_writer_to_string(w), "\"a\""));
     cljn_gc_leave(base);
     return 0;
 }
@@ -4249,8 +4283,10 @@ int main(void) {
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_char_and_short_arrays_are_native_arrays() == 0);
     CHECK(test_refs_have_the_ideref_type_key() == 0);
+    CHECK(test_class_symbols_have_the_class_protocol_key() == 0);
     CHECK(test_multi_record_finds_the_number_of_its_function() == 0);
     CHECK(test_string_writer_and_file_values() == 0);
+    CHECK(test_direct_print_method_is_readable() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);
     CHECK(test_protocol_dispatch_reaches_the_nearest_ancestor() == 0);

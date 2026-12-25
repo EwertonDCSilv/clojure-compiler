@@ -279,6 +279,7 @@ Value cljn_assoc_bang(Value t, Value k, Value v);
 Value cljn_dissoc_bang(Value t, Value k);
 Value cljn_make_record(Value type_name, Value map);
 Value cljn_type_key(Value v);
+Value cljn_protocol_key(Value v);
 Value cljn_class_code(Value v);
 Value cljn_zerop(Value v);
 Value cljn_seq(Value v);
