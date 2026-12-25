@@ -8,6 +8,16 @@ tags.
 
 ## [Unreleased]
 
+### Fixed
+- In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
+  `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a
+  `reify` that defines `hasheq` or `hashCode` by its methods, as compiled code and
+  the JVM do (#1367). `(count (set [(point 1 2) (point 1 2)]))` is now 1, not 2. The
+  interpreter calls the methods once, when it builds the value. It gives the value
+  the hash identity of an earlier live value that its `equals` accepts, so the
+  results stay fixed afterwards, as the JVM's hash collections assume of their keys.
+  The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed

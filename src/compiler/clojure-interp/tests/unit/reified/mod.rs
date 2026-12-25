@@ -57,3 +57,48 @@ fn values_that_are_not_reified_keep_the_natives() {
                 (instance? clojure.lang.Counted (reify Object (toString [_] \"o\")))]";
     assert_eq!(printed(src), "[1 1 \"{:a 1}\" false]");
 }
+
+const POINT: &str = "(defn point [x y]
+  (reify clojure.lang.IHashEq (hasheq [_] (+ (* 31 x) y))
+         Object (equals [this o] (= (hash this) (hash o)))))";
+
+#[test]
+fn native_collections_hash_and_compare_reified_items_by_their_methods() {
+    let src = format!(
+        "{POINT} (let [items [(point 1 2) (point 1 2) (point 2 1)]
+                       m {{(point 1 2) :a}}]
+           [(count (set items)) (count (distinct items)) (count (frequencies items))
+            (count (conj #{{(point 1 2)}} (point 1 2))) (contains? (set items) (point 2 1))
+            (get m (point 1 2)) (= [(point 1 2)] [(point 1 2)]) (hash (first (set [(point 1 2)])))])"
+    );
+    assert_eq!(printed(&src), "[2 2 2 1 true :a true 33]");
+}
+
+#[test]
+fn a_reified_hash_without_equals_keeps_identity_equality() {
+    let src = "(let [a (reify clojure.lang.IHashEq (hasheq [_] 5))
+                     b (reify clojure.lang.IHashEq (hasheq [_] 5))
+                     c (reify Object (hashCode [_] 9))]
+                 [(count (set [a a b])) (count (set [a (with-meta a {:m 1})]))
+                  (hash (first (set [c]))) (= [a] [b])])";
+    assert_eq!(printed(src), "[2 1 9 false]");
+}
+
+#[test]
+fn a_reified_value_without_hash_methods_keeps_the_native_behaviour() {
+    let src = "(let [r (reify Object (toString [_] \"r\"))]
+                 [(count (set [r r])) (count r)])";
+    assert_eq!(printed(src), "[1 1]");
+}
+
+#[test]
+fn the_identity_registry_drops_reified_values_that_died() {
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
+    let src = format!("{POINT} (dotimes [i 5000] (point i 0)) nil");
+    it.eval_source("test", &src).expect("deve avaliar");
+    assert!(
+        it.reify_identity_entries() < 2100,
+        "entradas mortas não foram podadas: {}",
+        it.reify_identity_entries()
+    );
+}

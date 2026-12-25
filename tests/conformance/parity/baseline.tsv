@@ -347,7 +347,7 @@ b.records_protocols.record_factory_type	agree	pass	pass	pass	-	-
 b.records_protocols.record_field_access	agree	pass	pass	pass	-	-
 b.records_protocols.records_are_maps	agree	pass	pass	pass	-	-
 b.records_protocols.reify_core_interfaces	agree	pass	pass	pass	-	-
-b.records_protocols.reify_hashed_items	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1367	case=b.records_protocols.reify_hashed_items
+b.records_protocols.reify_hashed_items	agree	pass	pass	pass	-	-
 b.records_protocols.reify_protocol	agree	pass	pass	pass	-	-
 b.records_protocols.reify_star	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.records_protocols.reify_star_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
