@@ -326,15 +326,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `1200b86`, measured on
-2026-12-22 at scale 25× with per-case medians from ten complete rounds. Exercism
+The published Native × JVM reference uses compiler `12dc182`, measured on
+2026-12-25 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 2.94 / 22.39 s | 2.88 / 47.79 s | 1.9 / 120.1 MiB |
-| Cormen/CLRS | 8.86 / 16.20 s | 8.82 / 30.45 s | 4.7 / 273.0 MiB |
-| Exercism | 7.51 / 8.16 s | 7.49 / 11.88 s | 4.7 / 428.9 MiB |
+| Cracking | 2.74 / 22.39 s | 2.61 / 47.79 s | 2.0 / 120.1 MiB |
+| Cormen/CLRS | 6.75 / 16.20 s | 6.67 / 30.45 s | 5.0 / 273.0 MiB |
+| Exercism | 7.24 / 8.16 s | 7.22 / 11.88 s | 5.0 / 428.9 MiB |
 
 All 98 Native/JVM checksums match. These results were freshly measured with
 `make pre-release-check`: ten complete

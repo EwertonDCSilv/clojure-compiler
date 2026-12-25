@@ -87,15 +87,15 @@ Current compatibility inventory:
 
 | Corpus | Total | Pass/active | Fail/xfail |
 | --- | ---: | ---: | ---: |
-| Practice reference solutions | 101 | 68 | 33 |
+| Practice reference solutions | 101 | 79 | 22 |
 | Concept compiler inventory | 13 | 11 | 2 |
-| **Complete official solutions** | **114** | **79** | **35** |
-| Whole-checkout files | 493 | 213 | 280 |
+| **Complete official solutions** | **114** | **90** | **24** |
+| Whole-checkout files | 493 | 225 | 268 |
 
 These counts describe compiler coverage, not benchmark results. A failure category is
 only the first blocker; resolving it may expose another unsupported construct.
 The executable conformance state is 10 active and 3 `xfail`.
-The inventory table above was refreshed on compiler `1200b86` (2026-12-22) by
+The inventory table above was refreshed on compiler `12dc182` (2026-12-25) by
 `make pre-release-check`.
 
 The checkout defaults to `~/github/exercism-clojure` and can be changed through

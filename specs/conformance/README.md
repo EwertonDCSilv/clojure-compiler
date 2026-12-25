@@ -11,8 +11,8 @@ compiler's current behavior by compatibility levels A–E from
 [`COMPATIBILITY_SPEC.md`](../COMPATIBILITY_SPEC.md). Classification follows the code
 that is executable today, rather than aspirational scope documents.
 
-Current inventory: **959 cases** — 913 active, 23 expected failures, and 23 pending.
-The full native gate passed on candidate commit `1200b86b` on 2026-12-22 (UTC),
+Current inventory: **1682 cases** — 1634 active, 30 expected failures, and 18 pending.
+The full native gate passed on candidate commit `12dc1826` on 2026-12-25 (UTC),
 with no failed cases or unexpected passes.
 Issue #13 promotes regex recognition and EOF contracts, with typed opaque patterns
 and four focused boundary/engine cases. The dedicated JVM oracle records deferred

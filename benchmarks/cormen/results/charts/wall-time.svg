@@ -14,7 +14,7 @@
   <rect width="1500" height="970" rx="16" fill="#0f172a"/>
   <text x="24" y="42" class="title">Cormen/CLRS · n=30 · WALL</text>
   <text x="24" y="70" class="subtitle">ratio = JVM / CLJN · log₂</text>
-  <text x="24" y="101" class="summary">Σ CLJN 8.86 s · JVM 16.20 s · W CLJN/JVM/= 28/2/0</text>
+  <text x="24" y="101" class="summary">Σ CLJN 6.75 s · JVM 16.20 s · W CLJN/JVM/= 30/0/0</text>
   <rect x="24" y="122" width="14" height="14" rx="3" fill="#34d399"/>
 <text x="46" y="134" class="subtitle">CLJN</text>
 <rect x="132" y="122" width="14" height="14" rx="3" fill="#fb923c"/>
@@ -64,48 +64,48 @@
   <rect x="12" y="292" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="292" x2="1488" y2="292" stroke="#1e293b"/>
   <text x="24" y="304.0" class="label" dominant-baseline="middle">01-foundations-and-divide-conquer/05-maximum-subarray-divide.clj</text>
-  <rect x="930.0" y="298.0" width="38.5" height="12" rx="4" fill="#34d399"><title>01-foundations-and-divide-conquer/05-maximum-subarray-divide.clj: CLJN 0.29 s; JVM 0.46 s; CLJN 1.56×</title></rect>
-  <text x="1310" y="304.0" class="value" dominant-baseline="middle">CLJN 1.56×</text>
+  <rect x="930.0" y="298.0" width="39.9" height="12" rx="4" fill="#34d399"><title>01-foundations-and-divide-conquer/05-maximum-subarray-divide.clj: CLJN 0.29 s; JVM 0.46 s; CLJN 1.59×</title></rect>
+  <text x="1310" y="304.0" class="value" dominant-baseline="middle">CLJN 1.59×</text>
   <rect x="12" y="316" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="316" x2="1488" y2="316" stroke="#1e293b"/>
   <text x="24" y="328.0" class="label" dominant-baseline="middle">02-sorting-and-order-statistics/01-insertion-sort.clj</text>
-  <rect x="930.0" y="322.0" width="73.1" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/01-insertion-sort.clj: CLJN 0.21 s; JVM 0.50 s; CLJN 2.33×</title></rect>
-  <text x="1310" y="328.0" class="value" dominant-baseline="middle">CLJN 2.33×</text>
+  <rect x="930.0" y="322.0" width="93.4" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/01-insertion-sort.clj: CLJN 0.17 s; JVM 0.50 s; CLJN 2.94×</title></rect>
+  <text x="1310" y="328.0" class="value" dominant-baseline="middle">CLJN 2.94×</text>
   <rect x="12" y="340" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="340" x2="1488" y2="340" stroke="#1e293b"/>
   <text x="24" y="352.0" class="label" dominant-baseline="middle">02-sorting-and-order-statistics/02-selection-sort.clj</text>
-  <rect x="930.0" y="346.0" width="99.1" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/02-selection-sort.clj: CLJN 0.14 s; JVM 0.44 s; CLJN 3.14×</title></rect>
-  <text x="1310" y="352.0" class="value" dominant-baseline="middle">CLJN 3.14×</text>
+  <rect x="930.0" y="346.0" width="105.5" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/02-selection-sort.clj: CLJN 0.13 s; JVM 0.44 s; CLJN 3.38×</title></rect>
+  <text x="1310" y="352.0" class="value" dominant-baseline="middle">CLJN 3.38×</text>
   <rect x="12" y="364" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="364" x2="1488" y2="364" stroke="#1e293b"/>
   <text x="24" y="376.0" class="label" dominant-baseline="middle">02-sorting-and-order-statistics/03-counting-sort.clj</text>
-  <rect x="930.0" y="370.0" width="137.6" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/03-counting-sort.clj: CLJN 0.10 s; JVM 0.49 s; CLJN 4.90×</title></rect>
-  <text x="1310" y="376.0" class="value" dominant-baseline="middle">CLJN 4.90×</text>
+  <rect x="930.0" y="370.0" width="146.7" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/03-counting-sort.clj: CLJN 0.09 s; JVM 0.49 s; CLJN 5.44×</title></rect>
+  <text x="1310" y="376.0" class="value" dominant-baseline="middle">CLJN 5.44×</text>
   <rect x="12" y="388" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="388" x2="1488" y2="388" stroke="#1e293b"/>
   <text x="24" y="400.0" class="label" dominant-baseline="middle">02-sorting-and-order-statistics/04-merge-sort.clj</text>
-  <rect x="930.0" y="394.0" width="21.6" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/04-merge-sort.clj: CLJN 0.44 s; JVM 0.56 s; CLJN 1.28×</title></rect>
-  <text x="1310" y="400.0" class="value" dominant-baseline="middle">CLJN 1.28×</text>
+  <rect x="930.0" y="394.0" width="67.2" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/04-merge-sort.clj: CLJN 0.26 s; JVM 0.56 s; CLJN 2.17×</title></rect>
+  <text x="1310" y="400.0" class="value" dominant-baseline="middle">CLJN 2.17×</text>
   <rect x="12" y="412" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="412" x2="1488" y2="412" stroke="#1e293b"/>
   <text x="24" y="424.0" class="label" dominant-baseline="middle">02-sorting-and-order-statistics/05-quickselect.clj</text>
-  <rect x="930.0" y="418.0" width="48.7" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/05-quickselect.clj: CLJN 0.51 s; JVM 0.90 s; CLJN 1.75×</title></rect>
-  <text x="1310" y="424.0" class="value" dominant-baseline="middle">CLJN 1.75×</text>
+  <rect x="930.0" y="418.0" width="55.8" height="12" rx="4" fill="#34d399"><title>02-sorting-and-order-statistics/05-quickselect.clj: CLJN 0.47 s; JVM 0.90 s; CLJN 1.90×</title></rect>
+  <text x="1310" y="424.0" class="value" dominant-baseline="middle">CLJN 1.90×</text>
   <rect x="12" y="436" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="436" x2="1488" y2="436" stroke="#1e293b"/>
   <text x="24" y="448.0" class="label" dominant-baseline="middle">03-data-structures/01-build-max-heap.clj</text>
-  <rect x="930.0" y="442.0" width="108.4" height="12" rx="4" fill="#34d399"><title>03-data-structures/01-build-max-heap.clj: CLJN 0.12 s; JVM 0.42 s; CLJN 3.50×</title></rect>
-  <text x="1310" y="448.0" class="value" dominant-baseline="middle">CLJN 3.50×</text>
+  <rect x="930.0" y="442.0" width="124.2" height="12" rx="4" fill="#34d399"><title>03-data-structures/01-build-max-heap.clj: CLJN 0.10 s; JVM 0.42 s; CLJN 4.20×</title></rect>
+  <text x="1310" y="448.0" class="value" dominant-baseline="middle">CLJN 4.20×</text>
   <rect x="12" y="460" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="460" x2="1488" y2="460" stroke="#1e293b"/>
   <text x="24" y="472.0" class="label" dominant-baseline="middle">03-data-structures/02-disjoint-set-union.clj</text>
-  <rect x="930.0" y="466.0" width="45.4" height="12" rx="4" fill="#34d399"><title>03-data-structures/02-disjoint-set-union.clj: CLJN 0.29 s; JVM 0.49 s; CLJN 1.69×</title></rect>
-  <text x="1310" y="472.0" class="value" dominant-baseline="middle">CLJN 1.69×</text>
+  <rect x="930.0" y="466.0" width="54.9" height="12" rx="4" fill="#34d399"><title>03-data-structures/02-disjoint-set-union.clj: CLJN 0.26 s; JVM 0.49 s; CLJN 1.88×</title></rect>
+  <text x="1310" y="472.0" class="value" dominant-baseline="middle">CLJN 1.88×</text>
   <rect x="12" y="484" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="484" x2="1488" y2="484" stroke="#1e293b"/>
   <text x="24" y="496.0" class="label" dominant-baseline="middle">03-data-structures/03-chained-hash-table.clj</text>
-  <rect x="930.0" y="490.0" width="82.4" height="12" rx="4" fill="#34d399"><title>03-data-structures/03-chained-hash-table.clj: CLJN 0.22 s; JVM 0.57 s; CLJN 2.59×</title></rect>
-  <text x="1310" y="496.0" class="value" dominant-baseline="middle">CLJN 2.59×</text>
+  <rect x="930.0" y="490.0" width="110.0" height="12" rx="4" fill="#34d399"><title>03-data-structures/03-chained-hash-table.clj: CLJN 0.16 s; JVM 0.57 s; CLJN 3.56×</title></rect>
+  <text x="1310" y="496.0" class="value" dominant-baseline="middle">CLJN 3.56×</text>
   <rect x="12" y="508" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="508" x2="1488" y2="508" stroke="#1e293b"/>
   <text x="24" y="520.0" class="label" dominant-baseline="middle">03-data-structures/04-circular-queue.clj</text>
@@ -114,23 +114,23 @@
   <rect x="12" y="532" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="532" x2="1488" y2="532" stroke="#1e293b"/>
   <text x="24" y="544.0" class="label" dominant-baseline="middle">03-data-structures/05-binary-search-tree.clj</text>
-  <rect x="930.0" y="538.0" width="35.1" height="12" rx="4" fill="#34d399"><title>03-data-structures/05-binary-search-tree.clj: CLJN 0.30 s; JVM 0.45 s; CLJN 1.50×</title></rect>
-  <text x="1310" y="544.0" class="value" dominant-baseline="middle">CLJN 1.50×</text>
+  <rect x="930.0" y="538.0" width="70.2" height="12" rx="4" fill="#34d399"><title>03-data-structures/05-binary-search-tree.clj: CLJN 0.20 s; JVM 0.45 s; CLJN 2.25×</title></rect>
+  <text x="1310" y="544.0" class="value" dominant-baseline="middle">CLJN 2.25×</text>
   <rect x="12" y="556" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="556" x2="1488" y2="556" stroke="#1e293b"/>
   <text x="24" y="568.0" class="label" dominant-baseline="middle">04-dynamic-programming-and-greedy/01-rod-cutting.clj</text>
-  <rect x="930.0" y="562.0" width="50.4" height="12" rx="4" fill="#34d399"><title>04-dynamic-programming-and-greedy/01-rod-cutting.clj: CLJN 0.28 s; JVM 0.51 s; CLJN 1.79×</title></rect>
-  <text x="1310" y="568.0" class="value" dominant-baseline="middle">CLJN 1.79×</text>
+  <rect x="930.0" y="562.0" width="58.3" height="12" rx="4" fill="#34d399"><title>04-dynamic-programming-and-greedy/01-rod-cutting.clj: CLJN 0.26 s; JVM 0.51 s; CLJN 1.96×</title></rect>
+  <text x="1310" y="568.0" class="value" dominant-baseline="middle">CLJN 1.96×</text>
   <rect x="12" y="580" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="580" x2="1488" y2="580" stroke="#1e293b"/>
   <text x="24" y="592.0" class="label" dominant-baseline="middle">04-dynamic-programming-and-greedy/02-matrix-chain-order.clj</text>
-  <rect x="930.0" y="586.0" width="36.7" height="12" rx="4" fill="#34d399"><title>04-dynamic-programming-and-greedy/02-matrix-chain-order.clj: CLJN 0.36 s; JVM 0.55 s; CLJN 1.53×</title></rect>
-  <text x="1310" y="592.0" class="value" dominant-baseline="middle">CLJN 1.53×</text>
+  <rect x="930.0" y="586.0" width="55.4" height="12" rx="4" fill="#34d399"><title>04-dynamic-programming-and-greedy/02-matrix-chain-order.clj: CLJN 0.29 s; JVM 0.55 s; CLJN 1.90×</title></rect>
+  <text x="1310" y="592.0" class="value" dominant-baseline="middle">CLJN 1.90×</text>
   <rect x="12" y="604" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="604" x2="1488" y2="604" stroke="#1e293b"/>
   <text x="24" y="616.0" class="label" dominant-baseline="middle">04-dynamic-programming-and-greedy/03-longest-common-subsequence.clj</text>
-  <rect x="901.5" y="610.0" width="28.5" height="12" rx="4" fill="#fb923c"><title>04-dynamic-programming-and-greedy/03-longest-common-subsequence.clj: CLJN 1.07 s; JVM 0.77 s; JVM 1.39×</title></rect>
-  <text x="1310" y="616.0" class="value" dominant-baseline="middle">JVM 1.39×</text>
+  <rect x="930.0" y="610.0" width="8.3" height="12" rx="4" fill="#34d399"><title>04-dynamic-programming-and-greedy/03-longest-common-subsequence.clj: CLJN 0.70 s; JVM 0.77 s; CLJN 1.10×</title></rect>
+  <text x="1310" y="616.0" class="value" dominant-baseline="middle">CLJN 1.10×</text>
   <rect x="12" y="628" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="628" x2="1488" y2="628" stroke="#1e293b"/>
   <text x="24" y="640.0" class="label" dominant-baseline="middle">04-dynamic-programming-and-greedy/04-zero-one-knapsack.clj</text>
@@ -144,38 +144,38 @@
   <rect x="12" y="676" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="676" x2="1488" y2="676" stroke="#1e293b"/>
   <text x="24" y="688.0" class="label" dominant-baseline="middle">05-graph-algorithms/01-breadth-first-search.clj</text>
-  <rect x="930.0" y="682.0" width="48.9" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/01-breadth-first-search.clj: CLJN 0.27 s; JVM 0.47 s; CLJN 1.76×</title></rect>
-  <text x="1310" y="688.0" class="value" dominant-baseline="middle">CLJN 1.76×</text>
+  <rect x="930.0" y="682.0" width="84.0" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/01-breadth-first-search.clj: CLJN 0.18 s; JVM 0.47 s; CLJN 2.64×</title></rect>
+  <text x="1310" y="688.0" class="value" dominant-baseline="middle">CLJN 2.64×</text>
   <rect x="12" y="700" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="700" x2="1488" y2="700" stroke="#1e293b"/>
   <text x="24" y="712.0" class="label" dominant-baseline="middle">05-graph-algorithms/02-depth-first-search.clj</text>
-  <rect x="930.0" y="706.0" width="54.6" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/02-depth-first-search.clj: CLJN 0.25 s; JVM 0.47 s; CLJN 1.88×</title></rect>
-  <text x="1310" y="712.0" class="value" dominant-baseline="middle">CLJN 1.88×</text>
+  <rect x="930.0" y="706.0" width="93.3" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/02-depth-first-search.clj: CLJN 0.16 s; JVM 0.47 s; CLJN 2.94×</title></rect>
+  <text x="1310" y="712.0" class="value" dominant-baseline="middle">CLJN 2.94×</text>
   <rect x="12" y="724" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="724" x2="1488" y2="724" stroke="#1e293b"/>
   <text x="24" y="736.0" class="label" dominant-baseline="middle">05-graph-algorithms/03-topological-sort.clj</text>
-  <rect x="930.0" y="730.0" width="23.8" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/03-topological-sort.clj: CLJN 0.41 s; JVM 0.54 s; CLJN 1.32×</title></rect>
-  <text x="1310" y="736.0" class="value" dominant-baseline="middle">CLJN 1.32×</text>
+  <rect x="930.0" y="730.0" width="61.6" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/03-topological-sort.clj: CLJN 0.27 s; JVM 0.54 s; CLJN 2.04×</title></rect>
+  <text x="1310" y="736.0" class="value" dominant-baseline="middle">CLJN 2.04×</text>
   <rect x="12" y="748" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="748" x2="1488" y2="748" stroke="#1e293b"/>
   <text x="24" y="760.0" class="label" dominant-baseline="middle">05-graph-algorithms/04-bellman-ford.clj</text>
-  <rect x="930.0" y="754.0" width="56.0" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/04-bellman-ford.clj: CLJN 0.22 s; JVM 0.42 s; CLJN 1.91×</title></rect>
-  <text x="1310" y="760.0" class="value" dominant-baseline="middle">CLJN 1.91×</text>
+  <rect x="930.0" y="754.0" width="60.0" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/04-bellman-ford.clj: CLJN 0.21 s; JVM 0.42 s; CLJN 2.00×</title></rect>
+  <text x="1310" y="760.0" class="value" dominant-baseline="middle">CLJN 2.00×</text>
   <rect x="12" y="772" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="772" x2="1488" y2="772" stroke="#1e293b"/>
   <text x="24" y="784.0" class="label" dominant-baseline="middle">05-graph-algorithms/05-floyd-warshall.clj</text>
-  <rect x="930.0" y="778.0" width="48.4" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/05-floyd-warshall.clj: CLJN 0.28 s; JVM 0.49 s; CLJN 1.75×</title></rect>
-  <text x="1310" y="784.0" class="value" dominant-baseline="middle">CLJN 1.75×</text>
+  <rect x="930.0" y="778.0" width="51.6" height="12" rx="4" fill="#34d399"><title>05-graph-algorithms/05-floyd-warshall.clj: CLJN 0.27 s; JVM 0.49 s; CLJN 1.81×</title></rect>
+  <text x="1310" y="784.0" class="value" dominant-baseline="middle">CLJN 1.81×</text>
   <rect x="12" y="796" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="796" x2="1488" y2="796" stroke="#1e293b"/>
   <text x="24" y="808.0" class="label" dominant-baseline="middle">06-number-theory-and-string-matching/01-extended-euclid.clj</text>
-  <rect x="930.0" y="802.0" width="54.9" height="12" rx="4" fill="#34d399"><title>06-number-theory-and-string-matching/01-extended-euclid.clj: CLJN 0.26 s; JVM 0.49 s; CLJN 1.88×</title></rect>
-  <text x="1310" y="808.0" class="value" dominant-baseline="middle">CLJN 1.88×</text>
+  <rect x="930.0" y="802.0" width="65.5" height="12" rx="4" fill="#34d399"><title>06-number-theory-and-string-matching/01-extended-euclid.clj: CLJN 0.23 s; JVM 0.49 s; CLJN 2.13×</title></rect>
+  <text x="1310" y="808.0" class="value" dominant-baseline="middle">CLJN 2.13×</text>
   <rect x="12" y="820" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="820" x2="1488" y2="820" stroke="#1e293b"/>
   <text x="24" y="832.0" class="label" dominant-baseline="middle">06-number-theory-and-string-matching/02-sieve-of-eratosthenes.clj</text>
-  <rect x="925.7" y="826.0" width="4.3" height="12" rx="4" fill="#fb923c"><title>06-number-theory-and-string-matching/02-sieve-of-eratosthenes.clj: CLJN 1.84 s; JVM 1.75 s; JVM 1.05×</title></rect>
-  <text x="1310" y="832.0" class="value" dominant-baseline="middle">JVM 1.05×</text>
+  <rect x="930.0" y="826.0" width="42.6" height="12" rx="4" fill="#34d399"><title>06-number-theory-and-string-matching/02-sieve-of-eratosthenes.clj: CLJN 1.07 s; JVM 1.75 s; CLJN 1.64×</title></rect>
+  <text x="1310" y="832.0" class="value" dominant-baseline="middle">CLJN 1.64×</text>
   <rect x="12" y="844" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="844" x2="1488" y2="844" stroke="#1e293b"/>
   <text x="24" y="856.0" class="label" dominant-baseline="middle">06-number-theory-and-string-matching/03-naive-string-matching.clj</text>

@@ -3,13 +3,13 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Pre-release validation — 2026-12-22 (UTC)
+## Pre-release validation — 2026-12-25 (UTC)
 
-Commit `1200b86b` passes `make pre-release-check`, including `make quality`,
+Commit `12dc1826` passes `make pre-release-check`, including `make quality`,
 `make test-runtime-sanitize`, `make compatibility`, ten benchmark rounds and
 the HTTP equivalence and performance checks. The verdict is APROVADO with
-zero failures or regressions. The native conformance matrix contains 959 cases:
-913 active passes, 23 expected failures and 23 pending, with no unexpected
+zero failures or regressions. The native conformance matrix contains 1682 cases:
+1634 active passes, 30 expected failures and 18 pending, with no unexpected
 results. Reader coverage is 124/129 (96.12%) native active scenarios and
 113/129 (87.60%) with strict equal-oracle evidence. The 46 capabilities are
 44 complete and two missing.
@@ -304,15 +304,15 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-The fresh Native × JVM reference uses compiler **`1200b86`**, measured on
-**2026-12-22**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+The fresh Native × JVM reference uses compiler **`12dc182`**, measured on
+**2026-12-25**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 2.94 / 22.39 s | 2.88 / 47.79 s | 1.9 / 120.1 MiB |
-| Cormen/CLRS | 8.86 / 16.20 s | 8.82 / 30.45 s | 4.7 / 273.0 MiB |
-| Exercism | 7.51 / 8.16 s | 7.49 / 11.88 s | 4.7 / 428.9 MiB |
+| Cracking | 2.74 / 22.39 s | 2.61 / 47.79 s | 2.0 / 120.1 MiB |
+| Cormen/CLRS | 6.75 / 16.20 s | 6.67 / 30.45 s | 5.0 / 273.0 MiB |
+| Exercism | 7.24 / 8.16 s | 7.22 / 11.88 s | 5.0 / 428.9 MiB |
 
 All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
 `make pre-release-check` remeasured both runtimes and regenerated all three

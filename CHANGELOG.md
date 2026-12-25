@@ -2465,6 +2465,15 @@ tags.
   survey is removed from the repository root.
 
 ### Performance
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `12dc182` (2026-12-25, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, inventories, charts, the
+  individual production comparison and documentation. Against production
+  (`1200b86`), Cormen/CLRS wall time falls 23.8% and CPU 24.4%, Cracking wall
+  time 6.8% and CPU 9.2%, Exercism wall time 3.6%, and native compilation 63%;
+  median RSS rises 3.6–6.0% with the slab heap, and native HTTP throughput at
+  32 connections stays within noise (151,364 to 150,581 req/s). Exercism
+  reference solutions that compile rise from 68 to 79 of 101.
 - An `if` whose test is a literal of fixed truthiness compiles to the branch it
   takes (#1369). `cond` expands as on the JVM, `(if :else expr (cond))`, and its
   `:else` test no longer materializes the keyword and calls the runtime
