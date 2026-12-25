@@ -106,7 +106,7 @@ const VALUE_CLASSES: [&str; 6] = [
 const BOXED_NUMBER_CLASSES: [&str; 2] = ["java.lang.Byte", "java.math.BigInteger"];
 
 impl HostObject {
-    /// The integer a [`BOXED_NUMBER_CLASSES`] object boxes, or `None` for an
+    /// The integer a `BOXED_NUMBER_CLASSES` object boxes, or `None` for an
     /// object of another class.
     pub fn boxed_number(&self) -> Option<Value> {
         BOXED_NUMBER_CLASSES

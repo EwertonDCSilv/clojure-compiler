@@ -68,11 +68,14 @@ registry write permissions, saves the tested image as a one-day Actions artifact
 and gives `packages: write` only to the master/tag publishing job. That job
 loads the artifact, checks source/revision labels, logs in with `GITHUB_TOKEN` in
 a temporary Docker configuration, and publishes that same image without rebuilding.
+The repository gates (`make pre-push`) run in this workflow only before a
+publication; on a pull request, CI already runs them.
 GitHub documents [GHCR authentication and repository association](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
 
 The build job and existing CI jobs share
-[runner preparation](../.github/actions/prepare-runner/action.yml): system tools
-and locked Cargo dependencies are installed before offline documentation checks.
+[runner preparation](../.github/actions/prepare-runner/action.yml): system tools,
+GCC 14 as `cc`/`gcc` (the size budget of #1277 is measured with it) and locked
+Cargo dependencies are installed before offline documentation checks.
 A fresh runner does not inherit a developer's tools or populated Cargo cache.
 All five general CI jobs use the same Rust 1.97.1 toolchain as the image job and
 Docker builder, avoiding floating-toolchain lint and instrumentation differences.

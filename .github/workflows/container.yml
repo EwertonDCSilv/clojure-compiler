@@ -40,7 +40,7 @@ jobs:
   build:
     name: Build and test compiler image
     if: github.event.deleted != true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       RUSTUP_TOOLCHAIN: 1.97.1
@@ -51,7 +51,10 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy
       - uses: ./.github/actions/prepare-runner
+      # CI runs the same gates (quality, runtime sanitizers) on every pull request;
+      # the image keeps them only before a publication.
       - name: Repository quality and runtime sanitizer gates
+        if: github.event_name != 'pull_request'
         env:
           TMPDIR: ${{ runner.temp }}/compiler-tests
         run: |
@@ -78,7 +81,7 @@ jobs:
       ((github.ref == 'refs/heads/master' &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read

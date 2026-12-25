@@ -2,7 +2,7 @@
 //!
 //! `(case e test then ... default?)` expands as Clojure 1.12.5 does: the
 //! expression is bound once to a `G__N` local and dispatched by the
-//! `case*` special form over the table [`case_table::build`] computes,
+//! `case*` special form over the table `case_table::build` computes,
 //!
 //! ```text
 //! (clojure.core/let [G__1 e]

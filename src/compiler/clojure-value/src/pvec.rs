@@ -292,7 +292,7 @@ fn pop_tail(len: usize, level: u32, node: &Node) -> Option<Rc<Node>> {
 }
 
 impl From<Vec<Value>> for PVec {
-    /// Builds the trie bottom-up: full leaves, then branches of [`WIDTH`].
+    /// Builds the trie bottom-up: full leaves, then branches of `WIDTH`.
     fn from(values: Vec<Value>) -> PVec {
         let len = values.len();
         if len <= WIDTH {

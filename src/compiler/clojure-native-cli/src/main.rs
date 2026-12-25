@@ -6,7 +6,7 @@
 //! embedded C runtime. Temporary object and runtime-source files are removed
 //! after the host C compiler exits. User-facing diagnostics remain Portuguese.
 //!
-//! Every command runs on a [`command_thread`] with a 1 GiB stack, so the
+//! Every command runs on a `command_thread` with a 1 GiB stack, so the
 //! recursive reader, interpreter, analyzer and code generator handle every form
 //! within the reader's nesting limit (#93) instead of overflowing the stack.
 

@@ -232,7 +232,7 @@ impl Interp {
     }
 
     /// Removes and returns all captured program output, encoded as the JVM
-    /// writes it ([`output::encoded`]).
+    /// writes it (`output::encoded`).
     pub fn take_output(&self) -> String {
         output::encoded(std::mem::take(&mut self.output.borrow_mut()))
     }

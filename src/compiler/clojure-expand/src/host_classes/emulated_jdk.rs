@@ -16,7 +16,7 @@ const PATH: &str = "java.nio.file.Path";
 /// `java.nio.file.FileSystemException`, named by its subclass below.
 const FILE_SYSTEM_EXCEPTION: &str = "java.nio.file.FileSystemException";
 
-/// Whether `build` resolves the emulated JDK classes of [`CLASSES`].
+/// Whether `build` resolves the emulated JDK classes of `CLASSES`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum JdkEmulation {
     /// `--emulated-jdk-classes`, the default: the classes resolve natively.
@@ -337,7 +337,7 @@ pub fn admits(class: &HostClass, emulation: JdkEmulation) -> bool {
 }
 
 /// Whether the `arity` constructor of registered class `class` may resolve
-/// under `emulation`: one of [`CONSTRUCTORS`] only when emulation is enabled.
+/// under `emulation`: one of `CONSTRUCTORS` only when emulation is enabled.
 pub fn admits_constructor(class: &HostClass, arity: usize, emulation: JdkEmulation) -> bool {
     emulation == JdkEmulation::Enabled || !CONSTRUCTORS.contains(&(class.name, arity))
 }
