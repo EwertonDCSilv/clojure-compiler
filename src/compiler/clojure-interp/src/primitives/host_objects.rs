@@ -15,6 +15,11 @@
 //! and slot 1 its engine program, the regex itself, for
 //! [`super::runtime_regex`].
 //!
+//! A native character reader ([`super::char_readers`]) is a host object
+//! here but not to the compiled core, as the runtime's readers are not host
+//! objects (#1358): `__cljn-host-object?` is false of it and
+//! `__cljn-host-object-class` nil.
+//!
 //! An interpreter exception is the compiled core's Throwable host object
 //! (#1292): its class is the exception's, and its slots 0, 1 and 2 are its
 //! message, cause and data, as `host-throwable` lays them out. A native
@@ -35,7 +40,9 @@ pub(crate) fn install(it: &mut Interp) {
         _ => Err("__cljn-host-object requer o símbolo da classe e o vetor de campos".into()),
     });
     install_fn(it, "__cljn-host-object?", |a| match a {
-        [value] => Ok(Value::Bool(matches!(value, Value::Host(_)))),
+        [value] => Ok(Value::Bool(
+            matches!(value, Value::Host(_)) && !super::char_readers::is_native_reader(value),
+        )),
         _ => Err("__cljn-host-object? requer 1 argumento".into()),
     });
     install_fn(it, "__cljn-host-object-class", |a| match a {
@@ -66,9 +73,10 @@ fn host_object(class: &Name, slots: &[Value]) -> Value {
 }
 
 /// The class the compiled core sees for `value`, `None` for a value that
-/// is not a host object or a lazy seq.
+/// is not a host object or a lazy seq, or is a native reader.
 fn class_of(value: &Value) -> Option<&str> {
     match value {
+        _ if super::char_readers::is_native_reader(value) => None,
         Value::Host(object) => Some(&object.class),
         Value::Exception(thrown) => Some(&thrown.class),
         Value::LazySeq(_) => Some("clojure.lang.LazySeq"),
@@ -141,13 +149,17 @@ pub(crate) fn reader_field(value: &Value, key: &Value) -> Option<Value> {
 }
 
 /// The items of `value`, in index order, when it is a native array of the
-/// compiled core, whose slot 0 holds them as a vector.
+/// compiled core, whose slot 0 holds them as a vector or as a transient
+/// vector (#1360).
 pub(crate) fn array_items(value: &Value) -> Option<PVec> {
     match value.unmeta() {
-        Value::Host(object) if ARRAY_CLASSES.contains(&&*object.class) => match object.slot(0) {
-            Some(Value::Vector(items)) => Some(items),
-            _ => None,
-        },
+        Value::Host(object) if ARRAY_CLASSES.contains(&&*object.class) => {
+            let slot = object.slot(0)?;
+            match super::transients::held(&slot).unwrap_or(slot) {
+                Value::Vector(items) => Some(items),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }

@@ -16,6 +16,9 @@ use clojure_value::{pr_str, print_str, utf16, NativeFn, Scope, Value, Var, Write
 use std::cell::RefCell;
 use std::rc::Rc;
 
+#[path = "output/print_methods.rs"]
+mod print_methods;
+
 /// The namespace of the stream Vars.
 const CORE_NS: &str = "clojure.core";
 
@@ -63,8 +66,11 @@ impl Sink {
 }
 
 /// Installs the compiled core's writer primitives (#1315): `writer?`,
-/// `write-to`, which appends a string to a writer, `flush-writer`, which has
-/// nothing to flush, and `writer->string`, the text of a string writer.
+/// `write-to`, which appends a string to a writer, `byte-output?`,
+/// `byte-input?`, `writable-channel?` and `readable-channel?`, false of every
+/// interpreter value (#1357, #1363),
+/// `flush-writer`, which has nothing to flush, and `writer->string`, the text
+/// of a string writer.
 fn install_writer_primitives(it: &mut Interp, sink: &Sink) {
     let is_writer = |args: &[Value]| Ok(Value::Bool(matches!(args, [Value::Writer(_)])));
     it.define(
@@ -83,6 +89,17 @@ fn install_writer_primitives(it: &mut Interp, sink: &Sink) {
         "write-to",
         Value::Native(NativeFn::new("write-to", write_to)),
     );
+    // The interpreter has no byte streams or channels yet (#1363), so
+    // `.write` of the compiled core reaches its writer branch (#1357).
+    for predicate in [
+        "byte-output?",
+        "byte-input?",
+        "writable-channel?",
+        "readable-channel?",
+    ] {
+        let none = |_: &[Value]| Ok(Value::Bool(false));
+        it.define(predicate, Value::Native(NativeFn::new(predicate, none)));
+    }
     let flush = |_: &[Value]| Ok(Value::Nil);
     it.define(
         "flush-writer",

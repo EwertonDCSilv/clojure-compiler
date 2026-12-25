@@ -135,3 +135,10 @@ fn syntax_quote_keeps_the_metadata_of_an_unquoted_symbol() {
         "{:k 1}"
     );
 }
+
+#[test]
+fn a_lazy_body_that_returns_a_list_is_that_list_without_a_copy() {
+    let source = "(def xs (list 1 2 3)) (def s (lazy-seq xs)) \
+                  [(seq s) (identical? (rest (seq s)) (rest xs)) (seq (lazy-seq ()))]";
+    assert_eq!(printed(source).unwrap(), "[(1 2 3) true nil]");
+}

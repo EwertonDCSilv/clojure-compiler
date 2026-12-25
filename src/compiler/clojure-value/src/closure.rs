@@ -37,8 +37,9 @@ pub struct Closure {
     /// body; `None` for an anonymous `fn` and for `defn`, whose body reaches
     /// the function through its Var, as on the JVM.
     pub local_name: Option<String>,
-    /// Fixed and variadic arity implementations.
-    pub methods: Vec<FnMethod>,
+    /// Fixed and variadic arity implementations, shared by every closure
+    /// one `fn` form creates.
+    pub methods: Rc<[FnMethod]>,
     /// Lexical environment captured when the function was created.
     pub env: Option<Rc<Scope>>,
     /// The namespace that created the function, in which its body resolves

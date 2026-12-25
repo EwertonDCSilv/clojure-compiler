@@ -19,6 +19,9 @@ ADR-0030 AD1	classe desconhecida em catch: cljn.io/IOException
 ADR-0030 AD1	símbolo não resolvido: spit
 ADR-0030 AD1	símbolo não resolvido: slurp
 ADR-0030 AD1	símbolo não resolvido: with-open
+# file writers (`open-out`): the bootstrap engine writes no files
+ADR-0030 AD1	case=c.clojure_java_io.portable
+ADR-0030 AD1	case=c.clojure_java_io.portable_gc_stress
 ADR-0030 AD1	símbolo não resolvido: io/
 ADR-0030 AD1	símbolo não resolvido: clojure.java.io/
 ADR-0030 AD1	símbolo não resolvido: with-in-str
@@ -82,6 +85,7 @@ specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
 specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
 specs/COMPATIBILITY_SPEC.md	case=b.namespaces.use_only_list
 specs/COMPATIBILITY_SPEC.md	case=c.clojure_core.hierarchies_multimethod_dispatch
+specs/COMPATIBILITY_SPEC.md	case=c.clojure_core.print_method_records
 # native records print without their namespace (an expected-diff case),
 # where the interpreter prints the JVM's `#ns.Name{...}` (#1267)
 specs/COMPATIBILITY_SPEC.md	case=b.records_protocols.record
@@ -119,11 +123,6 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1} #{2} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{2} #{3} #{}
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}
-# interpreter cost per item: macros expanded on every evaluation (#1362),
-# string indexing O(n) per unit (#1361)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1362	case=c.clojure_core.lazy_concat_family_large
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1362	case=c.clojure_core.lazy_sequence_functions_million_items
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1361	case=c.clojure_core.string_ascii_index_linear
 
 # host interop and exceptions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
@@ -173,29 +172,18 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 
 
-# transients of the interpreter are its persistent collections (#1360)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1360	case=c.clojure_core.wrong_receiver_errors
-
 # `binding` of a dynamic var another namespace defines (#1257)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 
 
-# runtime readers, byte streams, files and tagged read-string the
-# interpreter does not provide yet (#1358)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: __cljn-read-string-tagged
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: string-reader
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: byte-output?
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: bytes->string
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: file-exists?
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	case=e.java_interop.ring_codec_tokens
+# runtime byte streams the interpreter does not provide yet (#1363, after
+# #1358)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1363	símbolo não resolvido: byte-input-stream
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1363	símbolo não resolvido: byte-output-stream
 
 # runtime primitives the interpreter does not provide yet (#1281)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 
 
-# program print-method methods and protocol :impls by class in the
-# interpreter (#1357)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1357	case=c.clojure_core.print_method_str
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1357	case=b.records_protocols.extend_map
 
 # deftype and defrecord implementing collection interfaces (#876)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
@@ -221,3 +209,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_intero
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_interop.arrays_copy_of_range
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=c.clojure_core.native_object_arrays
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1311	case=e.dynamic_loading.top_level_require
+
+# Byte values and reduce over an IReduceInit reify in the interpreter (#1364)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1364	case=d.pedestal.ring_codec
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1364	case=e.java_interop.ring_codec_bytes

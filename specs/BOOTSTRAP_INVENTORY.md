@@ -44,10 +44,10 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `fn` | 551 | 230 | 370 | 212 | 18 | 158 | 163 |
-| `macro` | 79 | 54 | 48 | 43 | 11 | 5 | 20 |
+| `macro` | 79 | 55 | 48 | 43 | 12 | 5 | 19 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 9 | 11 | 4 | 5 | 7 | 33 |
-| **all** | 702 | 307 | 451 | 273 | 34 | 178 | 217 |
+| **all** | 702 | 308 | 451 | 273 | 35 | 178 | 216 |
 
 ## Names
 
@@ -724,7 +724,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `with-loading-context` | macro | - | - |
 | `with-local-vars` | macro | head | - |
 | `with-meta` | fn | value | core |
-| `with-open` | macro | - | - |
+| `with-open` | macro | macro | - |
 | `with-out-str` | macro | head | - |
 | `with-precision` | macro | - | - |
 | `with-redefs` | macro | - | expander |

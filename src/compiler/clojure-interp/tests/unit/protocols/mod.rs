@@ -109,3 +109,24 @@ fn a_type_computed_by_a_call_is_extended_unless_it_is_a_function_class() {
                [(kind 5) (kind {:a 1}) (kind \"q\") (satisfies? K inc)]";
     assert_eq!(printed(src), "[[:long 5] [:map 1] [:str \"q\"] false]");
 }
+
+#[test]
+fn impls_maps_each_extended_class_to_its_methods_by_keyword() {
+    let src = "(defprotocol Area (area [s]) (side [s]))
+               (defrecord Square [n] Area (area [_] (* n n)) (side [_] n))
+               (extend-type String Area (area [s] (count s)) (side [s] 1))
+               (extend nil Area {:area (constantly 0)})
+               (def impls (:impls Area))
+               [(contains? impls String) (contains? impls Square) (contains? impls nil)
+                (sort (keys (get impls String))) ((:area (get impls String)) \"abc\")
+                (area (->Square 3)) (area nil) (= Area @(:var Area))]";
+    assert_eq!(printed(src), "[true false true (:area :side) 3 9 0 true]");
+}
+
+#[test]
+fn a_protocol_without_extensions_has_empty_impls() {
+    assert_eq!(
+        printed("(defprotocol Quiet (hush [x])) (:impls Quiet)"),
+        "{}"
+    );
+}

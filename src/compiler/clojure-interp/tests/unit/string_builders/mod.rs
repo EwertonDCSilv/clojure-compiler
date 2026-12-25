@@ -14,7 +14,7 @@ fn builder_of(text: &str) -> Value {
 }
 
 fn content(sb: &Value) -> String {
-    text(builder(Some(sb)).expect("builder"))
+    text(builder(Some(sb)).expect("builder")).into()
 }
 
 fn eval(src: &str) -> Result<String, String> {
@@ -85,4 +85,15 @@ fn a_builder_is_a_char_sequence() {
         eval(source).unwrap(),
         "[2 (\\a \\b) \\a false true \\b :none]"
     );
+}
+
+#[test]
+fn appends_after_to_string_leave_the_returned_string_unchanged() {
+    let sb = builder_of("ab");
+    let Some(Value::Str(before)) = builder(Some(&sb)).ok().and_then(|b| b.slot(TEXT)) else {
+        panic!("builder text");
+    };
+    append(&[sb.clone(), s("c")]).expect("append");
+    assert_eq!((before.as_str(), content(&sb).as_str()), ("ab", "abc"));
+    assert_eq!(text(builder(Some(&sb)).expect("builder")).unit_count(), 3);
 }

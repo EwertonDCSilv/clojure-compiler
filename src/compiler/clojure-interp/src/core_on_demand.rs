@@ -34,7 +34,7 @@ pub struct CompiledDefinitions {
 }
 
 impl CompiledDefinitions {
-    /// Indexes the `def`, `defn`, `defn-` and `defonce` forms of `core`, the
+    /// Indexes the `def`, `defn`, `defn-`, `defonce` and `defprotocol` forms of `core`, the
     /// forms of `core_compiled.clj`; a later definition of a name wins.
     pub fn new(core: &[SForm]) -> Self {
         let forms: Vec<SForm> = core

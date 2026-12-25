@@ -21,7 +21,7 @@
 //! name; the JVM would find the method by reflection.
 
 use crate::Interp;
-use clojure_value::{utf16, NativeFn, Value};
+use clojure_value::{utf16, NativeFn, Text, Value};
 
 /// Signature of a string method: the receiver's UTF-16 units and the
 /// remaining arguments.
@@ -49,7 +49,7 @@ const STRING_METHODS: [(&str, StringMethod); 13] = [
 const BUILDER_METHODS: [&str; 5] = ["length", "charAt", "substring", "indexOf", "lastIndexOf"];
 
 /// The text of `value` when it is a string builder.
-fn builder_text(value: &Value) -> Option<std::rc::Rc<str>> {
+fn builder_text(value: &Value) -> Option<Text> {
     match value {
         Value::Host(object) if object.class == "java.lang.StringBuilder" => match object.slot(0) {
             Some(Value::Str(text)) => Some(text),
@@ -64,9 +64,10 @@ pub(crate) fn install(it: &mut Interp) {
     for (method, run) in STRING_METHODS {
         let name = format!(".{method}");
         let call = move |args: &[Value]| match args.split_first() {
-            Some((Value::Str(receiver), rest)) => {
-                run(&utf16::units(receiver), rest).map(|result| unchanged_or(receiver, result))
-            }
+            Some((Value::Str(receiver), rest)) => text_method(method, receiver, rest)
+                .unwrap_or_else(|| {
+                    run(&utf16::units(receiver), rest).map(|result| unchanged_or(receiver, result))
+                }),
             Some((receiver, rest)) if BUILDER_METHODS.contains(&method) => {
                 match builder_text(receiver) {
                     Some(text) => run(&utf16::units(&text), rest),
@@ -82,10 +83,7 @@ pub(crate) fn install(it: &mut Interp) {
         it.define(name.clone(), Value::Native(NativeFn::new(name, call)));
     }
     let get_message = |args: &[Value]| match args {
-        [Value::Exception(thrown)] => Ok(thrown
-            .message
-            .as_ref()
-            .map_or(Value::Nil, |text| Value::Str(text.clone()))),
+        [Value::Exception(thrown)] => Ok(thrown.message.as_ref().map_or(Value::Nil, Value::str)),
         [other, ..] => Err(unsupported("getMessage", other)),
         [] => Err(".getMessage requer o objeto receptor".to_string()),
     };
@@ -95,12 +93,37 @@ pub(crate) fn install(it: &mut Interp) {
     );
 }
 
+impl Interp {
+    /// The call of the compiled core's member `__cljn-host-<method>-<arity>`
+    /// for a `.method` native that rejected its host-object receiver, such
+    /// as `.length` of a `java.io.File` (#1358), or `None` when the receiver
+    /// is no host object or the compiled core has no such member.
+    pub(crate) fn host_member_fallback(
+        &mut self,
+        native: &str,
+        args: &[Value],
+        span: Option<clojure_span::Span>,
+    ) -> Option<crate::E> {
+        let method = native.strip_prefix('.')?;
+        let (Value::Host(_), rest) = args.split_first()? else {
+            return None;
+        };
+        let member = format!("__cljn-host-{method}-{}", rest.len());
+        let qualified = clojure_syntax::Name::qualified(crate::namespace::CORE_NS, &member);
+        if self.global(&qualified).is_none() && !self.load_on_demand(&qualified).ok()? {
+            return None;
+        }
+        let function = self.global(&qualified)?.clone();
+        Some(self.invoke(&function, args.to_vec(), span))
+    }
+}
+
 /// The receiver itself when a method's string `result` equals it, as
 /// `String.trim`, `substring(0)` and the case conversions return `this`, so
 /// `identical?` sees the receiver; otherwise `result`.
-fn unchanged_or(receiver: &std::rc::Rc<str>, result: Value) -> Value {
+fn unchanged_or(receiver: &Text, result: Value) -> Value {
     match &result {
-        Value::Str(text) if text == receiver => Value::Str(std::rc::Rc::clone(receiver)),
+        Value::Str(text) if text == receiver => Value::Str(receiver.clone()),
         _ => result,
     }
 }
@@ -171,6 +194,23 @@ fn length(units: &[u16], _: &[Value]) -> Result<Value, String> {
 
 fn is_empty(units: &[u16], _: &[Value]) -> Result<Value, String> {
     Ok(Value::Bool(units.is_empty()))
+}
+
+/// The string methods that read the facts [`Text`] keeps without copying
+/// the units (#1361): `length` and `isEmpty` in O(1), and `charAt`, O(1) on
+/// ASCII text; `None` for the other methods.
+fn text_method(method: &str, text: &Text, args: &[Value]) -> Option<Result<Value, String>> {
+    let len = text.unit_count();
+    match method {
+        "length" => Some(Ok(int(len))),
+        "isEmpty" => Some(Ok(Value::Bool(len == 0))),
+        "charAt" => Some(index_arg("charAt", args.first()).and_then(|index| {
+            let message = || format!("Index {index} out of bounds for length {len}");
+            let at = usize::try_from(index).map_err(|_| message())?;
+            text.unit_at(at).map(Value::Char).ok_or_else(message)
+        })),
+        _ => None,
+    }
 }
 
 /// `(.charAt s i)`: the UTF-16 unit at `i` as a character.

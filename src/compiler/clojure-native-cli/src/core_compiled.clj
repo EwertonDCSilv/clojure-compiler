@@ -2590,6 +2590,7 @@
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.Error java.lang.ThreadDeath java.lang.LinkageError
                 java.lang.ExceptionInInitializerError
+                java.lang.IncompatibleClassChangeError java.lang.IllegalAccessError
                 java.lang.VirtualMachineError java.lang.StackOverflowError
                 java.lang.IllegalArgumentException clojure.lang.ArityException
                 java.lang.IllegalStateException

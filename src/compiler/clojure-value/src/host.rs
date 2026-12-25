@@ -44,6 +44,17 @@ impl HostObject {
         self.slots.borrow().get(index).cloned()
     }
 
+    /// Replaces the value of field `index` with `value` and returns the
+    /// value it held, or `None`, leaving the object unchanged, past the last
+    /// field. Taking a value out this way leaves the object no reference to
+    /// it, so the caller may change it in place (#1361).
+    pub fn replace_slot(&self, index: usize, value: Value) -> Option<Value> {
+        self.slots
+            .borrow_mut()
+            .get_mut(index)
+            .map(|slot| std::mem::replace(slot, value))
+    }
+
     /// Replaces the value of field `index` with `value`; returns whether the
     /// field exists, leaving the object unchanged when it does not.
     pub fn set_slot(&self, index: usize, value: Value) -> bool {

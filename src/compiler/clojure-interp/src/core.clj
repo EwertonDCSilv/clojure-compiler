@@ -8,11 +8,15 @@
 ;; Rust natives and special forms of the interpreter that the definitions
 ;; below call. The declaration names them for clj-kondo; it defines nothing,
 ;; so each name keeps the native or form (protocol helpers #1224 and #1267,
-;; references #1237, lazy seqs #1198, queues #1247).
+;; references #1237, lazy seqs #1198, queues #1247, transients #1360, EDN
+;; tags and writers #1357 and #1358). `throw-cast-error` is the compiled
+;; core's cast hook, loaded on first use.
 (declare __class-depth __class-name __instance-of? __implements? __compare-and-set!
          __cljn-multi-isa-key
          __delay-thunk __deref __future __realize! __reset! __watches
-         __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop)
+         __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop
+         __cljn-host-object __cljn-host-object-slot __cljn-host-object-set!
+         throw-cast-error __cljn-read-edn-tagged string-writer writer->string)
 
 (defn identity "Returns its argument." [x] x)
 
@@ -298,38 +302,89 @@
 ;; Realizing and chunking helpers (#922). Bootstrap sequences are already
 ;; eager, so doall and dorun only return.
 
-;; Transients (#1224). Build-time values are persistent and owned by one
-;; macro call, so a transient is the persistent value itself, without
-;; metadata, and the bang operations return the updated value, which callers
-;; must use, as on the JVM. `persistent!` returns its argument, so using a
-;; transient after `persistent!` does not throw as on the JVM.
+;; Transients (#1224, #1360): a host object of the JVM's transient class
+;; whose slot 0 holds the persistent collection and slot 1 whether it is still
+;; editable. The bang operations replace slot 0 and return the transient; a
+;; receiver that is no transient throws the JVM's ClassCastException, or for
+;; nil its NullPointerException, as the runtime's `70_transients.c` does, and
+;; a transient used after `persistent!` throws IllegalAccessError, as on the
+;; JVM, where the runtime aborts.
+
+(def __transient-classes
+  "The classes of the transients `transient` builds."
+  '#{clojure.lang.PersistentVector$TransientVector
+     clojure.lang.PersistentArrayMap$TransientArrayMap
+     clojure.lang.PersistentHashMap$TransientHashMap
+     clojure.lang.PersistentHashSet$TransientHashSet})
+
+(defn __transient-class
+  "The JVM class of the transient of collection `coll`."
+  [coll]
+  (cond
+    (vector? coll) 'clojure.lang.PersistentVector$TransientVector
+    (set? coll) 'clojure.lang.PersistentHashSet$TransientHashSet
+    (> (count coll) 8) 'clojure.lang.PersistentHashMap$TransientHashMap
+    :else 'clojure.lang.PersistentArrayMap$TransientArrayMap))
 
 (defn transient
-  "The collection `coll` without its metadata, standing for its transient,
-  which has none on the JVM."
+  "A new transient of vector, map or set `coll`, without its metadata."
   [coll]
-  (with-meta coll nil))
+  (__cljn-host-object (__transient-class coll) [(with-meta coll nil) true]))
+
+(defn __transient-value
+  "The collection transient `t` holds. A receiver that is no transient throws
+  the cast error to `target`, nil the NullPointerException `null-message`; a
+  transient after `persistent!` throws IllegalAccessError. Bootstrap helper."
+  [t target null-message]
+  (cond
+    (not (contains? __transient-classes (__cljn-host-object-class t)))
+    (throw-cast-error (if (nil? t) null-message target) t)
+    (__cljn-host-object-slot t 1) (__cljn-host-object-slot t 0)
+    :else (throw (IllegalAccessError. "Transient used after persistent! call"))))
+
+(defn __transient-update!
+  "Replaces the collection of transient `t` with `(f coll)` and returns `t`,
+  validating `t` as [[__transient-value]] does. Bootstrap helper."
+  [t target null-message f]
+  (__cljn-host-object-set! t 0 (f (__transient-value t target null-message)))
+  t)
+
+(def __conj-npe
+  "Cannot invoke \"clojure.lang.ITransientCollection.conj(Object)\" because \"coll\" is null")
 
 (defn persistent!
-  "The collection `coll` itself, the transient's persistent value."
+  "The persistent collection of transient `coll`, which can no longer change."
   [coll]
-  coll)
+  (let [value (__transient-value
+               coll "clojure.lang.ITransientCollection"
+               "Cannot invoke \"clojure.lang.ITransientCollection.persistent()\" because \"coll\" is null")]
+    (__cljn-host-object-set! coll 1 false)
+    value))
 
 (defn conj!
-  "`(conj coll x)`; with no arguments an empty vector, as on the JVM."
-  ([] [])
+  "Adds `x` to transient `coll`; with no arguments a new transient vector, as
+  on the JVM."
+  ([] (transient []))
   ([coll] coll)
-  ([coll x] (conj coll x)))
+  ([coll x]
+   (__transient-update! coll "clojure.lang.ITransientCollection" __conj-npe
+                        (fn [value] (conj value x)))))
 
 (defn assoc!
-  "`(assoc coll k v & kvs)`."
+  "Associates each key with its value in transient `coll`."
   [coll k v & kvs]
-  (apply assoc coll k v kvs))
+  (__transient-update!
+   coll "clojure.lang.ITransientAssociative"
+   "Cannot invoke \"clojure.lang.ITransientAssociative.assoc(Object, Object)\" because \"coll\" is null"
+   (fn [value] (apply assoc value k v kvs))))
 
 (defn dissoc!
-  "`(dissoc m k & ks)`."
+  "Removes each key from transient map `m`."
   [m k & ks]
-  (apply dissoc m k ks))
+  (__transient-update!
+   m "clojure.lang.ITransientMap"
+   "Cannot invoke \"clojure.lang.ITransientMap.without(Object)\" because \"map\" is null"
+   (fn [value] (apply dissoc value k ks))))
 
 (defn pop
   "Vector `coll` without its last element, list `coll` without its first and
@@ -346,14 +401,20 @@
     :else (rest coll)))
 
 (defn pop!
-  "`(pop coll)`."
+  "Removes the last element of transient vector `coll`."
   [coll]
-  (pop coll))
+  (__transient-update!
+   coll "clojure.lang.ITransientVector"
+   "Cannot invoke \"clojure.lang.ITransientVector.pop()\" because \"coll\" is null"
+   pop))
 
 (defn disj!
-  "`(disj s k & ks)`."
+  "Removes each key from transient set `s`."
   [s k & ks]
-  (apply disj s k ks))
+  (__transient-update!
+   s "clojure.lang.ITransientSet"
+   "Cannot invoke \"clojure.lang.ITransientSet.disjoin(Object)\" because \"set\" is null"
+   (fn [value] (apply disj value k ks))))
 
 (defn subvec
   "The elements of vector `v` from `start` up to `end`, the end of `v` by
@@ -366,11 +427,16 @@
 
 ;; Protocols (#1224). The protocol macros expand to these helpers (see
 ;; protocols.rs).
-;; INVARIANT: a protocol is an atom of `{:name :impls}`, `:impls` a vector of
-;; `[type-name methods]` in extension order, without two entries for one type,
-;; and `methods` a map from method name string to fn. A reified value is a
-;; map from `:clojure.core/reify` to `{protocol-name methods}`, without
-;; metadata, which natives such as `get` would drop.
+;; INVARIANT: a protocol is the map `{:name :var :impls :__impls}` that its
+;; Var `:var` holds, replaced by `alter-var-root` on each extension, as on the
+;; JVM (#1357). `:__impls` is a vector of `[type-name methods]` in extension
+;; order, without two entries for one type, `methods` a map from method name
+;; string to fn; `:impls` maps each class that `extend`, `extend-type` or
+;; `extend-protocol` extended (nil for nil) to its methods by keyword, as the
+;; JVM's, leaving out the types that implement the protocol inline. A
+;; reified value is a map from `:clojure.core/reify` to
+;; `{protocol-name methods}`, without metadata, which natives such as `get`
+;; would drop.
 
 (defn __method-names
   "`method-map` with each key, a keyword or string, as its name string.
@@ -379,23 +445,37 @@
   (into {} (map (fn [entry] [(name (first entry)) (second entry)]) method-map)))
 
 (defn __protocol
-  "A new protocol named `pname` in the current namespace. Bootstrap helper of
-  `defprotocol`."
-  [pname]
-  (atom {:name (str *ns* "/" pname) :impls []}))
+  "A new protocol named `pname` in the current namespace, held by Var
+  `pvar`. Bootstrap helper of `defprotocol` and `definterface`."
+  [pname pvar]
+  {:name (str *ns* "/" pname) :var pvar :impls {} :__impls []})
+
+(defn __extend-inline!
+  "Makes `method-map` the implementation of `protocol` for the type
+  `extended`, a class symbol or nil, replacing an earlier one, without an
+  `:impls` entry, as a type that implements `protocol` inline. Bootstrap
+  helper of `deftype` and `defrecord`."
+  [protocol extended method-map]
+  (let [tname (if (nil? extended) "nil" (str extended))
+        entry [tname (__method-names method-map)]
+        others (fn [impls] (vec (remove (fn [impl] (= (first impl) tname)) impls)))]
+    (alter-var-root (:var protocol)
+                    (fn [state] (assoc state :__impls (conj (others (:__impls state)) entry))))
+    nil))
 
 (defn __extend!
   "Makes `method-map` the implementation of `protocol` for the type
-  `extended`, a class symbol or nil, replacing an earlier one. Bootstrap
-  helper of `extend-type`, `extend-protocol` and `extend`."
+  `extended`, a class symbol or nil, replacing an earlier one, and records
+  it in `:impls` under the class `extended` names, by method keyword.
+  Bootstrap helper of `extend-type`, `extend-protocol` and `extend`."
   [protocol extended method-map]
-  (let [tname (if (nil? extended) "nil" (str extended))
-        entry [tname (__method-names method-map)]]
-    (swap! protocol
-           (fn [state]
-             (assoc state :impls
-                    (conj (vec (remove (fn [impl] (= (first impl) tname)) (:impls state)))
-                          entry))))
+  (__extend-inline! protocol extended method-map)
+  (let [found (when (some? extended) (resolve extended))
+        klass (if (symbol? found) found extended)
+        by-keyword (into {} (map (fn [entry] [(keyword (name (first entry))) (second entry)])
+                                 method-map))]
+    (alter-var-root (:var protocol)
+                    (fn [state] (assoc state :impls (assoc (:impls state) klass by-keyword))))
     nil))
 
 (defn __extend-computed!
@@ -416,7 +496,7 @@
   [& sections]
   {:clojure.core/reify
    (into {} (map (fn [section]
-                   [(:name (deref (first section))) (__method-names (second section))])
+                   [(:name (first section)) (__method-names (second section))])
                  sections))})
 
 (defn __protocol-impls
@@ -431,7 +511,7 @@
   (let [reified (when (map? x) (get (get x :clojure.core/reify) (:name state)))
         applicable (filter (fn [impl] (or (__instance-of? (first impl) x)
                                           (__implements? (first impl) x)))
-                           (:impls state))
+                           (:__impls state))
         object? (fn [impl] (contains? #{"Object" "java.lang.Object"} (first impl)))
         own (__class-name x)
         ;; A class value is a Class before it is a Symbol (#1349).
@@ -450,7 +530,7 @@
   Bootstrap helper of `defprotocol`."
   [protocol mname]
   (fn [x & args]
-    (let [state (deref protocol)
+    (let [state (deref (:var protocol))
           found (first (filter (fn [method-map] (contains? method-map mname))
                                (__protocol-impls state x)))]
       (if found
@@ -462,7 +542,7 @@
 (defn satisfies?
   "Whether `x` has an implementation of `protocol`, reified or by type."
   [protocol x]
-  (some? (seq (__protocol-impls (deref protocol) x))))
+  (some? (seq (__protocol-impls (deref (:var protocol)) x))))
 
 ;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
 ;; `__add-method` (see multimethods.rs).
@@ -527,12 +607,20 @@
         state
         (__multi-call (deref state) dispatch args)))))
 
+;; INVARIANT: true once a method other than `:default` was added to
+;; `print-method`, so the printing natives consult it (#1357).
+(def __print-methods-active (atom false))
+
 (defn __add-method
   "Makes `method` the method of `multifn` for `dispatch-value` and returns
-  `multifn`. Bootstrap helper of `defmethod`."
+  `multifn`; a `print-method` method other than `:default` activates the
+  printing hook. Bootstrap helper of `defmethod`."
   [multifn dispatch-value method]
   (swap! (multifn __multi-table)
          (fn [state] (assoc state :methods (assoc (:methods state) dispatch-value method))))
+  (when (and (not= dispatch-value :default)
+             (= "print-method" (str (:name (deref (multifn __multi-table))))))
+    (reset! __print-methods-active true))
   multifn)
 
 (defn methods
@@ -697,14 +785,55 @@
   "Writes the printed form of `x` to the writer `writer`; returns nil.
   Dispatches on `(class x)`, as the compiled core's multimethod, so a
   program's `defmethod`, `prefer-method` and explicit calls work (#1349).
-  The `:default` method prints `x` with `pr`. Unlike the compiled core and
-  the JVM, the bootstrap printer does not call it: `pr` and `str` of a value
-  ignore its methods (#1357)."
+  The `:default` method prints `x` with `pr`. Once the program adds another
+  method, `pr`, `prn`, `print`, `println`, `pr-str`, `print-str` and the
+  elements of a collection given to `str` print through it, as on the JVM
+  (#1357)."
   (fn [x _writer] (class x)))
 
 (defmethod print-method :default [x writer]
   (binding [*out* writer] (pr x))
   nil)
+
+;; EDN with tags (#1358): `__cljn-read-edn-tagged` (reading.rs) marks each
+;; `#tag value` as `(clojure.core/__cljn-edn-tag tag value)`.
+
+(defn __edn-untag
+  "`x` with each tag marker replaced by `(tagfn tag value)`, its value untagged
+  first, so tag functions run innermost first and in reading order, as
+  clojure.lang.EdnReader calls them. Bootstrap helper."
+  [x tagfn]
+  (let [untag (fn [y] (__edn-untag y tagfn))]
+    (cond
+      (and (seq? x) (= 'clojure.core/__cljn-edn-tag (first x)))
+      (tagfn (second x) (untag (nth x 2)))
+      (map? x) (into {} (map (fn [entry] [(untag (key entry)) (untag (val entry))]) x))
+      (vector? x) (mapv untag x)
+      (set? x) (into #{} (map untag x))
+      (seq? x) (apply list (map untag x))
+      :else x)))
+
+(defn __cljn-read-string-tagged
+  "The first EDN value of string `s`, each `#tag value` replaced by
+  `(tagfn tag value)`, as the runtime's `cljn_read_string_tagged` reads it for
+  `clojure.edn/read-string`; malformed input throws an ex-info of `{:kind :invalid-input}`
+  and a throw out of `tagfn` propagates (#1358)."
+  [s tagfn]
+  (let [parsed (__cljn-read-edn-tagged s)]
+    (if (nil? parsed)
+      (throw (ex-info "read-string: EDN inválido" {:kind :invalid-input}))
+      (__edn-untag (first parsed) tagfn))))
+
+(defn __print-method-text
+  "The text the program's `print-method` method for the class of `x` writes,
+  or nil when only the `:default` method applies, which prints natively.
+  Bootstrap helper of the printing natives (#1357)."
+  [x]
+  (let [method (get-method print-method (class x))]
+    (when-not (identical? method (get-method print-method :default))
+      (let [writer (string-writer)]
+        (method x writer)
+        (writer->string writer)))))
 
 (def __array-classes
   "The JVM binary names of the array classes `Class/forName` finds, as the

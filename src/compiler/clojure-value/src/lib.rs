@@ -27,8 +27,10 @@ mod lazy;
 mod meta;
 mod number_text;
 mod pmap;
+mod print;
 mod pvec;
 mod record;
+mod text;
 pub mod utf16;
 mod var;
 mod writer;
@@ -40,8 +42,13 @@ pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
 pub use number_text::double_str_text;
 pub use pmap::{MapIter, PMap, PSet, ARRAY_MAP_MAX};
+pub(crate) use print::write_value;
+pub use print::{
+    pr_str, pr_str_with, print_str, print_str_with, str_text, str_text_with, PrintHook,
+};
 pub use pvec::PVec;
 pub use record::RecordType;
+pub use text::Text;
 pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
 pub use writer::Writer;
 
@@ -63,8 +70,8 @@ pub enum Value {
     Float(f64),
     /// A Unicode scalar value.
     Char(char),
-    /// An immutable UTF-8 string.
-    Str(Rc<str>),
+    /// An immutable UTF-8 string with its UTF-16 facts ([`Text`]).
+    Str(Text),
     /// Opaque regex text shared with its source literal; matching is not implemented.
     ///
     /// Equality uses allocation identity. Cloning/evaluating the same literal
@@ -273,7 +280,7 @@ impl Scope {
 
 impl Value {
     /// Creates an immutable string value.
-    pub fn str(s: impl Into<Rc<str>>) -> Value {
+    pub fn str(s: impl Into<Text>) -> Value {
         Value::Str(s.into())
     }
 
@@ -386,215 +393,6 @@ impl PartialEq for Value {
             }
             _ => false,
         }
-    }
-}
-
-/// Returns deterministic, readable `pr-str`-style text.
-///
-/// Strings and characters include delimiters or names and escape control
-/// characters.
-pub fn pr_str(v: &Value) -> String {
-    let mut s = String::new();
-    write_value(&mut s, v, true);
-    s
-}
-
-/// Returns deterministic `print`/`str`-style text.
-///
-/// Strings and characters are emitted without reader delimiters.
-pub fn print_str(v: &Value) -> String {
-    let mut s = String::new();
-    write_value(&mut s, v, false);
-    s
-}
-
-/// Returns the `str` text of `v`, its `toString` on the JVM: a collection or
-/// seq prints its items as `pr-str` does (#1291), a host object gives its own
-/// text (#1280), and any other value its [`print_str`] text.
-/// A record keeps its [`print_str`] text.
-pub fn str_text(v: &Value) -> String {
-    let record = matches!(v, Value::Meta(annotated) if annotated.record.is_some());
-    match v.unmeta() {
-        Value::Host(object) => host::host_str(object),
-        Value::List(_) | Value::Vector(_) | Value::Map(_) | Value::Set(_) if !record => pr_str(v),
-        Value::LazySeq(_) | Value::Cons(_) => pr_str(v),
-        _ => print_str(v),
-    }
-}
-
-/// Appends the printed form of `v`; `readable` selects `pr` quoting of strings and
-/// characters. A double prints with the JVM's `Double.toString` digits, and
-/// NaN and the infinities as `##NaN`, `##Inf` and `##-Inf` (#619).
-fn write_value(out: &mut String, v: &Value, readable: bool) {
-    use std::fmt::Write as _;
-    match v {
-        Value::Nil => out.push_str("nil"),
-        Value::Bool(b) => {
-            let _ = write!(out, "{b}");
-        }
-        Value::Int(n) => {
-            let _ = write!(out, "{n}");
-        }
-        Value::BigInt(n) => {
-            let _ = write!(out, "{n}N");
-        }
-        Value::Float(x) => number_text::write_double(out, *x),
-        Value::Char(c) => {
-            if readable {
-                let _ = write!(out, "\\{}", char_name(*c));
-            } else {
-                out.push(*c);
-            }
-        }
-        Value::Str(s) => {
-            if readable {
-                out.push('"');
-                for c in s.chars() {
-                    match c {
-                        '"' => out.push_str("\\\""),
-                        '\\' => out.push_str("\\\\"),
-                        '\n' => out.push_str("\\n"),
-                        '\t' => out.push_str("\\t"),
-                        '\r' => out.push_str("\\r"),
-                        c => out.push(c),
-                    }
-                }
-                out.push('"');
-            } else {
-                out.push_str(s);
-            }
-        }
-        Value::Regex(pattern) => {
-            let _ = write!(out, "#\"{pattern}\"");
-        }
-        Value::Symbol(n) => {
-            let _ = write!(out, "{n}");
-        }
-        Value::Keyword(n) => {
-            let _ = write!(out, ":{n}");
-        }
-        Value::List(l) => {
-            out.push('(');
-            for (i, it) in l.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                write_value(out, it, readable);
-            }
-            out.push(')');
-        }
-        Value::Vector(v) => {
-            out.push('[');
-            for (i, it) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                write_value(out, it, readable);
-            }
-            out.push(']');
-        }
-        Value::Set(v) => {
-            out.push_str("#{");
-            for (i, it) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                write_value(out, it, readable);
-            }
-            out.push('}');
-        }
-        Value::Map(pairs) => {
-            out.push('{');
-            for (i, (k, val)) in pairs.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(", ");
-                }
-                write_value(out, k, readable);
-                out.push(' ');
-                write_value(out, val, readable);
-            }
-            out.push('}');
-        }
-        Value::Fn(c) => {
-            let _ = write!(out, "#<fn {}>", c.name.as_deref().unwrap_or("anonymous"));
-        }
-        Value::Native(n) => {
-            let _ = write!(out, "#<native {}>", n.name);
-        }
-        Value::Meta(annotated) => {
-            if let Some(record) = &annotated.record {
-                let _ = write!(out, "#{}", record.class);
-            }
-            write_value(out, &annotated.value, readable)
-        }
-        Value::Atom(cell) if cell.kind == CellKind::Volatile => {
-            out.push_str("#<volatile ");
-            write_value(out, &cell.value.borrow(), readable);
-            out.push('>');
-        }
-        Value::Atom(cell) => {
-            out.push_str("#<atom ");
-            write_value(out, &cell.value.borrow(), readable);
-            out.push('>');
-        }
-        Value::Exception(thrown) if readable => {
-            out.push_str("#error ");
-            write_value(out, &Value::str(thrown.describe().as_str()), true);
-        }
-        Value::Exception(thrown) => out.push_str(&thrown.describe()),
-        Value::Var(var) if var.is_anonymous() => out.push_str("#<Var: --unnamed-->"),
-        Value::Var(var) => {
-            let _ = write!(out, "#'{}", var.qualified_name());
-        }
-        Value::Namespace(namespace) if readable => {
-            let _ = write!(
-                out,
-                "#object[clojure.lang.Namespace \"{}\"]",
-                namespace.name
-            );
-        }
-        Value::Namespace(namespace) => out.push_str(&namespace.name),
-        Value::Writer(writer) => write_writer(out, writer, readable),
-        Value::Host(object) => host::write_host(out, object, readable),
-        Value::Delay(cell) => write_delay(out, cell, readable),
-        Value::LazySeq(_) | Value::Cons(_) => lazy::write_lazy(out, v, readable),
-    }
-}
-
-/// Writes a delay or future as `#<delay value>`, or `#<delay :pending>`
-/// before a delay is realized.
-fn write_delay(out: &mut String, cell: &DelayCell, readable: bool) {
-    out.push_str(if cell.future { "#<future " } else { "#<delay " });
-    match &*cell.value.borrow() {
-        Some(value) => write_value(out, value, readable),
-        None => out.push_str(":pending"),
-    }
-    out.push('>');
-}
-
-/// Writes `writer` as `pr` (`readable`) or `str` prints it: a string
-/// writer's `str` is its text, as `StringWriter.toString` on the JVM, and any
-/// other form is `#object[class]`.
-fn write_writer(out: &mut String, writer: &Writer, readable: bool) {
-    match writer {
-        Writer::Buffer(text) if !readable => out.push_str(&text.borrow()),
-        _ => {
-            out.push_str("#object[");
-            out.push_str(writer.class_name());
-            out.push(']');
-        }
-    }
-}
-
-/// Reader name of a character for `pr`: newline, tab, space, return, or the
-/// character itself.
-fn char_name(c: char) -> String {
-    match c {
-        '\n' => "newline".into(),
-        '\t' => "tab".into(),
-        ' ' => "space".into(),
-        '\r' => "return".into(),
-        c => c.to_string(),
     }
 }
 

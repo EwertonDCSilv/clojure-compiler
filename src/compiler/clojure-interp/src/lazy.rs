@@ -189,8 +189,16 @@ impl Interp {
         } else {
             self.realize_args(args, span)?
         };
-        call_native(native, &args)
-            .map_err(|msg| self.native_failure(name, &args, EvalError { msg, span }))
+        if let Some(printed) = self.print_with_methods(name, &args, span) {
+            return printed;
+        }
+        match call_native(native, &args) {
+            Ok(value) => Ok(value),
+            Err(msg) => match self.host_member_fallback(name, &args, span) {
+                Some(result) => result,
+                None => Err(self.native_failure(name, &args, EvalError { msg, span })),
+            },
+        }
     }
 
     /// Realizes the body of `lazy` once and returns its seq: `nil`, a
@@ -221,11 +229,15 @@ impl Interp {
     }
 
     /// The seq of the value a lazy body produced: nested lazy seqs realized,
-    /// an empty collection as `nil`, a collection as a list of its items.
+    /// an empty collection as `nil`, a non-empty list as itself, in O(1)
+    /// (#1362), and another collection as a list of its items.
     fn seq_of(&mut self, produced: Value, span: Option<Span>) -> E {
         let value = self.head(produced, span)?;
-        if matches!(value, Value::Nil | Value::Cons(_)) {
-            return Ok(value);
+        match &value {
+            Value::Nil | Value::Cons(_) => return Ok(value),
+            Value::List(list) if list.count() == 0 => return Ok(Value::Nil),
+            Value::List(_) => return Ok(value),
+            _ => {}
         }
         let items = crate::primitives::seq_or_err(&value).map_err(|msg| EvalError { msg, span })?;
         Ok(if items.is_empty() {

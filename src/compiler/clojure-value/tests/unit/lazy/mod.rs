@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::pr_str;
+use crate::List;
 
 fn ints(items: &[i64]) -> Value {
     Value::List(List::from_vec(

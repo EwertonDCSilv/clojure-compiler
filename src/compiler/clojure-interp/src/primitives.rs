@@ -15,12 +15,16 @@ mod big_integers;
 mod bits;
 #[path = "primitives/byte_arrays.rs"]
 mod byte_arrays;
+#[path = "primitives/char_readers.rs"]
+mod char_readers;
 #[path = "primitives/class_codes.rs"]
 mod class_codes;
 #[path = "primitives/collections.rs"]
 mod collections;
 #[path = "primitives/decimal_text.rs"]
 mod decimal_text;
+#[path = "primitives/files.rs"]
+mod files;
 #[path = "primitives/format.rs"]
 mod format;
 #[path = "primitives/hashing.rs"]
@@ -45,6 +49,8 @@ mod runtime_strings;
 mod string_builders;
 #[path = "primitives/symbols.rs"]
 mod symbols;
+#[path = "primitives/transients.rs"]
+mod transients;
 #[path = "primitives/uuids.rs"]
 mod uuids;
 
@@ -92,6 +98,8 @@ pub(crate) fn install(it: &mut Interp) {
     uuids::install(it);
     big_integers::install(it);
     class_codes::install(it);
+    char_readers::install(it);
+    files::install(it);
     runtime_math::install(it);
     ordering::install(it);
 
@@ -431,6 +439,11 @@ pub(crate) fn sequence_items(value: &Value) -> Option<PVec> {
         .or_else(|| string_builders::chars(value))
 }
 
+/// The collection a transient holds (#1360).
+pub(crate) fn transient_held(value: &Value) -> Option<Value> {
+    transients::held(value)
+}
+
 /// The items of a native array of the compiled core (#1292).
 pub(crate) fn array_items(value: &Value) -> Option<PVec> {
     host_objects::array_items(value)
@@ -465,8 +478,11 @@ fn count(v: &Value) -> usize {
         Value::Vector(v) => v.len(),
         Value::Set(s) => s.len(),
         Value::Map(m) => m.len(),
-        Value::Str(s) => utf16::unit_count(s),
-        other => sequence_items(other).map_or(0, |items| items.len()),
+        Value::Str(s) => s.unit_count(),
+        other => transients::held(other)
+            .map(|coll| count(&coll))
+            .or_else(|| sequence_items(other).map(|items| items.len()))
+            .unwrap_or(0),
     }
 }
 
@@ -477,7 +493,7 @@ fn first(v: &Value) -> Value {
         Value::Vector(v) => v.first().cloned().unwrap_or(Value::Nil),
         Value::Set(s) => s.first().cloned().unwrap_or(Value::Nil),
         Value::Map(m) => m.first().map(map_entry).unwrap_or(Value::Nil),
-        Value::Str(s) => utf16::unit_at(s, 0).map_or(Value::Nil, Value::Char),
+        Value::Str(s) => s.unit_at(0).map_or(Value::Nil, Value::Char),
         other => sequence_items(other)
             .and_then(|items| items.first().cloned())
             .unwrap_or(Value::Nil),
@@ -575,6 +591,9 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
     if let Some(items) = host_objects::array_items(v).or_else(|| string_builders::chars(v)) {
         return nth(&Value::Vector(items), idx, default);
     }
+    if let Some(coll) = transients::held(v) {
+        return nth(&coll, idx, default);
+    }
     if idx < 0 {
         return default.ok_or_else(|| "nth: índice fora dos limites".into());
     }
@@ -582,7 +601,7 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
     let got = match v {
         Value::Vector(v) => v.get(i).cloned(),
         Value::List(l) => l.iter().nth(i).cloned(),
-        Value::Str(s) => utf16::unit_at(s, i).map(Value::Char),
+        Value::Str(s) => s.unit_at(i).map(Value::Char),
         _ => None,
     };
     got.or(default)
@@ -594,6 +613,9 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
 pub(crate) fn get(coll: &Value, key: &Value) -> Value {
     if let Some(items) = host_objects::array_items(coll) {
         return get(&Value::Vector(items), key);
+    }
+    if let Some(held) = transients::held(coll) {
+        return get(&held, key);
     }
     if let Some(field) = host_objects::reader_field(coll, key) {
         return field;
@@ -615,7 +637,7 @@ pub(crate) fn get(coll: &Value, key: &Value) -> Value {
         Value::Str(text) => match key {
             Value::Int(i) => usize::try_from(*i)
                 .ok()
-                .and_then(|i| utf16::unit_at(text, i))
+                .and_then(|i| text.unit_at(i))
                 .map_or(Value::Nil, Value::Char),
             _ => Value::Nil,
         },
@@ -652,6 +674,9 @@ fn pairs_of(items: &[Value]) -> Vec<(Value, Value)> {
 pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
     if let Some(items) = host_objects::array_items(coll) {
         return contains(&Value::Vector(items), key);
+    }
+    if let Some(held) = transients::held(coll) {
+        return contains(&held, key);
     }
     if host_objects::reader_field(coll, key).is_some() {
         return true;

@@ -15,7 +15,7 @@
 //! argument the JVM rejects, not whether the call succeeds.
 
 use crate::primitives;
-use clojure_value::{utf16, Value};
+use clojure_value::Value;
 
 /// The compiled-core hook that throws a cast error: `[detail value]`.
 pub(crate) const CAST_HOOK: &str = "throw-cast-error";
@@ -197,7 +197,7 @@ fn nth_error(args: &[Value]) -> Option<NativeError> {
     };
     let coll = coll.unmeta();
     let (class, length) = match coll {
-        Value::Str(text) => (STRING_OUT_OF_BOUNDS, utf16::unit_count(text)),
+        Value::Str(text) => (STRING_OUT_OF_BOUNDS, text.unit_count()),
         Value::Vector(items) => (OUT_OF_BOUNDS, items.len()),
         Value::List(items) => (OUT_OF_BOUNDS, items.count()),
         other => match primitives::array_items(other) {

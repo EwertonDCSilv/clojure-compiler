@@ -41,7 +41,9 @@
 //!   read once by the analyzer, the interpreter and the CLI (#1193);
 //! - [`prefix_lists`]: `ns` prefix lists flattened into libspecs right after
 //!   reading (#872);
-//! - [`subset`]: the E0100 diagnostic shared with the analyzer.
+//! - [`subset`]: the E0100 diagnostic shared with the analyzer;
+//! - [`with_open`]: `with-open` as nested `let*` bindings with `try`/`finally`
+//!   cleanups (#1358).
 //!
 //! **Planned** (ADR-0029): one macro-expansion engine for both engines
 //! (#1151 to #1153).
@@ -61,6 +63,7 @@ pub mod namespace_decl;
 pub mod prefix_lists;
 pub mod scope;
 pub mod subset;
+pub mod with_open;
 
 pub use core_names::{builtin_name, core_symbol, is_core, names_form, CORE_NS};
 pub use head::{classify_head, Head, LexicalView, NsEnv, SpecialForm};

@@ -18,7 +18,8 @@
 //! are listed here too, so their shared lowering (an `if` chain over `=`, and
 //! cells filled before the body) is what the interpreter evaluates. Generated
 //! locals carry the JVM's names: `prefix` + a number for a `gensym` prefix,
-//! `stem__N__auto__` for an auto-gensym.
+//! `stem__N__auto__` for an auto-gensym. `with-open` takes the analyzer's
+//! lowering, [`clojure_expand::with_open`] (#1358).
 //!
 //! [`Interp::expand_destructuring`] rewrites a `let`, `loop` or `fn` whose
 //! bindings or parameters hold patterns with
@@ -73,6 +74,41 @@ pub(crate) const SHARED_MACROS: [&str; 38] = [
     "definline",
 ];
 
+/// The forms the analyzer lowers itself, which the interpreter expands with
+/// the same shared lowering: `with-open` (#1358).
+const LOWERED_FORMS: [&str; 1] = ["with-open"];
+
+/// Whether [`Interp::expand_shared`] expands `name`.
+pub(crate) fn expands(name: &str) -> bool {
+    SHARED_MACROS.contains(&name) || LOWERED_FORMS.contains(&name)
+}
+
+/// The names [`Interp::expand_shared`] expands.
+pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+    SHARED_MACROS.into_iter().chain(LOWERED_FORMS)
+}
+
+/// `(with-open bindings body...)` as the analyzer lowers it, wrapped in a
+/// `do`, each resource closed by the compiled core's
+/// `__cljn-with-open-close` (#1358).
+///
+/// # Errors
+///
+/// The grammar error of a malformed call, at its span.
+fn with_open(args: &[SForm], span: Span) -> Result<SForm, Control> {
+    let closer = clojure_syntax::Form::Symbol(clojure_syntax::Name::qualified(
+        "clojure.core",
+        "__cljn-with-open-close",
+    ));
+    let body = clojure_expand::with_open::lower(args, span, &closer)
+        .map_err(|(message, at)| Control::Err(EvalError::at(message, at)))?;
+    let head = SForm::new(clojure_syntax::Form::sym("do"), span);
+    Ok(SForm::new(
+        clojure_syntax::Form::List(std::iter::once(head).chain(body).collect()),
+        span,
+    ))
+}
+
 impl Interp {
     /// Expands shared core macro `name` with its operands `args`, trying the
     /// expanders in the analyzer's order. Generated locals come from this
@@ -87,6 +123,9 @@ impl Interp {
         args: &[SForm],
         span: Span,
     ) -> Result<SForm, Control> {
+        if name == "with-open" {
+            return with_open(args, span);
+        }
         let counter = self.gensym.clone();
         let mut gensym = |prefix: &str| format!("{prefix}{}", counter.next());
         clojure_expand::macros::expand(name, args, span, &mut gensym)

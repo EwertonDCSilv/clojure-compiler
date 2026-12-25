@@ -55,7 +55,7 @@ impl Interp {
         let name = closure.name.as_deref().unwrap_or("fn");
         let msg = format!("aridade errada: {name} recebeu {count} args");
         let ns = closure.ns.as_deref().unwrap_or(self.current_ns.as_str());
-        let target = Value::Str(Rc::from(format!("{ns}/{name}")));
+        let target = Value::str(format!("{ns}/{name}"));
         self.arity_failure(EvalError { msg, span }, count, target)
     }
 

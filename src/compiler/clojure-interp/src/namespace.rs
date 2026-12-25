@@ -237,7 +237,7 @@ impl Interp {
             .aliases
             .get(qualifier)
             .map_or(qualifier, String::as_str);
-        self.globals.get(&format!("{ns}/{}", n.name))
+        self.global_entry(ns, &n.name)
     }
 
     /// The global `n` names: an unqualified name through the code namespace

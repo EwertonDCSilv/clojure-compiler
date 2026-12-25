@@ -245,22 +245,21 @@ impl Interp {
         let defines = self
             .globals
             .iter()
-            .any(|(key, value)| named(key) && matches!(value, Value::Atom(_)));
+            .any(|(key, value)| named(key) && is_protocol(value));
         defines.then(|| self.types.implements(class, interface))
     }
 
     /// The protocol section head `head` names, with the method functions of
     /// the method lists `methods`, or `None` when `head` names no protocol,
-    /// the atom `defprotocol` defines, but an interface or `Object`.
+    /// the map `defprotocol` defines, but an interface or `Object`.
     fn implemented(&self, head: &SForm, methods: &[SForm]) -> Option<Implemented> {
         let Form::Symbol(name) = head.node.strip_meta() else {
             return None;
         };
-        let Some(Value::Atom(protocol)) = self.global(name) else {
-            return None;
-        };
-        let qualified = match protocol.value.borrow().unmeta() {
-            Value::Map(state) => state.get(&Value::keyword(Name::simple("name"))).cloned(),
+        let qualified = match self.global(name).map(Value::unmeta) {
+            Some(Value::Map(protocol)) => {
+                protocol.get(&Value::keyword(Name::simple("name"))).cloned()
+            }
             _ => None,
         };
         let Some(Value::Str(qualified)) = qualified else {
@@ -280,6 +279,12 @@ impl Interp {
             methods,
         })
     }
+}
+
+/// Whether `value` is a protocol, the map with the `:__impls` key that
+/// `defprotocol` defines (#1357).
+pub(crate) fn is_protocol(value: &Value) -> bool {
+    matches!(value.unmeta(), Value::Map(map) if map.contains_key(&Value::keyword(Name::simple("__impls"))))
 }
 
 #[cfg(test)]

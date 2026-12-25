@@ -65,9 +65,10 @@ impl Builder<'_> {
         forms
     }
 
-    /// `(__extend! P 'class {"m" (fn ([this ...] body) ...) ...})` for the
-    /// method lists `methods` of protocol section `protocol`; the arities
-    /// of a method name join one function.
+    /// `(__extend-inline! P 'class {"m" (fn ([this ...] body) ...) ...})` for
+    /// the method lists `methods` of protocol section `protocol`; the arities
+    /// of a method name join one function. An inline implementation has no
+    /// `:impls` entry, as on the JVM (#1357).
     pub(super) fn extension(&self, protocol: &SForm, methods: &[SForm]) -> SForm {
         let mut arities: Vec<(String, Vec<SForm>)> = Vec::new();
         for method in methods {
@@ -90,7 +91,7 @@ impl Builder<'_> {
         let methods = self.node(Form::Map(entries));
         let quoted = quoted(self.class, self.span);
         self.list(vec![
-            self.symbol("__extend!"),
+            self.symbol("__extend-inline!"),
             protocol.clone(),
             quoted,
             methods,

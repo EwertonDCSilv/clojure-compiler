@@ -9,7 +9,6 @@
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Closure, List, Scope, Value};
-use fn_method::parse_method;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -23,6 +22,7 @@ mod core_tranche;
 mod data_readers;
 mod dynamic;
 mod exceptions;
+mod expansion_cache;
 mod expansion_state;
 mod fn_method;
 mod gensym;
@@ -155,6 +155,8 @@ pub struct Interp {
     code_namespaces: code_ns::CodeNamespaces,
     /// The types `deftype` and `defrecord` declared (#1267).
     types: types::Types,
+    /// Expansions and closure methods built once per form (#1362).
+    expansions: expansion_cache::ExpansionCache,
 }
 
 impl Default for Interp {
@@ -180,7 +182,7 @@ impl Interp {
                 .into_iter()
                 .chain(multimethods::MACROS)
                 .chain(protocols::MACROS)
-                .chain(shared_macros::SHARED_MACROS)
+                .chain(shared_macros::names())
                 .collect(),
             current_ns: "user".to_string(),
             aliases: HashMap::new(),
@@ -198,6 +200,7 @@ impl Interp {
             code_namespaces: code_ns::CodeNamespaces::default(),
             types: types::Types::default(),
             vars: vars::Registry::default(),
+            expansions: expansion_cache::ExpansionCache::default(),
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
@@ -391,7 +394,7 @@ impl Interp {
         }
         if let Form::Symbol(name) = head.node.strip_meta() {
             if let Some(builtin) = core_head(name, env, self.code_core_env()) {
-                if let Some(expanded) = self.expand_destructuring(builtin, args, span)? {
+                if let Some(expanded) = self.destructuring_expansion(builtin, args, span)? {
                     return self.eval(&expanded, env);
                 }
                 match builtin {
@@ -417,7 +420,10 @@ impl Interp {
                     n if types::FORMS.contains(&n) => return self.type_form(n, args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
-                        let expanded = self.expand_macro(n, args, span)?;
+                        let expanded = match shared_macros::expands(n) {
+                            true => self.shared_expansion(n, args, span)?,
+                            false => Rc::new(self.expand_macro(n, args, span)?),
+                        };
                         return self.eval(&expanded, env);
                     }
                     _ => {}
@@ -519,29 +525,7 @@ impl Interp {
             idx = 1;
         }
         let name = local_name.clone().or_else(|| var_name.map(str::to_string));
-        let rest = &args[idx..];
-        let methods = if rest
-            .first()
-            .map(|f| matches!(f.node.strip_meta(), Form::Vector(_)))
-            .unwrap_or(false)
-        {
-            // Single arity: (fn [params] body...).
-            vec![parse_method(rest, span)?]
-        } else {
-            // Multiple arities: (fn ([p] b) ([p q] b)).
-            let mut ms = Vec::new();
-            for m in rest {
-                match m.node.strip_meta() {
-                    Form::List(items) => ms.push(parse_method(items, m.span)?),
-                    _ => {
-                        return Err(
-                            EvalError::at("fn: método deve ser (params body...)", m.span).into(),
-                        )
-                    }
-                }
-            }
-            ms
-        };
+        let methods = self.closure_methods(&args[idx..], span)?;
         Ok(Value::Fn(Rc::new(Closure {
             name,
             local_name,
@@ -755,7 +739,7 @@ impl Interp {
                 def.push(list(fn_form));
                 Ok(list(def))
             }
-            n if shared_macros::SHARED_MACROS.contains(&n) => self.expand_shared(n, args, span),
+            n if shared_macros::expands(n) => self.expand_shared(n, args, span),
             n if protocols::MACROS.contains(&n) => {
                 let resolve = |short: &str| self.imported_class(short).map(str::to_owned);
                 protocols::expand(n, args, span, &resolve).ok_or_else(|| {

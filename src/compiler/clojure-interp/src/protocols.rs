@@ -3,10 +3,11 @@
 //! A macro helper may dispatch through a protocol its namespace defines, as
 //! camel-snake-kebab's `StringSeparator` does. The macros expand to calls of
 //! the bootstrap helpers in `core.clj`, which keep each protocol's
-//! implementations in an atom:
+//! implementations in the protocol map its Var holds:
 //!
 //! - `(defprotocol P doc? options... (m [this ...] doc?) ...)` becomes
-//!   `(do (def P (__protocol "P")) (def m (__protocol-method P "m")) ...)`;
+//!   `(do (def P) (def P (__protocol "P" (var P))) (def m (__protocol-method
+//!   P "m")) ...)`, a map held by its Var, as on the JVM (#1357);
 //! - `(extend-type T P (m [this] ...) ...)`, `(extend-protocol P T (m ...)
 //!   ...)` and `(extend T P {:m f} ...)` become `(__extend! P 'T {"m" f})`
 //!   calls, `nil` standing for the nil type; `extend` is a macro here, so its
@@ -82,20 +83,26 @@ impl Builder<'_> {
         self.node(Form::Str(text.to_owned()))
     }
 
-    /// `(do (def P (__protocol "P")) (def m (__protocol-method P "m")) ...)`.
+    /// `(do (def P) (def P (__protocol "P" (var P))) (def m (__protocol-method
+    /// P "m")) ... P)`: the protocol is declared first, so its map can hold
+    /// its Var (#1357).
     fn defprotocol(&self, args: &[SForm]) -> Option<SForm> {
         let (target, rest) = args.split_first()?;
         let Form::Symbol(name) = target.node.strip_meta() else {
             return None;
         };
         let protocol = self.node(Form::Symbol(Name::simple(name.name.clone())));
-        let mut forms = vec![self.call(
-            "def",
-            vec![
-                target.clone(),
-                self.call("__protocol", vec![self.text(&name.name)]),
-            ],
-        )];
+        let var = self.call("var", vec![protocol.clone()]);
+        let mut forms = vec![
+            self.call("def", vec![protocol.clone()]),
+            self.call(
+                "def",
+                vec![
+                    target.clone(),
+                    self.call("__protocol", vec![self.text(&name.name), var]),
+                ],
+            ),
+        ];
         for method in method_names(rest) {
             let create = self.call(
                 "__protocol-method",

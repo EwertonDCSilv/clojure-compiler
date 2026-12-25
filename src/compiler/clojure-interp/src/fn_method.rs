@@ -1,8 +1,8 @@
 //! Closure methods of the bootstrap interpreter: parsing a `([params] body...)`
 //! method of `fn` and binding call arguments to its parameters.
 //!
-//! [`crate::Interp`] builds a [`FnMethod`] per arity when it evaluates `fn`
-//! and binds the arguments of every call through [`bind_params`] after
+//! [`crate::Interp`] builds a [`FnMethod`] per arity when it first evaluates a
+//! `fn` form ([`crate::expansion_cache`]) and binds the arguments of every call through [`bind_params`] after
 //! selecting the method by arity.
 
 use crate::EvalError;
@@ -10,10 +10,35 @@ use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use clojure_value::{FnMethod, List, Value};
 
+/// Parses the methods of `fn` operands `forms` after the optional name: one
+/// `[params] body...` method, or one `([params] body...)` list per arity.
+///
+/// # Errors
+///
+/// An error at the span of a method that is no list, or of a malformed one.
+pub(crate) fn parse_methods(forms: &[SForm], span: Span) -> Result<Vec<FnMethod>, EvalError> {
+    if forms
+        .first()
+        .is_some_and(|f| matches!(f.node.strip_meta(), Form::Vector(_)))
+    {
+        return Ok(vec![parse_method(forms, span)?]);
+    }
+    forms
+        .iter()
+        .map(|m| match m.node.strip_meta() {
+            Form::List(items) => parse_method(items, m.span),
+            _ => Err(EvalError::at(
+                "fn: método deve ser (params body...)",
+                m.span,
+            )),
+        })
+        .collect()
+}
+
 /// Parses `([params] body...)` of `fn*`: every parameter is a simple symbol,
 /// since `fn` patterns were rewritten by the shared destructuring (#1150);
 /// `& rest` names the variadic parameter.
-pub(crate) fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
+fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
     let params_form = items
         .first()
         .ok_or_else(|| EvalError::at("fn: faltam parâmetros", span))?;

@@ -5,7 +5,8 @@
 //! Var named `m` shadows a namesake of the namespace:
 //!
 //! ```text
-//! (do (def I (__protocol "I")) (def __cljn-iface-I-m (__protocol-method I "m")) I)
+//! (do (def I) (def I (__protocol "I" (var I)))
+//!     (def __cljn-iface-I-m (__protocol-method I "m")) I)
 //! ```
 //!
 //! Its implementations are keyed by `"m"`, as a `defprotocol` method's are,
@@ -31,8 +32,15 @@ fn definition(interface: &Interface, span: Span) -> SForm {
         ))
     };
     let protocol = node(Form::sym(&interface.name));
-    let create = call("__protocol", vec![node(Form::Str(interface.name.clone()))]);
-    let mut forms = vec![call("def", vec![protocol.clone(), create])];
+    let name = node(Form::Str(interface.name.clone()));
+    let create = call(
+        "__protocol",
+        vec![name, call("var", vec![protocol.clone()])],
+    );
+    let mut forms = vec![
+        call("def", vec![protocol.clone()]),
+        call("def", vec![protocol.clone(), create]),
+    ];
     for (method, _) in &interface.methods {
         let var = node(Form::Symbol(Name::simple(
             interface.method_name(method).name,

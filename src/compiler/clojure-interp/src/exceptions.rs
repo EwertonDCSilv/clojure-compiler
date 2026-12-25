@@ -172,10 +172,7 @@ fn describe(thrown: &Thrown) -> String {
 
 /// The message of `thrown` as a string value, or nil.
 fn ex_message(thrown: &Thrown) -> Value {
-    thrown
-        .message
-        .as_ref()
-        .map_or(Value::Nil, |text| Value::Str(text.clone()))
+    thrown.message.as_ref().map_or(Value::Nil, Value::str)
 }
 
 /// Applies `read` to the one exception argument of `name`; nil for a value

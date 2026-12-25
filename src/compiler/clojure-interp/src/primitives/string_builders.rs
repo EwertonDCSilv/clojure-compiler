@@ -10,13 +10,16 @@
 //! follows the runtime's rule: the requested value, then on overflow
 //! max(needed, 2 * old + 2). Lengths and indices count UTF-16 units; a
 //! surrogate half that an edit leaves alone stays one, as the runtime's
-//! WTF-8 does, through [`clojure_value::utf16`] (#1283). Each edit copies the
-//! text, so building a long string is quadratic (#1361). Failures the
-//! runtime treats as fatal are errors with its message.
+//! WTF-8 does, through [`clojure_value::utf16`] (#1283). The text is a
+//! [`Text`], so `length` is O(1), and `append` extends it in place in
+//! amortized time proportional to the addition; `toString` shares it, and the
+//! next append copies it once (#1361). `deleteCharAt` and `setLength` copy
+//! the text. Failures the runtime treats as fatal are errors with its
+//! message.
 
 use super::install_fn;
 use crate::Interp;
-use clojure_value::{utf16, HostObject, Value};
+use clojure_value::{utf16, HostObject, Text, Value};
 use std::rc::Rc;
 
 /// The class of a builder object.
@@ -31,10 +34,10 @@ pub(super) fn install(it: &mut Interp) {
     install_fn(it, "__cljn-sb-new", new);
     install_fn(it, "__cljn-sb-append", append);
     install_fn(it, "__cljn-sb-to-string", |args| {
-        Ok(Value::Str(text(builder(args.first())?).into()))
+        Ok(Value::Str(text(builder(args.first())?)))
     });
     install_fn(it, "__cljn-sb-length", |args| {
-        Ok(int(units(builder(args.first())?).len()))
+        Ok(int(text(builder(args.first())?).unit_count()))
     });
     install_fn(it, "__cljn-sb-capacity", |args| {
         Ok(Value::Int(capacity(builder(args.first())?)))
@@ -67,11 +70,11 @@ fn builder(value: Option<&Value>) -> Result<&Rc<HostObject>, String> {
     }
 }
 
-/// The text of `builder`.
-fn text(builder: &HostObject) -> String {
+/// The text of `builder`, shared with it.
+fn text(builder: &HostObject) -> Text {
     match builder.slot(TEXT) {
-        Some(Value::Str(text)) => text.to_string(),
-        _ => String::new(),
+        Some(Value::Str(text)) => text,
+        _ => Text::from(""),
     }
 }
 
@@ -128,9 +131,16 @@ fn append(args: &[Value]) -> Result<Value, String> {
     let Some(Value::Str(addition)) = args.get(1) else {
         return Err("StringBuilder.append: esperava string".to_string());
     };
-    let mut content = units(target);
-    content.extend(utf16::units(addition));
-    store(target, &content);
+    // The builder holds no reference to its text while it grows, so a text
+    // that `toString` did not share is extended in place.
+    let mut content = match target.replace_slot(TEXT, Value::Nil) {
+        Some(Value::Str(content)) => content,
+        _ => Text::from(""),
+    };
+    content.push_str(addition);
+    let grown = next_capacity(capacity(target), content.unit_count());
+    target.set_slot(TEXT, Value::Str(content));
+    target.set_slot(CAPACITY, Value::Int(grown));
     Ok(Value::Host(Rc::clone(target)))
 }
 

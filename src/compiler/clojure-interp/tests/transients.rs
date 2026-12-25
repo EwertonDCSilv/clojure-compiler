@@ -36,7 +36,7 @@ fn transients_build_the_persistent_value() {
         "#{2}"
     );
     assert_eq!(printed("(persistent! (pop! (transient [1 2])))"), "[1]");
-    assert_eq!(printed("[(conj!) (conj! [1])]"), "[[] [1]]");
+    assert_eq!(printed("[(persistent! (conj!)) (conj! [1])]"), "[[] [1]]");
 }
 
 #[test]
@@ -77,4 +77,35 @@ fn capitalize_splits_at_the_first_utf16_unit() {
             "{arg}"
         );
     }
+}
+
+#[test]
+fn transients_are_distinct_from_their_persistent_collections() {
+    assert_eq!(
+        printed("(let [t (transient [1])] (conj! t 2) [(count t) (get t 1) (nth t 0) (t 1)])"),
+        "[2 2 1 2]"
+    );
+    assert_eq!(
+        printed("(mapv class [(transient []) (transient {}) (transient #{})])"),
+        "[clojure.lang.PersistentVector$TransientVector \
+          clojure.lang.PersistentArrayMap$TransientArrayMap \
+          clojure.lang.PersistentHashSet$TransientHashSet]"
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    let reused = "(let [t (transient [])] (persistent! t) \
+                  (try (conj! t 1) (catch IllegalAccessError e (ex-message e))))";
+    assert_eq!(printed(reused), "\"Transient used after persistent! call\"");
+}
+
+#[test]
+fn a_wrong_transient_receiver_throws_the_jvm_exception() {
+    let cast = "(try (conj! [] 1) (catch ClassCastException e :cce))";
+    assert_eq!(printed(cast), ":cce");
+    let npe = "(try (persistent! nil) (catch NullPointerException e (ex-message e)))";
+    assert_eq!(
+        printed(npe),
+        "\"Cannot invoke \\\"clojure.lang.ITransientCollection.persistent()\\\" because \\\"coll\\\" is null\""
+    );
 }

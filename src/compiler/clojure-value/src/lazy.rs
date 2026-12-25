@@ -8,7 +8,7 @@
 //! this crate cannot do: `clojure-interp` realizes the values, and the
 //! functions here only read what has been realized.
 
-use crate::{List, Value};
+use crate::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -118,15 +118,6 @@ pub(crate) fn lazy_eq(a: &Value, b: &Value) -> bool {
     match (realized_items(a), realized_items(b)) {
         (Some(x), Some(y)) => x == y,
         _ => matches!((a, b), (Value::LazySeq(x), Value::LazySeq(y)) if Rc::ptr_eq(x, y)),
-    }
-}
-
-/// Prints a lazy seq or a cons cell as a list of its realized items; a part
-/// not realized prints as `...`, since printing here cannot run it.
-pub(crate) fn write_lazy(out: &mut String, v: &Value, readable: bool) {
-    match realized_items(v) {
-        Some(items) => crate::write_value(out, &Value::List(List::from_vec(items)), readable),
-        None => out.push_str("(...)"),
     }
 }
 

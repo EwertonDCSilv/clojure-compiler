@@ -2,7 +2,8 @@
 //!
 //! As in Clojure, a keyword, symbol, map, set or vector in operator position
 //! looks up its argument: `(:k m)`, `('k m)`, `({:a 1} :a)`, `(#{:a} :a)` and
-//! `([10 20] 1)`.
+//! `([10 20] 1)`. A transient looks up through the collection it holds
+//! (#1360).
 //! Macro helpers use them as predicates (`(filter #{x} xs)`) and lookups.
 //! Every other value is not callable here and is left to the caller.
 
@@ -37,6 +38,7 @@ pub(crate) fn invoke(f: &Value, args: &[Value]) -> Option<Result<Value, String>>
             f.type_name(),
             args.len()
         )),
+        (Value::Host(_), _) => return invoke(&primitives::transient_held(f)?, args),
         _ => return None,
     };
     Some(result)

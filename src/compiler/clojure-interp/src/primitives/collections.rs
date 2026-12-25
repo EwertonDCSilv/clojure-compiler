@@ -113,7 +113,7 @@ pub(crate) fn identical(x: &Value, y: &Value) -> bool {
         (Value::Int(a), Value::Int(b)) => a == b && (-128..=127).contains(a),
         (Value::Char(a), Value::Char(b)) => a == b && a.is_ascii(),
         (Value::Keyword(a), Value::Keyword(b)) => a == b,
-        (Value::Str(a), Value::Str(b)) => Rc::ptr_eq(a, b),
+        (Value::Str(a), Value::Str(b)) => clojure_value::Text::ptr_eq(a, b),
         (Value::Regex(a), Value::Regex(b)) => std::sync::Arc::ptr_eq(a, b),
         (Value::Symbol(a), Value::Symbol(b)) => Rc::ptr_eq(a, b),
         (Value::List(a), Value::List(b)) => Rc::ptr_eq(a, b),
@@ -130,6 +130,7 @@ pub(crate) fn identical(x: &Value, y: &Value) -> bool {
         (Value::LazySeq(a), Value::LazySeq(b)) => Rc::ptr_eq(a, b),
         (Value::Cons(a), Value::Cons(b)) => Rc::ptr_eq(a, b),
         (Value::Host(a), Value::Host(b)) => Rc::ptr_eq(a, b),
+        (Value::Writer(a), Value::Writer(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }

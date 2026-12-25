@@ -791,7 +791,8 @@ impl<'a> Analyzer<'a> {
         })
     }
 
-    /// Lowers `with-open` to nested bindings and `try/finally` cleanup.
+    /// Lowers `with-open` to nested bindings and `try/finally` cleanup with
+    /// the shared [`clojure_expand::with_open::lower`] (#1358).
     ///
     /// Resources close in reverse acquisition order, including exceptional exit.
     pub(crate) fn analyze_with_open(
@@ -799,46 +800,14 @@ impl<'a> Analyzer<'a> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        let first = args
-            .first()
-            .ok_or_else(|| unsupported("with-open requer vetor de bindings", span))?;
-        let Form::Vector(binds) = first.node.strip_meta() else {
-            return Err(unsupported("with-open requer vetor de bindings", span));
-        };
-        if binds.len() % 2 != 0 {
-            return Err(unsupported("with-open: bindings em pares", span));
-        }
-        let mut pairs: Vec<(SForm, SForm)> = Vec::new();
-        let mut i = 0;
-        while i < binds.len() {
-            let nf = &binds[i];
-            if !matches!(nf.node.strip_meta(), Form::Symbol(_)) {
-                return Err(unsupported("with-open: alvo deve ser um símbolo", nf.span));
-            }
-            pairs.push((nf.clone(), binds[i + 1].clone()));
-            i += 2;
-        }
-        let sf = |f: Form| SForm::new(f, span);
         let cleanup = "__cljn-with-open-close";
         let closer = if self.sigs.contains_key(&mangle("clojure.core", cleanup)) {
             Form::Symbol(clojure_syntax::Name::qualified("clojure.core", cleanup))
         } else {
             Form::sym("close")
         };
-        let mut acc: Vec<SForm> = args[1..].to_vec();
-        for (name, res) in pairs.into_iter().rev() {
-            let close_call = sf(Form::List(vec![sf(closer.clone()), name.clone()]));
-            let finally = sf(Form::List(vec![sf(Form::sym("finally")), close_call]));
-            let mut try_items = vec![sf(Form::sym("try"))];
-            try_items.extend(acc);
-            try_items.push(finally);
-            let let_form = sf(Form::List(vec![
-                sf(Form::sym("let*")),
-                sf(Form::Vector(vec![name, res])),
-                sf(Form::List(try_items)),
-            ]));
-            acc = vec![let_form];
-        }
+        let acc = clojure_expand::with_open::lower(args, span, &closer)
+            .map_err(|(message, at)| unsupported(message, at))?;
         match acc.len() {
             0 => Ok(Ast::Nil),
             1 => self.analyze(&acc[0], false),

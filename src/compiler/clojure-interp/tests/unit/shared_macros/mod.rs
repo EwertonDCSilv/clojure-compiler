@@ -134,3 +134,13 @@ fn every_shared_macro_is_owned_by_clojure_expand() {
 fn assert_expands_through_the_shared_engine() {
     assert_eq!(eval("(assert (= 1 1) \"never\")"), "nil");
 }
+
+#[test]
+fn with_open_closes_its_resources_in_reverse_order() {
+    assert!(super::expands("with-open") && !super::expands("with-open-x"));
+    assert!(super::names().any(|name| name == "with-open"));
+    assert_eq!(
+        eval("(let [r (string-reader \"ab\")] [(with-open [x r] (read-char-from x)) (stream-closed r)])"),
+        "[\\a true]"
+    );
+}

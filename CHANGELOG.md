@@ -22,8 +22,7 @@ tags.
   short class name. `.equals` works on host values and `.indexOf` takes a
   code point. `Integer/parseInt` throws `NumberFormatException`,
   `System/getProperty` takes a default and `System/getenv` with no
-  arguments gives the environment. Program `print-method` methods and
-  `:impls` keyed by class remain open (#1357). The parity baseline goes
+  arguments gives the environment. The parity baseline goes
   from 492 to 506 agreeing cases.
 - `(symbol v)` of a Var gives its qualified name symbol in compiled code, as
   in Clojure 1.10+ and the interpreter, where it threw `no conversion to
@@ -62,8 +61,7 @@ tags.
   `IllegalArgumentException` or `IndexOutOfBoundsException`. An uncaught
   error keeps its Portuguese diagnostic. A keyword or symbol called as a
   function takes a default, and `count` and `conj` reject scalars instead
-  of returning 0 or the scalar. Transients are still the persistent
-  collections (#1360). The parity baseline goes from 519 to 527
+  of returning 0 or the scalar. The parity baseline goes from 519 to 527
   agreeing cases.
 - Strings in the bootstrap interpreter are sequences of UTF-16 units, as on
   the JVM and in compiled code (#1283). `count`, `nth`, `get`, `first`,
@@ -72,15 +70,12 @@ tags.
   `subs` or `(char 55357)`, is kept rather than becoming U+FFFD. Two halves
   joined by `str` form their character again, and a lone half prints as
   `?`. `.startsWith` takes an offset, and `nth` past the end of a string or
-  StringBuilder throws `StringIndexOutOfBoundsException`. Indexing still
-  costs O(n) per unit (#1361). The parity baseline goes from 527 to
+  StringBuilder throws `StringIndexOutOfBoundsException`. The parity baseline goes from 527 to
   535 agreeing cases.
 - `partition`, `partition-by` and `tree-seq` in a build session of the
   bootstrap interpreter are the compiled core's lazy functions (#1285), so
   `(take 2 (partition 2 (range)))`, `(take 3 (partition-by f (range)))` and
-  an infinite `tree-seq` terminate as on the JVM; `cycle` already was.
-  Pipelines over a million items still exceed the case time limit, because
-  the interpreter expands macros on every evaluation (#1362). The parity
+  an infinite `tree-seq` terminate as on the JVM; `cycle` already was. The parity
   baseline goes from 535 to 537 agreeing cases.
 - A Var inside the quoted data of a macro expansion, as in
   `(list 'quote [(var x)])`, reaches the program as the Var itself, printed
@@ -98,6 +93,67 @@ tags.
   `c.clojure_core.long_byte_statics` agrees in both engines;
   `c.clojure_core.test_check_host_members` now stops at the interpreter's
   128-bit BigInt, tracked in #1253.
+- The bootstrap interpreter prints through the program's `print-method`
+  (#1357): once a program adds a method other than `:default`, `pr`, `prn`,
+  `print`, `println`, `pr-str`, `print-str` and the elements of a
+  collection given to `str` call it, for records, Dates, UUIDs and any other
+  class, also inside collections; `str` of the value itself keeps its
+  `toString` text. A protocol is the map its Var holds, as on the JVM, and
+  `(:impls P)` maps each class that `extend`, `extend-type` or
+  `extend-protocol` extended to its methods by keyword, leaving out inline
+  implementations. `.write` on a string writer works in the interpreter.
+  `c.clojure_core.print_method_str` and `b.records_protocols.extend_map`
+  agree in both engines.
+- The bootstrap interpreter expands each call of a shared core macro and
+  each destructuring `let`, `loop` and `fn` once per form, as the JVM
+  expands a form once, and every closure of one `fn` form shares its parsed
+  methods instead of copying its body (#1362). An expansion is reused only
+  for operands, span and macro name equal to those it was built from, so
+  reused memory never yields another form's expansion; user, protocol and
+  multimethod macros are still expanded on every evaluation, so a redefined
+  macro takes effect. A lazy body that returns a list is its seq without a
+  copy, which makes `partition-by` linear, and a global lookup no longer
+  formats its `ns/name` key. `c.clojure_core.lazy_concat_family_large`
+  (over 200 s, now 40 s) and `lazy_sequence_functions_million_items`
+  (over 200 s, now 35 s) agree in both engines. With #1357, #1358, #1360
+  and #1361, the parity baseline goes from 539 to 558 agreeing cases.
+- Strings in the bootstrap interpreter keep their ASCII mark and UTF-16
+  unit count, as the runtime's `Str` does (#1361): `count`, `.length` and
+  `.isEmpty` are O(1), and `nth`, `get`, `first` and `.charAt` are O(1) on
+  ASCII text and walk other text without copying it. `StringBuilder`
+  appends in place in amortized time proportional to the addition, so a
+  loop that builds or reads a 200 000-character string is linear.
+  `c.clojure_core.string_ascii_index_linear` agrees in both engines.
+- Transients in the bootstrap interpreter are distinct from persistent
+  collections, as on the JVM and in compiled code (#1360). `transient`
+  builds a host object of the JVM's transient class
+  (`PersistentVector$TransientVector`, `PersistentArrayMap$TransientArrayMap`,
+  `PersistentHashMap$TransientHashMap`, `PersistentHashSet$TransientHashSet`)
+  that `conj!`, `assoc!`, `dissoc!`, `pop!` and `disj!` update in place and
+  `count`, `get`, `nth`, `contains?` and a call read. A persistent receiver
+  throws the JVM's `ClassCastException` and nil its `NullPointerException`,
+  with the runtime's messages, and a transient used after `persistent!`
+  throws `IllegalAccessError`, now registered with
+  `IncompatibleClassChangeError` in both engines.
+  `c.clojure_core.wrong_receiver_errors` agrees in both engines.
+- The bootstrap interpreter provides the runtime's character readers,
+  tagged EDN reading and file primitives (#1358): `string-reader`,
+  `read-char-from`, `read-line-from`, `unread-char-to`, `close` and the
+  reader predicates back `StringReader`, `PushbackReader`, `with-in-str` and
+  `with-open`, which takes the analyzer's lowering from the new
+  `clojure_expand::with_open`; `clojure.edn/read-string` passes every tag,
+  `#inst` and `#uuid` included, to its `:readers` and `:default`, through a
+  `clojure-reader` data-reader mode that reads every tag; `bytes->string`,
+  `valid-utf8?`, `file-exists?`, `file?`, `directory?`, `file-size`,
+  `file-modified`, `list-dir`, `delete-file`, `path-absolute`,
+  `path-normalize`, `real-path` and `process-cwd` follow `130_io.c`. A
+  `.method` native such as `.length` that rejects a host object now calls
+  the compiled core's member, and protocol dispatch ranks a registered host
+  class by its superclass depth, so a `PushbackReader` extension wins over a
+  `Reader` one, and `identical?` compares writers by identity, so a
+  StringWriter's `.append` returns the writer itself. Byte streams remain
+  (#1363), and Byte values and `reduce` over an `IReduceInit` reify
+  (#1364) stop `ring.util.codec`.
 
 - Protocol dispatch of map entries follows the JVM's superclass-first order
   in both engines (#1356): an extension to `java.util.Map$Entry` or

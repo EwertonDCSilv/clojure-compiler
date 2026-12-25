@@ -9,10 +9,15 @@
 //! `count`, `seq` and `vec` read it as the other native arrays
 //! ([`super::host_objects::array_items`]) and give the JVM's signed bytes.
 //!
-//! The interpreter has no Byte values: `unchecked-byte` returns the Long of
-//! the truncated byte, and `__cljn-byte?` holds for every Long in
-//! `-128..=127`, so `(aset bytes i 9)` succeeds here where compiled code,
-//! like the JVM, requires a Byte.
+//! `bytes->string` decodes the octets as UTF-8 (#1358), an invalid sequence
+//! as U+FFFD where the runtime copies the raw bytes, and `valid-utf8?` tells
+//! whether they are valid UTF-8.
+//!
+//! The interpreter's only Byte values are `Byte/MIN_VALUE` and
+//! `Byte/MAX_VALUE` (#1359): `unchecked-byte` returns the Long of the
+//! truncated byte, and `__cljn-byte?` holds for every Long in `-128..=127`,
+//! so `(aset bytes i 9)` succeeds here where compiled code, like the JVM,
+//! requires a Byte.
 
 use super::install_fn;
 use crate::Interp;
@@ -39,6 +44,14 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "bytes", |a| match one(a, "bytes")? {
         Value::Str(text) => Ok(utf8_bytes(text)),
         _ => Err("bytes: esperava string".into()),
+    });
+    install_fn(it, "bytes->string", |a| {
+        let octets = raw_bytes(one(a, "bytes->string")?)?;
+        Ok(Value::str(String::from_utf8_lossy(&octets)))
+    });
+    install_fn(it, "valid-utf8?", |a| {
+        let octets = raw_bytes(one(a, "valid-utf8?")?)?;
+        Ok(Value::Bool(std::str::from_utf8(&octets).is_ok()))
     });
     install_fn(it, "bytes?", |a| {
         Ok(Value::Bool(byte_items(one(a, "bytes?")?).is_ok()))
@@ -115,6 +128,15 @@ fn byte_items(value: &Value) -> Result<PVec, String> {
         },
         _ => Err(format!("esperava bytes, não {}", value.type_name())),
     }
+}
+
+/// The octets of byte array `value`.
+///
+/// # Errors
+///
+/// When `value` is not a byte array.
+fn raw_bytes(value: &Value) -> Result<Vec<u8>, String> {
+    Ok(byte_items(value)?.iter().map(|b| octet(b) as u8).collect())
 }
 
 /// The signed byte at `index` of byte array `bytes`.

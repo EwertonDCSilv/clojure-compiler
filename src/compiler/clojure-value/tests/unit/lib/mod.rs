@@ -87,7 +87,7 @@ fn function_methods_prefer_fixed_arity_then_variadic() {
     let closure = Closure {
         name: Some("f".into()),
         local_name: None,
-        methods: vec![variadic, fixed],
+        methods: vec![variadic, fixed].into(),
         env: None,
         ns: None,
     };
@@ -122,7 +122,7 @@ fn type_names_and_callability_cover_runtime_values() {
     let closure = Value::Fn(Rc::new(Closure {
         name: None,
         local_name: None,
-        methods: vec![],
+        methods: Rc::from([]),
         env: None,
         ns: None,
     }));
@@ -171,14 +171,14 @@ fn printing_covers_collections_functions_and_escapes() {
     let named = Value::Fn(Rc::new(Closure {
         name: Some("sum".into()),
         local_name: None,
-        methods: vec![],
+        methods: Rc::from([]),
         env: None,
         ns: None,
     }));
     let anonymous = Value::Fn(Rc::new(Closure {
         name: None,
         local_name: None,
-        methods: vec![],
+        methods: Rc::from([]),
         env: None,
         ns: None,
     }));

@@ -251,7 +251,8 @@ pub(super) fn extension_applies(type_name: &str, value: &Value) -> bool {
 
 /// How specific an extension for the type named `type_name` is: the depth of
 /// an exception class in its hierarchy, else its rank in
-/// [`COLLECTION_CLASS_RANKS`], else 0, as for an interface. Protocol dispatch
+/// [`COLLECTION_CLASS_RANKS`], else its [`host_class_depth`], else 0, as for
+/// an interface. Protocol dispatch
 /// prefers the deeper of two applicable extensions, as the JVM prefers a
 /// subclass and a superclass to an interface.
 pub(super) fn extension_depth(type_name: &str) -> usize {
@@ -261,7 +262,19 @@ pub(super) fn extension_depth(type_name: &str) -> usize {
             .find(|(class, _)| *class == type_name || class.rsplit('.').next() == Some(type_name))
             .map_or(0, |(_, rank)| *rank)
     };
-    exceptions::resolve_class(type_name).map_or_else(ranked, exceptions::depth)
+    let ranked_or_host = || match ranked() {
+        0 => host_class_depth(type_name),
+        rank => rank,
+    };
+    exceptions::resolve_class(type_name).map_or_else(ranked_or_host, exceptions::depth)
+}
+
+/// The number of registered superclasses above host class `type_name`, so a
+/// subclass such as `java.io.PushbackReader` ranks before `java.io.Reader`,
+/// as the JVM walks the superclass chain (#1358); 0 for an unregistered
+/// class. Terminates because the registry's hierarchy is acyclic.
+fn host_class_depth(type_name: &str) -> usize {
+    std::iter::successors(superclass_name(type_name), |name| superclass_name(name)).count()
 }
 
 /// The collection classes with their rank for [`extension_depth`], higher

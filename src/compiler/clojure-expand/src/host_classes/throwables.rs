@@ -94,7 +94,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub static CLASSES: [HostClass; 28] = [
+pub static CLASSES: [HostClass; 30] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
@@ -184,6 +184,15 @@ pub static CLASSES: [HostClass; 28] = [
     throwable_class(
         "java.util.concurrent.ExecutionException",
         "java.lang.Exception",
+    ),
+    // What a transient used after `persistent!` throws (#1360).
+    throwable_class(
+        "java.lang.IncompatibleClassChangeError",
+        "java.lang.LinkageError",
+    ),
+    throwable_class(
+        "java.lang.IllegalAccessError",
+        "java.lang.IncompatibleClassChangeError",
     ),
 ];
 

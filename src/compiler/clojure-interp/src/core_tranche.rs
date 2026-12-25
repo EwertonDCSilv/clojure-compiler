@@ -132,8 +132,9 @@ impl Interp {
     }
 }
 
-/// Heads of the top-level forms that define a name.
-const DEFINING_HEADS: [&str; 4] = ["def", "defn", "defn-", "defonce"];
+/// Heads of the top-level forms that define a name; a `defprotocol` is
+/// indexed by its protocol name and also defines its methods (#1358).
+const DEFINING_HEADS: [&str; 5] = ["def", "defn", "defn-", "defonce", "defprotocol"];
 
 /// The forms of `core` the interpreter evaluates: the definition of each
 /// [`TRANCHE`] root and of each name they reach, directly or through other
@@ -180,7 +181,8 @@ pub(crate) fn reached_definitions<'c>(
     reached
 }
 
-/// The name a top-level `def`, `defn`, `defn-` or `defonce` form defines.
+/// The name a top-level `def`, `defn`, `defn-`, `defonce` or `defprotocol`
+/// form defines.
 pub(crate) fn defined_name(form: &SForm) -> Option<&str> {
     let Form::List(items) = &form.node else {
         return None;

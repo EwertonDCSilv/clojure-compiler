@@ -27,6 +27,7 @@ use crate::{Control, EvalError, Interp, E};
 use clojure_expand::NsEnv;
 use clojure_span::Span;
 use clojure_value::{Closure, Scope, Value};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -45,6 +46,9 @@ pub(crate) struct CodeNamespaces {
     active: Option<Rc<str>>,
     /// The referrals of every namespace an `ns` form or `require` declared.
     referrals: HashMap<String, Referrals>,
+    /// The reused buffer of the `ns/name` key a lookup builds, so resolving
+    /// a global does not allocate (#1362).
+    key: RefCell<String>,
 }
 
 impl Interp {
@@ -161,11 +165,20 @@ impl Interp {
         let ns = self.code_ns();
         let referrals = self.referrals_of(ns);
         let excluded = referrals.is_some_and(|r| r.core.shadows_core(name));
-        self.globals
-            .get(&format!("{ns}/{name}"))
+        self.global_entry(ns, name)
             .or_else(|| referrals.and_then(|r| r.targets(name).find_map(|t| self.globals.get(&t))))
-            .or_else(|| (!excluded).then(|| self.globals.get(&format!("{CORE_NS}/{name}")))?)
+            .or_else(|| (!excluded).then(|| self.global_entry(CORE_NS, name))?)
             .or_else(|| self.globals.get(name))
+    }
+
+    /// The global entry `ns/name`, looked up through the reused key buffer.
+    pub(crate) fn global_entry(&self, ns: &str, name: &str) -> Option<&Value> {
+        let mut key = self.code_namespaces.key.borrow_mut();
+        key.clear();
+        key.push_str(ns);
+        key.push('/');
+        key.push_str(name);
+        self.globals.get(key.as_str())
     }
 
     /// Calls `closure` with `args` in the namespace that created it: the
