@@ -1,0 +1,11 @@
+id = "b.namespaces.use_only_list"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A :use libspec whose :only option is a list refers its names as a vector does, so syntax-quote resolves them to the referred Vars, as algo.monads needs (#1269)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1269"

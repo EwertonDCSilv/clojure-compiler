@@ -1,0 +1,4 @@
+nil :string
+:str nil
+:vec 1 nil
+1 nil nil

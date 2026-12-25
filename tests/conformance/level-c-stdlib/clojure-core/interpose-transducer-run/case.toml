@@ -1,0 +1,11 @@
+id = "c.clojure_core.interpose_transducer_run"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "(interpose sep) as a stateful transducer with into, sequence, transduce over (conj) and an early take, and run! with a reduced result, in both engines (#1350)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1350"

@@ -8,6 +8,7 @@ use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Prim, RefOp};
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::interop_call::member_set;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -96,10 +97,8 @@ pub(crate) fn declaration(field: &SForm) -> Option<FieldDeclaration> {
             (None, "unsynchronized-mutable", Form::Bool(true)) => policy.mutable = true,
             (None, "tag", Form::Symbol(tag)) if tag.ns.is_none() => {
                 policy.kind = match tag.name.as_str() {
-                    "String" | "java.lang.String" | "InputStream" | "java.io.InputStream" => {
-                        FieldKind::Value
-                    }
                     "long" => FieldKind::Long,
+                    class if is_class_name(class) => FieldKind::Value,
                     _ => return None,
                 };
             }
@@ -112,6 +111,15 @@ pub(crate) fn declaration(field: &SForm) -> Option<FieldDeclaration> {
         }
     }
     Some(policy)
+}
+
+/// Whether field hint `tag` names a class, such as `String` or
+/// `java.io.PushbackReader` (#1294): a capitalized or dotted name. A class hint
+/// stores the field boxed, as an unhinted one; primitive hints such as `int`
+/// and array aliases such as `longs`, which would change the field's value,
+/// are not class names.
+fn is_class_name(tag: &str) -> bool {
+    tag.contains('.') || tag.starts_with(|c: char| c.is_ascii_uppercase())
 }
 
 /// Marks a generated writable binding with its policy without exposing its cell.
@@ -180,6 +188,25 @@ impl Analyzer<'_> {
         slot
     }
 
+    /// Whether `name` is a visible lexical local, as [`Self::resolve`] would
+    /// find it, without recording a capture.
+    pub(crate) fn binds_local(&self, name: &str) -> bool {
+        for frame in self.frames.iter().rev() {
+            let bound = frame.locals.iter().any(|local| local.name == name)
+                || frame
+                    .capture_names
+                    .iter()
+                    .any(|(capture, _)| capture == name);
+            if bound {
+                return true;
+            }
+            if !frame.is_lambda {
+                return false;
+            }
+        }
+        false
+    }
+
     /// Resolves a lexical value, adding transitive captures as needed.
     pub(crate) fn resolve(&mut self, name: &str) -> Option<Ast> {
         self.resolve_binding(self.frames.len() - 1, name)
@@ -230,6 +257,7 @@ impl Analyzer<'_> {
 
     /// Assigns a writable field or delegates global Var assignment.
     /// An ordinary lexical local cannot be assigned, even if it shadows a Var.
+    /// A registered host member place is its one-argument member call (#1345).
     pub(crate) fn analyze_set_field(
         &mut self,
         args: &[SForm],
@@ -241,6 +269,9 @@ impl Analyzer<'_> {
                 span,
             ));
         };
+        if let Some(call) = member_set(args, span, self.jdk_emulation) {
+            return self.analyze(&call, false);
+        }
         let Form::Symbol(name) = target.node.strip_meta() else {
             return Err(unsupported(
                 "set! requer um campo mutável ou símbolo de Var",

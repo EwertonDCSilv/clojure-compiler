@@ -1,0 +1,11 @@
+id = "b.macros.defmacro_from_expansion"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A namespace without defmacro of its own defines macros through another macro's expansion, as macrovich's deftime does for xforms, and they see the helpers defined before it (#1125)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1125"

@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_exception_classes"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "extend-protocol and extend-type on Throwable, Exception, IllegalArgumentException and Object dispatch through the exception hierarchy, the most specific extension first and Object last, with satisfies?, as failjure needs (#1131)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1131"

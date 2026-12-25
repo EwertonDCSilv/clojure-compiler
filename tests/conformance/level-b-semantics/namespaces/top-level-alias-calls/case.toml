@@ -1,0 +1,11 @@
+id = "b.namespaces.top_level_alias_calls"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A top-level (alias 'a 'ns) call qualifies the later forms' a/name symbols, core macros and special forms included, in code and in macro bodies."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1255"

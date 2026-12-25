@@ -119,15 +119,25 @@ descrito acima:
   direct loads/stores in `gc_stack`/`gc_sp`; generated objects do not import
   `cljn_gc_push`, `cljn_gc_popn`, or `cljn_gc_set` on the common path. The collector
   scans `[0, gc_sp)` and **never** scans the native stack.
-- **Objetos** têm header (`mark` + lista global) para o sweep; `mark` itera a cauda de
-  listas (não recursa) para não estourar a pilha em listas longas.
+- **Objetos** de até 512 bytes vivem em slabs de 1 MiB segregados por classe de
+  tamanho de 16 bytes, com um bitmap de alocação e um de marca por slab (#1316);
+  objetos maiores são alocações diretas numa lista própria, com a marca no header.
+  `mark` itera a cauda de listas (não recursa) para não estourar a pilha em listas
+  longas. After marking, the collection frees every allocated, unmarked object by
+  the bitmaps, finalizing those that own a native resource, and leaves each slab
+  unswept: an allocation whose free list is empty sweeps the next slab of its size
+  class, returning its free slots to that list. No phase walks the live objects or a
+  list of all objects.
 - **Collection trigger:** allocations collect once either base limit is spent:
   100,000 objects or 3 MiB of charged bytes. The previous byte budget was
   4 MiB (#474). Charged bytes include object storage, owned text and byte-array
   payloads; writer and string-builder buffers remain outside this counter.
   Both limits scale with the live heap (#1010): a collection retaining `live`
-  objects multiplies each base limit by `live / 100000 + 1`. The limits are
-  calculated once after sweep, with saturated multiplication, and allocation
+  objects multiplies the object limit by `live / 100000 + 1` and the byte limit
+  by `live bytes / 3 MiB + 1` (#1105). Live bytes count the size classes of the
+  surviving objects; direct allocations and owned text are left out, so the
+  byte limit never exceeds one scaled from exact bytes. The limits are
+  calculated once after marking, with saturated multiplication, and allocation
   safepoints compare the counters against the stored limits. This preserves
   amortized linear collection work for a growing live heap.
   `CLJN_GC_STRESS=1` collects at every allocation safepoint to verify rooting;

@@ -1,0 +1,13 @@
+id = "b.macro_body.top_level_require"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A top-level require with :as and :refer makes the library visible to the bootstrap engine, run directly and inside a macro body (ADR-0030), and to compiled code, which loads it at build time (#1311)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1233"

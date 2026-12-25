@@ -1,0 +1,14 @@
+ff 0 ffffffff 80000000 1010 11111111111111111111111111111110 10 37777777770
+true true 0
+[1 2]
+[1 1 2 3 5]
+[3 4 5 4 5]
+[0 0 2 3]
+[1 2]
+[java.lang.ArrayIndexOutOfBoundsException arraycopy: last destination index 3 out of bounds for object array[2]]
+[java.lang.ArrayIndexOutOfBoundsException arraycopy: last source index 3 out of bounds for object array[2]]
+[java.lang.ArrayIndexOutOfBoundsException arraycopy: source index -1 out of bounds for object array[2]]
+[java.lang.ArrayIndexOutOfBoundsException arraycopy: destination index -1 out of bounds for object array[2]]
+[java.lang.ArrayIndexOutOfBoundsException arraycopy: length -1 is negative]
+[java.lang.ArrayStoreException arraycopy: type mismatch: can not copy object array[] into long[]]
+[java.lang.ArrayStoreException arraycopy: source type clojure.lang.PersistentVector is not an array]

@@ -1,0 +1,12 @@
+id = "c.clojure_pprint.formatter_out"
+level = "C"
+area = "stdlib/clojure-pprint"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "formatter-out logical blocks with fill and linear newlines laid out at the 72-column right margin, with-pprint-dispatch and write with :dispatch, as clojure.data.json's pprint uses them, in both engines (#1315)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1315"
+namespace = "clojure.pprint"

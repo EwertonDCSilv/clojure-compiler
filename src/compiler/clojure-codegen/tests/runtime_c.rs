@@ -215,3 +215,62 @@ fn runtime_error_contracts_are_observable_at_process_boundary() {
         );
     }
 }
+
+/// Compiles module `id`'s translation unit into `directory` and returns the
+/// object path.
+fn compile_module(directory: &Path, id: &str, source: &str) -> PathBuf {
+    let source_path = directory.join(format!("{id}.c"));
+    let object = directory.join(format!("{id}.o"));
+    fs::write(&source_path, source).expect("escreve o módulo");
+    let output = Command::new(c_compiler())
+        // A module inherits the core's static prototypes from 00_types.c
+        // without defining them; an actual use fails the link below.
+        .args(["-std=c11", "-O0", "-Wall", "-Wextra", "-Werror"])
+        .args(["-Wno-misleading-indentation", "-Wno-unused-function", "-c"])
+        .arg(&source_path)
+        .arg("-o")
+        .arg(&object)
+        .output()
+        .expect("invoca o compilador C");
+    assert!(
+        output.status.success(),
+        "o módulo `{id}` não compila sozinho\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    object
+}
+
+/// Links `objects` with an empty `main`, failing on any undefined symbol.
+fn link_objects(directory: &Path, name: &str, objects: &[PathBuf]) {
+    let main = directory.join("main.c");
+    fs::write(&main, "int main(void) { return 0; }\n").expect("escreve main");
+    let output = Command::new(c_compiler())
+        .arg(&main)
+        .args(objects)
+        .arg("-o")
+        .arg(directory.join(name))
+        .arg("-lm")
+        .output()
+        .expect("invoca o linker");
+    assert!(
+        output.status.success(),
+        "falha ao ligar {name}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn every_runtime_module_compiles_and_links_on_its_own() {
+    use clojure_codegen::runtime_modules::{module_source, MODULES};
+
+    let directory = temporary_directory("split");
+    fs::create_dir_all(&directory).expect("cria diretório temporário do teste C");
+    let objects: Vec<PathBuf> = MODULES
+        .iter()
+        .map(|module| compile_module(&directory, module.id, &module_source(module)))
+        .collect();
+    // INVARIANT: core is MODULES[0] and requires no other module.
+    link_objects(&directory, "core-only", &objects[..1]);
+    link_objects(&directory, "all-modules", &objects);
+    let _ = fs::remove_dir_all(&directory);
+}

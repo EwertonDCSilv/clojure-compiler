@@ -1,0 +1,11 @@
+id = "b.macros.resolve_class_values"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "resolve in a macro body returns a class for the namespace's records and types, imports and JDK classes, and class? recognizes it."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1258"

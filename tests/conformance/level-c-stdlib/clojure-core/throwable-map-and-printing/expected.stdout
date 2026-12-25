@@ -1,0 +1,6 @@
+[[{:type clojure.lang.ExceptionInfo, :message "outer", :data {:a 1}} {:type java.lang.IllegalStateException, :message "inner"}] "inner" nil nil true]
+[[{:type java.lang.RuntimeException, :message "plain"}] "plain" nil nil true]
+[[{:type clojure.lang.ExceptionInfo, :message "compile", :data #:clojure.error{:phase :compilation}} {:type clojure.lang.ExceptionInfo, :message "root", :data {:r 2}}] "root" {:r 2} :compilation true]
+[[{:type java.lang.Exception}] nil nil nil true]
+cart has 3 items
+nil "\n" "1 \"two\" :three\n" "[nil]\n"

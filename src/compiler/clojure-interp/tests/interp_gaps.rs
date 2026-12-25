@@ -3,18 +3,19 @@
 //! `tests/unit/tests/mod.rs` (`var`, `apply`, arity mismatches, unresolved
 //! symbols, and malformed binding forms). No new special form or semantics.
 
-use clojure_interp::Interp;
+mod support;
+
 use clojure_value::{List, Value};
 
 fn eval_ok(source: &str) -> Value {
-    Interp::with_core()
+    support::with_core()
         .expect("core bootstrap")
         .eval_source("test", source)
         .expect("should evaluate")
 }
 
 fn eval_err(source: &str) -> String {
-    Interp::with_core()
+    support::with_core()
         .expect("core bootstrap")
         .eval_source("test", source)
         .expect_err("should fail")
@@ -23,7 +24,9 @@ fn eval_err(source: &str) -> String {
 
 #[test]
 fn var_resolves_a_defined_global() {
-    assert_eq!(eval_ok("(def x 42) (var x)"), Value::Int(42));
+    assert_eq!(eval_ok("(def x 42) @(var x)"), Value::Int(42));
+    let var = eval_ok("(def x 42) (var x)");
+    assert_eq!(clojure_value::pr_str(&var), "#'user/x");
 }
 
 #[test]
@@ -129,8 +132,9 @@ fn def_requires_a_leading_symbol() {
 }
 
 #[test]
-fn def_without_an_initializer_defaults_to_nil() {
-    assert_eq!(eval_ok("(def x) x"), Value::Nil);
+fn def_without_an_initializer_leaves_the_var_unbound() {
+    assert_eq!(eval_ok("(def x) (bound? #'x)"), Value::Bool(false));
+    assert_eq!(eval_err("(def x) x"), "Var user/x is unbound.");
 }
 
 #[test]

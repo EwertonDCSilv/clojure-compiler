@@ -5,8 +5,10 @@
  * numbers `x` and `y`, with Java's results for NaN, the infinities and -0.0.
  * The compiled core names each `Math` static after its operation code and
  * handles the long overloads of `abs`, `max` and `min` itself. `cljn_math` is
- * the runtime's only libm client: the default Linux link adds `-lm` only when
- * the program keeps this function, and other builds always add it.
+ * the runtime's only libm client and the only export of the `math` runtime
+ * module, whose link plan adds `-lm` (#1207). The clocks of `System/nanoTime`
+ * and `System/currentTimeMillis` are in 170_process.c, so reading them does
+ * not link libm.
  */
 #include <math.h>
 #include <time.h>
@@ -109,8 +111,8 @@ static double math_double(intptr_t op, double x, double y) {
 /*
  * `(__cljn-math op x y)`: `Math` operation number `op` (MATH_*) of the double
  * values of numbers `x` and `y`; unary operations ignore `y`, and MATH_RANDOM
- * both operands. Returns a double,
- * or an integer for MATH_GET_EXPONENT and a Long for MATH_ROUND. A non-numeric
+ * both operands. Returns a double, or an integer for MATH_GET_EXPONENT and a
+ * Long for MATH_ROUND. A non-numeric
  * operand is fatal; the compiled core checks operands first. GC: allocates the
  * result once, after reading the operands. O(1).
  * ABI: counterpart `math` in clojure-codegen/src/runtime_abi.rs.

@@ -4,9 +4,14 @@
  *
  * Protocol entries are process-lifetime allocations keyed by raw method ID and
  * structural type key. The GC treats keys and implementations as permanent
- * roots. Generic collection functions select built-in tags before consulting
+ * roots. A direct-mapped cache in front of the table holds protocol lookup
+ * results until the next registration (#1106). Generic collection functions select built-in tags before consulting
  * registered capabilities.
  */
+/* Whether a program registered an interface capability (#1366). */
+static int host_capabilities_registered = 0;
+static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
+
 /* Allocate a record from rooted type-name and backing-map Values. O(1). */
 Value cljn_make_record(Value type_name, Value map) {
     Record *r = (Record *)obj_alloc(sizeof(Record), T_RECORD);
@@ -28,31 +33,38 @@ static Value coll_meta(Value x) {
     return slot != NULL ? *slot : NIL;
 }
 
-/* A copy of array, hash or sorted map `m` sharing its entries, with metadata
- * `meta` (#962). GC: the caller roots `m` and `meta`. Allocates one object. */
+/* A copy of array, hash or sorted map `m`, or of hash or sorted set `m`
+ * (#1101), sharing its entries, with metadata `meta` (#962). A flat set, which
+ * has no metadata slot, becomes a hash set with its members. GC: the caller
+ * roots `m` and `meta`. Allocates one object, or a hash set's nodes for a flat
+ * set. */
 static Value map_with_meta(Value m, Value meta) {
+    int type = obj_type(m);
     Value copy;
-    if (obj_type(m) == T_MAP) {
+    if (type == T_MAP) {
         Map *nm = map_obj(((Map *)m)->n);
         memcpy(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
         copy = (Value)nm;
-    } else if (obj_type(m) == T_HMAP) {
-        HMap *nm = hmap_obj(T_HMAP);
+    } else if (type == T_SET) {
+        copy = set_promote(m);
+    } else if (type == T_HMAP || type == T_HSET) {
+        HMap *nm = hmap_obj(type);
         nm->count = ((HMap *)m)->count;
         nm->root = ((HMap *)m)->root;
         copy = (Value)nm;
     } else {
-        Sorted *nm = sorted_obj(T_SMAP);
+        Sorted *nm = sorted_obj(type);
         nm->count = ((Sorted *)m)->count;
         nm->root = ((Sorted *)m)->root;
+        nm->cmp = ((Sorted *)m)->cmp;
         copy = (Value)nm;
     }
     *map_meta_slot(copy) = meta;
     return copy;
 }
 
-/* A map, record, symbol (#987) or list (#978) equal to `x` with metadata `meta`
- * (#962); a record keeps its type and holds the metadata in a copy of its
+/* A map, set (#1101), record, symbol (#987) or list (#978) equal to `x` with
+ * metadata `meta` (#962); a record keeps its type and holds the metadata in a copy of its
  * backing map, a symbol becomes a MetaSym copy and a list a MetaCons copy of its
  * first cell. `x` itself when it already has `meta`, and the empty list, which
  * carries no metadata natively. GC: the caller roots `x` and `meta`; the new
@@ -69,8 +81,8 @@ static Value coll_with_meta(Value x, Value meta) {
         return cons_with_meta(x, meta);
     }
     if (obj_type(x) != T_RECORD) {
-        if (map_meta_slot(x) == NULL) {
-            die("with-meta: esperava vetor, mapa ou record");
+        if (map_meta_slot(x) == NULL && obj_type(x) != T_SET) {
+            die("with-meta: esperava vetor, mapa, set ou record");
         }
         return map_with_meta(x, meta);
     }
@@ -94,6 +106,38 @@ typedef struct MethodEntry {
 } MethodEntry;
 static MethodEntry *method_table = NULL;
 
+/* Entries of the protocol lookup cache; a power of two. */
+#define PROTOCOL_CACHE_SIZE 1024
+/* Entries of one cache set: two ways, the most recently filled first. */
+#define PROTOCOL_CACHE_WAYS 2
+/* One cached cljn_lookup_protocol result: `impl` for method `method_id` and
+ * type key `key`, NIL when none applies. */
+typedef struct {
+    Value method_id;
+    Value key;
+    Value impl;
+} ProtocolCacheEntry;
+/* Two-way set-associative cache in front of the method table (#1106, #1316),
+ * compared by key identity: an equal key in another object only misses. A
+ * set is two adjacent entries; a miss moves the first to the second and fills
+ * the first, so two hot keys of one set no longer evict each other.
+ * INVARIANT: an entry whose key is not 0 holds the result of the full lookup
+ * since the last cljn_register_method, which empties the cache; an empty entry
+ * never matches, as no Value is 0. The class hierarchy that the lookup also
+ * reads is static.
+ * GC: cached keys and implementations are roots, marked with the method table. */
+static ProtocolCacheEntry protocol_cache[PROTOCOL_CACHE_SIZE];
+
+/* The first entry of the cache set of (`method_id`, `key`): the top bits of
+ * both words, each multiplied by its own odd constant and combined by xor, so
+ * the small consecutive method IDs of one type key spread over different sets.
+ * Pure. */
+static size_t protocol_cache_slot(Value method_id, Value key) {
+    uint64_t mixed = (uint64_t)key * 0x9E3779B97F4A7C15ULL ^ (uint64_t)method_id * 0xC2B2AE3D27D4EB4FULL;
+    size_t sets = PROTOCOL_CACHE_SIZE / PROTOCOL_CACHE_WAYS;
+    return ((size_t)(mixed >> 55) & (sets - 1)) * PROTOCOL_CACHE_WAYS;
+}
+
 /* Return the stable dispatch key for a Value.
  * ABI: fixnum keys must match analyzer key_for and core capability IDs. */
 Value cljn_type_key(Value v) {
@@ -112,22 +156,29 @@ Value cljn_type_key(Value v) {
         case T_BIGINT: return MK_FIX(((BigInt *)v)->flavor == BIG_JAVA ? 1022 : 1021); /* ADR-0027 */
         case T_RATIO: return MK_FIX(1023); /* clojure.lang.Ratio (#912) */
         case T_BIGDEC: return MK_FIX(1024); /* java.math.BigDecimal (#914) */
+        case T_FLOAT: return MK_FIX(1028); /* java.lang.Double (#1260) */
+        case T_REF: return MK_FIX(1029); /* atoms, volatiles, delays: IDeref (#1346) */
         case T_HOST: return ((HostObject *)v)->cls; /* class name symbol (#325) */
-        case T_VEC: return MK_FIX(1005);
+        case T_VEC: return MK_FIX(map_entry_p(v) ? 1027 : 1005); /* clojure.lang.MapEntry (#1116) */
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);
         case T_SET: case T_HSET: case T_SSET: return MK_FIX(1007);
         case T_RECORD: return ((Record *)v)->type_name;
+        case T_READER: /* class name symbol of a character reader (#1085) */
+            return ((Reader *)v)->jclass != NIL ? ((Reader *)v)->jclass : MK_FIX(1099);
     }
     return MK_FIX(1099);
 }
 /*
  * Register an implementation for the raw method ID and boxed key. Replaces
  * an equal key's implementation in place, or allocates one malloc-owned entry.
- * Entries live until process exit. Allocation failure is fatal. O(entries).
+ * Entries live until process exit. Empties the protocol lookup cache.
+ * Allocation failure is fatal. O(entries).
  * GC: the caller roots key and impl. Only current entries are permanent roots.
  * ABI: counterpart register_method. No returned value.
  */
 void cljn_register_method(Value method_id, Value key, Value impl) {
+    memset(protocol_cache, 0, sizeof protocol_cache);
+    if ((int64_t)method_id <= CORE_CAPABILITY_FIRST_INTERFACE) host_capabilities_registered = 1;
     for (MethodEntry *current = method_table; current; current = current->next) {
         if (current->method_id == (int64_t)method_id && cljn_equal_raw(current->key, key)) {
             current->key = key;
@@ -151,10 +202,15 @@ Value cljn_lookup_method(Value method_id, Value key) {
 /* Protocol dispatch keys with a fallback role (#462). ABI: they match
  * `dispatch_code` in clojure-analyzer/src/type_names.rs. */
 enum {
-    TYPE_KEY_SEQ = 1002,    /* lists and seqs; seq host classes fall back to it */
-    TYPE_KEY_MAP = 1006,    /* every native map; records fall back to it */
-    TYPE_KEY_NIL = 1010,    /* nil, never covered by Object */
-    TYPE_KEY_OBJECT = 1020, /* extend-type Object: every non-nil value */
+    TYPE_KEY_SEQ = 1002,       /* lists and seqs; seq host classes fall back to it */
+    TYPE_KEY_VECTOR = 1005,    /* vectors; map entries fall back to it */
+    TYPE_KEY_MAP = 1006,       /* every native map; records fall back to it */
+    TYPE_KEY_NIL = 1010,       /* nil, never covered by Object */
+    TYPE_KEY_SYMBOL = 1012,    /* symbols; class values fall back to it */
+    TYPE_KEY_OBJECT = 1020,    /* extend-type Object: every non-nil value */
+    TYPE_KEY_MAP_ENTRY = 1027, /* map entries: MapEntry, AMapEntry (#1116) */
+    TYPE_KEY_ENTRY_INTERFACE = 1031, /* IMapEntry, Map$Entry: after the vector key (#1356) */
+    TYPE_KEY_CLASS = 1030,     /* java.lang.Class: symbols that are class values (#1349) */
 };
 /* Host classes of native seqs, which are clojure.lang.ISeq on the JVM (#977).
  * INVARIANT: the same classes that cljn_seqp accepts as host objects. */
@@ -180,31 +236,125 @@ static int seq_class_key_p(Value key) {
 
 /* The fallback key that type key `key` tries before `Object`: the
  * `java.util.Map` key for a record (#462), the seq key for a native seq host
- * class (#977), or NIL when there is none. Does not allocate. */
+ * class (#977), the vector key for a map entry, an APersistentVector on the
+ * JVM (#1116), or NIL when there is none. Does not allocate. */
 static Value protocol_parent_key(Value key) {
     if (obj_type(key) == T_KW) {
         return MK_FIX(TYPE_KEY_MAP);
     }
+    if (key == MK_FIX(TYPE_KEY_MAP_ENTRY)) {
+        return MK_FIX(TYPE_KEY_VECTOR);
+    }
     if (seq_class_key_p(key)) {
         return MK_FIX(TYPE_KEY_SEQ);
     }
+    if (key == MK_FIX(TYPE_KEY_CLASS)) {
+        return MK_FIX(TYPE_KEY_SYMBOL);
+    }
     return NIL;
 }
+
+/* Whether symbol `v` is a class value, as the core's `__cljn-class-value?`
+ * decides (#1349): unqualified, with a last dotted segment that starts with an
+ * ASCII upper-case letter, such as `java.lang.String`. Does not allocate.
+ * O(length of the symbol). */
+static int class_symbol_p(Value v) {
+    const Str *s = (const Str *)v;
+    size_t dot = s->len;
+    for (size_t i = 0; i < s->len; i++) {
+        if (s->data[i] == '/') {
+            return 0;
+        }
+        if (s->data[i] == '.') {
+            dot = i;
+        }
+    }
+    return dot + 1 < s->len && s->data[dot + 1] >= 'A' && s->data[dot + 1] <= 'Z';
+}
+
+/* The protocol dispatch key of `v` (#1349): cljn_type_key's, except that a
+ * class value (class_symbol_p) has the java.lang.Class key, whose parent key
+ * is the Symbol one, so a protocol extended to Class reaches class values
+ * first, as on the JVM, where they are Classes. Does not allocate.
+ * ABI: counterpart `protocol_key` in clojure-codegen/src/runtime_abi.rs. */
+Value cljn_protocol_key(Value v) {
+    Value key = cljn_type_key(v);
+    if (key == MK_FIX(TYPE_KEY_SYMBOL) && class_symbol_p(v)) {
+        return MK_FIX(TYPE_KEY_CLASS);
+    }
+    return key;
+}
+static Value protocol_ancestor_impl(Value method_id, Value key); /* fwd (105) */
+static Value protocol_fallback_impl(Value method_id, Value key);
+
+/* The implementation of method `method_id` for type key `key` through the
+ * method table: the exact key, then the fallbacks of cljn_lookup_protocol.
+ * Does not allocate. O(entries), or O(ancestors * entries). */
+static Value protocol_resolve(Value method_id, Value key) {
+    Value impl = cljn_lookup_method(method_id, key);
+    if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
+        return impl;
+    }
+    return protocol_fallback_impl(method_id, key);
+}
+
 /*
  * Look up the protocol implementation of method `method_id` for type key `key`
  * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
  * key first; for a record without its own implementation, the `java.util.Map`
  * one, as records are maps, and for a lazy, iterate or repeat seq the
- * `clojure.lang.ISeq` one (#977); then, for any key but nil's, the `Object` one.
+ * `clojure.lang.ISeq` one (#977); for a map entry the vector one, then the
+ * `IMapEntry`/`Map$Entry` one (#1356); for a host class, the one of its nearest
+ * ancestor class (#1056); then, for any key but nil's, the `Object` one.
  * Returns NIL when none applies. Multimethods and core capabilities keep the
- * exact cljn_lookup_method. Does not allocate. O(entries).
+ * exact cljn_lookup_method. Does not allocate. O(1) when the result is in the
+ * protocol cache (#1106); otherwise O(entries), or O(ancestors * entries) when
+ * a host class falls back to an ancestor, and the result fills the first
+ * entry of its set.
  * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_lookup_protocol(Value method_id, Value key) {
-    Value impl = cljn_lookup_method(method_id, key);
-    if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
-        return impl;
+    ProtocolCacheEntry *set = &protocol_cache[protocol_cache_slot(method_id, key)];
+    if (set[0].key == key && set[0].method_id == method_id) {
+        return set[0].impl;
     }
+    if (set[1].key == key && set[1].method_id == method_id) {
+        return set[1].impl;
+    }
+    Value impl = protocol_resolve(method_id, key);
+    set[1] = set[0];
+    set[0] = (ProtocolCacheEntry){method_id, key, impl};
+    return impl;
+}
+
+/* The implementation of core capability `capability`, a raw CORE_* ID, that
+ * a `reify` of a `clojure.lang` interface or `Object` method registered for
+ * the class of host object `v` (#1366), or NIL for any other value. O(1), and
+ * no lookup at all until a program registers such a capability, so built-in
+ * host objects such as lazy seqs pay one branch. Does not allocate. */
+static Value host_capability(Value v, Value capability) {
+    if (!host_capabilities_registered || obj_type(v) != T_HOST) return NIL;
+    return cljn_lookup_protocol(capability, cljn_type_key(v));
+}
+
+/*
+ * `(__cljn-capability x id)`: host_capability of `x` for the capability whose
+ * ID is the fixnum `id`, as the compiled core's `deref`, `meta` and
+ * `with-meta` consult it. Does not allocate.
+ * ABI: counterpart `capability` in clojure-codegen/src/runtime_abi.rs; the
+ * IDs match clojure-analyzer/src/core_interfaces.rs.
+ */
+Value cljn_capability(Value v, Value id) {
+    return IS_FIX(id) ? host_capability(v, (Value)FIX(id)) : NIL;
+}
+
+/* The fallbacks of cljn_lookup_protocol after the exact key: the parent key,
+ * the map entry interfaces for an entry, which the JVM tries after its
+ * APersistentVector superclass (#1356), the nearest ancestor class and Object.
+ * Kept out of line so the exact-key path saves no extra registers (#1056).
+ * Does not allocate. */
+__attribute__((noinline)) static Value protocol_fallback_impl(Value method_id, Value key) {
+    Value impl;
     Value parent = protocol_parent_key(key);
     if (parent != NIL) {
         impl = cljn_lookup_method(method_id, parent);
@@ -212,18 +362,98 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
             return impl;
         }
     }
+    if (key == MK_FIX(TYPE_KEY_MAP_ENTRY)) {
+        impl = cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_ENTRY_INTERFACE));
+        if (impl != NIL) {
+            return impl;
+        }
+    }
+    impl = protocol_ancestor_impl(method_id, key);
+    if (impl != NIL) {
+        return impl;
+    }
     return cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_OBJECT));
 }
-/* Emit a Portuguese missing-protocol diagnostic and terminate the process. */
-void cljn_no_method(Value method_id) {
-    fprintf(stderr, "erro: protocolo não implementado para o tipo (método %ld)\n", (long)method_id);
-    exit(1);
+/* Compiled-core function that throws the exception of a protocol method
+ * without an implementation for its receiver (#1057), or 0 before the core
+ * installs it. GC: a permanent root once installed, marked with the method
+ * table. */
+static Value no_method_hook = 0;
+
+/*
+ * `(__cljn-no-method-hook! f)`: installs `f`, a two-argument function, as the
+ * thrower cljn_no_method calls; returns nil. Does not allocate.
+ * ABI: counterpart `set_no_method_hook` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_no_method_hook(Value f) {
+    no_method_hook = f;
+    return NIL;
 }
-/* Mark the type key and implementation of every protocol method entry. */
+
+CLJN_INTERNAL Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
+
+/* Throw the type error of `receiver` through the installed hook, which receives
+ * `missing`, the JVM message up to the receiver's class name, and `receiver`.
+ * Before installation, or if the hook returns, the call is fatal with the
+ * Portuguese diagnostic `fatal`. GC: roots both operands while the hook runs;
+ * the throw unwinds the shadow stack. Does not return. */
+static void type_error_through_hook(Value missing, Value receiver, const char *fatal) {
+    if (no_method_hook != 0) {
+        cljn_gc_push(missing);
+        cljn_gc_push(receiver);
+        call_fn2(no_method_hook, missing, receiver);
+    }
+    die(fatal);
+}
+
+/*
+ * Throw the exception of calling a protocol method on `receiver`, which has no
+ * implementation: the installed hook receives `missing`, the JVM message up to
+ * the receiver's class name, and `receiver`, and throws the catchable
+ * IllegalArgumentException (#1057). Before installation, or if the hook
+ * returns, the call is fatal. GC: roots both operands while the hook runs; the
+ * throw unwinds the shadow stack. Does not return.
+ * ABI: counterpart `no_method` in clojure-codegen/src/runtime_abi.rs.
+ */
+void cljn_no_method(Value missing, Value receiver) {
+    type_error_through_hook(missing, receiver, "protocolo não implementado para o tipo");
+}
+
+/* Throw the JVM's catchable type error of `receiver` whose message starts with
+ * the NUL-terminated `missing` (#1061): the hook names the receiver's class
+ * after it, as an UnsupportedOperationException for the `nth` prefix and an
+ * IllegalArgumentException otherwise. Before the core installs the hook the
+ * call is fatal with `fatal`. Allocates the message string.
+ * GC: the caller need not root `receiver`; it is rooted across the allocation.
+ * Does not return. */
+static void throw_type_error(const char *missing, Value receiver, const char *fatal) {
+    cljn_gc_push(receiver);
+    Value message = cljn_str_from(missing, (long)strlen(missing));
+    cljn_gc_popn(1);
+    type_error_through_hook(message, receiver, fatal);
+}
+
+/* JVM message prefix of a seq coercion of a value that is not seqable. */
+static const char NOT_SEQABLE_PREFIX[] = "Don't know how to create ISeq from: ";
+/* JVM message prefix of `nth` on a value that is neither indexed nor sequential. */
+static const char NTH_UNSUPPORTED_PREFIX[] = "nth not supported on this type: ";
+/* JVM message prefix of `count` on a scalar, which is not countable (#1063). */
+static const char COUNT_UNSUPPORTED_PREFIX[] = "count not supported on this type: ";
+/* Mark the type key and implementation of every protocol method entry and
+ * protocol cache entry (#1106), and the installed missing-method hook. */
 static void gc_mark_method_table(void) {
     for (MethodEntry *e = method_table; e; e = e->next) {
         gc_mark(e->key);
         gc_mark(e->impl);
+    }
+    for (size_t i = 0; i < PROTOCOL_CACHE_SIZE; i++) {
+        if (protocol_cache[i].key != 0) {
+            gc_mark(protocol_cache[i].key);
+            gc_mark(protocol_cache[i].impl);
+        }
+    }
+    if (no_method_hook != 0) {
+        gc_mark(no_method_hook);
     }
 }
 
@@ -247,7 +477,7 @@ Value cljn_get(Value coll, Value key) {
         case T_SET: return set_member((Vec *)coll, key) ? key : NIL;
         case T_HSET: return (node_get(((HMap *)coll)->root, 0, cljn_hash(key), key) != MNOTFOUND) ? key : NIL;
         case T_SMAP: return cljn_sorted_get(coll, key);
-        case T_SSET: return (tn_get(((Sorted *)coll)->root, key) != MNOTFOUND) ? key : NIL;
+        case T_SSET: return (tn_get(((Sorted *)coll)->root, ((Sorted *)coll)->cmp, key) != MNOTFOUND) ? key : NIL;
         case T_TVEC: { PVec *tv = (PVec *)coll; if (IS_FIX(key)) { int64_t i = FIX(key); if (i >= 0 && i < tv->count) return pv_nth(tv, i); } return NIL; }
         case T_TBOX: return cljn_get(((TBox *)coll)->inner, key);
         case T_STR: {
@@ -259,7 +489,11 @@ Value cljn_get(Value coll, Value key) {
             return b == MNOTFOUND ? NIL : b;
         }
         case T_JAVA: return java_collection(JAVA_GET, coll, key, NIL);
-        case T_HOST: return host_reader_get(coll, key, NIL);
+        case T_HOST: {
+            Value lookup = host_capability(coll, CORE_LOOKUP);
+            if (lookup != NIL) return call_fn2(lookup, coll, key); /* ILookup.valAt (#1366) */
+            return host_reader_get(coll, key, NIL);
+        }
         default: return NIL;
     }
 }
@@ -301,6 +535,8 @@ Value cljn_contains(Value coll, Value key) {
  */
 Value cljn_get_or(Value coll, Value key, Value nf) {
     if (obj_type(coll) == T_HOST) {
+        Value lookup = host_capability(coll, CORE_LOOKUP_OR);
+        if (lookup != NIL) return call_fn3(lookup, coll, key, nf); /* ILookup.valAt (#1366) */
         return host_reader_get(coll, key, nf);
     }
     Value present = contains_native(coll, key);
@@ -346,21 +582,28 @@ Value cljn_conj_bang(Value t, Value x);          /* fwd (70_transients.c) */
 Value cljn_assoc_bang(Value t, Value k, Value v); /* fwd */
 Value cljn_emptyp(Value v); /* fwd (80_core_operations.c) */
 
-/* Associate entry `e`, a `[k v]` vector, into hash, array or sorted map `coll`.
- * Another value is fatal. GC: the caller roots `coll` and `e`; allocates. */
+Value cljn_assoc(Value coll, Value k, Value v); /* fwd */
+
+/* Associate entry `e`, a `[k v]` vector, into hash, array or sorted map or
+ * record `coll` (#1231). Another value is fatal. GC: the caller roots `coll`
+ * and `e`, which keeps `k` and `v` reachable; allocates. */
 static Value map_conj_entry(Value coll, Value e) {
     if (obj_type(e) != T_VEC || ((PVec *)e)->count != 2) {
         die("conj em mapa requer [k v]");
     }
     Value k = pv_nth((PVec *)e, 0);
     Value v = pv_nth((PVec *)e, 1);
-    return obj_type(coll) == T_SMAP ? cljn_sorted_assoc(coll, k, v) : cljn_map_assoc(coll, k, v);
+    switch (obj_type(coll)) {
+        case T_SMAP: return cljn_sorted_assoc(coll, k, v);
+        case T_RECORD: return cljn_assoc(coll, k, v);
+        default: return cljn_map_assoc(coll, k, v);
+    }
 }
 
 /*
- * conj `x` onto map `coll` as APersistentMap.cons does (#957): a `[k v]` vector
- * adds one entry, nil returns `coll`, a map or record adds all its entries, and
- * any other value is read as a sequence of `[k v]` entries (realizing a lazy one).
+ * conj `x` onto map or record `coll` as APersistentMap.cons does (#957,
+ * #1231): a `[k v]` vector adds one entry, nil returns `coll`, a map or record
+ * adds all its entries, and any other value is read as a sequence of `[k v]` entries (realizing a lazy one).
  * Differs from the JVM: map entries are vectors natively, so a sequence of plain
  * pair vectors is accepted where the JVM throws ClassCastException.
  * GC: the caller roots `coll` and `x`; the accumulator and the remaining entries
@@ -392,7 +635,8 @@ static Value map_conj(Value coll, Value x) {
  * Add `x` according to the collection's semantics.
  *
  * May allocate. Transient receivers are mutated only on the analyzer's unique
- * threading path. Invalid map entries or unsupported receivers are fatal.
+ * threading path. An unsupported receiver throws the JVM's ClassCastException
+ * (#1063).
  */
 Value cljn_conj(Value coll, Value x) {
     switch (obj_type(coll)) {
@@ -407,26 +651,19 @@ Value cljn_conj(Value coll, Value x) {
             if (host_queue_p(coll)) {
                 return host_queue_conj(coll, x);
             }
-            die("conj: coleção não suportada");
+            die_cast("clojure.lang.IPersistentCollection", NULL, coll, "conj: coleção não suportada");
             return coll;
-        case T_MAP: case T_HMAP: case T_SMAP:
+        case T_MAP: case T_HMAP: case T_SMAP: case T_RECORD:
             return map_conj(coll, x);
         default:
             if (coll == EMPTY || coll == NIL) return cljn_cons(x, EMPTY);
-            die("conj: coleção não suportada");
+            die_cast("clojure.lang.IPersistentCollection", NULL, coll, "conj: coleção não suportada");
             return coll;
     }
 }
-/* ABI: negative IDs reserve core capabilities; program method IDs are positive. */
-#define CORE_ASSOC_ONE ((Value)(-1))
-#define CORE_NTH ((Value)(-2))
-#define CORE_NTH_OR ((Value)(-3))
-#define CORE_RECORD_TO_STRING ((Value)(-4)) /* ABI: analyzer core_capability_mid. */
-static Value call_fn2(Value f, Value a, Value b);        /* fwd */
-static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
-
 /* Associate one key/value pair through built-in or registered capability.
- * NIL creates a map. Unsupported receivers terminate through the fatal path. */
+ * NIL creates a map. An unsupported receiver throws the JVM's
+ * ClassCastException (#1063). */
 Value cljn_assoc(Value coll, Value k, Value v) {
     switch (obj_type(coll)) {
         case T_RECORD: {
@@ -448,7 +685,7 @@ Value cljn_assoc(Value coll, Value k, Value v) {
                 Value impl = cljn_lookup_method(CORE_ASSOC_ONE, cljn_type_key(coll));
                 if (impl != NIL) return call_fn3(impl, coll, k, v);
             }
-            die("assoc: receptor sem suporte");
+            die_cast("clojure.lang.Associative", NULL, coll, "assoc: receptor sem suporte");
             return coll;
     }
 }
@@ -498,6 +735,18 @@ static void nth_out_of_bounds(Value coll, int64_t i) {
                          : "java.lang.IndexOutOfBoundsException", NULL);
 }
 
+/* `nth` of StringBuilder `sb`, a CharSequence (#1293): unit `idx` of a snapshot
+ * of its text, as String's; past the bounds `nf` when `has_default`, else the
+ * String's StringIndexOutOfBoundsException, as the JVM's charAt throws. GC: the
+ * caller roots `sb`; the snapshot is rooted across the lookup. O(length). */
+static Value sb_nth(Value sb, Value idx, Value nf, int has_default) {
+    Value text = cljn_sb_to_string(sb);
+    cljn_gc_push(text);
+    Value r = has_default ? cljn_nth_or(text, idx, nf) : cljn_nth(text, idx);
+    cljn_gc_popn(1);
+    return r;
+}
+
 /* Indexed lookup. An index past the bounds throws the JVM's exception (#966);
  * a non-integer index or an unsupported receiver is fatal. A Java handle is
  * indexed by the bridge (#600); one without an indexed interface throws the
@@ -505,6 +754,7 @@ static void nth_out_of_bounds(Value coll, int64_t i) {
 Value cljn_nth(Value coll, Value idx) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return NIL;
+    if (obj_type(coll) == T_SBUILDER) return sb_nth(coll, idx, NIL, 0);
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
     if (r == MNODEKEY && obj_type(coll) == T_JAVA) r = java_collection(JAVA_NTH, coll, idx, MNOTFOUND);
@@ -516,20 +766,21 @@ Value cljn_nth(Value coll, Value idx) {
     }
     Value impl = cljn_lookup_method(CORE_NTH, cljn_type_key(coll));
     if (impl != NIL) return call_fn2(impl, coll, idx);
-    die("nth: receptor não indexado nem sequencial");
+    throw_type_error(NTH_UNSUPPORTED_PREFIX, coll, "nth: receptor não indexado nem sequencial");
     return NIL;
 }
 /* Indexed lookup returning `nf` only for a valid out-of-bounds index. */
 Value cljn_nth_or(Value coll, Value idx, Value nf) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return nf;
+    if (obj_type(coll) == T_SBUILDER) return sb_nth(coll, idx, nf, 1);
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
     if (r == MNODEKEY && obj_type(coll) == T_JAVA) return java_collection(JAVA_NTH, coll, idx, nf);
     if (r != MNODEKEY) return (r == MNOTFOUND) ? nf : r;
     Value impl = cljn_lookup_method(CORE_NTH_OR, cljn_type_key(coll));
     if (impl != NIL) return call_fn3(impl, coll, idx, nf);
-    die("nth: receptor não indexado nem sequencial");
+    throw_type_error(NTH_UNSUPPORTED_PREFIX, coll, "nth: receptor não indexado nem sequencial");
     return nf;
 }
 
@@ -558,7 +809,7 @@ Value cljn_setp(Value x) {
  * ABI: counterpart `satisfies` in clojure-codegen/src/runtime_abi.rs (issue #290).
  */
 Value cljn_satisfies(Value method_id, Value x) {
-    return b2v(cljn_lookup_protocol(FIX(method_id), cljn_type_key(x)) != NIL);
+    return b2v(cljn_lookup_protocol(FIX(method_id), cljn_protocol_key(x)) != NIL);
 }
 
 /*

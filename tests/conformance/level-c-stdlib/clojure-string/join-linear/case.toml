@@ -1,0 +1,12 @@
+id = "c.clojure_string.join_linear"
+level = "C"
+area = "stdlib/clojure-string"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "clojure.string/join of 200 000 and 300 000 items runs in linear time; char, number and nil separators and items convert with str, empty and nil collections give the empty string, and surrogate halves split across items rejoin, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/405"
+namespace = "clojure.string"

@@ -1,0 +1,11 @@
+id = "b.namespaces.excluded_core_forms"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A namespace that excludes clojure.core's fn, defn, let and loop, as schema.core does: destructured clojure.core/fn parameters, condp, and variadic primitives as values (+, conj, =, <, str) still expand, the compiled core loads its definitions in clojure.core, and its own fn macro does not capture another namespace's fn, in both engines (#1349)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1349"

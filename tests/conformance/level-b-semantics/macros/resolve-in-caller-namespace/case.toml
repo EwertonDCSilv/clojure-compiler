@@ -1,0 +1,11 @@
+id = "b.macros.resolve_in_caller_namespace"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro of another namespace, and a helper of a third one that it calls at expansion time, resolve the records, types and imports of the namespace that expands the call, as resolve reads *ns* on the JVM: slingshot's gen-catch classifies a try+ selector this way (#1259)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1259"

@@ -1,0 +1,6 @@
+false false
+[:long 5] long true
+[:str q]
+[:map 1] 2
+[:kw :z]
+[:array longs] longs

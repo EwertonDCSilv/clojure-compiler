@@ -1,0 +1,11 @@
+id = "b.records_protocols.computed_extend_target"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "extend-type, extend-protocol and extend of a type computed by a call, such as schema's (class @(resolve 'double)), registered for the dispatch keys of the class value at run time; a function class extends nothing, in both engines (#1355)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1355"

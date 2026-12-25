@@ -1,0 +1,11 @@
+id = "c.clojure_stacktrace.throwable_printing"
+level = "C"
+area = "stdlib/clojure-stacktrace"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "clojure.stacktrace prints root causes, throwable headers with ex-data, trace elements and the cause chain without depending on native frames (#1219)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1219"

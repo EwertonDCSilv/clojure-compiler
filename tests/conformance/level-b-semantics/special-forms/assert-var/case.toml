@@ -1,0 +1,11 @@
+id = "b.special_forms.assert_var"
+level = "B"
+area = "semantics/special-forms"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "*assert* is a dynamic Var, true at the root, that code can read and bind, as schema.macros reads it; assert still checks and its message matches the JVM's (#1300)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1300"

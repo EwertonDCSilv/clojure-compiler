@@ -12,8 +12,9 @@
 //! [`crate::record_literal`] (#23); `#uuid` is a UUID, lowered by
 //! [`crate::uuid_literal`] (#91), and `#inst` an instant, lowered by
 //! [`crate::inst_literal`] (#90). Any other tag is passed to the caller's
-//! [`crate::DataReaders`] (#753); without one, or for a tag it does not know,
-//! it is E0034 over the complete `#tag`, never a fragment of it.
+//! [`crate::DataReaders`] (#753), as is every tag when they read every tag
+//! (#1358); without one, or for a tag it does not know, it is E0034 over the
+//! complete `#tag`, never a fragment of it.
 //!
 //! `#:` is never a tag: it starts a namespaced map (#20).
 
@@ -79,6 +80,13 @@ impl Reader<'_> {
             // An unselected reader-conditional branch keeps the value, as the
             // JVM keeps a `TaggedLiteral` while `*suppress-read*` is bound.
             return Ok(value);
+        }
+        if self
+            .data_readers
+            .as_deref()
+            .is_some_and(|readers| readers.reads_every_tag())
+        {
+            return self.custom_tag(&name, value, tag_span, &syntax);
         }
         match tag_kind(&name) {
             TagKind::Record => self.record_literal(&name, value, tag_span),

@@ -1,0 +1,125 @@
+{
+ "comment": "Capability or message patterns mapped to tracking issues in EwertonDCSilv/clojure-compiler. Each pattern is a Python regex searched in 'kind|name' of a capability and in diagnostic messages. Keep entries current when issues close.",
+ "entries": [
+  {
+   "pattern": "\\|(condp|re-find|java\\.lang\\.Integer/parseInt)\\|-?\\d+\\|macro-time|callable-literal\\||não é chamável",
+   "issue": "#1055"
+  },
+  {
+   "pattern": "\\|(into|merge|empty|list\\*|key|val|flatten|group-by|clojure\\.set/(union|difference|intersection))\\|-?\\d+\\|macro-time",
+   "issue": "#1070"
+  },
+  {
+   "pattern": "\\|(sequential\\?|instance\\?|class\\?|identical\\?|boolean|namespace)\\|-?\\d+\\|macro-time",
+   "issue": "#1071"
+  },
+  {
+   "pattern": "\\|(partial|comp|complement|map-indexed|filterv|drop-while|take-nth|ffirst)\\|-?\\d+\\|macro-time",
+   "issue": "#1072"
+  },
+  {
+   "pattern": "\\|(if-let|when-let|if-some|when-some|macroexpand-1|macroexpand|ns-resolve)\\|-?\\d+\\|macro-time",
+   "issue": "#1073"
+  },
+  {
+   "pattern": "\\|(eval|resolve)\\|-?\\d+\\|macro-time",
+   "issue": "#874"
+  },
+  {
+   "pattern": "\\|(doall|dorun|partition|partition-all)\\|-?\\d+\\|macro-time",
+   "issue": "#922"
+  },
+  {
+   "pattern": "\\|(ffirst|find|distinct\\?|not-empty|cycle|reductions|keep-indexed|partition-all|nthrest|nthnext|split-at|tree-seq|dedupe|trampoline)\\|",
+   "issue": "#998"
+  },
+  {
+   "pattern": "\\|(as->|when-first|lazy-cat|time|memfn|with-redefs|locking|areduce|amap)\\|",
+   "issue": "#999"
+  },
+  {
+   "pattern": "java\\.lang\\.(Long/(bitCount|numberOfLeadingZeros|reverse|MIN_VALUE|MAX_VALUE)|Byte/(MIN_VALUE|MAX_VALUE))|ctor\\|java\\.lang\\.Long\\|",
+   "issue": "#997"
+  },
+  {
+   "pattern": "ThreadDeath|clojure\\.lang\\.MultiFn|get-method|java\\.util\\.UUID\\||shiftLeft",
+   "issue": "#1002"
+  },
+  {
+   "pattern": "System/(currentTimeMillis|nanoTime)",
+   "issue": "#606"
+  },
+  {
+   "pattern": "set!\\|\\*(unchecked-math|warn-on-reflection)\\*",
+   "issue": "#1001"
+  },
+  {
+   "pattern": "clojure\\.lang\\.Indexed|método de protocolo desconhecido: nth",
+   "issue": "#1000"
+  },
+  {
+   "pattern": "LineNumberingPushbackReader",
+   "issue": "#906"
+  },
+  {
+   "pattern": "do-report|assert-expr|\\*testing-vars\\*|testing-vars-str|with-test-out|clojure\\.test/",
+   "issue": "#541-#544"
+  },
+  {
+   "pattern": "protocolo não implementado para o tipo",
+   "issue": "#1057"
+  },
+  {
+   "pattern": "Duplicate definition of identifier",
+   "issue": "#1069"
+  },
+  {
+   "pattern": "\\|(disj|hash|hash-ordered-coll|hash-unordered-coll|mix-collection-hash|ifn\\?)\\|",
+   "issue": "#1074"
+  },
+  {
+   "pattern": "\\|(any\\?|seqable\\?|indexed\\?|associative\\?|double\\?|not-any\\?)\\|",
+   "issue": "#1075"
+  },
+  {
+   "pattern": "\\|(max-key|min-key|print-str|println-str|unchecked-(add|subtract|multiply|inc|dec|negate))\\|",
+   "issue": "#1076"
+  },
+  {
+   "pattern": "\\|ns-unmap\\||função não resolvida: ns-unmap",
+   "issue": "#1077"
+  },
+  {
+   "pattern": "Integer/to(Hex|Binary|Octal)String|System/(identityHashCode|arraycopy)",
+   "issue": "#1078"
+  },
+  {
+   "pattern": "AtomicReference|java\\.util\\.Map\\$Entry|clojure\\.lang\\.SeqIterator",
+   "issue": "#1079"
+  },
+  {
+   "pattern": "No matching method append found for class java\\.io\\.StringWriter",
+   "issue": "#1080"
+  },
+  {
+   "pattern": "\\|(long-array|int-array|short-array|float-array|double-array|char-array|boolean-array)\\|",
+   "issue": "#527"
+  },
+  {
+   "pattern": "first: não é uma sequência|não é uma sequência",
+   "issue": "#1061"
+  },
+  {
+   "pattern": "argumento não-numérico",
+   "issue": "#1062"
+  },
+  {
+   "pattern": "ArityException|aridade errada \\(esperava -1",
+   "issue": "#1064"
+  },
+  {
+   "pattern": "metadata de Var não é suportada",
+   "issue": "#920"
+  }
+ ]
+}

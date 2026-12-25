@@ -38,6 +38,9 @@ pub enum QueryOp {
     /// `__cljn-class-isa?`: whether one class name symbol is another or one of
     /// its JVM superclasses or interfaces (#417).
     ClassIsa,
+    /// `__cljn-map-entry`: the map entry `[k v]`, a clojure.lang.MapEntry for
+    /// `class` and protocol dispatch, as `find` and `MapEntry.` return (#1116).
+    MapEntry,
     /// `identical?`: reference identity, or value for immediates and keywords (#349).
     Identical,
     /// `__cljn-persistent-vector?`: whether a value is a persistent vector, not a
@@ -88,6 +91,13 @@ pub enum QueryOp {
     /// a `clojure.lang.Ratio` as a `java.math.BigInteger`; nil for any other
     /// value (ADR-0027, #912).
     RatioPart,
+    /// `__cljn-sorted-empty-by`: an empty sorted map (kind 0) or set (kind 1)
+    /// ordered by a comparator function, or naturally for nil, or an empty
+    /// copy of a sorted collection's type and comparator (#1103).
+    SortedEmptyBy,
+    /// `__cljn-sorted-comparator`: the comparator function of a sorted map or
+    /// set, or nil for natural order and for any other value (#1132).
+    SortedComparator,
     /// `__cljn-to-bigdec`: a number or string as a `java.math.BigDecimal`, as
     /// `bigdec` converts it; nil for any other value (ADR-0027, #914).
     ToBigDec,
@@ -98,10 +108,59 @@ pub enum QueryOp {
     /// `__cljn-math`: the `java.lang.Math` operation numbered by its first
     /// argument over the double values of the other two (#996).
     Math,
+    /// `__cljn-hasheq`: the JVM hash operation numbered by its first argument
+    /// over the other two: a scalar's hasheq, the steps and final mix of a
+    /// collection hash, or `System/identityHashCode` (#1074, #1078).
+    HashEq,
+    /// `__cljn-process-control`: `System/exit` with the status of its second
+    /// argument, or `Thread/sleep` for its second argument's milliseconds,
+    /// as numbered by the first (#606).
+    ProcessControl,
+    /// `__cljn-multi-method`: the method of the multimethod whose ID is the
+    /// first argument for the dispatch value of the second, or nil (#1002).
+    MultiMethod,
+    /// `__cljn-multi-dispatch-fn`: the dispatch function of the multimethod
+    /// whose ID is the argument, or nil (#1347).
+    MultiDispatchFn,
+    /// `__cljn-multi-record!`: records the second argument as the function of
+    /// the multimethod whose ID is the first; returns nil (#1347).
+    MultiRecord,
+    /// `__cljn-multi-id`: the ID of the multimethod whose recorded function is
+    /// the argument, or nil (#1347).
+    MultiId,
     /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
     SetNotFnHook,
+    /// `__cljn-no-method-hook!`: installs the two-argument function that throws
+    /// the exception of a protocol method without an implementation for its
+    /// receiver; returns nil (#1057).
+    SetNoMethodHook,
+    /// `__cljn-cast-hook!`: installs the two-argument function that throws
+    /// the exception of using a value as an instance of a class it does not
+    /// belong to, given the class name and the value; returns nil (#1062).
+    SetCastHook,
+    /// `__cljn-arity-hook!`: installs the two-argument function that throws
+    /// `clojure.lang.ArityException`, given the argument count and the called
+    /// function's name or the called keyword or collection; returns nil (#1064).
+    SetArityHook,
+    /// `__cljn-multi-isa-hook!`: installs the three-argument function that
+    /// chooses, by `isa?`, the dispatch value of a multimethod call without
+    /// an exact method, given the multimethod ID, the dispatch value and the
+    /// vector of the method dispatch values; returns nil (#1272).
+    SetMultiIsaHook,
+    /// `__cljn-stack-overflow-hook!`: installs the function of no arguments
+    /// that throws `java.lang.StackOverflowError` and arms the native stack
+    /// guard; returns nil (#1100).
+    SetStackOverflowHook,
+    /// `__cljn-reader-class!`: makes the class name symbol its second argument
+    /// the JVM class of the native reader its first argument, and returns the
+    /// reader (#1085).
+    SetReaderClass,
+    /// `__cljn-capability`: the method that a `reify` registered for host
+    /// object `x` under the core capability ID `id` (`-count`, `-deref`,
+    /// `-meta`...), or nil (#1366).
+    Capability,
 }
 
 impl QueryOp {
@@ -121,22 +180,41 @@ impl QueryOp {
             | QueryOp::UuidParse
             | QueryOp::VecMeta
             | QueryOp::ToBigDec
+            | QueryOp::SortedComparator
             | QueryOp::BigDecInteger
             | QueryOp::LongOf
             | QueryOp::UncheckedLong
             | QueryOp::UncheckedInt
-            | QueryOp::SetNotFnHook => 1,
+            | QueryOp::SetNotFnHook
+            | QueryOp::SetNoMethodHook
+            | QueryOp::SetCastHook
+            | QueryOp::SetArityHook
+            | QueryOp::SetMultiIsaHook
+            | QueryOp::MultiDispatchFn
+            | QueryOp::MultiId
+            | QueryOp::SetStackOverflowHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter
             | QueryOp::Identical
             | QueryOp::ClassIsa
+            | QueryOp::MapEntry
             | QueryOp::VecWithMeta
             | QueryOp::BitAnd
             | QueryOp::LongFromHalves
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
-            | QueryOp::RatioPart => 2,
-            QueryOp::BigIntParse | QueryOp::PromotingArith | QueryOp::Math | QueryOp::Bits => 3,
+            | QueryOp::MultiMethod
+            | QueryOp::MultiRecord
+            | QueryOp::RatioPart
+            | QueryOp::SortedEmptyBy
+            | QueryOp::SetReaderClass
+            | QueryOp::Capability => 2,
+            QueryOp::BigIntParse
+            | QueryOp::PromotingArith
+            | QueryOp::Math
+            | QueryOp::HashEq
+            | QueryOp::ProcessControl
+            | QueryOp::Bits => 3,
         }
     }
 }

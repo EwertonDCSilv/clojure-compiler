@@ -155,7 +155,7 @@ perl -0777 -e '
 ' src/compiler/clojure-native-cli/src/core_compiled.clj
 
 echo "Building rustdoc with documentation warnings denied..."
-RUSTDOCFLAGS="${RUSTDOCFLAGS:-} -D missing-docs -D rustdoc::broken_intra_doc_links" \
+RUSTDOCFLAGS="${RUSTDOCFLAGS:-} -D missing-docs -D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links" \
   CARGO_NET_OFFLINE=true \
   cargo doc --locked --workspace --no-deps --document-private-items
 

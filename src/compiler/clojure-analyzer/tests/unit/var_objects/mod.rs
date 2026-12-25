@@ -107,3 +107,12 @@ fn var_rejects_locals_literals_and_wrong_arity() {
     assert!(var_rejected("(def x 1)\n(var x x)\n"));
     assert!(var_rejected("(ns a.b)\n(def x 1)\n(ns c.d)\n(var x)\n"));
 }
+
+#[test]
+fn a_core_macro_var_names_its_qualified_symbol() {
+    let span = clojure_reader::read_all(0, "x").expect("reader")[0].span;
+    assert_eq!(
+        macro_var_form("and", span).node.to_string(),
+        "(clojure.core/__cljn-macro-var (quote clojure.core/and))"
+    );
+}

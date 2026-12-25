@@ -1,0 +1,5 @@
+[:double 1.5] [:double -0.25] [:long 3] :nil
+[:ratio 3 4] [:bigint 7N] [:biginteger "8"] [:bigdec 2.50M]
+[:named "k"] [:named "s"] [:chars 4] [:chars 2]
+[:map 1] [:coll 2] [:coll 1] [:coll 3] [:coll 1]
+[:coll 2] :uuid :object :object

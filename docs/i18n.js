@@ -33,6 +33,7 @@
       "nav.benchmarks": "Benchmarks",
       "nav.http": "Servidor HTTP",
       "nav.start": "Começar",
+      "nav.libraries": "Bibliotecas",
       "nav.github": "GitHub",
       "hero.eyebrow": "Compilação nativa experimental",
       "hero.titleHtml": "Clojure, <span class=\"accent\">compilado.</span> Sem JVM.",
@@ -191,7 +192,7 @@
       "honesty.label": "Experimental por design",
       "honesty.bodyHtml":
         "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, regex, bignums, sequências lazy, concorrência e resolução geral de dependências continuam fora do caminho nativo. Fontes multi-arquivo e macros do usuário já são compiladas estaticamente.",
-      "honesty.status": "v0.0.4 · em evolução",
+      "honesty.status": "v{release} · em evolução",
       "start.kicker": "Comece em minutos",
       "start.title": "Do clone ao binário nativo.",
       "start.lead":
@@ -213,7 +214,7 @@
       "stats.behaviors": "comportamentos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "no runtime do binário",
-      "stats.note": "números documentados no repositório · versão 0.0.4",
+      "stats.note": "números documentados no repositório · versão {release}",
       "cta.title": "Explore. Compile. Contribua.",
       "cta.body":
         "O código, as especificações, os benchmarks e as decisões arquiteturais estão abertos. Veja o estado atual e ajude a construir o próximo passo.",
@@ -223,6 +224,55 @@
       "footer.specs": "Especificações",
       "footer.benchmarks": "Benchmarks",
       "footer.issues": "Issues",
+      "libs.metaTitle": "Bibliotecas compatíveis — clojure-native",
+      "libs.metaDescription": "Quais bibliotecas Clojure de terceiros o clojure-native já compila do código-fonte para executáveis nativos com saída idêntica à JVM.",
+      "libs.kicker": "Compêndio de bibliotecas externas",
+      "libs.titleHtml": "Bibliotecas do ecossistema, <span class=\"accent\">compiladas para nativo.</span>",
+      "libs.lead": "15 bibliotecas de terceiros compilam a partir do código-fonte upstream em executáveis nativos, e o programa smoke de cada uma imprime exatamente a mesma saída que na JVM.",
+      "libs.statLibs": "bibliotecas com saída idêntica à JVM",
+      "libs.statProjects": "projetos medidos no compêndio",
+      "libs.statDiffs": "diferenças de saída frente ao Clojure 1.12.5 na JVM",
+      "libs.tableKicker": "Suporte confirmado",
+      "libs.tableTitle": "Do código-fonte upstream ao binário nativo.",
+      "libs.tableLead": "Cada cartão é um programa smoke que requer os namespaces listados e imprime o resultado de chamadas reais à biblioteca. O clojure-native compila o programa junto com o código-fonte da biblioteca; a saída do binário é comparada byte a byte com a do mesmo programa na JVM.",
+      "libs.colNamespaces": "Namespaces exercitados",
+      "libs.colCommit": "Commit upstream",
+      "libs.colBinary": "Binário",
+      "libs.same": "idêntica à JVM",
+      "libs.cat.unify": "Unificação",
+      "libs.cat.formats": "Formatos de dados",
+      "libs.cat.trees": "Árvores e zippers",
+      "libs.cat.errors": "Tratamento de erros",
+      "libs.cat.printing": "Pretty-printing",
+      "libs.cat.text": "Texto e inflexões",
+      "libs.cat.math": "Matemática",
+      "libs.cat.regex": "Expressões regulares",
+      "libs.cat.code": "Leitura de código",
+      "libs.cat.validation": "Validação de dados",
+      "libs.cat.testing": "Testes por propriedade",
+      "libs.methodLabel": "Como medimos",
+      "libs.methodBodyHtml": "<strong>Os 50 projetos do compêndio foram recompilados com o binário desta release.</strong> Cada build tem limite de 2 GiB de memória e 300 s; cada executável, 120 s. A referência é <code>clojure.main</code> na JVM com Clojure 1.12.5. Um smoke exercita a API principal da biblioteca; ele não substitui a suíte de testes completa dela. Funções que dependem de classes Java fora do interop suportado podem não compilar.",
+      "libs.methodStatus": "50 builds · 15 aprovados",
+      "libs.blockedKicker": "Ainda não compilam",
+      "libs.blockedTitle": "35 projetos com um bloqueio identificado.",
+      "libs.blockedLead": "O primeiro diagnóstico de cada build mostra o que falta: interop com classes do host, formas de deftype, macros que dependem do compilador da JVM ou funções do core ainda ausentes.",
+      "libs.ctaLibraries": "Ver as 15 bibliotecas",
+      "libs.codeComment": ";; smoke da biblioteca",
+      "libs.visualStatus": "saída idêntica à JVM · 15 de 15",
+      "libs.proofSource": "Código-fonte upstream",
+      "libs.proofBytes": "Saída byte a byte",
+      "libs.proofJvm": "Clojure 1.12.5 na JVM",
+      "libs.proofProjects": "50 projetos medidos",
+      "libs.statBlocked": "projetos com o bloqueio mapeado",
+      "libs.group.host": "Interop com classes e métodos Java",
+      "libs.group.macro": "Expansão de macros em tempo de build",
+      "libs.group.types": "Tipos, protocolos e deftype",
+      "libs.group.core": "Funções e símbolos ainda ausentes",
+      "libs.group.reader": "Leitor e expressões regulares",
+      "libs.group.optional": "Dependência opcional fora do source-path",
+      "libs.ctaTitle": "Quer ver outra biblioteca aqui?",
+      "libs.ctaBody": "Abra uma issue com o nome do projeto e o primeiro diagnóstico que o clojure-native emite ao compilá-lo.",
+      "libs.ctaButton": "Abrir uma issue",
     },
 
     es: {
@@ -245,6 +295,7 @@
       "nav.benchmarks": "Benchmarks",
       "nav.http": "Servidor HTTP",
       "nav.start": "Empezar",
+      "nav.libraries": "Bibliotecas",
       "nav.github": "GitHub",
       "hero.eyebrow": "Compilación nativa experimental",
       "hero.titleHtml": "Clojure, <span class=\"accent\">compilado.</span> Sin JVM.",
@@ -404,7 +455,7 @@
       "honesty.label": "Experimental por diseño",
       "honesty.bodyHtml":
         "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, regex, bignums, secuencias lazy, concurrencia y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes multiarchivo y las macros de usuario ya se compilan de forma estática.",
-      "honesty.status": "v0.0.4 · en evolución",
+      "honesty.status": "v{release} · en evolución",
       "start.kicker": "Empieza en minutos",
       "start.title": "Del clon al binario nativo.",
       "start.lead":
@@ -426,7 +477,7 @@
       "stats.behaviors": "comportamientos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "en el runtime del binario",
-      "stats.note": "cifras documentadas en el repositorio · versión 0.0.4",
+      "stats.note": "cifras documentadas en el repositorio · versión {release}",
       "cta.title": "Explora. Compila. Contribuye.",
       "cta.body":
         "El código, las especificaciones, los benchmarks y las decisiones de arquitectura son abiertos. Consulta el estado actual y ayuda a construir el siguiente paso.",
@@ -436,6 +487,55 @@
       "footer.specs": "Especificaciones",
       "footer.benchmarks": "Benchmarks",
       "footer.issues": "Issues",
+      "libs.metaTitle": "Bibliotecas compatibles — clojure-native",
+      "libs.metaDescription": "Qué bibliotecas Clojure de terceros compila ya clojure-native desde el código fuente en ejecutables nativos con salida idéntica a la JVM.",
+      "libs.kicker": "Compendio de bibliotecas externas",
+      "libs.titleHtml": "Bibliotecas del ecosistema, <span class=\"accent\">compiladas a nativo.</span>",
+      "libs.lead": "15 bibliotecas de terceros se compilan desde el código fuente upstream en ejecutables nativos, y el programa smoke de cada una imprime exactamente la misma salida que en la JVM.",
+      "libs.statLibs": "bibliotecas con salida idéntica a la JVM",
+      "libs.statProjects": "proyectos medidos en el compendio",
+      "libs.statDiffs": "diferencias de salida frente a Clojure 1.12.5 en la JVM",
+      "libs.tableKicker": "Soporte confirmado",
+      "libs.tableTitle": "Del código fuente upstream al binario nativo.",
+      "libs.tableLead": "Cada tarjeta es un programa smoke que requiere los namespaces indicados e imprime el resultado de llamadas reales a la biblioteca. clojure-native compila el programa junto con el código fuente de la biblioteca; la salida del binario se compara byte a byte con la del mismo programa en la JVM.",
+      "libs.colNamespaces": "Namespaces ejercitados",
+      "libs.colCommit": "Commit upstream",
+      "libs.colBinary": "Binario",
+      "libs.same": "idéntica a la JVM",
+      "libs.cat.unify": "Unificación",
+      "libs.cat.formats": "Formatos de datos",
+      "libs.cat.trees": "Árboles y zippers",
+      "libs.cat.errors": "Manejo de errores",
+      "libs.cat.printing": "Pretty-printing",
+      "libs.cat.text": "Texto e inflexiones",
+      "libs.cat.math": "Matemáticas",
+      "libs.cat.regex": "Expresiones regulares",
+      "libs.cat.code": "Lectura de código",
+      "libs.cat.validation": "Validación de datos",
+      "libs.cat.testing": "Pruebas por propiedades",
+      "libs.methodLabel": "Cómo medimos",
+      "libs.methodBodyHtml": "<strong>Los 50 proyectos del compendio se recompilaron con el binario de esta release.</strong> Cada build tiene un límite de 2 GiB de memoria y 300 s; cada ejecutable, 120 s. La referencia es <code>clojure.main</code> en la JVM con Clojure 1.12.5. Un smoke ejercita la API principal de la biblioteca; no sustituye su suite de pruebas completa. Las funciones que dependen de clases Java fuera del interop soportado pueden no compilar.",
+      "libs.methodStatus": "50 builds · 15 aprobados",
+      "libs.blockedKicker": "Aún no compilan",
+      "libs.blockedTitle": "35 proyectos con un bloqueo identificado.",
+      "libs.blockedLead": "El primer diagnóstico de cada build muestra lo que falta: interop con clases del host, formas de deftype, macros que dependen del compilador de la JVM o funciones del core aún ausentes.",
+      "libs.ctaLibraries": "Ver las 15 bibliotecas",
+      "libs.codeComment": ";; smoke de la biblioteca",
+      "libs.visualStatus": "salida idéntica a la JVM · 15 de 15",
+      "libs.proofSource": "Código fuente upstream",
+      "libs.proofBytes": "Salida byte a byte",
+      "libs.proofJvm": "Clojure 1.12.5 en la JVM",
+      "libs.proofProjects": "50 proyectos medidos",
+      "libs.statBlocked": "proyectos con el bloqueo identificado",
+      "libs.group.host": "Interop con clases y métodos Java",
+      "libs.group.macro": "Expansión de macros en tiempo de build",
+      "libs.group.types": "Tipos, protocolos y deftype",
+      "libs.group.core": "Funciones y símbolos aún ausentes",
+      "libs.group.reader": "Lector y expresiones regulares",
+      "libs.group.optional": "Dependencia opcional fuera del source-path",
+      "libs.ctaTitle": "¿Quieres ver otra biblioteca aquí?",
+      "libs.ctaBody": "Abre una issue con el nombre del proyecto y el primer diagnóstico que emite clojure-native al compilarlo.",
+      "libs.ctaButton": "Abrir una issue",
     },
 
     en: {
@@ -458,6 +558,7 @@
       "nav.benchmarks": "Benchmarks",
       "nav.http": "HTTP server",
       "nav.start": "Get started",
+      "nav.libraries": "Libraries",
       "nav.github": "GitHub",
       "hero.eyebrow": "Experimental native compilation",
       "hero.titleHtml": "Clojure, <span class=\"accent\">compiled.</span> No JVM.",
@@ -616,7 +717,7 @@
       "honesty.label": "Experimental by design",
       "honesty.bodyHtml":
         "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, regex, bignums, lazy sequences, concurrency, and general dependency resolution remain outside the native path. Multi-file sources and user macros already compile statically.",
-      "honesty.status": "v0.0.4 · evolving",
+      "honesty.status": "v{release} · evolving",
       "start.kicker": "Start in minutes",
       "start.title": "From clone to native binary.",
       "start.lead":
@@ -638,7 +739,7 @@
       "stats.behaviors": "implemented behaviors",
       "stats.benchmarks": "algorithm benchmarks",
       "stats.jvm": "in the binary runtime",
-      "stats.note": "numbers documented in the repository · version 0.0.4",
+      "stats.note": "numbers documented in the repository · version {release}",
       "cta.title": "Explore. Compile. Contribute.",
       "cta.body":
         "The code, specifications, benchmarks, and architecture decisions are open. See the current status and help build the next step.",
@@ -648,6 +749,55 @@
       "footer.specs": "Specifications",
       "footer.benchmarks": "Benchmarks",
       "footer.issues": "Issues",
+      "libs.metaTitle": "Supported libraries — clojure-native",
+      "libs.metaDescription": "Which third-party Clojure libraries clojure-native already compiles from source into native executables whose output matches the JVM.",
+      "libs.kicker": "External library compendium",
+      "libs.titleHtml": "Ecosystem libraries, <span class=\"accent\">compiled to native code.</span>",
+      "libs.lead": "15 third-party libraries compile from their upstream source into native executables, and each one's smoke program prints exactly the same output as on the JVM.",
+      "libs.statLibs": "libraries whose output matches the JVM",
+      "libs.statProjects": "projects measured in the compendium",
+      "libs.statDiffs": "output differences against Clojure 1.12.5 on the JVM",
+      "libs.tableKicker": "Confirmed support",
+      "libs.tableTitle": "From upstream source to a native binary.",
+      "libs.tableLead": "Each card is a smoke program that requires the listed namespaces and prints the result of real calls into the library. clojure-native compiles the program together with the library's source; the binary's output is compared byte for byte with the same program on the JVM.",
+      "libs.colNamespaces": "Namespaces exercised",
+      "libs.colCommit": "Upstream commit",
+      "libs.colBinary": "Binary",
+      "libs.same": "same as the JVM",
+      "libs.cat.unify": "Unification",
+      "libs.cat.formats": "Data formats",
+      "libs.cat.trees": "Trees and zippers",
+      "libs.cat.errors": "Error handling",
+      "libs.cat.printing": "Pretty-printing",
+      "libs.cat.text": "Text and inflections",
+      "libs.cat.math": "Mathematics",
+      "libs.cat.regex": "Regular expressions",
+      "libs.cat.code": "Code reading",
+      "libs.cat.validation": "Data validation",
+      "libs.cat.testing": "Property-based testing",
+      "libs.methodLabel": "How we measured",
+      "libs.methodBodyHtml": "<strong>All 50 compendium projects were rebuilt with this release's binary.</strong> Each build is limited to 2 GiB of memory and 300 s; each executable to 120 s. The reference is <code>clojure.main</code> on the JVM with Clojure 1.12.5. A smoke program exercises the library's main API; it does not replace the library's full test suite. Functions that depend on Java classes outside the supported interop may not compile.",
+      "libs.methodStatus": "50 builds · 15 passed",
+      "libs.blockedKicker": "Not compiling yet",
+      "libs.blockedTitle": "35 projects with an identified blocker.",
+      "libs.blockedLead": "The first diagnostic of each build shows what is missing: interop with host classes, deftype forms, macros that depend on the JVM compiler, or core functions not yet implemented.",
+      "libs.ctaLibraries": "See the 15 libraries",
+      "libs.codeComment": ";; library smoke test",
+      "libs.visualStatus": "output matches the JVM · 15 of 15",
+      "libs.proofSource": "Upstream source",
+      "libs.proofBytes": "Byte-for-byte output",
+      "libs.proofJvm": "Clojure 1.12.5 on the JVM",
+      "libs.proofProjects": "50 projects measured",
+      "libs.statBlocked": "projects with a mapped blocker",
+      "libs.group.host": "Interop with Java classes and methods",
+      "libs.group.macro": "Macro expansion at build time",
+      "libs.group.types": "Types, protocols and deftype",
+      "libs.group.core": "Functions and symbols not yet available",
+      "libs.group.reader": "Reader and regular expressions",
+      "libs.group.optional": "Optional dependency outside the source path",
+      "libs.ctaTitle": "Want another library on this list?",
+      "libs.ctaBody": "Open an issue with the project's name and the first diagnostic clojure-native reports when building it.",
+      "libs.ctaButton": "Open an issue",
     },
 
     fr: {
@@ -670,6 +820,7 @@
       "nav.benchmarks": "Benchmarks",
       "nav.http": "Serveur HTTP",
       "nav.start": "Démarrer",
+      "nav.libraries": "Bibliothèques",
       "nav.github": "GitHub",
       "hero.eyebrow": "Compilation native expérimentale",
       "hero.titleHtml": "Clojure, <span class=\"accent\">compilé.</span> Sans JVM.",
@@ -828,7 +979,7 @@
       "honesty.label": "Expérimental par conception",
       "honesty.bodyHtml":
         "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les regex, les bignums, les séquences lazy, la concurrence et la résolution générale des dépendances restent hors de la voie native. Les sources multi-fichiers et les macros utilisateur sont déjà compilées statiquement.",
-      "honesty.status": "v0.0.4 · en évolution",
+      "honesty.status": "v{release} · en évolution",
       "start.kicker": "Démarrez en quelques minutes",
       "start.title": "Du clone au binaire natif.",
       "start.lead":
@@ -850,7 +1001,7 @@
       "stats.behaviors": "comportements implémentés",
       "stats.benchmarks": "benchmarks d'algorithmes",
       "stats.jvm": "dans le runtime du binaire",
-      "stats.note": "chiffres documentés dans le dépôt · version 0.0.4",
+      "stats.note": "chiffres documentés dans le dépôt · version {release}",
       "cta.title": "Explorez. Compilez. Contribuez.",
       "cta.body":
         "Le code, les spécifications, les benchmarks et les décisions d'architecture sont ouverts. Consultez l'état actuel et contribuez à la prochaine étape.",
@@ -860,6 +1011,55 @@
       "footer.specs": "Spécifications",
       "footer.benchmarks": "Benchmarks",
       "footer.issues": "Issues",
+      "libs.metaTitle": "Bibliothèques compatibles — clojure-native",
+      "libs.metaDescription": "Les bibliothèques Clojure tierces que clojure-native compile déjà depuis les sources en exécutables natifs, avec une sortie identique à la JVM.",
+      "libs.kicker": "Compendium de bibliothèques externes",
+      "libs.titleHtml": "Les bibliothèques de l’écosystème, <span class=\"accent\">compilées en natif.</span>",
+      "libs.lead": "15 bibliothèques tierces se compilent depuis leurs sources upstream en exécutables natifs, et le programme smoke de chacune affiche exactement la même sortie que sur la JVM.",
+      "libs.statLibs": "bibliothèques à la sortie identique à la JVM",
+      "libs.statProjects": "projets mesurés dans le compendium",
+      "libs.statDiffs": "différences de sortie face à Clojure 1.12.5 sur la JVM",
+      "libs.tableKicker": "Support confirmé",
+      "libs.tableTitle": "Des sources upstream au binaire natif.",
+      "libs.tableLead": "Chaque carte est un programme smoke qui requiert les namespaces indiqués et affiche le résultat d’appels réels à la bibliothèque. clojure-native compile le programme avec les sources de la bibliothèque ; la sortie du binaire est comparée octet par octet à celle du même programme sur la JVM.",
+      "libs.colNamespaces": "Namespaces exercés",
+      "libs.colCommit": "Commit upstream",
+      "libs.colBinary": "Binaire",
+      "libs.same": "identique à la JVM",
+      "libs.cat.unify": "Unification",
+      "libs.cat.formats": "Formats de données",
+      "libs.cat.trees": "Arbres et zippers",
+      "libs.cat.errors": "Gestion des erreurs",
+      "libs.cat.printing": "Pretty-printing",
+      "libs.cat.text": "Texte et inflexions",
+      "libs.cat.math": "Mathématiques",
+      "libs.cat.regex": "Expressions régulières",
+      "libs.cat.code": "Lecture de code",
+      "libs.cat.validation": "Validation de données",
+      "libs.cat.testing": "Tests par propriétés",
+      "libs.methodLabel": "Méthode de mesure",
+      "libs.methodBodyHtml": "<strong>Les 50 projets du compendium ont été recompilés avec le binaire de cette release.</strong> Chaque build est limité à 2 Gio de mémoire et 300 s ; chaque exécutable à 120 s. La référence est <code>clojure.main</code> sur la JVM avec Clojure 1.12.5. Un smoke exerce l’API principale de la bibliothèque ; il ne remplace pas sa suite de tests complète. Les fonctions qui dépendent de classes Java hors de l’interop prise en charge peuvent ne pas compiler.",
+      "libs.methodStatus": "50 builds · 15 réussis",
+      "libs.blockedKicker": "Pas encore compilées",
+      "libs.blockedTitle": "35 projets avec un blocage identifié.",
+      "libs.blockedLead": "Le premier diagnostic de chaque build montre ce qui manque : interop avec des classes de l’hôte, formes deftype, macros dépendant du compilateur de la JVM ou fonctions du core encore absentes.",
+      "libs.ctaLibraries": "Voir les 15 bibliothèques",
+      "libs.codeComment": ";; smoke de la bibliothèque",
+      "libs.visualStatus": "sortie identique à la JVM · 15 sur 15",
+      "libs.proofSource": "Sources upstream",
+      "libs.proofBytes": "Sortie octet par octet",
+      "libs.proofJvm": "Clojure 1.12.5 sur la JVM",
+      "libs.proofProjects": "50 projets mesurés",
+      "libs.statBlocked": "projets au blocage identifié",
+      "libs.group.host": "Interop avec des classes et méthodes Java",
+      "libs.group.macro": "Expansion de macros au build",
+      "libs.group.types": "Types, protocoles et deftype",
+      "libs.group.core": "Fonctions et symboles encore absents",
+      "libs.group.reader": "Lecteur et expressions régulières",
+      "libs.group.optional": "Dépendance optionnelle hors du source-path",
+      "libs.ctaTitle": "Vous voulez voir une autre bibliothèque ici ?",
+      "libs.ctaBody": "Ouvrez une issue avec le nom du projet et le premier diagnostic que clojure-native émet en le compilant.",
+      "libs.ctaButton": "Ouvrir une issue",
     },
 
     ru: {
@@ -882,6 +1082,7 @@
       "nav.benchmarks": "Бенчмарки",
       "nav.http": "HTTP-сервер",
       "nav.start": "Начало работы",
+      "nav.libraries": "Библиотеки",
       "nav.github": "GitHub",
       "hero.eyebrow": "Экспериментальная нативная компиляция",
       "hero.titleHtml": "Clojure. <span class=\"accent\">Нативно.</span> Без JVM.",
@@ -1043,7 +1244,7 @@
       "honesty.label": "Экспериментальный по замыслу",
       "honesty.bodyHtml":
         "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, регулярные выражения, bignums, ленивые последовательности, многопоточность и общая система разрешения зависимостей остаются за пределами нативного пути. Многофайловые исходники и пользовательские макросы уже компилируются статически.",
-      "honesty.status": "v0.0.4 · развивается",
+      "honesty.status": "v{release} · развивается",
       "start.kicker": "Начните за несколько минут",
       "start.title": "От клонирования до нативного бинарного файла.",
       "start.lead":
@@ -1065,7 +1266,7 @@
       "stats.behaviors": "реализованных поведений",
       "stats.benchmarks": "алгоритмических бенчмарков",
       "stats.jvm": "в runtime бинарного файла",
-      "stats.note": "цифры задокументированы в репозитории · версия 0.0.4",
+      "stats.note": "цифры задокументированы в репозитории · версия {release}",
       "cta.title": "Изучайте. Компилируйте. Участвуйте.",
       "cta.body":
         "Код, спецификации, бенчмарки и архитектурные решения открыты. Ознакомьтесь с текущим состоянием и помогите сделать следующий шаг.",
@@ -1075,6 +1276,55 @@
       "footer.specs": "Спецификации",
       "footer.benchmarks": "Бенчмарки",
       "footer.issues": "Issues",
+      "libs.metaTitle": "Поддерживаемые библиотеки — clojure-native",
+      "libs.metaDescription": "Какие сторонние библиотеки Clojure clojure-native уже компилирует из исходного кода в нативные исполняемые файлы с выводом, идентичным JVM.",
+      "libs.kicker": "Компендиум внешних библиотек",
+      "libs.titleHtml": "Библиотеки экосистемы, <span class=\"accent\">скомпилированные в нативный код.</span>",
+      "libs.lead": "15 сторонних библиотек компилируются из исходного кода upstream в нативные исполняемые файлы, и smoke-программа каждой выводит ровно то же, что и на JVM.",
+      "libs.statLibs": "библиотек с выводом, идентичным JVM",
+      "libs.statProjects": "проектов измерено в компендиуме",
+      "libs.statDiffs": "расхождений в выводе с Clojure 1.12.5 на JVM",
+      "libs.tableKicker": "Подтверждённая поддержка",
+      "libs.tableTitle": "От исходного кода upstream до нативного бинарника.",
+      "libs.tableLead": "Каждая карточка — smoke-программа, которая подключает указанные namespaces и печатает результат реальных вызовов библиотеки. clojure-native компилирует программу вместе с исходным кодом библиотеки; вывод бинарника побайтно сравнивается с выводом той же программы на JVM.",
+      "libs.colNamespaces": "Проверенные namespaces",
+      "libs.colCommit": "Коммит upstream",
+      "libs.colBinary": "Бинарник",
+      "libs.same": "как в JVM",
+      "libs.cat.unify": "Унификация",
+      "libs.cat.formats": "Форматы данных",
+      "libs.cat.trees": "Деревья и zippers",
+      "libs.cat.errors": "Обработка ошибок",
+      "libs.cat.printing": "Pretty-printing",
+      "libs.cat.text": "Текст и словоформы",
+      "libs.cat.math": "Математика",
+      "libs.cat.regex": "Регулярные выражения",
+      "libs.cat.code": "Чтение кода",
+      "libs.cat.validation": "Валидация данных",
+      "libs.cat.testing": "Тестирование свойств",
+      "libs.methodLabel": "Как измеряли",
+      "libs.methodBodyHtml": "<strong>Все 50 проектов компендиума пересобраны бинарником этого релиза.</strong> Каждая сборка ограничена 2 ГиБ памяти и 300 с, каждый исполняемый файл — 120 с. Эталон — <code>clojure.main</code> на JVM с Clojure 1.12.5. Smoke-программа проверяет основной API библиотеки и не заменяет её полный набор тестов. Функции, зависящие от классов Java вне поддерживаемого interop, могут не скомпилироваться.",
+      "libs.methodStatus": "50 сборок · 15 успешных",
+      "libs.blockedKicker": "Пока не компилируются",
+      "libs.blockedTitle": "35 проектов с известной причиной блокировки.",
+      "libs.blockedLead": "Первая диагностика каждой сборки показывает, чего не хватает: interop с классами хоста, формы deftype, макросы, зависящие от компилятора JVM, или ещё не реализованные функции core.",
+      "libs.ctaLibraries": "Смотреть 15 библиотек",
+      "libs.codeComment": ";; smoke-тест библиотеки",
+      "libs.visualStatus": "вывод как в JVM · 15 из 15",
+      "libs.proofSource": "Исходный код upstream",
+      "libs.proofBytes": "Побайтовое сравнение",
+      "libs.proofJvm": "Clojure 1.12.5 на JVM",
+      "libs.proofProjects": "50 проектов измерено",
+      "libs.statBlocked": "проектов с известной причиной блокировки",
+      "libs.group.host": "Interop с классами и методами Java",
+      "libs.group.macro": "Раскрытие макросов при сборке",
+      "libs.group.types": "Типы, протоколы и deftype",
+      "libs.group.core": "Ещё не реализованные функции и символы",
+      "libs.group.reader": "Reader и регулярные выражения",
+      "libs.group.optional": "Необязательная зависимость вне source-path",
+      "libs.ctaTitle": "Хотите увидеть здесь другую библиотеку?",
+      "libs.ctaBody": "Откройте issue с названием проекта и первой диагностикой, которую выдаёт clojure-native при его сборке.",
+      "libs.ctaButton": "Открыть issue",
     },
 
     pl: {
@@ -1097,6 +1347,7 @@
       "nav.benchmarks": "Benchmarki",
       "nav.http": "Serwer HTTP",
       "nav.start": "Zacznij",
+      "nav.libraries": "Biblioteki",
       "nav.github": "GitHub",
       "hero.eyebrow": "Eksperymentalna kompilacja natywna",
       "hero.titleHtml": "Clojure, <span class=\"accent\">skompilowany.</span> Bez JVM.",
@@ -1256,7 +1507,7 @@
       "honesty.label": "Eksperymentalny z założenia",
       "honesty.bodyHtml":
         "<strong>Ten projekt nie zastępuje jeszcze Clojure/JVM.</strong> Interop z Javą, wyrażenia regularne, bignumy, leniwe sekwencje, współbieżność i ogólne rozwiązywanie zależności pozostają poza ścieżką natywną. Źródła wieloplikowe i makra użytkownika już kompilują się statycznie.",
-      "honesty.status": "v0.0.4 · w rozwoju",
+      "honesty.status": "v{release} · w rozwoju",
       "start.kicker": "Zacznij w kilka minut",
       "start.title": "Od klonu do natywnego pliku binarnego.",
       "start.lead":
@@ -1278,7 +1529,7 @@
       "stats.behaviors": "zaimplementowanych zachowań",
       "stats.benchmarks": "benchmarków algorytmicznych",
       "stats.jvm": "w runtime pliku binarnego",
-      "stats.note": "liczby udokumentowane w repozytorium · wersja 0.0.4",
+      "stats.note": "liczby udokumentowane w repozytorium · wersja {release}",
       "cta.title": "Odkrywaj. Kompiluj. Współtwórz.",
       "cta.body":
         "Kod, specyfikacje, benchmarki i decyzje architektoniczne są otwarte. Sprawdź aktualny stan i pomóż zbudować kolejny krok.",
@@ -1288,6 +1539,55 @@
       "footer.specs": "Specyfikacje",
       "footer.benchmarks": "Benchmarki",
       "footer.issues": "Issues",
+      "libs.metaTitle": "Obsługiwane biblioteki — clojure-native",
+      "libs.metaDescription": "Które zewnętrzne biblioteki Clojure clojure-native już kompiluje ze źródeł do natywnych plików wykonywalnych o wyjściu identycznym z JVM.",
+      "libs.kicker": "Kompendium bibliotek zewnętrznych",
+      "libs.titleHtml": "Biblioteki ekosystemu, <span class=\"accent\">skompilowane do kodu natywnego.</span>",
+      "libs.lead": "15 zewnętrznych bibliotek kompiluje się ze źródeł upstream do natywnych plików wykonywalnych, a program smoke każdej z nich wypisuje dokładnie to samo co na JVM.",
+      "libs.statLibs": "bibliotek z wyjściem identycznym z JVM",
+      "libs.statProjects": "projektów zmierzonych w kompendium",
+      "libs.statDiffs": "różnic w wyjściu względem Clojure 1.12.5 na JVM",
+      "libs.tableKicker": "Potwierdzone wsparcie",
+      "libs.tableTitle": "Od źródeł upstream do natywnego pliku binarnego.",
+      "libs.tableLead": "Każda karta to program smoke, który wymaga podanych namespaces i wypisuje wynik rzeczywistych wywołań biblioteki. clojure-native kompiluje program razem ze źródłami biblioteki; wyjście pliku binarnego jest porównywane bajt po bajcie z tym samym programem na JVM.",
+      "libs.colNamespaces": "Testowane namespaces",
+      "libs.colCommit": "Commit upstream",
+      "libs.colBinary": "Plik binarny",
+      "libs.same": "jak w JVM",
+      "libs.cat.unify": "Unifikacja",
+      "libs.cat.formats": "Formaty danych",
+      "libs.cat.trees": "Drzewa i zippery",
+      "libs.cat.errors": "Obsługa błędów",
+      "libs.cat.printing": "Pretty-printing",
+      "libs.cat.text": "Tekst i odmiana",
+      "libs.cat.math": "Matematyka",
+      "libs.cat.regex": "Wyrażenia regularne",
+      "libs.cat.code": "Odczyt kodu",
+      "libs.cat.validation": "Walidacja danych",
+      "libs.cat.testing": "Testy oparte na właściwościach",
+      "libs.methodLabel": "Jak mierzyliśmy",
+      "libs.methodBodyHtml": "<strong>Wszystkie 50 projektów kompendium przebudowano plikiem binarnym tego release'u.</strong> Każdy build ma limit 2 GiB pamięci i 300 s, każdy plik wykonywalny 120 s. Punktem odniesienia jest <code>clojure.main</code> na JVM z Clojure 1.12.5. Program smoke sprawdza główne API biblioteki; nie zastępuje jej pełnego zestawu testów. Funkcje zależne od klas Javy spoza obsługiwanego interopu mogą się nie kompilować.",
+      "libs.methodStatus": "50 buildów · 15 udanych",
+      "libs.blockedKicker": "Jeszcze się nie kompilują",
+      "libs.blockedTitle": "35 projektów ze zidentyfikowaną blokadą.",
+      "libs.blockedLead": "Pierwsza diagnostyka każdego buildu pokazuje, czego brakuje: interop z klasami hosta, formy deftype, makra zależne od kompilatora JVM lub brakujące jeszcze funkcje core.",
+      "libs.ctaLibraries": "Zobacz 15 bibliotek",
+      "libs.codeComment": ";; smoke biblioteki",
+      "libs.visualStatus": "wyjście jak w JVM · 15 z 15",
+      "libs.proofSource": "Źródła upstream",
+      "libs.proofBytes": "Wyjście bajt po bajcie",
+      "libs.proofJvm": "Clojure 1.12.5 na JVM",
+      "libs.proofProjects": "50 zmierzonych projektów",
+      "libs.statBlocked": "projektów ze zidentyfikowaną blokadą",
+      "libs.group.host": "Interop z klasami i metodami Javy",
+      "libs.group.macro": "Rozwijanie makr podczas buildu",
+      "libs.group.types": "Typy, protokoły i deftype",
+      "libs.group.core": "Brakujące jeszcze funkcje i symbole",
+      "libs.group.reader": "Reader i wyrażenia regularne",
+      "libs.group.optional": "Opcjonalna zależność poza source-path",
+      "libs.ctaTitle": "Chcesz zobaczyć tu inną bibliotekę?",
+      "libs.ctaBody": "Otwórz issue z nazwą projektu i pierwszą diagnostyką, którą clojure-native zgłasza podczas jego budowania.",
+      "libs.ctaButton": "Otwórz issue",
     },
     ch: {
       "meta.title": "clojure-native — 原生编译 Clojure，无需 JVM。",
@@ -1309,6 +1609,7 @@
       "nav.benchmarks": "基准测试",
       "nav.http": "HTTP 服务器",
       "nav.start": "快速开始",
+      "nav.libraries": "库支持",
       "nav.github": "GitHub",
       "hero.eyebrow": "实验性原生编译",
       "hero.titleHtml": "Clojure，<span class=\"accent\">原生编译。</span>无需 JVM。",
@@ -1453,7 +1754,7 @@
       "honesty.label": "有意保持实验性",
       "honesty.bodyHtml":
         "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、正则表达式、bignums、惰性序列、并发和通用依赖解析仍不在原生路径范围内。多文件源码和用户宏已经可以静态编译。",
-      "honesty.status": "v0.0.4 · 持续演进",
+      "honesty.status": "v{release} · 持续演进",
       "start.kicker": "几分钟即可开始",
       "start.title": "从克隆到原生二进制文件。",
       "start.lead": "以 release 模式构建 CLI，将任何兼容示例转换为适用于宿主平台的独立可执行文件。",
@@ -1473,7 +1774,7 @@
       "stats.behaviors": "已实现行为",
       "stats.benchmarks": "算法基准测试",
       "stats.jvm": "二进制 runtime 中",
-      "stats.note": "数据记录于仓库 · 版本 0.0.4",
+      "stats.note": "数据记录于仓库 · 版本 {release}",
       "cta.title": "探索。编译。贡献。",
       "cta.body": "代码、规范、基准测试和架构决策全部开放。查看当前状态，一起构建下一步。",
       "cta.button": "在 GitHub 上打开",
@@ -1482,6 +1783,55 @@
       "footer.specs": "规范",
       "footer.benchmarks": "基准测试",
       "footer.issues": "Issues",
+      "libs.metaTitle": "已支持的库 — clojure-native",
+      "libs.metaDescription": "clojure-native 已能从源码编译为原生可执行文件、且输出与 JVM 一致的第三方 Clojure 库。",
+      "libs.kicker": "外部库合集",
+      "libs.titleHtml": "生态中的库，<span class=\"accent\">编译为原生代码。</span>",
+      "libs.lead": "15 个第三方库可从上游源码编译为原生可执行文件，每个库的 smoke 程序输出与在 JVM 上完全相同。",
+      "libs.statLibs": "个库的输出与 JVM 一致",
+      "libs.statProjects": "个合集项目参与测量",
+      "libs.statDiffs": "处与 JVM 上 Clojure 1.12.5 的输出差异",
+      "libs.tableKicker": "已确认支持",
+      "libs.tableTitle": "从上游源码到原生二进制。",
+      "libs.tableLead": "每张卡片是一个 smoke 程序：它引入所列 namespaces，并打印对该库真实调用的结果。clojure-native 将程序与库的源码一起编译；二进制的输出与同一程序在 JVM 上的输出逐字节比较。",
+      "libs.colNamespaces": "覆盖的 namespaces",
+      "libs.colCommit": "上游 commit",
+      "libs.colBinary": "二进制",
+      "libs.same": "与 JVM 一致",
+      "libs.cat.unify": "合一",
+      "libs.cat.formats": "数据格式",
+      "libs.cat.trees": "树与 zipper",
+      "libs.cat.errors": "错误处理",
+      "libs.cat.printing": "美化打印",
+      "libs.cat.text": "文本与词形",
+      "libs.cat.math": "数学",
+      "libs.cat.regex": "正则表达式",
+      "libs.cat.code": "代码读取",
+      "libs.cat.validation": "数据校验",
+      "libs.cat.testing": "基于属性的测试",
+      "libs.methodLabel": "测量方法",
+      "libs.methodBodyHtml": "<strong>合集中的全部 50 个项目都用本 release 的二进制重新编译。</strong>每次构建限制 2 GiB 内存与 300 秒，每个可执行文件限制 120 秒。参照为 JVM 上的 <code>clojure.main</code>（Clojure 1.12.5）。smoke 程序覆盖库的主要 API，但不能替代该库的完整测试套件。依赖受支持互操作范围之外 Java 类的函数可能无法编译。",
+      "libs.methodStatus": "50 次构建 · 15 个通过",
+      "libs.blockedKicker": "尚不能编译",
+      "libs.blockedTitle": "35 个项目存在已识别的阻塞。",
+      "libs.blockedLead": "每次构建的第一条诊断说明了缺失之处：宿主类互操作、deftype 形式、依赖 JVM 编译器的宏，或尚未实现的 core 函数。",
+      "libs.ctaLibraries": "查看 15 个库",
+      "libs.codeComment": ";; 库的 smoke 程序",
+      "libs.visualStatus": "输出与 JVM 一致 · 15/15",
+      "libs.proofSource": "上游源码",
+      "libs.proofBytes": "逐字节比对输出",
+      "libs.proofJvm": "JVM 上的 Clojure 1.12.5",
+      "libs.proofProjects": "测量 50 个项目",
+      "libs.statBlocked": "个项目的阻塞已定位",
+      "libs.group.host": "Java 类与方法互操作",
+      "libs.group.macro": "构建期宏展开",
+      "libs.group.types": "类型、协议与 deftype",
+      "libs.group.core": "尚未提供的函数与符号",
+      "libs.group.reader": "读取器与正则表达式",
+      "libs.group.optional": "source-path 之外的可选依赖",
+      "libs.ctaTitle": "希望这里出现其他库？",
+      "libs.ctaBody": "请提交 issue，写明项目名称以及 clojure-native 编译它时给出的第一条诊断。",
+      "libs.ctaButton": "提交 issue",
     },
   };
 
@@ -1516,8 +1866,17 @@
     detectBrowserLanguage() ||
     "pt";
 
-  const translate = (key) =>
-    messages[activeLanguage]?.[key] ?? messages.pt[key] ?? key;
+  // Release shown by the `{release}` placeholder. The built-in value is the release this
+  // page ships with; `refreshRelease` replaces it with a newer GitHub release tag.
+  const releaseRepository = "EwertonDCSilv/clojure-compiler";
+  const releaseCacheKey = "clojure-native-release";
+  const releaseCacheMs = 60 * 60 * 1000;
+  let currentRelease = "0.0.5";
+
+  const translate = (key) => {
+    const text = messages[activeLanguage]?.[key] ?? messages.pt[key] ?? key;
+    return text.replaceAll("{release}", currentRelease);
+  };
 
   const applyLanguage = (language, updateUrl = false) => {
     activeLanguage = normalizeLanguage(language) || "pt";
@@ -1641,13 +2000,68 @@
     }
   });
 
+  // Compare two `MAJOR.MINOR.PATCH` strings; returns a positive number when `a` is newer.
+  const compareVersions = (a, b) => {
+    const pa = a.split(".").map(Number);
+    const pb = b.split(".").map(Number);
+    for (let i = 0; i < 3; i += 1) {
+      if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    }
+    return 0;
+  };
+
+  const readCachedRelease = () => {
+    try {
+      const cached = JSON.parse(window.sessionStorage.getItem(releaseCacheKey));
+      return cached && Date.now() - cached.at < releaseCacheMs ? cached.version : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const fetchLatestRelease = async () => {
+    // `releases/latest` skips pre-releases, so read the newest entry of the list instead.
+    const response = await fetch(
+      `https://api.github.com/repos/${releaseRepository}/releases?per_page=1`,
+      { headers: { Accept: "application/vnd.github+json" } }
+    );
+    if (!response.ok) return null;
+    const [release] = await response.json();
+    const version = release?.tag_name?.replace(/^v/, "");
+    try {
+      window.sessionStorage.setItem(releaseCacheKey, JSON.stringify({ version, at: Date.now() }));
+    } catch {
+      // Without storage the page asks GitHub again on the next visit.
+    }
+    return version;
+  };
+
+  // Show the newest published release; keep the built-in value when GitHub is unreachable,
+  // rate-limited (60 requests per hour per IP) or still behind the page.
+  const refreshRelease = async () => {
+    let version = readCachedRelease();
+    try {
+      version = version ?? (await fetchLatestRelease());
+    } catch {
+      return;
+    }
+    if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) return;
+    if (compareVersions(version, currentRelease) <= 0) return;
+    currentRelease = version;
+    applyLanguage(activeLanguage);
+  };
+
   window.pageI18n = {
     apply: applyLanguage,
     get language() {
       return activeLanguage;
     },
+    get release() {
+      return currentRelease;
+    },
     t: translate,
   };
 
   applyLanguage(activeLanguage);
+  refreshRelease();
 })();

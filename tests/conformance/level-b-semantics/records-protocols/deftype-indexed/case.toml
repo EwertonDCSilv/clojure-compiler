@@ -1,0 +1,11 @@
+id = "b.records_protocols.deftype_indexed"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A deftype or defrecord implementing clojure.lang.Indexed inline serves nth with and without not-found, sequential destructuring and nth through a fn, as test.check's RoseTree does; the implementation's own exception propagates (#1000)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1000"

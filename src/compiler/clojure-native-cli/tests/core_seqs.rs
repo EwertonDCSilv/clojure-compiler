@@ -12,13 +12,17 @@ fn sequence_functions_match_jvm_output_with_and_without_gc_stress() {
     assert_sequence_output(PROGRAM, EXPECTED);
 }
 
+/// A step below 1 repeats the first item and a fractional one counts as the
+/// next integer, as `drop` does on the JVM (#1060); a step that is not a
+/// number throws when the seq is realized.
 #[test]
-fn take_nth_rejects_steps_without_forward_progress() {
+fn take_nth_steps_follow_the_jvm_drop_loop() {
     assert_sequence_output(
-        r#"(doseq [step [0 -1 nil 1.5]]
-             (try (take-nth step [1 2])
-                  (catch Exception e (println (:kind (ex-data e))))))"#,
-        ":invalid-input\n:invalid-input\n:invalid-input\n:invalid-input\n",
+        r#"(doseq [step [0 -1 1.5]]
+             (prn (take 3 (take-nth step [1 2 3]))))
+           (prn (try (doall (take-nth nil [1 2])) :no-error
+                     (catch Exception _ :throws)))"#,
+        "(1 1 1)\n(1 1 1)\n(1 3)\n:throws\n",
     );
 }
 

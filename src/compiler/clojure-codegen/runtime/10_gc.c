@@ -41,7 +41,6 @@ void cljn_gc_popn(Value n) { gc_sp -= (size_t)n; }
 void cljn_gc_set(Value idx, Value v) { gc_stack[(size_t)idx] = v; }
 
 /* ---------- heap + coletor ---------- */
-static Obj *all_objs = NULL;
 /* INVARIANT: LazySeq constructors share the class-name symbol that the compiled
  * core formerly held in its constant cache. Initialized on first construction;
  * it is a permanent root after that assignment. */
@@ -52,10 +51,12 @@ static Value gc_lazy_class = NIL;
  * bounds mark/sweep frequency under small garbage; the byte budget bounds
  * peak memory when objects are large (vector nodes, string text, byte arrays).
  * Both budgets scale with the live heap (#1010): a collection that keeps `live`
- * objects multiplies them by `live / GC_OBJECT_BUDGET + 1`, so the work of each
- * mark and sweep is paid for by as many new allocations, and a growing live
- * heap (a long realized lazy seq) costs amortized linear rather than quadratic
- * collection time. The heap peaks near twice the live objects plus the base.
+ * objects multiplies the object budget by `live / GC_OBJECT_BUDGET + 1` and
+ * the byte budget by `live bytes / GC_BYTE_BUDGET + 1` (#1105), so the work of
+ * each mark and sweep is paid for by as many new allocations, and a growing
+ * live heap (a long realized lazy seq) costs amortized linear rather than
+ * quadratic collection time. Every object allocation charges both budgets.
+ * The heap peaks near twice the live heap plus the base.
  * INVARIANT: both counters are reset, and the scale recomputed, only by gc_collect.
  */
 #define GC_OBJECT_BUDGET ((size_t)100000)
@@ -70,17 +71,51 @@ static int gc_stress = -1;
 
 static void gc_collect(void);
 static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
-static void http_conns_free(HttpConns *cs); /* fwd (155_http_connections.c, ADR-0025) */
+
+/*
+ * Roots and finalizers that optional runtime modules register (#1208).
+ *
+ * The collector calls no function of an optional module directly: a module
+ * registers what it needs the first time it creates state the collector must
+ * see, so a module the program never reaches registers nothing and the link
+ * can drop it. A root marker marks the module's permanent Values each
+ * collection; a finalizer releases the resources of a dead object of one type.
+ * Both tables are fixed-size and process-lifetime; registration does not
+ * allocate on the GC heap and is idempotent.
+ */
+typedef void (*GcRootMarker)(void);
+#define GC_ROOT_MARKERS_MAX 8
+static GcRootMarker gc_root_markers[GC_ROOT_MARKERS_MAX];
+static int gc_root_marker_count = 0;
+static GcFinalizer gc_module_finalizers[T_TYPE_END];
+static uint8_t gc_finalizer_types[T_TYPE_END]; /* fwd; defined with the core types */
+
+/* Add `mark` to the roots of every following collection, once. Exits fatally
+ * past GC_ROOT_MARKERS_MAX, a bound on the runtime's own modules. */
+static void gc_register_roots(GcRootMarker mark) {
+    for (int i = 0; i < gc_root_marker_count; i++) if (gc_root_markers[i] == mark) return;
+    if (gc_root_marker_count == GC_ROOT_MARKERS_MAX) {
+        fprintf(stderr, "erro: marcadores de raízes do GC esgotados\n");
+        exit(1);
+    }
+    gc_root_markers[gc_root_marker_count++] = mark;
+}
+/* Finalize dead objects of `type` with `finalize`. A type has one owner: a
+ * second registration replaces nothing and must name the same function. */
+CLJN_INTERNAL void gc_register_finalizer(int type, GcFinalizer finalize) {
+    if (!gc_module_finalizers[type]) gc_module_finalizers[type] = finalize;
+    gc_finalizer_types[type] = 1; /* the sweep's one lookup sees it */
+}
 
 /* `malloc` that terminates the process with "erro: sem memória" on failure. The
  * caller owns the block; nothing is charged to the GC budget. */
-static void *xalloc(size_t n) {
+CLJN_INTERNAL void *xalloc(size_t n) {
     void *p = malloc(n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
     return p;
 }
 /* `realloc` with the fatal out-of-memory policy of xalloc. */
-static void *xrealloc(void *old, size_t n) {
+CLJN_INTERNAL void *xrealloc(void *old, size_t n) {
     void *p = realloc(old, n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
     return p;
@@ -91,21 +126,13 @@ static void *xrealloc(void *old, size_t n) {
  * Ownership: the owner's gc_sweep branch frees the buffer. Fatal on OOM.
  * GC: does not collect; the charge is checked at the next allocation safepoint.
  */
-static void *gc_owned_alloc(size_t n) {
+CLJN_INTERNAL void *gc_owned_alloc(size_t n) {
     alloc_bytes_since_gc += n;
     return xalloc(n);
 }
 /* Pure policy: scale one budget with saturation rather than wraparound. */
 static size_t gc_scaled_limit(size_t base, size_t scale) {
     return scale > SIZE_MAX / base ? SIZE_MAX : base * scale;
-}
-
-/* Pure policy: calculate both next-collection limits once at a safepoint. */
-static GcBudget gc_budget_for_scale(size_t scale) {
-    return (GcBudget){
-        gc_scaled_limit(GC_OBJECT_BUDGET, scale),
-        gc_scaled_limit(GC_BYTE_BUDGET, scale)
-    };
 }
 
 /* Pure policy: whether either precomputed limit has been reached. */
@@ -117,42 +144,39 @@ static int gc_budget_spent(size_t objects, size_t bytes, GcBudget budget) {
 static size_t gc_budget_scale_after(size_t live) {
     return live / GC_OBJECT_BUDGET + 1;
 }
+/* Pure policy: both next-collection limits after a collection that kept
+ * `live_objects` objects of `live_bytes` bytes, each budget scaled by its own
+ * measure of the live heap (#1010, #1105). Computed once per collection, so
+ * allocation safepoints only compare. */
+static GcBudget gc_budget_after(size_t live_objects, size_t live_bytes) {
+    return (GcBudget){
+        gc_scaled_limit(GC_OBJECT_BUDGET, gc_budget_scale_after(live_objects)),
+        gc_scaled_limit(GC_BYTE_BUDGET, live_bytes / GC_BYTE_BUDGET + 1)
+    };
+}
 /* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
  * errors that are not catchable Clojure exceptions. */
-static void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
+CLJN_INTERNAL void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
 /* T_* tag of heap object `v`, or 0 for an immediate or the null Value. Pure. */
-static int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
+CLJN_INTERNAL int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
 
 static int gc_off = -1;
 /* A bounded no-GC region protects unrooted intermediate objects in compound
  * runtime operations. Inputs remain rooted by generated callers. */
-static int gc_disabled = 0;
+/* The JVM bridge hooks, set by its constructor (declared in 00_types.c). */
+CLJN_INTERNAL JvmBridgeHooks jvm_hooks;
+CLJN_INTERNAL int gc_disabled = 0;
 
-/* Non-moving allocator: bump slabs plus free lists in 16-byte size classes.
- * Sweep recycles small dead objects; objects larger than SZC_MAX use direct
- * malloc/free and have szc == 0. */
+/* Non-moving allocator (11_gc_heap.c, #1316): objects of at most SZC_MAX bytes
+ * live in slabs segregated by 16-byte size class and swept by bitmap; larger ones
+ * are direct allocations with szc == 0. */
 #define SZC_GRAN 16
 #define SZC_MAX 512
 #define NSZC (SZC_MAX / SZC_GRAN + 1)
-static Obj *freelist[NSZC];
-static char *slab_ptr = NULL, *slab_end = NULL;
-/* Bump-allocate `n` bytes from the current slab, starting a new 1 MiB slab (or a
- * larger one for a bigger `n`) when the rest does not fit; the rest of the old
- * slab is abandoned. Slabs are never freed: the sweep recycles their objects
- * through the size-class free lists. */
-static void *slab_bump(size_t n) {
-    /* Compare the remaining room, not `slab_ptr + n`: before the first slab both
-     * pointers are NULL, and adding an offset to NULL is undefined behavior. */
-    if (n > (size_t)(slab_end - slab_ptr)) {
-        size_t chunk = 1u << 20; /* 1 MiB */
-        if (n > chunk) chunk = n;
-        slab_ptr = (char *)xalloc(chunk);
-        slab_end = slab_ptr + chunk;
-    }
-    void *p = slab_ptr;
-    slab_ptr += n;
-    return p;
-}
+static Obj *heap_alloc_small(unsigned c);  /* fwd (11_gc_heap.c) */
+static Obj *heap_alloc_large(size_t size); /* fwd (11_gc_heap.c) */
+static int heap_test_and_mark(Obj *o);     /* fwd (11_gc_heap.c) */
+static void heap_after_mark(void);         /* fwd (11_gc_heap.c) */
 
 /* Read the collector switches once: CLJN_GC_STRESS collects at every safepoint and
  * CLJN_GC_OFF disables collection. A variable enables its switch when it is
@@ -167,7 +191,7 @@ static void gc_init_env(void) {
  * region: collects in stress mode or when a budget is spent, unless collection
  * is off or a no-GC region is already active.
  * GC: every live Value must be rooted by the caller. */
-static void maybe_gc(void) {
+CLJN_INTERNAL void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
     if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget)) gc_collect();
@@ -177,19 +201,19 @@ static void maybe_gc(void) {
  * program startup (#577). Skipped when the collector is off or a no-GC region is
  * active. GC: a safepoint like any allocation; callers keep live values rooted.
  */
-static void gc_collect_at_phase_boundary(void) {
+CLJN_INTERNAL void gc_collect_at_phase_boundary(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
     gc_collect();
 }
 
 /* Allocate a `size`-byte object of type `type`, initializing only its header.
- * Sizes up to SZC_MAX are rounded to a 16-byte size class and served from its
- * free list or the slab; larger objects use malloc. Counts toward the object
+ * Sizes up to SZC_MAX are rounded to a 16-byte size class and served by its
+ * slabs (heap_alloc_small); larger objects use malloc. Counts toward the object
  * and byte budgets. Fatal on OOM.
  * GC: a safepoint unless a no-GC region is active, so every live Value must be
  * rooted by the caller; the new object is unrooted on return. */
-static Obj *obj_alloc(size_t size, int type) {
+CLJN_INTERNAL Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
     if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget))) {
@@ -198,21 +222,16 @@ static Obj *obj_alloc(size_t size, int type) {
     size_t asz = (size + (SZC_GRAN - 1)) & ~(size_t)(SZC_GRAN - 1);
     unsigned c = (unsigned)(asz / SZC_GRAN);
     Obj *o;
-    if (c < NSZC && freelist[c]) {
-        o = freelist[c];
-        freelist[c] = o->next_all; /* Reuse one same-size object. */
-    } else if (c < NSZC) {
-        o = (Obj *)slab_bump(asz);
+    if (c < NSZC) {
+        o = heap_alloc_small(c);
     } else {
-        o = (Obj *)xalloc(size); /* Large object: direct allocation. */
+        o = heap_alloc_large(size);
         c = 0;
     }
     o->type = (uint8_t)type;
     o->mark = 0;
-    o->hash = 0; /* A recycled keyword or MetaSym must not leak its tag (#987). */
+    o->hash = 0; /* A recycled keyword, MetaSym or string must not leak its tag or unit cache (#987, #1099). */
     o->szc = (uint16_t)c; /* Zero denotes a direct allocation. */
-    o->next_all = all_objs;
-    all_objs = o;
     alloc_since_gc++;
     alloc_bytes_since_gc += c ? asz : size;
     return o;
@@ -256,7 +275,7 @@ static int str_text_inline(const Str *s) {
  * GC: a safepoint like obj_alloc; the text is uninitialized and the object is
  * unrooted on return.
  */
-static Str *str_obj_alloc(int type, size_t len) {
+CLJN_INTERNAL Str *str_obj_alloc(int type, size_t len) {
     Str *s;
     if (len <= STR_INLINE_MAX) {
         s = (Str *)obj_alloc(sizeof(Str) + len, type);
@@ -296,6 +315,16 @@ static Value sym_with_meta(Value sym, Value meta) {
 }
 
 static void gc_mark(Value v);
+/* Size-class granules of the objects marked by the current collection: the
+ * live bytes that scale the byte budget (#1105). Direct allocations (granule
+ * class 0) and owned text buffers are not counted, so that budget never
+ * exceeds one scaled from exact bytes. Counted while marking, where the header
+ * is already in cache, rather than in the latency-bound sweep loop.
+ * INVARIANT: zero outside gc_collect. */
+static size_t gc_marked_granules = 0;
+/* Objects marked by the current collection: the live objects that scale the
+ * object budget. INVARIANT: zero outside gc_collect. */
+static size_t gc_marked_objects = 0;
 
 /* Follow the cached lazy tail iteratively, just like a cons tail. Pending
  * thunks reach their closure in slot 0; pending filters reach their predicate
@@ -316,8 +345,9 @@ static Value gc_mark_host_tail(HostObject *h) {
 static void gc_mark(Value v) {
     while (IS_PTR(v) && v != 0) {
         Obj *o = (Obj *)v;
-        if (o->mark) return;
-        o->mark = 1;
+        if (heap_test_and_mark(o)) return;
+        gc_marked_objects++;
+        gc_marked_granules += o->szc;
         if (o->type == T_CONS) {
             if (cons_meta_p(o)) {
                 gc_mark(((MetaCons *)v)->meta); /* List metadata (#978). */
@@ -354,6 +384,7 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_SMAP || o->type == T_SSET) {
             gc_mark(((Sorted *)v)->meta);
+            gc_mark(((Sorted *)v)->cmp);
             gc_mark(((Sorted *)v)->root);
             return;
         } else if (o->type == T_TVEC) {
@@ -364,9 +395,11 @@ static void gc_mark(Value v) {
         } else if (o->type == T_TBOX) {
             v = ((TBox *)v)->inner;
         } else if (o->type == T_REF) {
-            gc_mark(((Ref *)v)->meta); /* the atom's metadata map (#903) */
+            gc_mark(((Ref *)v)->meta);    /* the atom's metadata map (#903) */
+            gc_mark(((Ref *)v)->watches); /* the atom's watch map (#1129) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
+            gc_mark(((Reader *)v)->jclass); /* class name symbol (#1085) */
             v = ((Reader *)v)->src;
         } else if (o->type == T_TNODE) {
             TNode *nd = (TNode *)v;
@@ -403,22 +436,39 @@ static void gc_mark(Value v) {
     }
 }
 
-/* Types whose dead objects own a resource outside the heap (#479). The sweep
+/* Types whose dead objects own a resource outside the heap (#479): the core's
+ * own, and the types whose module registered a finalizer (#1208). The sweep
  * consults this table once per dead object and skips gc_finalize for the rest. */
-static const uint8_t gc_finalizer_types[T_TYPE_END] = {
+static uint8_t gc_finalizer_types[T_TYPE_END] = {
     [T_STR] = 1, [T_SYM] = 1, [T_KW] = 1, [T_WRITER] = 1, [T_READER] = 1, [T_BYTES] = 1,
-    [T_SBUILDER] = 1, [T_JAVA] = 1, [T_HTTP_SERVER] = 1,
+    [T_SBUILDER] = 1, [T_JAVA] = 1,
 };
 /* Whether a dead object of `type` needs gc_finalize before reuse. Pure. */
 static int gc_type_needs_finalizer(int type) {
     return type >= 0 && type < T_TYPE_END && gc_finalizer_types[type];
 }
+/* Whether dead object `o` owns a resource outside the heap, so the sweep must
+ * call gc_finalize: its type is a finalizer type, and a string, symbol or
+ * keyword only when its text is out of line. Lets the sweep skip the call for
+ * the common short text in line (#1372). Pure. */
+static inline int gc_needs_finalize(const Obj *o) {
+    if (!gc_type_needs_finalizer(o->type)) {
+        return 0;
+    }
+    int text = o->type == T_STR || o->type == T_SYM || o->type == T_KW;
+    return !text || !str_text_inline((const Str *)o);
+}
 /*
  * Release what a dead object owns outside the heap: an out-of-line text buffer,
- * a writer buffer or FILE*, a byte array, a JNI reference or server descriptors.
+ * a writer buffer or FILE*, a byte array, a JNI reference, or what a module's
+ * registered finalizer releases (server descriptors).
  * Ownership: called once by gc_sweep, before the object returns to a free list.
  */
 static void gc_finalize(Obj *o) {
+    if (gc_module_finalizers[o->type]) {
+        gc_module_finalizers[o->type](o);
+        return;
+    }
     switch (o->type) {
     case T_STR: case T_SYM: case T_KW: {
         /* Text that does not fit inline has its own buffer (#223, #479). */
@@ -442,40 +492,7 @@ static void gc_finalize(Obj *o) {
     case T_JAVA:
         if (jvm_hooks.release) jvm_hooks.release(((JavaHandle *)o)->ref);
         return;
-    case T_HTTP_SERVER: {
-        HttpServer *hs = (HttpServer *)o;
-        if (hs->listen_fd >= 0) close(hs->listen_fd); /* leaked listener */
-        http_conns_free(hs->conns); /* every connection, buffer and the epoll set (ADR-0025) */
-        return;
     }
-    }
-}
-
-/* Unlink every unmarked object from the all-objects list, finalize it when its
- * type owns external resources, and recycle it: a size-class object returns to
- * its free list, a direct allocation is freed. Survivors have their mark
- * cleared for the next collection; returns how many survived. */
-static size_t gc_sweep(void) {
-    Obj **pp = &all_objs;
-    size_t live = 0;
-    while (*pp) {
-        Obj *o = *pp;
-        if (o->mark) {
-            live++;
-            o->mark = 0;
-            pp = &o->next_all;
-        } else {
-            *pp = o->next_all;
-            if (gc_type_needs_finalizer(o->type)) gc_finalize(o);
-            if (o->szc == 0) {
-                free(o); /* Directly allocated large object. */
-            } else {
-                o->next_all = freelist[o->szc];
-                freelist[o->szc] = o;
-            }
-        }
-    }
-    return live;
 }
 
 /* Literals and capture-free function values are cached after first construction.
@@ -534,26 +551,32 @@ static void gc_mark_globals(void) {
 
 static void gc_mark_method_table(void); /* fwd */
 static void gc_mark_exceptions(void);   /* fwd */
-static void gc_mark_multi(void);        /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
-/* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
- * the protocol method table, the exception in flight, multimethods, cached
- * constants, built-in dynamic Vars, the print hook and the globals. Dead
- * keywords leave the intern table before the sweep; both budgets restart,
- * scaled by the survivors (#1010). */
+static void gc_mark_stack_guard(void);  /* fwd */
+/* Stop-the-world mark and sweep (11_gc_heap.c, #1316, #1372). Marks from the
+ * roots: the shadow stack `gc_stack[0..gc_sp)`, the protocol method table, the
+ * exception in flight, the registered module roots (multimethods), cached
+ * constants, built-in dynamic Vars, the print and stack-overflow hooks and the
+ * globals. Dead keywords leave the intern table; the dead objects are
+ * finalized and their slots return to the free lists; both budgets restart,
+ * scaled by the marked objects (#1010). */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
     gc_mark_exceptions();   /* Exception value currently in flight. */
-    gc_mark_multi();        /* Multimethod dispatch functions and :default. */
+    for (int i = 0; i < gc_root_marker_count; i++) gc_root_markers[i](); /* Module roots (#1208). */
     gc_mark_consts();       /* Cached constant vector literals. */
     gc_mark(gc_lazy_class); /* Shared LazySeq class-name symbol. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
+    gc_mark_stack_guard();  /* Installed StackOverflowError hook (#1100). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
-    gc_budget = gc_budget_for_scale(gc_budget_scale_after(gc_sweep()));
+    heap_after_mark();
+    gc_budget = gc_budget_after(gc_marked_objects, gc_marked_granules * SZC_GRAN);
+    gc_marked_objects = 0;
+    gc_marked_granules = 0;
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;
 }

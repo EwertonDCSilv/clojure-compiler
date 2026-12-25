@@ -1,3 +1,5 @@
+/* Runtime POSIX declarations: see 00_types.c. */
+#define _DEFAULT_SOURCE
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

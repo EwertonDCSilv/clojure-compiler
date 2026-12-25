@@ -1,0 +1,8 @@
+
+Testing demo.failing-fixtures-test
+[:escaped "teardown failed"]
+:initial
+
+Testing demo.failing-fixtures-test
+[:escaped "setup failed"]
+"No method in multimethod 'use-fixtures' for dispatch value: :around"

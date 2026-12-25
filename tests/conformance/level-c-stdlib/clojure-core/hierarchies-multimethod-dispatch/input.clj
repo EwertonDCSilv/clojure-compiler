@@ -1,0 +1,45 @@
+;; Hierarchies: `derive`, `underive`, `isa?`, `parents`, `ancestors`,
+;; `descendants`, `prefer-method` and multimethod dispatch through them, global
+;; and with `:hierarchy`, as regal's flavor hierarchy does (#1272).
+(ns c.core.hierarchies)
+
+(def flavors (-> (make-hierarchy)
+                 (derive :common :any)
+                 (derive :java :common)
+                 (derive :java8 :java)
+                 (derive :ecma :common)))
+
+(defmulti quote-char (fn [ch flavor] [ch flavor]) :hierarchy #'flavors)
+(defmethod quote-char [\a :common] [_ _] :common-a)
+(defmethod quote-char [\a :java] [_ _] :java-a)
+(defmethod quote-char :default [_ _] :other)
+
+(derive ::square ::rect)
+(derive ::rect ::shape)
+(derive ::circle ::shape)
+
+(defmulti area :kind)
+(defmethod area ::shape [_] :some-shape)
+(defmethod area ::rect [_] :rect)
+(defmethod area :default [_] :unknown)
+
+(prn (isa? flavors :java8 :common) (isa? flavors :ecma :java) (isa? flavors [:java8 :ecma] [:common :common])
+     (isa? :x :x) (isa? ::square ::shape) (isa? Long Long))
+(prn (parents flavors :java8) (sort (ancestors flavors :java8)) (sort (descendants flavors :common))
+     (parents ::square) (sort (ancestors ::square)) (sort (descendants ::shape)) (parents ::nothing))
+(prn (quote-char \a :java8) (quote-char \a :ecma) (quote-char \a :java) (quote-char \b :java8))
+(prn (area {:kind ::square}) (area {:kind ::circle}) (area {:kind ::rect}) (area {:kind :x}))
+(prn (= flavors (underive (derive flavors :ecma :java) :ecma :java)) (isa? (underive flavors :java8 :java) :java8 :common))
+(prn (try (derive flavors :any :java8) (catch Exception e (.getMessage e)))
+     (try (derive flavors :java8 :common) (catch Exception e (.getMessage e)))
+     (= flavors (derive flavors :java :common)))
+(underive ::square ::rect)
+(prn (area {:kind ::square}) (isa? ::square ::shape))
+(derive ::sq ::a)
+(derive ::sq ::b)
+(derive ::sub ::sq)
+(defmulti pick identity)
+(defmethod pick ::a [_] :a)
+(defmethod pick ::b [_] :b)
+(prn (= pick (prefer-method pick ::a ::b)) (pick ::sq) (pick ::sub) (pick ::a)
+     (= (get-method pick ::sub) (get-method pick ::a)))

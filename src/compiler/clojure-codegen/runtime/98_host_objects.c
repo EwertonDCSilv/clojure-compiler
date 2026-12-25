@@ -130,9 +130,11 @@ static int host_class_p(Value v, const char *name) {
     return cls->len == strlen(name) && memcmp(cls->data, name, cls->len) == 0;
 }
 
-/* Whether v is a native java.lang.Object array rather than a JVM handle. */
+/* Whether v is a native Object, long (#1092), char or short (#1313) array or an ArrayList
+ * (#1345), whose slot 0 holds its items as a transient vector. Does not allocate. */
 static int host_object_array_p(Value v) {
-    return host_class_p(v, "[Ljava.lang.Object;");
+    return host_class_p(v, "[Ljava.lang.Object;") || host_class_p(v, "[J") ||
+           host_class_p(v, "[C") || host_class_p(v, "[S") || host_class_p(v, "java.util.ArrayList");
 }
 
 /* The private mutable storage of a checked native object array. No allocation. */
@@ -396,7 +398,7 @@ static int uuid_group_starts(const char *s, size_t n, size_t start[UUID_GROUPS +
 static Value uuid_parse_failure(int class_code, const char *message, int length) {
     long bounded = length < 0 ? 0 : (length >= UUID_MESSAGE_MAX ? UUID_MESSAGE_MAX - 1 : length);
     Value text = cljn_str_from(message, bounded);
-    return cljn_vec_pair(MK_FIX(class_code), text);
+    return vec_two(MK_FIX(class_code), text);
 }
 
 /* Write the canonical text of the UUID whose groups hold `values` into `out`,
@@ -543,7 +545,23 @@ static int host_iterate_p(Value v) {
 }
 
 /* Closure call implementation in 100_exceptions.c. */
-static Value call_fn0(Value f);
+CLJN_INTERNAL Value call_fn0(Value f);
+
+/* Whether `v` is a clojure.core.Eduction from the compiled core's `eduction`
+ * (#885): slot 0 holds its transducer, slot 1 its source and slot 2 a thunk
+ * of a fresh `sequence` of them. Does not allocate. */
+static int host_eduction_p(Value v) {
+    return host_class_p(v, "clojure.core.Eduction");
+}
+
+/* A fresh seq of eduction `v`: () or a cons cell. Calls its thunk, so the
+ * transducers run anew at every use, as the JVM's Eduction iterator does.
+ * GC: the caller roots `v`; the result is neither cached nor rooted, so a
+ * caller that allocates while it walks the result roots it first. Throws
+ * what the transducers throw. */
+static Value host_eduction_seq(Value v) {
+    return call_fn0(((HostObject *)v)->slots[2]);
+}
 
 /* Whether `v` is a clojure.lang.Var host object (#366). Does not allocate. */
 static int host_var_p(Value v) {
@@ -598,6 +616,7 @@ static Value host_lazy_force(Value v) {
 /* Realize the cell needed for first or rest. Looking up an Iterate as a
  * sequence may leave it pending; reading its cell is the forcing operation. */
 static Value host_seq_cell(Value v) {
+    if (host_eduction_p(v)) return host_eduction_seq(v);
     v = host_lazy_force(v);
     if (!host_iterate_p(v)) return v;
     cljn_gc_push(v);
@@ -664,14 +683,14 @@ static void java_unsupported_check(Value v, const char *op) {
 /* Whether `v` is an embedded resource: a java.net.URL host object whose slot 0
  * is its resource name and slot 1 its UTF-8 content string (#409), built by the
  * compiled core's `__cljn-resource`. Does not allocate. */
-static int host_url_p(Value v) {
+CLJN_INTERNAL int host_url_p(Value v) {
     return host_class_p(v, HOST_URL_CLASS);
 }
 
 /* The path string of `v` when it is a java.io.File host object (#431), whose
  * slot 0 is its normalized path, else `v` itself: `slurp` and `spit` accept a
  * File as clojure.java.io does (#970). Does not allocate. */
-static Value host_file_path_or_self(Value v) {
+CLJN_INTERNAL Value host_file_path_or_self(Value v) {
     return host_class_p(v, "java.io.File") ? ((HostObject *)v)->slots[0] : v;
 }
 
@@ -756,7 +775,7 @@ static Value java_items(Value coll, long limit, const char *op) {
  * GC: allocates the member payload; `handle` and the payload stay rooted on
  * the shadow stack across the bridge call. Requires the bridge hooks.
  */
-static Value java_close(Value handle) {
+CLJN_INTERNAL Value java_close(Value handle) {
     cljn_gc_push(handle);
     Value payload = cljn_str_from("close", 5);
     cljn_gc_push(payload);

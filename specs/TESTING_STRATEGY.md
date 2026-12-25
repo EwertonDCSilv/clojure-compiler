@@ -73,6 +73,25 @@ The reader has two fuzzers with reproducible seeds:
 CI runs 300000 Rust cases, seeded by the workflow run number, and 60 seconds of
 libFuzzer in the sanitizer job.
 
+### Macroexpansion differential fuzzing (#1202)
+
+`make fuzz-macroexpand` runs `scripts/fuzz-macroexpand.py`, the macroexpansion
+profile beside the reader fuzzers. Each case draws a program from the grammar in
+`scripts/macro_fuzz/grammar.py`: twelve expressions that nest core macros (`let`
+destructuring, `if-let`, `cond`, `condp`, `case`, the threading macros, `loop`,
+`letfn`, `dotimes`, `for` and `doseq`) over integers, booleans, vectors and maps.
+The program runs on the pinned JVM Clojure (`target/benchmark-clojure/`), as a
+compiled program and on the bootstrap interpreter, each process bounded by a
+timeout and a 2 GiB memory scope. An expression whose printed result differs is
+shrunk to a local minimum and written under `target/fuzz-macroexpand/` as a draft
+fixture: `input.clj`, the JVM `expected.stdout`, each engine's result and a
+`case.toml.draft` to complete with its tracking issue before the case moves under
+`tests/conformance/`. Every case has its own seed, printed as it runs, and
+`--replay <seed> --print` reproduces it. `FUZZ_CASES` (default 20) and `FUZZ_SEED`
+select the cases; `--no-jvm` compares only the two native engines. The fuzzer is
+an explicit operation, like the JVM oracle, and is not part of `make test`;
+`make test-macro-fuzz` checks its generator, shrinker and output parsing offline.
+
 O runtime C possui harnesses próprios em `src/compiler/clojure-codegen/tests/c/`. O harness
 unitário inclui `runtime.c` na mesma unidade de tradução para observar invariantes
 internos sem ampliar a ABI de produção. O harness de integração é compilado e linkado
@@ -159,11 +178,26 @@ erro para core/EDN e `cljn.*`. Há casos ativos para output, flush, redirecionam
 texto em arquivo, `read-string` e streams de string; as lacunas restantes continuam
 `xfail` e não afirmam implementação.
 
-`verify` compila o CLI release uma vez, reutiliza o artefato, executa no máximo quatro
-casos em paralelo e grava:
+`verify` builds the release CLI once and reuses it. `scripts/conformance.sh` runs
+the suite in one process per shard, as many as the logical cores and the memory
+limit allow (see [conformance/README.md](conformance/README.md#parallel-processes)),
+and each shard writes `target/conformance/shards/<k>/report.json` and
+`report-summary.txt`. With `CONFORMANCE_PROCS=1`, one process runs at most four
+cases at a time and writes `target/conformance/report.json` and
+`target/conformance/report-summary.txt`.
 
-- `target/conformance/report.json`;
-- `target/conformance/report-summary.txt`.
+A `build-run` case can also run on the bootstrap interpreter, in the
+`direct` and `macro-body` contexts of
+[ADR-0030](adr/0030-bootstrap-aot-semantic-parity.md). The manifest lists the
+engines and contexts; each run has its own report entry with engine, context
+and failure phase. 188 active cases run on both engines; with them, the
+offline `verify` took 164.0 s instead of 133.2 s (4 jobs, #1188). The format
+is in [conformance/README.md](conformance/README.md#engines-and-contexts).
+`make parity-baseline` classifies every `build-run` case on the three
+engines into `tests/conformance/parity/baseline.tsv` and links each
+divergence to its issue or allowed difference (#1186). In CI, `make
+parity-baseline-check` fails on a new divergence (#1190) and `make
+parity-report` writes the parity metrics as JSON, text and CSV (#1189).
 
 Os checksums em `tests/conformance/checksums.sha256` tornam alterações acidentais nas
 fixtures bloqueantes, incluindo os arquivos internos de projetos. O contrato completo

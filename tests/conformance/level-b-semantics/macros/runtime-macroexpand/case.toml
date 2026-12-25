@@ -1,0 +1,11 @@
+id = "b.macros.runtime_macroexpand"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "macroexpand-1 and macroexpand of quoted forms in compiled code: a non-macro form is returned identical, core macros with a shared expander and the program's own and required macros give the JVM's expansion, folded at build time (#1297)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1297"

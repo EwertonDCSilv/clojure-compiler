@@ -1,0 +1,11 @@
+"clojure.core/map" "user/alpha?"
+"b"
+"user/beta (user.clj:2)"
+(alpha beta pst-lines) true
+alpha
+beta
+pst-lines
+("ExceptionInfo outer {:k 1}" "Caused by:" "IllegalStateException inner")
+("RuntimeException plain")
+("Note: The following stack trace applies to the reader or compiler, your code was not executed." "ExceptionInfo compile #:clojure.error{:phase :compilation}")
+1

@@ -16,8 +16,7 @@
 
 use crate::pattern::{Match, Pattern};
 use crate::Interp;
-use clojure_value::{print_str, NativeFn, Value};
-use std::rc::Rc;
+use clojure_value::{NativeFn, Value};
 
 /// Bootstrap source of `clojure.string/replace`.
 pub const STRINGS_CLJ: &str = include_str!("strings.clj");
@@ -26,8 +25,9 @@ pub const STRINGS_CLJ: &str = include_str!("strings.clj");
 type Native = fn(&[Value]) -> Result<Value, String>;
 
 /// The natives installed under qualified names.
-const QUALIFIED: [(&str, Native); 10] = [
+const QUALIFIED: [(&str, Native); 11] = [
     ("clojure.string/lower-case", lower_case),
+    ("clojure.string/capitalize", capitalize),
     ("clojure.string/upper-case", upper_case),
     ("clojure.string/trim", trim),
     ("clojure.string/blank?", blank),
@@ -64,12 +64,14 @@ pub(crate) fn load_bootstrap(it: &mut Interp) -> Result<(), String> {
     Ok(())
 }
 
-/// `str` conversion: nil is empty, a regex is its source.
+/// `str` conversion: nil is empty, a regex is its source, and any other
+/// value its [`clojure_value::str_text`].
 fn str_of(value: &Value) -> String {
     match value {
         Value::Nil => String::new(),
         Value::Regex(source) => source.to_string(),
-        other => print_str(other),
+        Value::Float(x) => clojure_value::double_str_text(*x),
+        other => clojure_value::str_text(other),
     }
 }
 
@@ -102,10 +104,37 @@ fn upper_case(args: &[Value]) -> Result<Value, String> {
     Ok(Value::str(str_of(s).to_uppercase()))
 }
 
-/// `trim` removes Unicode whitespace at both ends, as `clojure.string/trim`.
+/// `capitalize`: the first UTF-16 unit upper-cased and the rest lower-cased,
+/// or the whole text upper-cased when it is shorter than two units, as
+/// Clojure's `(subs s 0 1)` split does (#1224).
+fn capitalize(args: &[Value]) -> Result<Value, String> {
+    let [s] = arity("capitalize", args)?;
+    let units: Vec<u16> = str_of(s).encode_utf16().collect();
+    let Some((first, rest)) = units.split_first().filter(|(_, rest)| !rest.is_empty()) else {
+        return Ok(Value::str(String::from_utf16_lossy(&units).to_uppercase()));
+    };
+    let head = String::from_utf16_lossy(std::slice::from_ref(first)).to_uppercase();
+    Ok(Value::str(
+        head + &String::from_utf16_lossy(rest).to_lowercase(),
+    ))
+}
+
+/// `trim` removes the whitespace the runtime's `__cljn-str-trim` removes at
+/// both ends: ASCII space, `\t` through `\r` and U+001C through U+001F. A
+/// string without any is returned itself.
 fn trim(args: &[Value]) -> Result<Value, String> {
     let [s] = arity("trim", args)?;
-    Ok(Value::str(string("trim", s)?.trim()))
+    let text = string("trim", s)?;
+    let kept = text.trim_matches(is_trimmed_space);
+    Ok(match kept.len() == text.len() {
+        true => s.clone(),
+        false => Value::str(kept),
+    })
+}
+
+/// Whether `c` is whitespace that `trim` removes.
+fn is_trimmed_space(c: char) -> bool {
+    c == ' ' || ('\t'..='\r').contains(&c) || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
 /// `blank?`: nil, or a string of whitespace only.
@@ -189,7 +218,7 @@ fn split(args: &[Value]) -> Result<Value, String> {
     };
     let text: Vec<char> = string("split", s)?.chars().collect();
     let pieces = split_pieces(&compiled("split", re)?, &text, limit);
-    Ok(Value::Vector(Rc::new(pieces)))
+    Ok(Value::Vector(clojure_value::PVec::from(pieces)))
 }
 
 /// Pieces of `text` around the matches of `pattern`, with the `limit` rules of
@@ -258,7 +287,7 @@ fn regex_segments(args: &[Value]) -> Result<Value, String> {
         index = end;
     }
     segments.push(slice(&text, index, text.len()));
-    Ok(Value::Vector(Rc::new(segments)))
+    Ok(Value::Vector(clojure_value::PVec::from(segments)))
 }
 
 /// A match as a vector of its group texts, nil for a group that did not participate.
@@ -266,8 +295,8 @@ fn groups_value(text: &[char], found: &Match) -> Value {
     let groups = found
         .iter()
         .map(|span| span.map_or(Value::Nil, |(start, end)| slice(text, start, end)))
-        .collect();
-    Value::Vector(Rc::new(groups))
+        .collect::<clojure_value::PVec>();
+    Value::Vector(groups)
 }
 
 /// `(__regex-expand groups replacement)`: Java `appendReplacement`, where

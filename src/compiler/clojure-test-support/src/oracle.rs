@@ -4,7 +4,9 @@ use crate::checksum::*;
 use crate::comparison::*;
 use crate::execution::*;
 use crate::manifest::*;
+use crate::normalize::normalized;
 use crate::report::*;
+use crate::runs::sort_reports;
 use crate::workspace::*;
 use std::fs;
 use std::path::PathBuf;
@@ -78,16 +80,10 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
     }) {
         let case_started = Instant::now();
         if !platform_matches(&case.manifest.run.platforms) {
-            reports.push(CaseReport {
-                id: case.manifest.id,
-                level: case.manifest.level,
-                area: case.manifest.area,
-                status: case.manifest.status,
-                result: ResultKind::Skipped,
-                duration_ms: 0,
-                message: "case does not target this platform".to_string(),
-                error_category: None,
-            });
+            let mut report = CaseReport::new(&case.manifest, JVM_ENGINE, Context::Direct.name());
+            report.result = ResultKind::Skipped;
+            report.message = "case does not target this platform".to_string();
+            reports.push(report);
             continue;
         }
         // INVARIANT: the filter above keeps only targets with an oracle mode.
@@ -174,26 +170,22 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
         } else {
             oracle_result(options.mode, &case, &output.stdout)?
         };
-        reports.push(CaseReport {
-            id: case.manifest.id,
-            level: case.manifest.level,
-            area: case.manifest.area,
-            status: case.manifest.status,
-            result,
-            duration_ms: case_started.elapsed().as_millis(),
-            message,
-            error_category: category,
-        });
+        let mut report = CaseReport::new(&case.manifest, JVM_ENGINE, Context::Direct.name());
+        report.result = result;
+        report.duration_ms = case_started.elapsed().as_millis();
+        report.message = message;
+        report.error_category = category;
+        reports.push(report);
     }
     if options.mode == OracleMode::Bless {
         update_checksums(&options.root)?;
     }
-    reports.sort_by(|left, right| left.id.cmp(&right.id));
+    sort_reports(&mut reports);
     let mut summary = summarize(&reports);
     summary.duration_ms = started.elapsed().as_millis();
     let success = summary.failed == 0 && summary.unexpected_passes == 0;
     let report = VerifyReport {
-        schema_version: 2,
+        schema_version: REPORT_SCHEMA_VERSION,
         checksum: verify_checksums(&options.root)?,
         success,
         summary,
@@ -298,13 +290,12 @@ pub(crate) fn oracle_result(
                 .map_err(|error| format!("JVM reader output is not UTF-8: {error}"))?,
         )?
     } else {
-        normalize_newlines(
-            std::str::from_utf8(&expected)
-                .map_err(|error| format!("expected stdout is not UTF-8: {error}"))?,
-        ) == normalize_newlines(
-            std::str::from_utf8(stdout)
-                .map_err(|error| format!("JVM stdout is not UTF-8: {error}"))?,
-        )
+        let text = |bytes: &[u8], what: &str| {
+            std::str::from_utf8(bytes)
+                .map(|text| normalized(&normalize_newlines(text), &case.manifest.normalize))
+                .map_err(|error| format!("{what} is not UTF-8: {error}"))
+        };
+        text(&expected, "expected stdout")? == text(stdout, "JVM stdout")?
     };
     Ok(classify(case.manifest.oracle, equal))
 }

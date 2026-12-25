@@ -1,0 +1,6 @@
+
+FAIL in () (input.clj:3)
+differs
+expected: (= 1 2)
+  actual: (not (= 1 2))
+[true false 2]

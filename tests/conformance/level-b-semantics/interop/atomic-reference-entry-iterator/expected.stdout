@@ -1,0 +1,10 @@
+1 1 [2]
+false [2]
+true :done
+nil nil nil
+a [1] java.util.concurrent.atomic.AtomicReference
+true false false (true)
+true 1 true 2 false
+false true
+[a b] [0 1 2]
+[:none nil] clojure.lang.SeqIterator

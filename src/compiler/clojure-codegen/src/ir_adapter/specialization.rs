@@ -323,11 +323,11 @@ fn collect_recur_representations(
 }
 
 /// Whether `primitive` has a fixnum-specialized lowering for this argument
-/// count: `inc`/`dec` with one argument, variadic `+`/`-`/`*` with at least one,
+/// count: `inc`/`unchecked-inc`/`dec` with one argument, variadic `+`/`-`/`*` with at least one,
 /// and `quot`, `mod` and the comparisons with exactly two.
 fn fixnum_specializable(primitive: Prim, arguments: &[Ast]) -> bool {
     match primitive {
-        Prim::Inc | Prim::Dec => arguments.len() == 1,
+        Prim::Inc | Prim::UncheckedInc | Prim::Dec => arguments.len() == 1,
         Prim::Add | Prim::Sub | Prim::Mul => !arguments.is_empty(),
         Prim::Quot | Prim::Mod | Prim::Eq | Prim::Lt | Prim::Le | Prim::Gt | Prim::Ge => {
             arguments.len() == 2

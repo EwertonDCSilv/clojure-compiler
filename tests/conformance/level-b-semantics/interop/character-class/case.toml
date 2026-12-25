@@ -1,0 +1,11 @@
+id = "b.interop.character_class"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "class and type of a character are java.lang.Character, which instance?, multimethod dispatch by class with an Object fallback and the ClassCastException of character arithmetic name, as on the JVM (#1094)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1094"

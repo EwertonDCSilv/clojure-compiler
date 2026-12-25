@@ -48,6 +48,7 @@ lint_scope "${jvm_adapters}"
 # Only the maintained JVM oracle belongs in the lint gate.
 lint_scope \
   scripts/reader-resolution-export.clj \
+  scripts/compat_analysis/data/export-core-vars.clj \
   "${example_sources[@]}" \
   benchmarks/cracking \
   benchmarks/cormen \

@@ -15,9 +15,10 @@
 ;; point that empties the queue without completing throws IllegalStateException
 ;; (deadlock) rather than hanging.
 ;;
-;; `go` is not a function: the analyzer rewrites each `(go body...)` in
-;; continuation-passing style into calls of `__go`, `__take`, `__put` and
-;; `__bounce` (see the analyzer's `go_blocks` module). `<!` and `>!` called
+;; `go` is not a function: the analyzer, and the bootstrap interpreter in
+;; `clojure-native run` and macro bodies (#1247), rewrite each `(go body...)`
+;; in continuation-passing style into calls of `__go`, `__take`, `__put` and
+;; `__bounce` (see the `go_blocks` module of `clojure-expand`). `<!` and `>!` called
 ;; outside `go` throw the JVM's assertion message. Not provided: `thread`,
 ;; `alts!`, `timeout`, buffer constructors, transducers, `pipe`, `mult`, `pub`,
 ;; `mix` and `pipeline`; their names do not resolve. Dynamic bindings are not

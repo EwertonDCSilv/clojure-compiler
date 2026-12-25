@@ -4,12 +4,12 @@ use super::*;
 use clojure_value::pr_str;
 
 fn printed(src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     pr_str(&it.eval_source("test", src).expect("deve avaliar"))
 }
 
 fn failure(src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect_err("deve falhar").msg
 }
 
@@ -59,6 +59,9 @@ fn long_double_and_num_convert() {
         printed("[(double 3) (double 2N) (num 5) (num 1.5)]"),
         "[3.0 2.0 5 1.5]"
     );
+    // `num` casts to Number: nil passes, a non-number fails (#1271).
+    assert_eq!(printed("(num nil)"), "nil");
+    assert!(failure("(num :k)").contains("esperava número"));
     assert!(failure("(long 9223372036854775808N)").contains("fora do intervalo de long"));
     assert!(failure("(long 1e19)").contains("fora do intervalo de long"));
     assert!(failure("(long :k)").contains("long: esperava número"));
@@ -79,4 +82,64 @@ fn long_constants_resolve_with_and_without_package() {
         printed("[Long/MAX_VALUE java.lang.Long/MIN_VALUE]"),
         "[9223372036854775807 -9223372036854775808]"
     );
+}
+
+#[test]
+fn number_predicate_accepts_every_numeric_kind() {
+    let mut it = crate::test_support::with_core().expect("core");
+    let value = it
+        .eval_source(
+            "t.clj",
+            "[(number? 1) (number? 1.5) (number? 1N) (number? \\a) (number? nil)]",
+        )
+        .expect("evaluates");
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        "[true true true false false]"
+    );
+}
+
+#[test]
+fn integer_division_takes_bigints_and_clojure_signs() {
+    assert_eq!(printed("[(quot 7N 2) (rem 7N 2) (mod 7N 2)]"), "[3N 1N 1N]");
+    assert_eq!(
+        printed("[(mod 7 -2) (mod -7 2) (mod -7 -2) (mod 0 -2)]"),
+        "[-1 1 -1 0]"
+    );
+    assert_eq!(printed("[(quot -7 2) (rem -7 2) (rem 7 -2)]"), "[-3 -1 1]");
+    assert_eq!(printed("(quot Long/MIN_VALUE -1)"), "-9223372036854775808");
+    assert_eq!(failure("(mod 1 0)"), "divisão por zero");
+    assert_eq!(failure("(quot 1.5 1)"), "operação requer inteiros");
+}
+
+#[test]
+fn integer_p_accepts_longs_and_bigints_only() {
+    assert_eq!(
+        printed("[(integer? 1) (integer? 6N) (integer? 1.0) (integer? :a)]"),
+        "[true true false false]"
+    );
+}
+
+#[test]
+fn every_comparison_with_nan_is_false_as_on_the_jvm() {
+    assert_eq!(
+        printed("[(== ##NaN ##NaN) (< ##NaN 1) (>= 1 ##NaN) (<= 1 2 ##NaN) (== 1 1.0)]"),
+        "[false false false false true]"
+    );
+    assert!(failure("(< 1 :a)").contains("keyword"));
+}
+
+#[test]
+fn char_takes_a_utf16_code_or_a_char() {
+    assert!(matches!(char_of(&Value::Int(65)), Ok('A')));
+    assert!(matches!(char_of(&Value::Float(97.9)), Ok('a')));
+    assert!(matches!(char_of(&Value::Char('z')), Ok('z')));
+    assert_eq!(
+        char_of(&Value::Int(65536)).unwrap_err(),
+        "Value out of range for char: 65536"
+    );
+    assert!(char_of(&Value::Int(-1)).is_err());
+    // A surrogate half is its escape (#1283), whose code is the half again.
+    let half = char_of(&Value::Int(0xD800)).expect("metade de surrogate");
+    assert_eq!(clojure_value::utf16::char_code(half), 0xD800);
 }

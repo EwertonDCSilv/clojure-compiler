@@ -1,0 +1,11 @@
+id = "b.interop.spec_alpha_members"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The members clojure.spec.alpha uses: .getMethod and .dispatchFn of a multimethod read from its Var at run time, as multi-spec does, with the :default fallback, and bounded-count and counted? over counted and lazy collections, with the JVM's output, in both engines (#1347)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1347"

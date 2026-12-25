@@ -1,0 +1,11 @@
+id = "c.clojure_instant.read_instant"
+level = "C"
+area = "stdlib/clojure-instant"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The embedded clojure.instant parses and validates RFC3339-like timestamps into Dates, Calendars and Timestamps, and a require inside a top-level def loads at build time, so fipp's instant-supported? is true in both engines (#1354)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1354"

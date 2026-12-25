@@ -1,0 +1,11 @@
+id = "c.clojure_java_browse.open_url_script"
+level = "C"
+area = "stdlib/clojure-java-browse"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "clojure.java.browse keeps the lazily resolved opener in *open-url-script* and browse-url runs a script reset by the caller (#1229)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1229"

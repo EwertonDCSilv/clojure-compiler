@@ -1,0 +1,11 @@
+id = "b.records_protocols.missing_method_exception"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A protocol method called on a value without an implementation, nil and a partially extended type included, throws the JVM's catchable IllegalArgumentException with its message (#1057)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1057"

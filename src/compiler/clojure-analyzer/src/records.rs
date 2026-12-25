@@ -17,7 +17,7 @@ mod object_methods;
 
 pub(crate) use object_methods::TO_STRING_METHOD;
 
-use crate::core_names::core_symbol;
+use clojure_expand::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;

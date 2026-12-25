@@ -155,6 +155,9 @@ pub enum Prim {
     Mod,
     /// Increment an integer.
     Inc,
+    /// `unchecked-inc`: increment, wrapping `Long/MAX_VALUE` to
+    /// `Long/MIN_VALUE` instead of throwing (#1232).
+    UncheckedInc,
     /// Decrement an integer.
     Dec,
     /// Structural equality.
@@ -445,7 +448,8 @@ pub enum Prim {
     Namespace,
     /// Test whether a value is a vector.
     VectorP,
-    /// Test whether a value is a map.
+    /// Test whether a value is a map: an array, hash or sorted map or a record,
+    /// which implements `IPersistentMap` (#1231).
     MapP,
     /// Test whether a value is a byte array.
     BytesP,
@@ -539,14 +543,30 @@ pub struct Function {
 }
 
 /// Runtime dispatch strategy for a top-level symbol.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Dispatch {
     /// Ordinary function with directly compiled methods.
     None,
     /// Protocol dispatch via `lookup(method_id, type_key(arg0))`.
-    Protocol(i64),
+    Protocol {
+        /// Protocol method identifier shared with the implementations.
+        mid: i64,
+        /// JVM message prefix for a receiver without an implementation, up to
+        /// the receiver's class name (#1057), for example
+        /// `No implementation of method: :m of protocol: #'user/P found for class: `.
+        missing: String,
+    },
     /// Multimethod dispatch via a registered dispatch function and `:default`.
     Multi(i64),
+}
+
+/// The JVM's `IllegalArgumentException` message for protocol method `method`
+/// of protocol `protocol` in namespace `ns`, up to the receiver's class name,
+/// which the compiled core appends at run time (#1057).
+pub(crate) fn missing_method_message(ns: &str, protocol: &str, method: &str) -> String {
+    format!(
+        "No implementation of method: :{method} of protocol: #'{ns}/{protocol} found for class: "
+    )
 }
 
 /// Complete analyzer output consumed by native code generation.
@@ -606,6 +626,10 @@ pub enum RefOp {
     Meta,
     /// `__cljn-ref-set-meta!`: store a reference's metadata map (#903).
     SetMeta,
+    /// `__cljn-ref-watches`: the watch map of a reference, or nil (#1129).
+    Watches,
+    /// `__cljn-ref-set-watches!`: store a reference's watch map (#1129).
+    SetWatches,
 }
 
 /// Operations on native string builders, `java.lang.StringBuilder` (#324).
@@ -738,8 +762,8 @@ impl RefOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            RefOp::Get | RefOp::Kind | RefOp::Meta => 1,
-            RefOp::New | RefOp::SetMeta => 2,
+            RefOp::Get | RefOp::Kind | RefOp::Meta | RefOp::Watches => 1,
+            RefOp::New | RefOp::SetMeta | RefOp::SetWatches => 2,
             RefOp::Put => 3,
         }
     }

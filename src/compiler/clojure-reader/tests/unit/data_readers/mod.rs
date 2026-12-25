@@ -86,3 +86,38 @@ fn unselected_branches_and_built_in_tags_do_not_call_data_readers() {
     assert_eq!(forms.unwrap()[0], "2");
     assert!(readers.calls.is_empty());
 }
+
+/// Data readers that read every tag, wrapping each as `[tag value]`.
+struct Every;
+
+impl DataReaders for Every {
+    fn read_tag(
+        &mut self,
+        tag: &Name,
+        value: SForm,
+        span: Span,
+    ) -> Option<Result<SForm, Diagnostic>> {
+        let symbol = Spanned::new(Form::Symbol(tag.clone()), span);
+        Some(Ok(Spanned::new(Form::Vector(vec![symbol, value]), span)))
+    }
+
+    fn reads_every_tag(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn readers_of_every_tag_receive_inst_uuid_and_record_tags() {
+    let forms = read_source_with(
+        0,
+        "#inst \"2020\" #uuid \"x\" #a.B {:k 1} #c 1",
+        &Resolver::new("user"),
+        &mut Every,
+    )
+    .expect("every tag reads");
+    let printed: Vec<String> = forms.iter().map(|form| form.node.to_string()).collect();
+    assert_eq!(
+        printed,
+        ["[inst \"2020\"]", "[uuid \"x\"]", "[a.B {:k 1}]", "[c 1]"]
+    );
+}

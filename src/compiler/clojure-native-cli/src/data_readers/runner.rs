@@ -2,8 +2,9 @@
 //! (#753).
 
 use super::Registry;
+use crate::session::BuildSession;
 use clojure_diagnostics::Diagnostic;
-use clojure_interp::{form_to_value, value_to_form, GensymCounter, Interp};
+use clojure_interp::{form_to_value, value_to_form, Interp};
 use clojure_reader::DataReaders;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -15,7 +16,7 @@ use std::collections::BTreeMap;
 /// E0047, as Clojure's source reader rejects it.
 pub(super) struct Runner<'r> {
     registry: &'r Registry,
-    gensym: &'r GensymCounter,
+    session: &'r BuildSession,
     /// Top-level forms of each namespace loaded before the file being read.
     loaded: BTreeMap<String, Vec<SForm>>,
     /// Interpreters already built, by namespace.
@@ -23,12 +24,12 @@ pub(super) struct Runner<'r> {
 }
 
 impl<'r> Runner<'r> {
-    /// A runner for `registry` whose interpreters draw generated names from
-    /// the build's shared `gensym` counter.
-    pub(super) fn new(registry: &'r Registry, gensym: &'r GensymCounter) -> Self {
+    /// A runner for `registry` whose interpreters come from the build's
+    /// `session`.
+    pub(super) fn new(registry: &'r Registry, session: &'r BuildSession) -> Self {
         Self {
             registry,
-            gensym,
+            session,
             loaded: BTreeMap::new(),
             interpreters: BTreeMap::new(),
         }
@@ -68,7 +69,7 @@ impl<'r> Runner<'r> {
                 .loaded
                 .get(&namespace)
                 .ok_or_else(|| unbound(var, span))?;
-            let interpreter = build_interpreter(&namespace, forms, self.gensym)
+            let interpreter = build_interpreter(&namespace, forms, self.session)
                 .map_err(|message| reader_error(var, &message, span))?;
             self.interpreters.insert(namespace.clone(), interpreter);
         }
@@ -97,9 +98,9 @@ impl DataReaders for Runner<'_> {
 fn build_interpreter(
     namespace: &str,
     forms: &[SForm],
-    gensym: &GensymCounter,
+    session: &BuildSession,
 ) -> Result<Interp, String> {
-    let mut interpreter = Interp::with_core_and_gensym(gensym.clone())?;
+    let mut interpreter = session.interpreter()?;
     interpreter.set_namespace(namespace);
     for form in forms.iter().filter(|form| is_definition(form)) {
         let _ = interpreter.eval_top(form);

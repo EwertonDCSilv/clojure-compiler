@@ -145,14 +145,43 @@ class ContainerPublication(unittest.TestCase):
 
     def test_pushed_git_tag_publishes_matching_image_without_moving_edge(self):
         revision = self.tag_revision()
-        for tag in ("v1.2.3", "v1.2.3-rc.1"):
+        for tag, latest in (("v1.2.3", True), ("v1.2.3-rc.1", False), ("nightly", False)):
             with self.subTest(tag=tag):
                 result, calls = self.run_publish(GITHUB_REF=f"refs/tags/{tag}",
                                                 GITHUB_SHA=revision, IMAGE_REVISION=revision)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual([c for c in calls if c[0] == "push"],
-                                 [["push", f"{REGISTRY}:{tag}"]])
+                pushes = [["push", f"{REGISTRY}:{tag}"]]
+                if latest:
+                    pushes.append(["push", f"{REGISTRY}:latest"])
+                self.assertEqual([c for c in calls if c[0] == "push"], pushes)
                 self.assertIn(["smoke", f"{REGISTRY}:{tag}"], calls)
+
+    def test_newest_stable_release_promotes_latest_after_smoke(self):
+        revision = self.tag_revision()
+        self.git_tag("v1.10.0")
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.9.0",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(["push", f"{REGISTRY}:latest"], calls)
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.10.0",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(calls.index(["smoke", f"{REGISTRY}:v1.10.0"]),
+                        calls.index(["push", f"{REGISTRY}:latest"]))
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.10.0", SMOKE_EXIT="7",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertNotIn(["push", f"{REGISTRY}:latest"], calls)
+
+    def test_master_never_moves_latest(self):
+        result, calls = self.run_publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(["push", f"{REGISTRY}:latest"], calls)
+
+    def git_tag(self, name):
+        """Create lightweight tag `name` at HEAD of the isolated repository."""
+        subprocess.run(["git", "tag", name], cwd=self.root, env=self.env,
+                       check=True, capture_output=True)
 
     def test_git_hook_environment_cannot_redirect_fixture_or_publisher(self):
         """Hook-local Git variables cannot redirect commits or ancestry checks."""

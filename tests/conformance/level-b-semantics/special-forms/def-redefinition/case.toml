@@ -1,0 +1,11 @@
+id = "b.special_forms.def_redefinition"
+level = "B"
+area = "semantics/special-forms"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A later top-level def, defn or defn- of a name replaces its root, and functions defined before see the new value, including a recursive redefinition, as state-flow redefines its definitions (#1275)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1275"

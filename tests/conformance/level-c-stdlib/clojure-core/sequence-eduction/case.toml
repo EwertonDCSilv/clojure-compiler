@@ -1,0 +1,11 @@
+id = "c.clojure_core.sequence_eduction"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "sequence returns a seq of a collection or the lazy transduced seq of one or more collections; eduction reapplies its transducers at every reduce, into and print, is sequential but not a seq, and is not counted, as on the JVM (#885)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/885"

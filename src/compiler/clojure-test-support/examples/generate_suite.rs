@@ -120,10 +120,24 @@ fn main() {
     println!("checksum manifest: {digest}");
 }
 
+/// The `engines` and `contexts` lines of the case already in `directory`.
+///
+/// These ADR-0030 marks record which cases also run on the bootstrap engine;
+/// they are kept by hand, not by this generator, so a regeneration keeps them.
+fn engine_lines(directory: &Path) -> String {
+    let manifest = fs::read_to_string(directory.join("case.toml")).unwrap_or_default();
+    manifest
+        .lines()
+        .filter(|line| line.starts_with("engines = ") || line.starts_with("contexts = "))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
+
 /// Writes one fixture below its level directory.
 ///
 /// Generated files from a previous run are removed first, so a fixture never
-/// keeps a stale expected file. Panics on any I/O error.
+/// keeps a stale expected file; only its engine marks are kept (see
+/// [`engine_lines`]). Panics on any I/O error.
 fn write_fixture(root: &Path, fixture: &Fixture) {
     let level_directory = match fixture.level {
         'A' => "level-a-syntax",
@@ -138,6 +152,7 @@ fn write_fixture(root: &Path, fixture: &Fixture) {
         directory = directory.join(fixture.area_directory);
     }
     directory = directory.join(fixture.slug);
+    let engine_lines = engine_lines(&directory);
     if directory.exists() {
         for generated in [
             "case.toml",
@@ -173,6 +188,7 @@ fn write_fixture(root: &Path, fixture: &Fixture) {
          status = \"{}\"\n\
          class = \"{}\"\n\
          target = \"{}\"\n\
+         {}\
          oracle = \"{}\"\n\
          timeout_ms = 10000\n\
          gc_stress = {}\n\
@@ -186,6 +202,7 @@ fn write_fixture(root: &Path, fixture: &Fixture) {
         fixture.status,
         fixture.class,
         fixture.target,
+        engine_lines,
         fixture.oracle,
         fixture.gc_stress,
         fixture.reason,

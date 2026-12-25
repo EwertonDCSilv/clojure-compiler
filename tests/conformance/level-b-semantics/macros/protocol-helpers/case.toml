@@ -1,0 +1,11 @@
+id = "b.macros.protocol_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Macro helpers of another namespace dispatch through a protocol extended with extend-protocol and extend-type and implemented by reify, use transients and string methods, and receive a resolved helper of their own namespace, as camel-snake-kebab's defconversion does (#1224)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1224"

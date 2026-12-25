@@ -1,0 +1,25 @@
+(+ 3 (* 4 3))
+[1 {:k 2} #{2}]
+(f 1 y)
+[4 3]
+7
+
+Testing demo.are-test
+
+FAIL in (arithmetic) (input.clj:7)
+rows
+expected: (= 5 (+ 2 2))
+  actual: (not (= 5 4))
+
+FAIL in (arithmetic) (input.clj:7)
+rows
+expected: (= 7 (inc 5))
+  actual: (not (= 7 6))
+
+FAIL in (predicates) (input.clj:15)
+expected: (string? 1)
+  actual: (not (string? 1))
+
+Ran 3 tests containing 7 assertions.
+3 failures, 0 errors.
+{:test 3, :pass 4, :fail 3, :error 0, :type :summary}

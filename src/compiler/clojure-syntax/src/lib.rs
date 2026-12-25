@@ -14,6 +14,7 @@ mod big_number;
 mod double_text;
 
 pub use big_number::{big_number_form, BigNumber, BigNumberKind};
+pub use double_text::java_double_text;
 
 /// A source-level form paired with its UTF-8 byte range.
 pub type SForm = Spanned<Form>;

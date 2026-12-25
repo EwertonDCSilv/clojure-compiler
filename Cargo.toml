@@ -4,6 +4,7 @@ members = [
     "src/compiler/clojure-span",
     "src/compiler/clojure-diagnostics",
     "src/compiler/clojure-syntax",
+    "src/compiler/clojure-expand",
     "src/compiler/clojure-reader",
     "src/compiler/clojure-value",
     "src/compiler/clojure-interp",
@@ -24,6 +25,7 @@ rust-version = "1.74"
 clojure-span = { path = "src/compiler/clojure-span" }
 clojure-diagnostics = { path = "src/compiler/clojure-diagnostics" }
 clojure-syntax = { path = "src/compiler/clojure-syntax" }
+clojure-expand = { path = "src/compiler/clojure-expand" }
 clojure-reader = { path = "src/compiler/clojure-reader" }
 clojure-value = { path = "src/compiler/clojure-value" }
 clojure-interp = { path = "src/compiler/clojure-interp" }

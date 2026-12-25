@@ -1,0 +1,11 @@
+id = "b.interop.schema_host_members"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The host members schema.core uses: clojure.lang.AFunction .__methodImplCache and its set!, InterruptedException and LinkageError, java.util.IdentityHashMap and java.util.ArrayList with .add and .iterator, with the JVM's output, in both engines (#1345)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1345"

@@ -9,11 +9,22 @@
  *
  * The table lists the superclass and the directly implemented interfaces of each
  * class reachable from the classes `type` reports, including the java.io stream
- * views (#413) and the integer classes of ADR-0027, generated from Clojure
- * 1.12.5 on JDK 21 with
+ * views (#413), the map entry classes (#1116), the emulated reader classes
+ * (#1056) and the integer classes of ADR-0027 and the Throwable family of the
+ * host registry (#1131), generated
+ * from Clojure 1.12.5 on JDK 21 with
  * `Class.getSuperclass`/`getInterfaces`. Classes without
  * parents are omitted, and so is java.lang.Object: every class name descends from
  * it, as every JVM class and the native seq and function names do.
+ *
+ * Protocol dispatch also walks the table (#1056): a host class without its
+ * own implementation uses the one of its nearest listed ancestor.
+ *
+ * The bootstrap interpreter reads this same array from this source text
+ * (clojure-expand's `class_hierarchy` module, #1305), so `isa?` and class
+ * dispatch agree in both engines. ABI: keep each row as
+ * `{"class", "parent parent ..."}` string literals, with comments only between
+ * rows, and update RUNTIME_ROWS in that module's unit test with the row count.
  *
  * Ownership: static constant data; nothing here allocates.
  * ABI: cljn_class_code and cljn_class_isa back the compiled-core primitives
@@ -32,7 +43,8 @@ enum {
     CLASS_CODE_TREE_SET = 1016,     /* clojure.lang.PersistentTreeSet */
     CLASS_CODE_BYTES_INPUT = 1017,  /* java.io.ByteArrayInputStream (#413) */
     CLASS_CODE_BYTES_OUTPUT = 1018, /* java.io.ByteArrayOutputStream (#413) */
-    CLASS_CODE_STRING_WRITER = 1025 /* java.io.StringWriter (#970) */
+    CLASS_CODE_STRING_WRITER = 1025, /* java.io.StringWriter (#970) */
+    CLASS_CODE_CHARACTER = 1026      /* java.lang.Character (#1094) */
 };
 
 /* The class code of byte stream or string writer `v` (#413, #970), or 0 for
@@ -60,6 +72,8 @@ typedef struct {
 static const ClassParents class_parents[] = {
     {"clojure.lang.AFn",
      "clojure.lang.IFn"},
+    {"clojure.lang.AMapEntry",
+     "clojure.lang.APersistentVector clojure.lang.IMapEntry"},
     {"clojure.lang.APersistentMap",
      "clojure.lang.AFn clojure.lang.IPersistentMap java.util.Map "
      "java.lang.Iterable java.io.Serializable clojure.lang.MapEquivalence "
@@ -77,6 +91,8 @@ static const ClassParents class_parents[] = {
      "java.lang.Number clojure.lang.IHashEq"},
     {"clojure.lang.IFn",
      "java.util.concurrent.Callable java.lang.Runnable"},
+    {"clojure.lang.IMapEntry",
+     "java.util.Map$Entry"},
     {"clojure.lang.IObj",
      "clojure.lang.IMeta"},
     {"clojure.lang.IPersistentCollection",
@@ -100,6 +116,10 @@ static const ClassParents class_parents[] = {
     {"clojure.lang.Keyword",
      "clojure.lang.IFn java.lang.Comparable clojure.lang.Named "
      "java.io.Serializable clojure.lang.IHashEq"},
+    {"clojure.lang.LineNumberingPushbackReader",
+     "java.io.PushbackReader"},
+    {"clojure.lang.MapEntry",
+     "clojure.lang.AMapEntry"},
     {"clojure.lang.PersistentArrayMap",
      "clojure.lang.APersistentMap clojure.lang.IObj "
      "clojure.lang.IEditableCollection clojure.lang.IMapIterable "
@@ -131,12 +151,24 @@ static const ClassParents class_parents[] = {
      "java.io.OutputStream"},
     {"java.io.Closeable",
      "java.lang.AutoCloseable"},
+    {"java.io.BufferedReader",
+     "java.io.Reader"},
     {"java.io.FilterInputStream",
      "java.io.InputStream"},
+    {"java.io.FilterReader",
+     "java.io.Reader"},
     {"java.io.InputStream",
      "java.io.Closeable"},
+    {"java.io.InputStreamReader",
+     "java.io.Reader"},
     {"java.io.OutputStream",
      "java.io.Closeable java.io.Flushable"},
+    {"java.io.PushbackReader",
+     "java.io.FilterReader"},
+    {"java.io.Reader",
+     "java.lang.Readable java.io.Closeable"},
+    {"java.io.StringReader",
+     "java.io.Reader"},
     {"java.io.StringWriter",
      "java.io.Writer"},
     {"java.io.Writer",
@@ -149,6 +181,8 @@ static const ClassParents class_parents[] = {
      "java.io.Serializable java.lang.Comparable java.lang.constant.Constable"},
     {"java.lang.Byte",
      "java.lang.Number java.lang.Comparable java.lang.constant.Constable"},
+    {"java.lang.Character",
+     "java.io.Serializable java.lang.Comparable java.lang.constant.Constable"},
     {"java.lang.Double",
      "java.lang.Number java.lang.Comparable java.lang.constant.Constable "
      "java.lang.constant.ConstantDesc"},
@@ -175,6 +209,85 @@ static const ClassParents class_parents[] = {
      "java.util.Collection"},
     {"java.util.Set",
      "java.util.Collection"},
+    /* The Throwable family of the host registry (#1131): exceptions are host
+     * objects whose dispatch key is their class name, so an extension of an
+     * exception class reaches its subclasses through these rows. */
+    {"clojure.lang.ArityException",
+     "java.lang.IllegalArgumentException"},
+    {"clojure.lang.ExceptionInfo",
+     "java.lang.RuntimeException clojure.lang.IExceptionInfo"},
+    {"java.io.EOFException",
+     "java.io.IOException"},
+    {"java.io.FileNotFoundException",
+     "java.io.IOException"},
+    {"java.io.IOException",
+     "java.lang.Exception"},
+    {"java.io.UnsupportedEncodingException",
+     "java.io.IOException"},
+    {"java.lang.ArithmeticException",
+     "java.lang.RuntimeException"},
+    {"java.lang.ArrayIndexOutOfBoundsException",
+     "java.lang.IndexOutOfBoundsException"},
+    {"java.lang.ArrayStoreException",
+     "java.lang.RuntimeException"},
+    {"java.lang.ClassCastException",
+     "java.lang.RuntimeException"},
+    {"java.lang.ClassNotFoundException",
+     "java.lang.ReflectiveOperationException"},
+    {"java.lang.Error",
+     "java.lang.Throwable"},
+    {"java.lang.Exception",
+     "java.lang.Throwable"},
+    {"java.lang.ExceptionInInitializerError",
+     "java.lang.LinkageError"},
+    {"java.lang.IllegalAccessError",
+     "java.lang.IncompatibleClassChangeError"},
+    {"java.lang.IllegalArgumentException",
+     "java.lang.RuntimeException"},
+    {"java.lang.IllegalStateException",
+     "java.lang.RuntimeException"},
+    {"java.lang.IncompatibleClassChangeError",
+     "java.lang.LinkageError"},
+    {"java.lang.IndexOutOfBoundsException",
+     "java.lang.RuntimeException"},
+    {"java.lang.InterruptedException",
+     "java.lang.Exception"},
+    {"java.lang.LinkageError",
+     "java.lang.Error"},
+    {"java.lang.NegativeArraySizeException",
+     "java.lang.RuntimeException"},
+    {"java.lang.NullPointerException",
+     "java.lang.RuntimeException"},
+    {"java.lang.NumberFormatException",
+     "java.lang.IllegalArgumentException"},
+    {"java.lang.ReflectiveOperationException",
+     "java.lang.Exception"},
+    {"java.lang.RuntimeException",
+     "java.lang.Exception"},
+    {"java.lang.StackOverflowError",
+     "java.lang.VirtualMachineError"},
+    {"java.lang.StringIndexOutOfBoundsException",
+     "java.lang.IndexOutOfBoundsException"},
+    {"java.lang.ThreadDeath",
+     "java.lang.Error"},
+    {"java.lang.Throwable",
+     "java.io.Serializable"},
+    {"java.lang.UnsupportedOperationException",
+     "java.lang.RuntimeException"},
+    {"java.lang.VirtualMachineError",
+     "java.lang.Error"},
+    {"java.nio.charset.UnsupportedCharsetException",
+     "java.lang.IllegalArgumentException"},
+    {"java.nio.file.FileSystemException",
+     "java.io.IOException"},
+    {"java.nio.file.NoSuchFileException",
+     "java.nio.file.FileSystemException"},
+    {"java.util.NoSuchElementException",
+     "java.lang.RuntimeException"},
+    {"java.util.concurrent.ExecutionException",
+     "java.lang.Exception"},
+    {"java.util.regex.PatternSyntaxException",
+     "java.lang.IllegalArgumentException"},
 };
 
 /* The parent list of the class named by the `len` bytes at `name`, or NULL for
@@ -224,6 +337,57 @@ static int class_symbol_isa(Value child, Value ancestor) {
     return class_isa_text(c->data, c->len, a->data, a->len);
 }
 
+/* The protocol implementation of `method_id` registered for the class named by
+ * the `len` bytes at `name`, as a class name symbol key, or NIL. O(entries);
+ * does not allocate. */
+static Value class_named_impl(Value method_id, const char *name, size_t len) {
+    for (MethodEntry *e = method_table; e; e = e->next) {
+        if (e->method_id != (int64_t)method_id || obj_type(e->key) != T_SYM) {
+            continue;
+        }
+        Str *key = (Str *)e->key;
+        if (key->len == len && memcmp(key->data, name, len) == 0) {
+            return e->impl;
+        }
+    }
+    return NIL;
+}
+
+/* The implementation of `method_id` for the nearest listed proper ancestor of
+ * the class named by `name`/`len`, searched depth first in table order, or NIL.
+ * Recursion is bounded by the depth of the acyclic table. Does not allocate. */
+static Value class_ancestor_impl(Value method_id, const char *name, size_t len) {
+    const char *parent = class_parents_of(name, len);
+    while (parent != NULL && *parent != '\0') {
+        size_t parent_len = strcspn(parent, " ");
+        Value impl = class_named_impl(method_id, parent, parent_len);
+        if (impl == NIL) {
+            impl = class_ancestor_impl(method_id, parent, parent_len);
+        }
+        if (impl != NIL) {
+            return impl;
+        }
+        parent += parent_len;
+        parent += (*parent == ' ');
+    }
+    return NIL;
+}
+
+/* The protocol implementation of `method_id` that host class symbol `key`
+ * inherits from its nearest listed ancestor, as the JVM finds a superclass's
+ * (#1056), or NIL for a key that is not a class name symbol. Every listed
+ * superclass comes first among a class's parents, so a superclass is tried
+ * before the interfaces of the same class; unlike the JVM, an interface of a
+ * nearer class precedes a farther superclass. Does not allocate.
+ * O(ancestors * entries). */
+static Value protocol_ancestor_impl(Value method_id, Value key) {
+    if (obj_type(key) != T_SYM) {
+        return NIL;
+    }
+    Str *class_name = (Str *)key;
+    return class_ancestor_impl(method_id, class_name->data, class_name->len);
+}
+
 /*
  * `(__cljn-class-isa? child ancestor)`: tagged true when class name symbol
  * `child` is `ancestor` or one of its JVM superclasses or interfaces, as
@@ -238,13 +402,17 @@ Value cljn_class_isa(Value child, Value ancestor) {
 /*
  * `(__cljn-class-code x)`: cljn_type_key of `x`, except for the concrete map and
  * set classes the JVM distinguishes and the byte streams (#413): a hash or
- * sorted map, a sorted set, a byte input or output stream and a string writer
- * (#970) get their
+ * sorted map, a sorted set, a byte input or output stream, a string writer
+ * (#970) and a character (#1094) get their
  * CLASS_CODE_* code, while array maps and hash sets keep the 1006/1007 keys.
+ * Protocol dispatch keys (cljn_type_key) are unchanged.
  * Any Value is accepted; does not allocate or throw.
  * ABI: counterpart `class_code` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_class_code(Value v) {
+    if (IS_CHAR(v)) {
+        return MK_FIX(CLASS_CODE_CHARACTER);
+    }
     int64_t stream = class_code_of_stream(v);
     if (stream != 0) {
         return MK_FIX(stream);

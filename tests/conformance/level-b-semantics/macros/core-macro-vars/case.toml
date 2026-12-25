@@ -1,0 +1,11 @@
+id = "b.macros.core_macro_vars"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "In a macro body, (var and), #'when and resolve of a core macro give its clojure.core Var with :macro true in its metadata, as midje's chatty-checker asks (#1268)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1268"

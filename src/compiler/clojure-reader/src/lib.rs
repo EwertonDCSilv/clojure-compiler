@@ -64,6 +64,7 @@ pub use context::{ReaderContext, Resolver};
 pub use data_readers::DataReaders;
 pub use form_reader::FormReader;
 pub use nesting::MAX_NESTING_DEPTH;
+pub use source_context::{top_level_aliases, top_level_requires};
 
 /// Reads every top-level form from `text`.
 ///

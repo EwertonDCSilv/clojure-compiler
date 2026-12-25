@@ -1,0 +1,11 @@
+id = "c.clojure_core.wrong_receiver_errors"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "wrong receivers of subs, keys, vals, dissoc, assoc, assoc-in, merge, select-keys, find, conj, count, subvec, the transient operations, symbol, keyword, name, namespace and char throw the JVM's catchable ClassCastException, NullPointerException, IllegalArgumentException or UnsupportedOperationException with its message (#1063)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1063"

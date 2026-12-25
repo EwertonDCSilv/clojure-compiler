@@ -1,0 +1,12 @@
+id = "c.clojure_core.clock_sleep"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Integer/MIN_VALUE and MAX_VALUE, System/currentTimeMillis after 2026, and Thread/sleep with one or two arguments, which waits at least the requested time, returns nil and rejects negative or out-of-range durations with the JVM's messages (#606)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/606"
+namespace = "clojure.core"

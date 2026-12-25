@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Publish tested master/tag images without replacing immutable image references.
+# Master advances `edge`; the newest stable release tag (vMAJOR.MINOR.PATCH)
+# advances `latest`. Both move only after the pulled image passes the smoke test.
 set -euo pipefail
+
+stable_release_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
+
+# Print the highest stable release among the repository tags and tag "$1".
+newest_stable_release() {
+    { git tag --list; printf '%s\n' "$1"; } | grep -E "$stable_release_pattern" | sort -V | tail -n 1
+}
 
 if [[ "${GITHUB_REPOSITORY:-}" != EwertonDCSilv/clojure-compiler \
     || ! "${GITHUB_EVENT_NAME:-}" =~ ^(push|workflow_dispatch)$ ]]; then
@@ -73,9 +82,16 @@ docker --config "$auth_dir" pull "$reference"
 scripts/test-container.sh "$reference"
 digest="$(docker image inspect "$reference" --format '{{json .RepoDigests}}' \
     | python3 -c 'import json,sys; prefix=sys.argv[1]+"@"; print(next(x for x in json.load(sys.stdin) if x.startswith(prefix)))' "$registry")"
+moving_tag=""
 if [[ -z "$git_tag" ]]; then
-    docker tag "$reference" "$registry:edge"
-    docker --config "$auth_dir" push "$registry:edge"
+    moving_tag=edge
+elif [[ "$git_tag" =~ $stable_release_pattern \
+    && "$(newest_stable_release "$git_tag")" == "$git_tag" ]]; then
+    moving_tag=latest
+fi
+if [[ -n "$moving_tag" ]]; then
+    docker tag "$reference" "$registry:$moving_tag"
+    docker --config "$auth_dir" push "$registry:$moving_tag"
 fi
 printf 'Imagem publicada e verificada: %s\n' "$digest"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then

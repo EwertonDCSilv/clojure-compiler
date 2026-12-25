@@ -1,0 +1,11 @@
+id = "b.macros.macroexpand_identity"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "macroexpand-1 and macroexpand in a macro body return the form itself, identical? to it, for a call without a macro, a symbol, a vector and a literal, so the fixed-point loop of tools.macro and algo.monads terminates (#1265). Run-time macroexpand-1 is #1297."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1265"

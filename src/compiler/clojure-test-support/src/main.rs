@@ -7,9 +7,10 @@
 //! `clojure_test_support`.
 
 use clojure_test_support::{
-    human_summary, list_cases, load_reader_coverage, parse_level, parse_status,
-    reader_coverage_summary, run_oracle, verify, Filters, OracleMode, OracleOptions, VerifyOptions,
-    MAX_JOBS,
+    blocking_case_lines, human_summary, list_cases, load_reader_coverage, parity_baseline,
+    parity_report, parity_report_text, parse_level, parse_status, reader_coverage_summary,
+    run_oracle, verify, write_parity_report, BaselineMode, BaselineOptions, Filters, OracleMode,
+    OracleOptions, Shard, VerifyOptions, BASELINE_FILE, MAX_JOBS,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -69,6 +70,9 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 ir_optimization: common.ir_optimization,
                 ir_experiment: common.ir_experiment,
             })?;
+            for line in blocking_case_lines(&report.cases) {
+                println!("{line}");
+            }
             println!("{}", human_summary(&report));
             Ok(report.success)
         }
@@ -115,6 +119,9 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 helper,
                 filters: common.filters,
             })?;
+            for line in blocking_case_lines(&report.cases) {
+                println!("{line}");
+            }
             println!("{}", human_summary(&report));
             Ok(report.success)
         }
@@ -147,8 +154,73 @@ fn run(args: Vec<String>) -> Result<bool, String> {
             }
             Ok(true)
         }
+        "parity-baseline" => run_parity_baseline(&args[1..]),
+        "parity-report" => run_parity_report(&args[1..]),
         other => Err(format!("unknown command `{other}`")),
     }
+}
+
+/// `parity-report [--baseline PATH] [paths]`: writes the parity report of a
+/// baseline, the committed one by default, and prints its text form.
+///
+/// # Errors
+///
+/// Returns a message for invalid options, an unreadable or malformed
+/// baseline, or a report that cannot be written.
+fn run_parity_report(args: &[String]) -> Result<bool, String> {
+    let (baseline, rest) = match args {
+        [flag, path, rest @ ..] if flag == "--baseline" => (Some(PathBuf::from(path)), rest),
+        rest => (None, rest),
+    };
+    let common = parse_common(rest)?;
+    let path = baseline.unwrap_or_else(|| common.root.join(BASELINE_FILE));
+    let text = fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let report = parity_report(&text)?;
+    write_parity_report(&common.report_directory, &report)?;
+    print!("{}", parity_report_text(&report));
+    Ok(true)
+}
+
+/// `parity-baseline --check|--write [paths] [--shard K/N] [--jobs N]`:
+/// measures the Bootstrap × AOT × JVM baseline and checks or writes it.
+///
+/// Returns whether the measured baseline equals the committed one; a write
+/// always succeeds.
+///
+/// # Errors
+///
+/// Returns a message for invalid options or a failed measurement.
+fn run_parity_baseline(args: &[String]) -> Result<bool, String> {
+    let mode = match args.first().map(String::as_str) {
+        Some("--check") => BaselineMode::Check,
+        Some("--write") => BaselineMode::Write,
+        _ => return Err("parity-baseline requires --check or --write".to_string()),
+    };
+    let common = parse_common(&args[1..])?;
+    let outcome = parity_baseline(&BaselineOptions {
+        root: common.root,
+        compiler: common.compiler,
+        report_directory: common.report_directory,
+        jobs: common.jobs,
+        mode,
+        shard: common.filters.shard,
+    })?;
+    for line in &outcome.changes {
+        println!("{line}");
+    }
+    let classes = outcome
+        .classes
+        .iter()
+        .map(|(class, count)| format!("{count} {class}"))
+        .collect::<Vec<_>>();
+    let verdict = if outcome.changes.is_empty() {
+        "PASS"
+    } else {
+        "FAIL"
+    };
+    println!("{verdict}: {BASELINE_FILE}: {}", classes.join(", "));
+    Ok(outcome.changes.is_empty())
 }
 
 /// Options of the `reader-coverage` command.
@@ -234,6 +306,7 @@ fn parse_common(args: &[String]) -> Result<Common, String> {
             "--area" => common.filters.area = Some(value.clone()),
             "--status" => common.filters.status = Some(parse_status(value)?),
             "--namespace" => common.filters.namespace = Some(value.clone()),
+            "--shard" => common.filters.shard = Some(Shard::parse(value)?),
             "--classpath" => common.classpath = Some(value.clone()),
             "--java" => common.java = PathBuf::from(value),
             "--ir-opt" => match value.as_str() {
@@ -276,12 +349,15 @@ fn print_usage() {
            clojure-conformance list [filters]\n\
            clojure-conformance reader-coverage [--json] [--catalog PATH]\n\
            clojure-conformance oracle --check [filters] [--classpath PATH]\n\
-           clojure-conformance oracle --bless [filters] [--classpath PATH]\n\n\
+           clojure-conformance oracle --bless [filters] [--classpath PATH]\n\
+           clojure-conformance parity-baseline --check|--write [--shard K/N] [--jobs 1..4]\n\
+           clojure-conformance parity-report [--baseline PATH]\n\n\
          Filters:\n\
            --level A|B|C|D|E\n\
            --area TEXT\n\
            --status active|xfail|pending\n\
-           --namespace TEXT\n\n\
+           --namespace TEXT\n\
+           --shard K/N (the cases of shard K of N, 0 <= K < N)\n\n\
          Paths:\n\
            --root PATH --compiler PATH --report-directory PATH\n\
            --catalog PATH (reader-coverage only)\n\n\

@@ -246,18 +246,29 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   U+FFFD.
 - The single-argument `PushbackReader.` returns the native reader itself, which already pushes back
   one character.
+- `(PrintWriter. writer)` returns the native writer itself (#1315), which also takes
+  `.print` (`null` for nil), `.println` with zero or one argument, `.append` and
+  `.flush`; its `class` is the writer's. Another argument is unsupported.
 - `(PushbackReader. reader size)` wraps a reader with a LIFO buffer of the given
   positive UTF-16 capacity. `.read` returns a UTF-16 unit or -1 at EOF, and
-  `.unread` throws IOException when the buffer is full. `.close` closes the
-  wrapped reader. `extend-type` can target the wrapper's nominal class (#827).
+  `.unread` throws IOException when the buffer is full. `(.read r chars off n)`
+  fills a `char-array` and returns the count, or -1 at EOF; unlike the JVM it
+  reads until `n` units or EOF. `(.unread r chars off n)` pushes those units
+  back so the next read returns `chars[off]` first, or throws when they do not
+  fit (#1313). `.close` closes the wrapped reader. `extend-type` can target the
+  wrapper's nominal class (#827).
 - `(clojure.lang.LineNumberingPushbackReader. reader)` (#906) wraps a native
   reader as on the JVM: a one-unit pushback buffer over a line-numbering reader.
   `.read` returns CR, LF and CRLF as one LF. `.getLineNumber` and
   `.getColumnNumber` count from 1; EOF after text ends a line (JDK 21), and
   unreading a LF decrements the column but not the line. `.readLine` returns
-  the rest of the line or nil at EOF. `extend-type` can target the class, but
-  dispatch is by exact class, so an extension of `java.io.PushbackReader` does
-  not reach it. `*in*` stays the native standard input, and `read-line` cannot
+  the rest of the line or nil at EOF. `extend-type` can target the class, and
+  without its own implementation it uses the one of its nearest superclass, as
+  on the JVM (#1056): an extension of `java.io.PushbackReader`,
+  `java.io.FilterReader` or `java.io.Reader` reaches it, and one of
+  `java.io.Reader` also reaches `StringReader` and `PushbackReader`. The native
+  readers of `*in*` and `clojure.java.io/reader` are not instances of these
+  classes. `*in*` stays the native standard input, and `read-line` cannot
   read from one (**Planned**, #934). `java.io.BufferedReader` is a class value
   only; no native reader is one.
 - `OutputStreamWriter.` returns the byte output stream itself. Text written through
@@ -327,6 +338,15 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   `LineNumberingPushbackReader` and both `PushbackReader` constructors, and
   `instance?` of `java.io.Reader` holds. The three-argument `.read` is not
   provided: there are no native char arrays.
+- Native character readers report the class of the JVM reader they stand for
+  (#1085): `*in*` and `with-in-str`'s `*in*` are
+  `clojure.lang.LineNumberingPushbackReader`, `clojure.java.io/reader` of a
+  file or input stream is `java.io.BufferedReader`, and `InputStreamReader.` is
+  `java.io.InputStreamReader`. `class`, `type`, `instance?` and protocol
+  dispatch, which falls back through the `java.io.Reader` hierarchy, use that
+  class. `(PushbackReader. r)` of a native reader returns `r` with its own
+  class, where the JVM's is `java.io.PushbackReader`. Byte input streams keep
+  `java.io.ByteArrayInputStream`.
 - `instance? java.io.Closeable` is true for native streams, readers and writers,
   PushbackInputStream and PipedInputStream objects, channels, and types with
   an inline `java.io.Closeable` method (#800).

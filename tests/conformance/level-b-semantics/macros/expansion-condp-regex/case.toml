@@ -1,0 +1,11 @@
+id = "b.macros.expansion_condp_regex"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Build-time macros call condp (with :>> and a default), re-find with and without groups, Integer/parseInt with and without a radix, and set, map and vector literals as functions while they expand, as rewrite-clj test-helper os and jdk-major do (#1055)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1055"

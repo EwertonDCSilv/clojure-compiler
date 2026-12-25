@@ -1,0 +1,4 @@
+[#'lib.quoted-vars/*line*]
+(a #'lib.quoted-vars/*line* {:k #'lib.quoted-vars/*line*} #{#'lib.quoted-vars/*line*} [#'lib.quoted-vars/*line*])
+a true true true true {:tag :v} true
+true (var not-a-var) (clojure.lang.Symbol clojure.lang.Symbol)

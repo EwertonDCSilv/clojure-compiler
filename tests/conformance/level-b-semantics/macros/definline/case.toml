@@ -1,0 +1,11 @@
+id = "b.macros.definline"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "definline with a syntax-quote template, with a docstring, a type hint and vector, map and set templates, called directly and as a value, as clojure.data.xml's element-nss* and decode-uri; macroexpand of a call is the call (#1303)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1303"

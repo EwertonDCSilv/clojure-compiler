@@ -1,5 +1,5 @@
 name: Prepare compiler checks
-description: Install system tools and populate the locked Cargo cache before offline checks.
+description: Install system tools, select the GCC 14 toolchain and populate the locked Cargo cache before offline checks.
 runs:
   using: composite
   steps:
@@ -7,7 +7,20 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends build-essential curl python3 ripgrep time unzip
+        sudo apt-get install -y --no-install-recommends build-essential curl gcc-14 g++-14 python3 ripgrep time unzip
+    # The size budget of a minimal executable (#1277) is measured with the GCC 14
+    # that development machines use; the runner's default GCC 13 emits larger code.
+    # `cc` resolves through `gcc`, so clojure-native links with GCC 14 without
+    # setting `CC`, which would change the runtime-cache link strategy.
+    - name: Select GCC 14 as cc, gcc, g++ and cpp
+      shell: bash
+      run: |
+        for tool in gcc g++ cpp; do
+          sudo ln -sf "/usr/bin/${tool}-14" "/usr/bin/${tool}"
+        done
+        cc --version | head -n 1
+        ld --version | head -n 1
+        test "$(cc -dumpversion | cut -d. -f1)" = 14
     - name: Fetch locked Cargo dependencies
       shell: bash
       run: cargo fetch --locked

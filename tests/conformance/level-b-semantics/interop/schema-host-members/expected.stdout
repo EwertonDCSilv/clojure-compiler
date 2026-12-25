@@ -1,0 +1,7 @@
+true
+nil
+[java.lang.InterruptedException stop] true
+[java.lang.LinkageError link] true
+nil 1 2 nil
+true true 2 [1 :b] (1 :b) :b #{1 :b}
+true 1 :b false

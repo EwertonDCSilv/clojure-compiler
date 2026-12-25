@@ -1,0 +1,9 @@
+:overflow
+10
+true
+["java.lang.StackOverflowError" nil]
+:not-an-exception
+:caught true
+true true
+0 5000
+:still-running 20

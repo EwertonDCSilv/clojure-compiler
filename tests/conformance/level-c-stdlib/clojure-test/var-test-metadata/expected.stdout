@@ -1,0 +1,12 @@
+:ok 42 :checked
+
+Testing demo
+
+FAIL in (answer) (input.clj:6)
+failing var test
+expected: (= 2 3)
+  actual: (not (= 2 3))
+
+Ran 4 tests containing 4 assertions.
+1 failures, 0 errors.
+{:test 4, :pass 3, :fail 1, :error 0}

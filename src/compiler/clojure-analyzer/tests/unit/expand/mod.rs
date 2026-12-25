@@ -18,22 +18,34 @@ fn expands_conditional_macros() {
         "(if ready (do (print 1) (print 2)))"
     );
     assert_eq!(expanded("(when-not ready 1)"), "(if ready nil (do 1))");
-    assert_eq!(expanded("(if-not ready 1 2)"), "(if ready 2 1)");
-    assert_eq!(expanded("(if-not ready 1)"), "(if ready nil 1)");
-    assert_eq!(expanded("(cond a 1 b 2 :else 3)"), "(if a 1 (if b 2 3))");
+    assert_eq!(
+        expanded("(if-not ready 1 2)"),
+        "(if (clojure.core/not ready) 1 2)"
+    );
+    assert_eq!(
+        expanded("(if-not ready 1)"),
+        "(if (clojure.core/not ready) 1 nil)"
+    );
+    assert_eq!(
+        expanded("(cond a 1 b 2 :else 3)"),
+        "(if a 1 (if b 2 (if :else 3 nil)))"
+    );
 }
 
 #[test]
 fn expands_doto_threading_the_object_and_returning_it() {
     let out = expanded("(doto (mk) (f 1) g)");
-    assert!(out.contains("let*"), "doto uses let*: {out}");
     assert!(
-        out.contains("(f __cljn_doto_1 1)"),
+        out.starts_with("(clojure.core/let ["),
+        "doto binds with let: {out}"
+    );
+    assert!(
+        out.contains("(f __cljn_G_1 1)"),
         "threads object first: {out}"
     );
-    assert!(out.contains("(g __cljn_doto_1)"), "bare symbol step: {out}");
+    assert!(out.contains("(g __cljn_G_1)"), "bare symbol step: {out}");
     assert!(
-        out.trim_end().ends_with("__cljn_doto_1)"),
+        out.trim_end().ends_with("__cljn_G_1)"),
         "returns the object: {out}"
     );
 }
@@ -61,7 +73,10 @@ fn expands_both_threading_directions_and_symbol_steps() {
 fn preserves_quote_and_expands_inside_collections_and_metadata() {
     assert_eq!(expanded("'(when true 1)"), "(quote (when true 1))");
     assert_eq!(expanded("[(when true 1)]"), "[(if true (do 1))]");
-    assert_eq!(expanded("#{(if-not false 1 2)}"), "#{(if false 2 1)}");
+    assert_eq!(
+        expanded("#{(if-not false 1 2)}"),
+        "#{(if (clojure.core/not false) 1 2)}"
+    );
     assert_eq!(expanded("{:x (when true 1)}"), "{:x (if true (do 1))}");
     assert_eq!(expanded("^:m (when true 1)"), "^{:m true} (if true (do 1))");
 }
@@ -162,11 +177,11 @@ fn let_rest_as_and_nested_patterns_follow_source_order() {
 fn fn_and_defn_parameters_move_patterns_into_an_inner_let() {
     assert_eq!(
         expanded("(fn [[a] b] a)"),
-        "(fn [__cljn_p_1 b] (let* [__cljn_vec_2 __cljn_p_1 a (clojure.core/nth __cljn_vec_2 0 nil)] a))"
+        "(clojure.core/fn [__cljn_p_1 b] (let* [__cljn_vec_2 __cljn_p_1 a (clojure.core/nth __cljn_vec_2 0 nil)] a))"
     );
     assert_eq!(
         expanded("(defn f \"doc\" ([[a]] a) ([x & [y]] y))"),
-        "(defn f \"doc\" ([__cljn_p_1] (let* [__cljn_vec_3 __cljn_p_1 a (clojure.core/nth __cljn_vec_3 0 nil)] a)) \
+        "(clojure.core/defn f \"doc\" ([__cljn_p_1] (let* [__cljn_vec_3 __cljn_p_1 a (clojure.core/nth __cljn_vec_3 0 nil)] a)) \
          ([x & __cljn_p_2] (let* [__cljn_vec_4 __cljn_p_2 y (clojure.core/nth __cljn_vec_4 0 nil)] y)))"
     );
     assert_eq!(expanded("(defn- g [x & xs] xs)"), "(defn- g [x & xs] xs)");
@@ -176,8 +191,8 @@ fn fn_and_defn_parameters_move_patterns_into_an_inner_let() {
 fn loop_patterns_keep_recur_arity_and_outer_initialization_order() {
     assert_eq!(
         expanded("(loop [[a] v b a] (recur [b] a))"),
-        "(let* [__cljn_loop_1 v __cljn_vec_2 __cljn_loop_1 a (clojure.core/nth __cljn_vec_2 0 nil) b a] \
-         (loop* [__cljn_loop_1 __cljn_loop_1 b b] (let* [__cljn_vec_3 __cljn_loop_1 \
+        "(let* [__cljn_G_1 v __cljn_vec_2 __cljn_G_1 a (clojure.core/nth __cljn_vec_2 0 nil) b a] \
+         (loop* [__cljn_G_1 __cljn_G_1 b b] (let* [__cljn_vec_3 __cljn_G_1 \
          a (clojure.core/nth __cljn_vec_3 0 nil) b b] (recur [b] a))))"
     );
     assert_eq!(expanded("(loop [a 1] (recur a))"), "(loop [a 1] (recur a))");
@@ -216,7 +231,7 @@ fn map_patterns_expand_in_let_and_fn_parameters() {
     assert_eq!(
         expanded("(defn f [{:keys [r]}] r)"),
         format!(
-            "(defn f [__cljn_p_1] (let* [__cljn_seq_2 __cljn_p_1 __cljn_map_3 {} r (clojure.core/get __cljn_map_3 :r)] r))",
+            "(clojure.core/defn f [__cljn_p_1] (let* [__cljn_seq_2 __cljn_p_1 __cljn_map_3 {} r (clojure.core/get __cljn_map_3 :r)] r))",
             coerce("__cljn_seq_2")
         )
     );
@@ -237,4 +252,66 @@ fn dissoc_with_several_keys_nests_one_key_calls() {
     );
     assert_eq!(expanded("(dissoc m :a)"), "(dissoc m :a)");
     assert_eq!(expanded("(dissoc m)"), "m");
+}
+
+#[test]
+fn a_local_shadows_a_core_macro_but_not_its_qualified_name() {
+    assert_eq!(
+        expanded("(let* [when f] (when 1 2) (clojure.core/when 1 2))"),
+        "(let* [when f] (when 1 2) (if 1 (do 2)))"
+    );
+    assert_eq!(expanded("(fn* [and] (and 1 2))"), "(fn* [and] (and 1 2))");
+    assert_eq!(expanded("(when 1 2)"), "(if 1 (do 2))");
+}
+
+#[test]
+fn namespace_exclusions_renames_and_definitions_shadow_core_macros_in_order() {
+    assert_eq!(
+        expanded(
+            "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n\
+             (when 1 2) (c :else 3) (cond 4 5)"
+        ),
+        "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n(when 1 2)\n(if :else 3 nil)\n(cond 4 5)"
+    );
+    assert_eq!(
+        expanded("(ns b) (when 1 2) (defn when [a b] (when a b)) (when 3 4)"),
+        "(ns b)\n(if 1 (do 2))\n(defn when [a b] (when a b))\n(when 3 4)"
+    );
+}
+
+#[test]
+fn clojure_core_definitions_and_a_later_namespace_keep_the_macros() {
+    assert_eq!(
+        expanded("(ns clojure.core) (defn when [] 1) (when 1 2) (ns c) (when 3 4)"),
+        "(ns clojure.core)\n(defn when [] 1)\n(if 1 (do 2))\n(ns c)\n(if 3 (do 4))"
+    );
+}
+
+#[test]
+fn an_expression_in_operator_position_is_expanded() {
+    assert_eq!(expanded("((when 1 2) 3)"), "((if 1 (do 2)) 3)");
+}
+
+#[test]
+fn extend_protocol_and_defmethod_patterns_expand_into_inner_lets() {
+    assert_eq!(
+        expanded("(extend-protocol P String (m [s [a]] a))"),
+        "(extend-type String P (m [s __cljn_p_1] (let* [__cljn_vec_2 __cljn_p_1 a (clojure.core/nth __cljn_vec_2 0 nil)] a)))"
+    );
+    assert_eq!(
+        expanded("(defmethod m :k [[a]] a)"),
+        "(clojure.core/defmethod m :k [__cljn_p_1] (let* [__cljn_vec_2 __cljn_p_1 a (clojure.core/nth __cljn_vec_2 0 nil)] a))"
+    );
+}
+
+#[test]
+fn extend_protocol_keys_methods_by_name_and_takes_a_computed_target() {
+    assert_eq!(
+        expanded("(extend-protocol P String (user/m [s] s))"),
+        "(extend-type String P (m [s] s))"
+    );
+    assert_eq!(
+        expanded("(extend-protocol P (class 1) (m [x] x))"),
+        "(clojure.core/extend (class 1) P {:m (clojure.core/fn [x] x)})"
+    );
 }

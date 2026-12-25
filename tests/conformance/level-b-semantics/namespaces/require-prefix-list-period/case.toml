@@ -1,0 +1,11 @@
+id = "b.namespaces.require_prefix_list_period"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A bare lib name with a period inside a :require prefix list is E0137 at the name, as the JVM rejects it with 'lib names inside prefix lists must not contain periods' (#872)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/872"

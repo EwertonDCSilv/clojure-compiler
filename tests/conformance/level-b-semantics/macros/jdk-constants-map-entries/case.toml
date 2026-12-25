@@ -1,0 +1,11 @@
+id = "b.macros.jdk_constants_map_entries"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro body evaluates the static fields of javax.xml.stream.XMLStreamConstants, as data.xml's static-case does, and instance? recognizes map entries as MapEntry, IMapEntry and Map$Entry, as core.logic does (#1270)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1270"

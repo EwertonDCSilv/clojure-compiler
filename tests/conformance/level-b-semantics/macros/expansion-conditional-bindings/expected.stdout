@@ -1,0 +1,4 @@
+[1 2 nil 3 0 nil [:some false] :none nil 1 (false) nil 3 0]
+[{:a 1} falhou {} m nil nil {:k :v} q]
+[(if 1 (do 2)) (if a nil (do b c)) (+ 1 2) x 7 (if 1 (do 2)) (b a) (inc 1) (if x (do y))]
+[true nil true true true]

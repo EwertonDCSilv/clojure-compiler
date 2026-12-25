@@ -1,0 +1,11 @@
+id = "b.macros.macro_env_visible_locals"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro's &env maps the locals visible at its call site (let, destructured names, a named fn, its parameters and letfn) and is nil at the top level, as on the JVM; destructuring's generated locals are left out (#1152)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1152"

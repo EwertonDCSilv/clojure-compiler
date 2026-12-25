@@ -5,14 +5,22 @@
 //! `target` resolvable unqualified in that namespace. [`form_refers`] collects them
 //! per namespace before analysis; [`Analyzer::referred`] resolves a name after the
 //! namespace's own definitions and project-global names and before `clojure.core`,
-//! as on the JVM. A referred name resolves only to a definition that `target`
+//! as on the JVM. The `:require` and `:use` libspecs are parsed by
+//! [`clojure_expand::namespace_decl`], the grammar the interpreter and the
+//! CLI share (#1193). A referred name resolves only to a definition that `target`
 //! actually compiles; names referred from a namespace that only defines macros
 //! are expanded before analysis and never reach this lookup.
 //!
 //! `:rename {orig new}` makes `new` stand for `target/orig` in calls and values,
-//! after locals, and hides `orig` from the explicit refers (#924). Renaming a
-//! core macro is not supported: core macros expand before analysis. `:exclude`
-//! is not interpreted.
+//! after locals, and hides `orig` from the explicit refers (#924);
+//! `(:refer-clojure :rename {orig new})` does the same for `clojure.core/orig`
+//! (#871). `:only` is not interpreted: a namespace's own definitions already
+//! take precedence over `clojure.core`. The `:exclude` names are recorded for
+//! the namespace mapping tables of `ns-map` and `resolve` (#1115). The core
+//! exclusions and renames also form the namespace's [`NsEnv`], with which
+//! core-macro expansion and [`Analyzer::shadows_core_operator`] decide whether
+//! an operator still names `clojure.core`; a renamed core macro expands under
+//! its new name (#1147).
 //!
 //! The same pass records `(:import pkg.Class)`, `(:import (pkg A B))` and
 //! `[pkg A B]` specs as short class names of that namespace, which
@@ -23,6 +31,8 @@ use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::namespace_decl::{add_refer_clojure, libspec, Clause, CoreRefers, Libspec};
+use clojure_expand::{classify_head, Head, NsEnv, CORE_NS};
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
@@ -38,6 +48,12 @@ pub(crate) struct NamespaceRefers {
     pub(crate) imports: HashMap<String, String>,
     /// `:rename` new name -> its target namespace and original name.
     pub(crate) renames: HashMap<String, (String, String)>,
+    /// The `(:refer-clojure :exclude [names])` names, which only the namespace
+    /// mapping tables read (#1115).
+    pub(crate) core_excludes: Vec<String>,
+    /// The core mappings of [`Self::core_excludes`] and the `clojure.core`
+    /// renames, which decide what an operator symbol names (#1147).
+    pub(crate) core_env: NsEnv,
 }
 
 /// Whether `form` is the unqualified keyword `name`.
@@ -45,83 +61,33 @@ fn keyword_is(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == name)
 }
 
-/// Text of a symbol form, namespace included.
-fn symbol_text(form: &SForm) -> Option<String> {
-    match form.node.strip_meta() {
-        Form::Symbol(s) => Some(s.to_string()),
-        _ => None,
-    }
-}
-
 impl NamespaceRefers {
-    /// Records the names of one `[target & options]` spec; `names_key` is
-    /// `"refer"` for `:require` and `"only"` for `:use`, whose spec without that
-    /// option refers everything.
-    fn add_spec(&mut self, spec: &[SForm], names_key: &str) {
-        let Some(target) = spec.first().and_then(symbol_text) else {
-            return;
-        };
-        let option = spec[1..]
-            .chunks_exact(2)
-            .find(|pair| keyword_is(&pair[0], names_key))
-            .map(|pair| &pair[1]);
-        match option.map(|value| value.node.strip_meta()) {
-            Some(Form::Vector(names)) => {
-                for name in names.iter().filter_map(symbol_text) {
-                    self.names.insert(name, target.clone());
-                }
-            }
-            Some(Form::Keyword(k)) if k.name == "all" => self.all.push(target.clone()),
-            None if names_key == "only" => self.all.push(target.clone()),
-            _ => {}
+    /// Records the referred, renamed and wholesale-referred names of one
+    /// libspec, parsed by the grammar the interpreter and the CLI share.
+    fn add_libspec(&mut self, spec: &Libspec) {
+        for name in spec.refers.referred() {
+            self.names.insert(name, spec.lib.clone());
         }
-        self.add_renames(spec, &target);
-    }
-
-    /// Records the `:rename {orig new}` pairs of one spec of `target`.
-    fn add_renames(&mut self, spec: &[SForm], target: &str) {
-        let renames = spec[1..]
-            .chunks_exact(2)
-            .find(|pair| keyword_is(&pair[0], "rename"))
-            .map(|pair| pair[1].node.strip_meta());
-        let Some(Form::Map(pairs)) = renames else {
-            return;
-        };
-        for (original, new) in pairs {
-            if let (Some(original), Some(new)) = (symbol_text(original), symbol_text(new)) {
-                self.names.remove(&original);
-                self.renames.insert(new, (target.to_string(), original));
-            }
+        for (original, new) in &spec.refers.renames {
+            self.names.remove(original);
+            self.renames
+                .insert(new.clone(), (spec.lib.clone(), original.clone()));
+        }
+        if spec.refers.all {
+            self.all.push(spec.lib.clone());
         }
     }
 
-    /// Records one `:import` spec: `pkg.Class`, or `(pkg A B)`/`[pkg A B]`.
+    /// Records one `:import` spec, read by the shared `ns` grammar.
     fn add_import(&mut self, spec: &SForm) {
-        let classes: Vec<String> = match spec.node.strip_meta() {
-            Form::Symbol(_) => symbol_text(spec).into_iter().collect(),
-            Form::List(items) | Form::Vector(items) => {
-                let Some((package, names)) = items.split_first() else {
-                    return;
-                };
-                let Some(package) = symbol_text(package) else {
-                    return;
-                };
-                names
-                    .iter()
-                    .filter_map(symbol_text)
-                    .map(|name| format!("{package}.{name}"))
-                    .collect()
-            }
-            _ => return,
-        };
-        for class in classes {
-            let short = class.rsplit('.').next().unwrap_or(&class).to_string();
+        for class in clojure_expand::namespace_decl::import_classes(spec) {
+            let short = clojure_expand::namespace_decl::short_class_name(&class).to_string();
             self.imports.insert(short, class);
         }
     }
 
     /// Records every spec of one `(:require ...)`, `(:use ...)` or `(:import ...)`
-    /// clause.
+    /// clause, and the `:rename` map of a `(:refer-clojure ...)` clause (#871).
     fn add_clause(&mut self, clause: &[SForm]) {
         if clause
             .first()
@@ -130,18 +96,57 @@ impl NamespaceRefers {
             clause[1..].iter().for_each(|spec| self.add_import(spec));
             return;
         }
-        let names_key = match clause.first() {
-            Some(head) if keyword_is(head, "require") => "refer",
-            Some(head) if keyword_is(head, "use") => "only",
+        if clause
+            .first()
+            .is_some_and(|head| keyword_is(head, "refer-clojure"))
+        {
+            let mut core = CoreRefers::default();
+            add_refer_clojure(&mut core, clause);
+            self.core_excludes.extend(core.excludes);
+            for (original, new) in core.renames {
+                self.names.remove(&original);
+                self.renames.insert(new, (CORE_NS.to_string(), original));
+            }
+            return;
+        }
+        let kind = match clause.first() {
+            Some(head) if keyword_is(head, "require") => Clause::Require,
+            Some(head) if keyword_is(head, "use") => Clause::Use,
             _ => return,
         };
-        for spec in &clause[1..] {
-            match spec.node.strip_meta() {
-                Form::Vector(items) => self.add_spec(items, names_key),
-                Form::Symbol(_) if names_key == "only" => {
-                    self.add_spec(std::slice::from_ref(spec), names_key)
-                }
-                _ => {}
+        clause[1..]
+            .iter()
+            .filter_map(|spec| libspec(spec, kind))
+            .for_each(|spec| self.add_libspec(&spec));
+    }
+}
+
+impl NamespaceRefers {
+    /// The core mappings these clauses make: every `(:refer-clojure :exclude
+    /// [..])` name and every `(:refer-clojure :rename {..})` pair (#1147).
+    fn build_core_env(&self) -> NsEnv {
+        let mut env = NsEnv::default();
+        for name in &self.core_excludes {
+            env.exclude_core(name);
+        }
+        for (new, (target, original)) in &self.renames {
+            if target == CORE_NS {
+                env.rename_core(original, new);
+            }
+        }
+        env
+    }
+}
+
+impl NamespaceRefers {
+    /// Records the referred names of the literal libspecs of the top-level
+    /// `require` calls in `form`, as [`clojure_reader::top_level_requires`]
+    /// finds them, for the forms after it, as the JVM evaluates the call
+    /// before reading them (#1311).
+    pub(crate) fn add_top_level_requires(&mut self, form: &SForm) {
+        for spec in clojure_reader::top_level_requires(form) {
+            if let Some(spec) = libspec(&spec, Clause::Require) {
+                self.add_libspec(&spec);
             }
         }
     }
@@ -158,10 +163,27 @@ pub(crate) fn form_refers(f: &SForm) -> NamespaceRefers {
             refers.add_clause(clause);
         }
     }
+    refers.core_env = refers.build_core_env();
     refers
 }
 
 impl Analyzer<'_> {
+    /// Whether operator `op` does not name the core form it spells here: a
+    /// local or the current namespace's exclusion or rename shadows it
+    /// ([`classify_head`], #1147). The list is then an ordinary call.
+    pub(crate) fn shadows_core_operator(&self, op: &Name) -> bool {
+        let empty = NsEnv::default();
+        let env = self
+            .refers
+            .get(&self.cur_ns)
+            .map_or(&empty, |refers| &refers.core_env);
+        let is_local = |name: &str| self.binds_local(name);
+        matches!(
+            classify_head(op, &is_local, env),
+            Head::Local | Head::Namespace
+        )
+    }
+
     /// The target namespace and original name that unqualified `name` stands
     /// for through `:rename`, unless a local shadows it.
     fn renamed(&mut self, ns: Option<&str>, name: &str) -> Option<(String, String)> {

@@ -38,18 +38,21 @@
 
 use clojure_analyzer::{Ast, Callee, Dispatch, FnMethod, Prim, Program};
 use clojure_diagnostics::{Diagnostic, Diagnostics};
+use collection_literals::{DuplicateKeys, MapLayout};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::MemFlagsData as M;
 use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, Value as CValue};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_codegen::{isa, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
-use cranelift_module::{default_libcall_names, DataDescription, DataId, FuncId, Linkage, Module};
+use cranelift_module::{default_libcall_names, DataId, FuncId, Linkage, Module};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use target_lexicon::Triple;
 
+mod arity_error;
+mod collection_literals;
 mod constants;
 mod diagnostics;
 mod function_constants;
@@ -59,7 +62,10 @@ mod jvm_bridge;
 mod options;
 mod runtime_abi;
 mod runtime_calls;
+mod runtime_imports;
+pub mod runtime_modules;
 mod shadow_stack;
+mod stack_guard;
 mod stats;
 mod strings;
 mod symbols;
@@ -71,16 +77,17 @@ pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, Optimization
 pub use stats::OptimizationStats;
 
 use constants::{
-    char_literal, collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT,
-    PV_ROOT, PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
+    char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
+    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
+use runtime_imports::RuntimeImports;
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
 /// Embeds the C runtime fragments, in the listed order, as the single
-/// `RUNTIME_C` translation unit, and in tests as `RUNTIME_MODULES` for
-/// per-fragment checks.
+/// `RUNTIME_C` translation unit with the `RUNTIME_FRAGMENTS` boundaries, and
+/// in tests as `RUNTIME_MODULES` for per-fragment checks.
 macro_rules! embed_runtime_modules {
     ($(($name:literal, $path:literal)),+ $(,)?) => {
         /// Amalgamated C runtime source compiled during the native link step.
@@ -91,6 +98,13 @@ macro_rules! embed_runtime_modules {
         /// optimization.
         pub const RUNTIME_C: &str = concat!($(include_str!($path)),+);
 
+        /// The path and byte length of each fragment of [`RUNTIME_C`], in
+        /// order; [`runtime_modules::module_source`] slices a module's
+        /// translation unit out of it (#1210).
+        pub const RUNTIME_FRAGMENTS: &[(&str, usize)] = &[
+            $(($path, include_str!($path).len())),+
+        ];
+
         #[cfg(test)]
         const RUNTIME_MODULES: &[(&str, &str)] = &[
             $(($name, include_str!($path))),+
@@ -100,7 +114,10 @@ macro_rules! embed_runtime_modules {
 
 embed_runtime_modules!(
     ("types", "../runtime/00_types.c"),
+    ("abi", "../runtime/01_abi.c"),
+    ("internal", "../runtime/02_internal.c"),
     ("gc", "../runtime/10_gc.c"),
+    ("gc-heap", "../runtime/11_gc_heap.c"),
     (
         "values-and-functions",
         "../runtime/20_values_and_functions.c"
@@ -112,6 +129,8 @@ embed_runtime_modules!(
     ("bigdec", "../runtime/29_bigdec.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
+    ("hash-sets", "../runtime/41_hash_sets.c"),
+    ("hash-maps", "../runtime/42_hash_maps.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
     (
         "records-and-dispatch",
@@ -122,6 +141,8 @@ embed_runtime_modules!(
     ("long-bits", "../runtime/81_long_bits.c"),
     ("math", "../runtime/82_math.c"),
     ("writers", "../runtime/85_writers.c"),
+    ("hasheq", "../runtime/86_hasheq.c"),
+    ("double-text", "../runtime/89_double_text.c"),
     ("print", "../runtime/90_print.c"),
     ("strings", "../runtime/95_strings.c"),
     ("string-builder", "../runtime/97_string_builder.c"),
@@ -132,6 +153,7 @@ embed_runtime_modules!(
     ("regex-program", "../runtime/99_regex_program.c"),
     ("regex-match", "../runtime/99_regex_match.c"),
     ("exceptions", "../runtime/100_exceptions.c"),
+    ("stack-guard", "../runtime/102_stack_guard.c"),
     ("class-hierarchy", "../runtime/105_class_hierarchy.c"),
     ("multimethods", "../runtime/110_multimethods.c"),
     ("test-introspection", "../runtime/120_test_introspection.c"),
@@ -181,6 +203,29 @@ pub fn compile_object_with_options_and_stats(
     program: &Program,
     options: CodegenOptions,
 ) -> Result<(Vec<u8>, OptimizationStats), Diagnostics> {
+    compile_program(program, options).map(|compiled| (compiled.object, compiled.stats))
+}
+
+/// The products of one compilation.
+pub struct CompiledObject {
+    /// The relocatable object bytes.
+    pub object: Vec<u8>,
+    /// The structural lowering metrics.
+    pub stats: OptimizationStats,
+    /// The sorted runtime symbols the object imports, the input of
+    /// [`runtime_modules::link_plan`].
+    pub runtime_symbols: Vec<String>,
+}
+
+/// Compiles `program` into an object, its metrics and its runtime imports.
+///
+/// # Errors
+///
+/// As [`compile_object_with_options`].
+pub fn compile_program(
+    program: &Program,
+    options: CodegenOptions,
+) -> Result<CompiledObject, Diagnostics> {
     if options.ir_experiment != IrExperiment::None
         && options.ir_optimization != IrOptimizationMode::Safe
     {
@@ -201,12 +246,11 @@ pub fn compile_object_with_options_and_stats(
         }
     };
     let mut flags = settings::builder();
-    flags
-        .set("is_pic", "true")
-        .map_err(|e| single(format!("falha ao configurar is_pic: {e}")))?;
-    flags
-        .set("opt_level", options.optimization_level.cranelift_value())
-        .map_err(|e| single(format!("falha ao configurar opt_level: {e}")))?;
+    for (name, value) in options.cranelift_settings() {
+        flags
+            .set(name, value)
+            .map_err(|e| single(format!("falha ao configurar {name}: {e}")))?;
+    }
     let isa = isa::lookup(Triple::host())
         .map_err(|e| single(format!("ISA host não suportada: {e}")))?
         .finish(settings::Flags::new(flags))
@@ -226,38 +270,9 @@ pub fn compile_object_with_options_and_stats(
     let runtime = declare_runtime(&mut module, ptr);
     let enable_adr15 = options.ir_experiment == IrExperiment::Adr15;
     let stats = RefCell::new(OptimizationStats::default());
+    let mut imports = RuntimeImports::default();
 
-    // Materialize unique string bytes as local object data.
-    let mut strings: Vec<String> = Vec::new();
-    for f in &program.functions {
-        for m in &f.methods {
-            collect_strings(&m.body, &mut strings);
-        }
-    }
-    for a in &program.main_body {
-        collect_strings(a, &mut strings);
-    }
-    let mut str_data: HashMap<String, (DataId, usize)> = HashMap::new();
-    for (i, s) in strings.iter().enumerate() {
-        if str_data.contains_key(s) {
-            continue;
-        }
-        let id = module
-            .declare_data(&format!("str{i}"), Linkage::Local, false, false)
-            .map_err(|e| single(format!("declare_data: {e}")))?;
-        let mut d = DataDescription::new();
-        // Raw bytes are length-delimited rather than NUL-terminated.
-        let bytes = if s.is_empty() {
-            vec![0u8]
-        } else {
-            s.clone().into_bytes()
-        };
-        d.define(bytes.into_boxed_slice());
-        module
-            .define_data(id, &d)
-            .map_err(|e| single(format!("define_data: {e}")))?;
-        str_data.insert(s.clone(), (id, s.len()));
-    }
+    let str_data = constants::define_string_data(&mut module, program)?;
 
     // Declare all functions before definitions for recursion and forward refs.
     // ABI: entry(self, argc, argv) -> Value. Static calls pass NIL as `self`;
@@ -335,11 +350,11 @@ pub fn compile_object_with_options_and_stats(
                 enable_adr15,
                 &stats,
             );
-            fg.build_entry(&f.methods, f.local_count, f.dispatch)
+            fg.build_entry(&f.name, &f.methods, f.local_count, &f.dispatch)
         };
         match res {
             Ok(()) => {
-                if let Err(e) = module.define_function(id, &mut ctx) {
+                if let Err(e) = runtime_imports::define(&mut module, id, &mut ctx, &mut imports) {
                     diags.push(single_d(format!("define_function {}: {e}", f.name)));
                 }
             }
@@ -381,7 +396,9 @@ pub fn compile_object_with_options_and_stats(
                 };
                 match result {
                     Ok(()) => {
-                        if let Err(error) = module.define_function(id, &mut ctx) {
+                        if let Err(error) =
+                            runtime_imports::define(&mut module, id, &mut ctx, &mut imports)
+                        {
                             diags.push(single_d(format!(
                                 "define_function {} aridade {}: {error}",
                                 function.name,
@@ -424,7 +441,9 @@ pub fn compile_object_with_options_and_stats(
         };
         match res {
             Ok(()) => {
-                if let Err(e) = module.define_function(main_id, &mut ctx) {
+                if let Err(e) =
+                    runtime_imports::define(&mut module, main_id, &mut ctx, &mut imports)
+                {
                     diags.push(single_d(format!("define main: {e}")));
                 }
             }
@@ -439,7 +458,11 @@ pub fn compile_object_with_options_and_stats(
     let object = product
         .emit()
         .map_err(|e| single(format!("emit do objeto: {e}")))?;
-    Ok((object, stats.into_inner()))
+    Ok(CompiledObject {
+        object,
+        stats: stats.into_inner(),
+        runtime_symbols: imports.into_sorted(),
+    })
 }
 
 /// Recur target containing a loop header and slots to rebind.
@@ -598,7 +621,13 @@ impl<'a> FnGen<'a> {
                 // `mod` may return a BigInt (ADR-0027, #910).
                 Callee::ProvenFixnumPrim(Prim::Mod) => Fixnum,
                 Callee::ProvenFixnumPrim(
-                    Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec,
+                    Prim::Add
+                    | Prim::Sub
+                    | Prim::Mul
+                    | Prim::Quot
+                    | Prim::Inc
+                    | Prim::UncheckedInc
+                    | Prim::Dec,
                 ) => Heap,
                 Callee::ProvenFixnumPrim(_) => Imm,
                 Callee::Prim(p) if prim_fixnum_result(*p) => Fixnum,
@@ -1075,17 +1104,14 @@ impl<'a> FnGen<'a> {
     /// Returns the diagnostic of the first body expression that cannot be lowered.
     fn build_entry(
         mut self,
+        name: &str,
         methods: &[FnMethod],
         _local_count: u32,
-        dispatch: Dispatch,
+        dispatch: &Dispatch,
     ) -> Result<(), Diagnostic> {
         self.stats.borrow_mut().generic_entries += 1;
-        let entry = self.builder.create_block();
-        self.builder.append_block_params_for_function_params(entry);
-        self.builder.switch_to_block(entry);
-        self.builder.seal_block(entry);
         // ABI: function block parameters are [self, argc, argv].
-        let block_vals: Vec<CValue> = self.builder.block_params(entry).to_vec();
+        let block_vals = self.begin_checked_entry();
         let self_v = self.builder.declare_var(types::I64);
         self.builder.def_var(self_v, block_vals[0]);
         self.self_var = Some(self_v);
@@ -1094,13 +1120,13 @@ impl<'a> FnGen<'a> {
 
         // Dispatch stubs select either protocol type or multimethod dispatch.
         match dispatch {
-            Dispatch::Protocol(mid) => {
-                self.gen_dispatch(mid, argc_v, argv_v);
+            Dispatch::Protocol { mid, missing } => {
+                self.gen_dispatch(*mid, missing, argc_v, argv_v);
                 self.builder.finalize(self.module.target_config());
                 return Ok(());
             }
             Dispatch::Multi(mid) => {
-                let mid_v = self.builder.ins().iconst(types::I64, mid);
+                let mid_v = self.builder.ins().iconst(types::I64, *mid);
                 let r = self.call3(self.rt.multi_call, mid_v, argc_v, argv_v);
                 self.builder.ins().return_(&[r]);
                 self.builder.finalize(self.module.target_config());
@@ -1142,8 +1168,7 @@ impl<'a> FnGen<'a> {
             self.builder.seal_block(next);
         }
         // No declared arity matched.
-        let bad = self.builder.ins().iconst(types::I64, -1);
-        self.call_void(self.rt.check_arity, &[argc_v, bad]); // sempre falha (exit)
+        self.gen_arity_error(name, argc_v);
         let z = self.konst(NIL);
         self.builder.ins().return_(&[z]);
 
@@ -1163,10 +1188,7 @@ impl<'a> FnGen<'a> {
         debug_assert!(method.rest.is_none());
         self.stats.borrow_mut().specialized_entries += 1;
 
-        let entry = self.builder.create_block();
-        self.builder.append_block_params_for_function_params(entry);
-        self.builder.switch_to_block(entry);
-        self.builder.seal_block(entry);
+        let parameters = self.begin_checked_entry();
 
         let mut environment = HashMap::new();
         for slot in 0..method.params.len() {
@@ -1182,7 +1204,6 @@ impl<'a> FnGen<'a> {
         let rooted = self.expr_pushes(&method.body, &environment);
         self.enter_planned_frame(rooted);
 
-        let parameters = self.builder.block_params(entry).to_vec();
         let mut parameter_slots = Vec::with_capacity(parameters.len());
         for (slot, raw) in parameters.into_iter().enumerate() {
             self.bind_raw_fixnum(slot as u32, raw);
@@ -1214,10 +1235,12 @@ impl<'a> FnGen<'a> {
 
     /// Resolves a protocol implementation and forwards the original arguments.
     ///
-    /// The lookup is `lookup_protocol(mid, type_key(argv[0]))` (Map/Object fallbacks).
-    fn gen_dispatch(&mut self, mid: i64, argc_v: CValue, argv_v: CValue) {
+    /// The lookup is `lookup_protocol(mid, protocol_key(argv[0]))` (Map/Object fallbacks).
+    /// Without an implementation, `no_method` receives the `missing` message
+    /// prefix and the receiver and throws (#1057).
+    fn gen_dispatch(&mut self, mid: i64, missing: &str, argc_v: CValue, argv_v: CValue) {
         let arg0 = self.builder.ins().load(types::I64, M::trusted(), argv_v, 0);
-        let key = self.call1(self.rt.type_key, arg0);
+        let key = self.call1(self.rt.protocol_key, arg0);
         let mid_v = self.builder.ins().iconst(types::I64, mid);
         let impl_v = self.call2(self.rt.lookup_protocol, mid_v, key);
         let is_nil = self.builder.ins().icmp_imm_s(IntCC::Equal, impl_v, NIL);
@@ -1227,7 +1250,8 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(err_b);
         self.builder.seal_block(err_b);
-        self.call_void(self.rt.no_method, &[mid_v]);
+        let missing_v = self.str_literal(missing);
+        self.call_void(self.rt.no_method, &[missing_v, arg0]);
         let z = self.konst(NIL);
         self.builder.ins().return_(&[z]);
 
@@ -1457,11 +1481,7 @@ impl<'a> FnGen<'a> {
             Ast::Bool(b) => Flow::Val(self.konst(if *b { TRUEV } else { FALSEV })),
             Ast::Nil => Flow::Val(self.konst(NIL)),
             Ast::Str(s) => {
-                let (data_id, len) = self.str_data[s];
-                let gv = self.module.declare_data_in_func(data_id, self.builder.func);
-                let p = self.builder.ins().symbol_value(self.ptr, gv);
-                let len_v = self.builder.ins().iconst(types::I64, len as i64);
-                let v = self.call2(self.rt.str_from, p, len_v);
+                let v = self.str_literal(s);
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -1578,12 +1598,12 @@ impl<'a> FnGen<'a> {
                 Flow::Val(v)
             }
             Ast::SetLit(items) => {
-                let v = self.gen_set(items)?;
+                let v = self.gen_set(items, DuplicateKeys::Throw)?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
             Ast::MapLit(pairs) => {
-                let v = self.gen_map(pairs)?;
+                let v = self.gen_map(pairs, DuplicateKeys::Throw, MapLayout::Literal)?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -1671,41 +1691,6 @@ impl<'a> FnGen<'a> {
         }
         self.gc_popn(pairs.len() * 2 + 1); // pares + acc
         Ok(acc)
-    }
-
-    /// Builds a set literal: evaluates and roots every item, allocates a set sized
-    /// for them and adds each item, which removes duplicates.
-    fn gen_set(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
-        let mut vals = Vec::with_capacity(items.len());
-        for it in items {
-            vals.push(self.spill_arg(it)?);
-        }
-        let n = self.builder.ins().iconst(types::I64, items.len() as i64);
-        let s = self.call1(self.rt.set_alloc, n);
-        self.gc_popn(items.len());
-        for iv in &vals {
-            self.call_void(self.rt.set_add, &[s, *iv]); // dedup na construção
-        }
-        Ok(s)
-    }
-
-    /// Builds a map literal: evaluates and roots every key and value, allocates a
-    /// map with `n` entries and stores each pair at its index.
-    fn gen_map(&mut self, pairs: &[(Ast, Ast)]) -> Result<CValue, Diagnostic> {
-        let mut kvs = Vec::with_capacity(pairs.len() * 2);
-        for (k, v) in pairs {
-            let kv = self.spill_arg(k)?;
-            let vv = self.spill_arg(v)?;
-            kvs.push((kv, vv)); // 2 temps por par
-        }
-        let n = self.builder.ins().iconst(types::I64, pairs.len() as i64);
-        let m = self.call1(self.rt.map_alloc, n);
-        self.gc_popn(pairs.len() * 2);
-        for (i, (kv, vv)) in kvs.iter().enumerate() {
-            let idx = self.builder.ins().iconst(types::I64, i as i64);
-            self.call_void4(self.rt.map_set, m, idx, *kv, *vv);
-        }
-        Ok(m)
     }
 
     /// Emits the inline fast path for two-argument `(nth vector index)`.
@@ -1902,7 +1887,7 @@ impl<'a> FnGen<'a> {
             .iter()
             .map(|(fname, val)| (Ast::Keyword(fname.clone()), val.clone()))
             .collect();
-        let map_val = self.gen_map(&pairs)?;
+        let map_val = self.gen_map(&pairs, DuplicateKeys::LastWins, MapLayout::Fields)?;
         self.gc_push_val(map_val);
         let tn = self.make_kw_value(type_name);
         self.gc_push_val(tn);
@@ -2624,7 +2609,13 @@ impl<'a> FnGen<'a> {
         }
         if matches!(
             prim,
-            Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec
+            Prim::Add
+                | Prim::Sub
+                | Prim::Mul
+                | Prim::Quot
+                | Prim::Inc
+                | Prim::UncheckedInc
+                | Prim::Dec
         ) {
             // ADR-0026: their slow path may return a boxed Long.
             return self.gen_tagged_proven_fixnum_prim(prim, args);
@@ -2725,6 +2716,8 @@ impl<'a> FnGen<'a> {
                 };
                 self.fix_una(args, delta, slow, false)
             }
+            // A fixnum stays in the Long range, so only the slow path wraps.
+            Prim::UncheckedInc => self.fix_una(args, 1, self.rt.unchecked_inc, false),
             Prim::Lt | Prim::Le | Prim::Gt | Prim::Ge => {
                 let condition = match prim {
                     Prim::Lt => IntCC::SignedLessThan,
@@ -2816,6 +2809,7 @@ impl<'a> FnGen<'a> {
             Prim::Cons => self.bin(self.rt.cons, args),
             // Unary operations.
             Prim::Inc => self.fix_una(args, 1, self.rt.inc, true),
+            Prim::UncheckedInc => self.fix_una(args, 1, self.rt.unchecked_inc, true),
             Prim::Dec => self.fix_una(args, -1, self.rt.dec, true),
             Prim::Not => self.una(self.rt.not_, args),
             Prim::NilP => self.una(self.rt.nilp, args),
@@ -2835,14 +2829,14 @@ impl<'a> FnGen<'a> {
             Prim::Vals => self.una(self.rt.p_vals, args),
             Prim::Conj => self.bin(self.rt.p_conj, args),
             Prim::Vector => self.gen_vec(args),
-            Prim::HashSet => self.gen_set(args),
+            Prim::HashSet => self.gen_set(args, DuplicateKeys::LastWins),
             Prim::HashMap => {
                 // Convert alternating hash-map operands to key/value pairs.
                 let pairs: Vec<(Ast, Ast)> = args
                     .chunks_exact(2)
                     .map(|c| (c[0].clone(), c[1].clone()))
                     .collect();
-                self.gen_map(&pairs)
+                self.gen_map(&pairs, DuplicateKeys::LastWins, MapLayout::Hash)
             }
             Prim::SortedSet => self.gen_sorted_set(args),
             Prim::SortedMap => {
@@ -2983,20 +2977,26 @@ impl<'a> FnGen<'a> {
 
     /// Lowers `print`, `println`, `pr` and `prn`: prints each argument with a
     /// separating space, then a newline for the `ln` forms, and returns `nil`.
-    /// `pr`/`prn` print readably and first check that `*out*` is open.
+    /// Every argument is evaluated first (#1086); `pr`/`prn` print readably and
+    /// then check that `*out*` is open.
     fn gen_print(&mut self, prim: Prim, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        // As a JVM call, every argument is evaluated before the first byte is
+        // printed (#1086); each stays rooted until the line is written.
+        let mut vals = Vec::with_capacity(args.len());
+        for a in args {
+            vals.push(self.spill_arg(a)?);
+        }
         // pr/prn honor the cljn.io stream contract: writing to a closed *out*
         // raises :invalid-input before any bytes are emitted.
         let readable = matches!(prim, Prim::Pr | Prim::Prn);
         if readable {
             self.call_void(self.rt.out_check, &[]);
         }
-        for (i, a) in args.iter().enumerate() {
+        let print = if readable { self.rt.pr } else { self.rt.print };
+        for (i, v) in vals.into_iter().enumerate() {
             if i > 0 {
                 self.call_void(self.rt.print_space, &[]);
             }
-            let v = self.spill_arg(a)?; // Spill immediates and root during print.
-            let print = if readable { self.rt.pr } else { self.rt.print };
             self.call_void(print, &[v]);
         }
         self.gc_popn(args.len());

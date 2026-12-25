@@ -1,0 +1,11 @@
+id = "b.interop.string_writer_append"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "StringWriter's append of a character, a CharSequence and a CharSequence range returns the writer, nil appends \"null\" and bad bounds throw StringIndexOutOfBoundsException, as clojure.data.json writes (#1080)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1080"

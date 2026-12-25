@@ -223,6 +223,10 @@ fn filters_by_level_area_status_and_namespace() {
             tracking: "test".into(),
             namespace: Some("clojure.core".into()),
             run: RunConfig::default(),
+            engines: Vec::new(),
+            contexts: Vec::new(),
+            expectations: Default::default(),
+            normalize: Vec::new(),
         },
         directory: PathBuf::new(),
         source_roots: Vec::new(),
@@ -232,6 +236,7 @@ fn filters_by_level_area_status_and_namespace() {
         area: Some("core".into()),
         status: Some(CaseStatus::Active),
         namespace: Some("clojure".into()),
+        shard: Some(Shard { index: 0, count: 1 }),
     }
     .matches(&case));
     assert!(!Filters {
@@ -518,6 +523,30 @@ fn status_transitions_are_counted() {
     assert_eq!(summary.skipped, 1);
 }
 
+#[test]
+fn blocking_cases_are_listed_with_the_first_message_line() {
+    let mut failed = report(CaseStatus::Active, ResultKind::Fail);
+    failed.id = "a.fail".into();
+    failed.message = "stdout differs\nexpected: 1".into();
+    failed.phase = Some(crate::Phase::Compare);
+    let mut unexpected = report(CaseStatus::Xfail, ResultKind::UnexpectedPass);
+    unexpected.id = "b.xpass".into();
+    let cases = vec![
+        report(CaseStatus::Active, ResultKind::Pass),
+        failed,
+        report(CaseStatus::Xfail, ResultKind::ExpectedFailure),
+        unexpected,
+    ];
+    assert_eq!(
+        blocking_case_lines(&cases),
+        [
+            "FAIL a.fail [aot/direct, compare]: stdout differs",
+            "UNEXPECTED PASS b.xpass [aot/direct]"
+        ]
+    );
+    assert!(blocking_case_lines(&cases[..1]).is_empty());
+}
+
 #[cfg(unix)]
 #[test]
 fn verify_executes_all_targets_and_writes_reports() {
@@ -762,6 +791,8 @@ fn manual_oracle_checks_version_and_can_bless() {
 fn report(status: CaseStatus, result: ResultKind) -> CaseReport {
     CaseReport {
         id: "test".into(),
+        engine: "aot",
+        context: "direct",
         level: Level::A,
         area: "test".into(),
         status,
@@ -769,6 +800,7 @@ fn report(status: CaseStatus, result: ResultKind) -> CaseReport {
         duration_ms: 0,
         message: String::new(),
         error_category: None,
+        phase: None,
     }
 }
 

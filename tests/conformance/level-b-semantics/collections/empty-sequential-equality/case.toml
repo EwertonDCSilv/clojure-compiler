@@ -1,0 +1,11 @@
+id = "b.collections.empty_sequential_equality"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "An empty list, vector, lazy seq or range is equal to any other empty sequential collection and hashes alike, so maps and sets treat them as the same key (#1058)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1058"

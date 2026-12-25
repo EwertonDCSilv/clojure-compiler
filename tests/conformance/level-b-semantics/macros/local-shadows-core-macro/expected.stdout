@@ -1,0 +1,7 @@
+[:let 1 2] [:let 1 2] [:param 1 2]
+:done [:keys 1 2] [:vec 1 2]
+[:loop 1 2] [:letfn 1 2] ([:for 1 2])
+[:field 1 2] [:method 1 2]
+1 [:local (1 2)] [:local (1 2)]
+[:local (1 2 3)] [:local (1 2)] [:local (1 2)]
+5

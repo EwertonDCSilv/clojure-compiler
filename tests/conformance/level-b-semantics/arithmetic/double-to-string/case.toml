@@ -1,0 +1,11 @@
+id = "b.arithmetic.double_to_string"
+level = "B"
+area = "semantics/arithmetic"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Doubles print with JDK 21's Double.toString text in println, prn, str and collections: shortest round-trip digits (at least two), an exact tie to the even digit, plain notation in [1e-3, 1e7) and d.dddE±n outside, subnormals, the extremes, -0.0, a power of two whose nearest decimal misses its narrow interval half, and NaN and the infinities (#619)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/619"

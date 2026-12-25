@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::host_classes::JdkEmulation;
+use clojure_syntax::Form;
 
 /// The registered class `name` with JDK emulation enabled, as default builds
 /// resolve classes (#893).
@@ -22,40 +23,14 @@ fn lowered(source: &str) -> Result<String, String> {
         panic!("no operator");
     };
     let operator = classify(op.ns.as_deref(), &op.name).expect("interop");
-    let resolve = Resolvers {
+    let lowering = Lowering {
         host: &find_class,
-        java: None,
         emulation: JdkEmulation::Enabled,
+        unregistered: &RegistryOnly,
     };
-    lower(operator, &items[1..], forms[0].span, &resolve)
+    lower(operator, &items[1..], forms[0].span, &lowering)
         .map(|form| form.node.to_string())
         .map_err(|d| format!("{} {}", d.code, d.message))
-}
-
-#[test]
-fn operators_are_classified_by_shape() {
-    assert_eq!(
-        classify(None, ".length"),
-        Some(Operator::Instance("length"))
-    );
-    assert_eq!(classify(None, "."), Some(Operator::Dot));
-    assert_eq!(classify(None, ".."), Some(Operator::DotDot));
-    assert_eq!(classify(None, "new"), Some(Operator::New));
-    assert_eq!(
-        classify(None, "StringBuilder."),
-        Some(Operator::Constructor("StringBuilder"))
-    );
-    assert_eq!(
-        classify(Some("Math"), "floorDiv"),
-        Some(Operator::Static("Math", "floorDiv"))
-    );
-    assert_eq!(
-        classify(Some("java.util.UUID"), "randomUUID"),
-        Some(Operator::Static("java.util.UUID", "randomUUID"))
-    );
-    assert_eq!(classify(Some("str"), "join"), None);
-    assert_eq!(classify(None, "foo."), None);
-    assert_eq!(classify(None, "length"), None);
 }
 
 #[test]
@@ -121,12 +96,12 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0141 membro do host não suportado: Character/isLetter com 1 argumento(s)".into())
     );
     assert_eq!(
-        lowered("(String/valueOf 1)"),
-        Err("E0141 membro do host não suportado: String/valueOf com 1 argumento(s)".into())
+        lowered("(String/valueOf 1 2)"),
+        Err("E0141 membro do host não suportado: String/valueOf com 2 argumento(s)".into())
     );
     assert_eq!(
-        lowered("(String. \"a\" \"b\" \"c\")"),
-        Err("E0141 membro do host não suportado: String. com 3 argumento(s)".into())
+        lowered("(String. \"a\" \"b\" \"c\" \"d\")"),
+        Err("E0141 membro do host não suportado: String. com 4 argumento(s)".into())
     );
     assert_eq!(
         lowered("(.reverse sb)"),
@@ -231,10 +206,11 @@ fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
     // `--jvm-interop` disables the emulated JDK classes by default (#893), so
     // the emulated SimpleDateFormat (#898) goes to the bridge.
     let host = |name: &str| crate::host_classes::find_class(name, JdkEmulation::Disabled);
-    let resolve = Resolvers {
+    let bridge = JvmBridge { java: &java };
+    let resolve = Lowering {
         host: &host,
-        java: Some(&java),
         emulation: JdkEmulation::Disabled,
+        unregistered: &bridge,
     };
     let lowered: Vec<String> = forms
         .iter()
@@ -269,5 +245,25 @@ fn character_static_reader_method_uses_native_core() {
     assert_eq!(
         lowered("(Character/isDigit c)"),
         Ok("(clojure.core/__cljn-host-Character-isDigit-1 c)".into())
+    );
+}
+
+/// The compiled core is not loaded here, so a static call reports its
+/// missing `__cljn-host-*` function, where a protocol method call would not.
+#[test]
+fn a_class_qualified_call_is_static_whatever_protocol_method_shares_its_name() {
+    let forms = read("(defprotocol MF (floor [n])) (Math/floor 2.7)");
+    let diagnostics = crate::analyze(&forms).expect_err("needs the compiled core");
+    assert!(
+        diagnostics
+            .items
+            .iter()
+            .any(|d| d.message.contains("__cljn-host-Math-floor-1")),
+        "{:?}",
+        diagnostics
+            .items
+            .iter()
+            .map(|d| &d.message)
+            .collect::<Vec<_>>()
     );
 }

@@ -7,12 +7,19 @@
 //! (`(* 3N 4)` is `12N`), and one with a double operand yields a double. BigInts
 //! are limited to 128 bits, so overflow past that range is an error too.
 //! Integer comparison is exact; it does not round through doubles (#995).
-//! An inexact integer division fails, since ratios are unsupported.
+//! An inexact integer division fails, since ratios are unsupported. The
+//! promoting `+'`, `-'`, `*'`, `inc'` and `dec'` turn a long overflow into a
+//! BigInt instead (#1123), and the `unchecked-` operators wrap it (#1200).
 
 use super::{install_fn, one, two};
 use crate::Interp;
-use clojure_value::Value;
+use clojure_value::{utf16, Value};
 use std::cmp::Ordering;
+
+#[path = "promoting.rs"]
+mod promoting;
+#[path = "unchecked.rs"]
+mod unchecked;
 
 /// Internal numeric classification for mixed long/BigInt/double arithmetic.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -22,13 +29,19 @@ pub(super) enum Num {
     F(f64),
 }
 
-/// Numeric view of `v`, or an `esperava número` error.
+/// Numeric view of `v`, the integer of a boxed Byte or BigInteger (#1359),
+/// or an `esperava número` error.
 pub(super) fn as_num(v: &Value) -> Result<Num, String> {
+    let not_a_number = || format!("esperava número, recebeu {}", v.type_name());
     match v {
         Value::Int(n) => Ok(Num::I(*n)),
         Value::BigInt(n) => Ok(Num::B(*n)),
         Value::Float(x) => Ok(Num::F(*x)),
-        other => Err(format!("esperava número, recebeu {}", other.type_name())),
+        Value::Host(object) => match object.boxed_number() {
+            Some(number) => as_num(&number),
+            None => Err(not_a_number()),
+        },
+        _ => Err(not_a_number()),
     }
 }
 
@@ -121,33 +134,11 @@ pub(super) fn install(it: &mut Interp) {
     install_fn(it, "dec", |a| {
         Ok(num_val(sub(as_num(one(a)?)?, Num::I(1))?))
     });
-    install_fn(it, "quot", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x / y)
-            }
-        })
-    });
-    install_fn(it, "rem", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x % y)
-            }
-        })
-    });
-    install_fn(it, "mod", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x.rem_euclid(y))
-            }
-        })
-    });
+    install_fn(it, "quot", |a| int_binop(a, i128::wrapping_div));
+    install_fn(it, "rem", |a| int_binop(a, i128::wrapping_rem));
+    install_fn(it, "mod", |a| int_binop(a, clojure_mod));
+    promoting::install(it);
+    unchecked::install(it);
     install_fn(it, "max", |a| fold_cmp(a, true));
     install_fn(it, "min", |a| fold_cmp(a, false));
     install_fn(it, "abs", |a| match as_num(one(a)?)? {
@@ -246,14 +237,43 @@ fn fold_arith(
     Ok(num_val(acc))
 }
 
-/// Applies `op` to the first two arguments, which must be integers.
-fn int_binop(a: &[Value], op: fn(i64, i64) -> Result<i64, String>) -> Result<Value, String> {
+/// Applies the integer division `op` to the first two arguments, longs or
+/// BigInts, in 128 bits: a BigInt operand gives a BigInt, two longs a long,
+/// truncated to 64 bits as Java's `Long.MIN_VALUE / -1` is (#1200).
+///
+/// # Errors
+///
+/// Fails for a non-integer operand, and with `divisão por zero` for a zero
+/// divisor.
+fn int_binop(a: &[Value], op: fn(i128, i128) -> i128) -> Result<Value, String> {
     two(a)?;
-    let (x, y) = match (&a[0], &a[1]) {
-        (Value::Int(x), Value::Int(y)) => (*x, *y),
-        _ => return Err("operação requer inteiros".into()),
+    let integer = |v: &Value| match v {
+        Value::Int(n) => Some(i128::from(*n)),
+        Value::BigInt(n) => Some(*n),
+        _ => None,
     };
-    Ok(Value::Int(op(x, y)?))
+    let (Some(x), Some(y)) = (integer(&a[0]), integer(&a[1])) else {
+        return Err("operação requer inteiros".into());
+    };
+    if y == 0 {
+        return Err("divisão por zero".into());
+    }
+    let result = op(x, y);
+    match (&a[0], &a[1]) {
+        (Value::Int(_), Value::Int(_)) => Ok(Value::Int(result as i64)),
+        _ => Ok(Value::BigInt(result)),
+    }
+}
+
+/// Clojure's `mod`: the remainder with the sign of the divisor, so
+/// `(mod 7 -2)` is -1 and `(mod -7 2)` is 1.
+fn clojure_mod(x: i128, y: i128) -> i128 {
+    let m = x.wrapping_rem(y);
+    if m == 0 || (x > 0) == (y > 0) {
+        m
+    } else {
+        m + y
+    }
 }
 
 /// `max` or `min`: compares with [`compare`] and returns the winning operand
@@ -282,7 +302,7 @@ fn fold_cmp(a: &[Value], want_max: bool) -> Result<Value, String> {
 /// # Errors
 ///
 /// Fails when a double operand is NaN.
-fn compare(a: Num, b: Num) -> Result<Ordering, String> {
+pub(super) fn compare(a: Num, b: Num) -> Result<Ordering, String> {
     match (wide(a), wide(b)) {
         (Some(x), Some(y)) => Ok(x.cmp(&y)),
         _ => to_f(a)
@@ -291,23 +311,31 @@ fn compare(a: Num, b: Num) -> Result<Ordering, String> {
     }
 }
 
-/// Whether `pred` holds for each adjacent pair, ordered by [`compare`].
+/// Whether `pred` holds for each adjacent pair, ordered by [`compare`]. A
+/// pair with a NaN, which [`compare`] cannot order, is false, as every JVM
+/// comparison with NaN is (#1259).
 fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
     for w in a.windows(2) {
-        let ord = compare(as_num(&w[0])?, as_num(&w[1])?)?;
-        if !pred(ord) {
+        let ordered = compare(as_num(&w[0])?, as_num(&w[1])?);
+        if !ordered.is_ok_and(pred) {
             return Ok(Value::Bool(false));
         }
     }
     Ok(Value::Bool(true))
 }
 
-/// Installs `long`, `double`, `num`, the BigInt literal constructor, and the
-/// `Long` range constants (#995).
+/// Installs `long`, `int`, `char` (#1313), `double`, `num`, the BigInt literal
+/// constructor, and the `Long` (#995) and `Byte` (#1359) range constants.
 fn install_conversions(it: &mut Interp) {
     install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
+    install_fn(it, "int", |a| int_of(one(a)?).map(Value::Int));
+    install_fn(it, "char", |a| char_of(one(a)?).map(Value::Char));
     install_fn(it, "double", |a| Ok(Value::Float(to_f(as_num(one(a)?)?))));
-    install_fn(it, "num", |a| as_num(one(a)?).map(num_val));
+    // `num` casts to Number, so nil passes through, as on the JVM (#1271).
+    install_fn(it, "num", |a| match one(a)? {
+        Value::Nil => Ok(Value::Nil),
+        x => as_num(x).map(num_val),
+    });
     install_fn(it, "__cljn-bigint-literal", |a| match one(a)? {
         Value::Str(text) => bigint_literal(text).map(Value::BigInt),
         other => Err(format!(
@@ -319,6 +347,25 @@ fn install_conversions(it: &mut Interp) {
         it.define(format!("{class}/MAX_VALUE"), Value::Int(i64::MAX));
         it.define(format!("{class}/MIN_VALUE"), Value::Int(i64::MIN));
     }
+    for class in ["Byte", "java.lang.Byte"] {
+        it.define(format!("{class}/MAX_VALUE"), boxed_byte(i8::MAX));
+        it.define(format!("{class}/MIN_VALUE"), boxed_byte(i8::MIN));
+    }
+}
+
+/// The class of a boxed Byte.
+pub(super) const BYTE_CLASS: &str = "java.lang.Byte";
+
+/// The `java.lang.Byte` of `n`, a host object boxing it (#1359), as
+/// `unchecked-byte`, `aget` of a byte array and its items give it (#1364).
+pub(super) fn boxed_byte(n: i8) -> Value {
+    let object = clojure_value::HostObject::new(BYTE_CLASS, vec![Value::Int(i64::from(n))]);
+    Value::Host(std::rc::Rc::new(object))
+}
+
+/// Whether `value` is a boxed `java.lang.Byte`.
+pub(super) fn is_byte(value: &Value) -> bool {
+    matches!(value.unmeta(), Value::Host(object) if object.class == BYTE_CLASS)
 }
 
 /// `(long v)`: a long unchanged, a BigInt in the long range, a double
@@ -332,7 +379,7 @@ fn long_of(v: &Value) -> Result<i64, String> {
     const BOUND: f64 = 9_223_372_036_854_775_808.0;
     let out_of_range = |shown: String| format!("valor fora do intervalo de long: {shown}");
     if let Value::Char(c) = v {
-        return Ok(i64::from(u32::from(*c)));
+        return Ok(i64::from(utf16::char_code(*c)));
     }
     let n = as_num(v).map_err(|_| format!("long: esperava número, recebeu {}", v.type_name()))?;
     match n {
@@ -342,6 +389,36 @@ fn long_of(v: &Value) -> Result<i64, String> {
         // Truncation saturates at the bounds and maps NaN to 0, as the JVM does.
         Num::F(f) => Ok(f as i64),
     }
+}
+
+/// `(int v)`: [`long_of`] `v`, which must fit a 32-bit int, as on the JVM;
+/// the interpreter keeps it as a long.
+///
+/// # Errors
+///
+/// Fails when `v` is out of the int range or not a number or character.
+fn int_of(v: &Value) -> Result<i64, String> {
+    let n = long_of(v)?;
+    i32::try_from(n)
+        .map(i64::from)
+        .map_err(|_| format!("valor fora do intervalo de int: {n}"))
+}
+
+/// `(char v)`: a char unchanged, or the char of the UTF-16 code `(long v)`, as
+/// `RT.charCast` gives it (#1313).
+///
+/// # Errors
+///
+/// Fails for a code outside 0..65535, which the JVM rejects with
+/// `Value out of range for char`. A surrogate half is its escape
+/// ([`utf16::unit_char`], #1283).
+fn char_of(v: &Value) -> Result<char, String> {
+    if let Value::Char(c) = v {
+        return Ok(*c);
+    }
+    let n = long_of(v)?;
+    let code = u16::try_from(n).map_err(|_| format!("Value out of range for char: {n}"))?;
+    Ok(utf16::unit_char(code))
 }
 
 /// The BigInt that the reader's canonical decimal `text` denotes.

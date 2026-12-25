@@ -15,7 +15,9 @@
  * either unit yields its surrogate half. INVARIANT: strings built by
  * cljn_str_from and cljn_str_concat hold no adjacent high/low surrogate pair; it
  * is joined into its 4-byte character, so equal texts have equal bytes. Unit
- * indices are converted to byte offsets by scanning, so they cost O(n). Case mapping changes
+ * indices are converted to byte offsets by scanning, so they cost O(n), except
+ * in ASCII text, where unit i is byte i: the first query records the unit count
+ * and an ASCII flag in the string's `h.hash` (#1099). Case mapping changes
  * ASCII letters only; trimming removes the ASCII characters that Java's
  * Character.isWhitespace accepts. Non-ASCII text is left unchanged.
  *
@@ -60,14 +62,64 @@ static int str_lead_units(unsigned char c) {
     return (c >= 0xF0 && c <= 0xF7) ? 2 : 1;
 }
 
-/* Number of UTF-16 units of the characters that start in bytes [0, end) of `s`.
- * Pure. O(end). */
-static int64_t str_units_before(const Str *s, size_t end) {
+/* Unit cache word of a T_STR, kept in `h.hash` (#1099): STR_UNITS_KNOWN once
+ * computed, STR_UNITS_ASCII when every byte is below 0x80, and the UTF-16 unit
+ * count in STR_UNITS_MASK. INVARIANT: the allocator zeroes `h.hash` and string
+ * text never changes after creation, so a set word stays exact. */
+#define STR_UNITS_KNOWN 0x80000000u
+#define STR_UNITS_ASCII 0x40000000u
+#define STR_UNITS_MASK 0x3FFFFFFFu
+
+/* Number of UTF-16 units of the characters that start in bytes [0, end) of
+ * `data`, ORing every byte into `*bits`. Pure. O(end). */
+static int64_t str_scan_units(const char *data, size_t end, unsigned *bits) {
     int64_t units = 0;
+    unsigned seen = 0;
     for (size_t i = 0; i < end; i++) {
-        units += str_lead_units((unsigned char)s->data[i]);
+        unsigned char c = (unsigned char)data[i];
+        seen |= c;
+        units += str_lead_units(c);
     }
+    *bits = seen;
     return units;
+}
+
+/*
+ * The unit cache word of string `s`, computed and stored on the first call.
+ * Returns 0 without caching for symbols and keywords, whose `h.hash` holds
+ * other data, and for text of STR_UNITS_MASK units or more.
+ * O(len) on the first call for a string, O(1) afterwards.
+ */
+static uint32_t str_unit_cache(const Str *s) {
+    uint32_t word = s->h.hash;
+    if (word != 0 || s->h.type != T_STR) {
+        return s->h.type == T_STR ? word : 0;
+    }
+    unsigned bits;
+    int64_t units = str_scan_units(s->data, s->len, &bits);
+    if (units >= (int64_t)STR_UNITS_MASK) {
+        return 0;
+    }
+    word = STR_UNITS_KNOWN | (bits < 0x80 ? STR_UNITS_ASCII : 0) | (uint32_t)units;
+    /* SAFETY: every Str is a mutable heap object; `const` only promises that
+     * the text is not changed, and the cache word does not change it. */
+    ((Str *)s)->h.hash = word;
+    return word;
+}
+
+/* Number of UTF-16 units of the characters that start in bytes [0, end) of `s`.
+ * Pure apart from filling the unit cache. O(1) for ASCII text and for the whole
+ * of a cached string, otherwise O(end). */
+static int64_t str_units_before(const Str *s, size_t end) {
+    uint32_t word = str_unit_cache(s);
+    if (word & STR_UNITS_ASCII) {
+        return (int64_t)end;
+    }
+    if (word != 0 && end == s->len) {
+        return (int64_t)(word & STR_UNITS_MASK);
+    }
+    unsigned bits;
+    return str_scan_units(s->data, end, &bits);
 }
 
 /* Byte width of the character starting at offset `at` of `s`, clamped to its end. */
@@ -103,8 +155,13 @@ static size_t str_bytes_unit_offset(const char *data, size_t len,
     return at;
 }
 
-/* Byte offset of a UTF-16 unit in a runtime string. Pure, O(len). */
+/* Byte offset of a UTF-16 unit (>= 0) in a runtime string, with the result
+ * convention of str_bytes_unit_offset. O(1) for ASCII text, otherwise O(len). */
 static size_t str_unit_offset(const Str *s, int64_t index, int *low) {
+    if (str_unit_cache(s) & STR_UNITS_ASCII) {
+        *low = 0;
+        return (uint64_t)index <= s->len ? (size_t)index : s->len + 1;
+    }
     return str_bytes_unit_offset(s->data, s->len, index, low);
 }
 
@@ -432,22 +489,46 @@ static char *str_put_half(char *out, const Str *s, size_t at, int low) {
     return out + utf8_encode(str_surrogate(str_code_at(s, at), low), out);
 }
 
+/* A `subs` bound as an integer: a fixnum as is, a double truncated if it fits
+ * an int. A nil bound throws the JVM's NullPointerException and another
+ * non-number its ClassCastException through the cast hook (#1063); without the
+ * hook, or for a number of another kind, the call is fatal. */
+static int64_t subs_bound(Value v) {
+    if (IS_FIX(v)) return FIX(v);
+    if (obj_type(v) == T_FLOAT) {
+        double d = ((Float *)v)->d;
+        if (d >= -2147483648.0 && d < 2147483648.0) return (int64_t)d; /* NaN fails both tests */
+        die("subs: índices devem ser inteiros");
+    }
+    if (num_is_exact(v)) die("subs: índices devem ser inteiros");
+    die_cast("java.lang.Number",
+             "Cannot invoke \"java.lang.Character.charValue()\" because \"x\" is null", v,
+             "subs: índices devem ser inteiros");
+    return 0;
+}
 /*
  * `(subs s start end)`: the UTF-16 units of `s` from `start` (inclusive) to `end`
  * (exclusive), both tagged fixnums, as on the JVM.
  *
  * They must satisfy 0 <= start <= end <= (count s); otherwise the call is fatal,
  * where the JVM throws StringIndexOutOfBoundsException. A bound inside a
- * character outside the BMP keeps its surrogate half (WTF-8). Allocates the
- * result; `s` must be rooted by the caller. O(len). ABI: counterpart `str_sub`.
+ * character outside the BMP keeps its surrogate half (WTF-8). A double bound
+ * truncates. A non-string `s` or non-number bound throws the JVM's
+ * ClassCastException, or for nil its NullPointerException (#1063); the core's
+ * two-argument `subs` passes a nil `end` for a non-string `s`, naming the
+ * one-argument `substring`. Allocates the result; `s` must be rooted by the
+ * caller. O(len). ABI: counterpart `str_sub`.
  */
 Value cljn_str_sub(Value s, Value start, Value end) {
-    Str *text = str_require(s, "subs: esperava string");
-    if (!IS_FIX(start) || !IS_FIX(end)) {
-        die("subs: índices devem ser inteiros");
+    if (obj_type(s) != T_STR) {
+        die_cast("java.lang.String",
+                 end == NIL ? "Cannot invoke \"String.substring(int)\" because \"s\" is null"
+                            : "Cannot invoke \"String.substring(int, int)\" because \"s\" is null",
+                 s, "subs: esperava string");
     }
-    int64_t from = FIX(start);
-    int64_t to = FIX(end);
+    Str *text = (Str *)s;
+    int64_t from = subs_bound(start);
+    int64_t to = subs_bound(end);
     if (from < 0 || to < from) {
         die("subs: índices fora dos limites");
     }

@@ -1,0 +1,7 @@
++ ArithmeticException long overflow
+- ArithmeticException long overflow
+* ArithmeticException long overflow
+inc ArithmeticException long overflow
+dec ArithmeticException long overflow
+negate ArithmeticException long overflow
+/ zero ArithmeticException Divide by zero

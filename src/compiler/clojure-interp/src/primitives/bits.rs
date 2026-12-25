@@ -4,6 +4,10 @@
 //! with these functions. As on the JVM, every operand must be a long: a BigInt
 //! or double operand is an error. Shift distances use their low six bits, as
 //! Java's `<<`, `>>`, and `>>>` do.
+//!
+//! `__cljn-bits` is the runtime's `cljn_bits` (`runtime/81_long_bits.c`),
+//! which the compiled core's `Long/bitCount`, `Long/reverse` and the
+//! unchecked wrapping arithmetic call with an operation code (#1281).
 
 use super::{install_fn, one};
 use crate::Interp;
@@ -30,6 +34,55 @@ pub(super) fn install(it: &mut Interp) {
         let (x, n) = long_pair("bit-test", a)?;
         Ok(Value::Bool(x & bit(n) != 0))
     });
+    install_fn(it, "__cljn-bits", runtime_bits);
+}
+
+/// `__cljn-bits` operation code of bit-test, the one with a boolean result.
+const BITS_TEST: i64 = 8;
+
+/// `(__cljn-bits op x y)`: bit operation `op`, numbered as the runtime's
+/// `BITS_*`, on longs `x` and `y`; the unary operations ignore `y`.
+fn runtime_bits(a: &[Value]) -> Result<Value, String> {
+    let [Value::Int(op), x, y] = a else {
+        return Err("operação de bits inválida".to_string());
+    };
+    let x = long_bits(x)?;
+    // BITS_NOT and BITS_BIT_COUNT through BITS_REVERSE take one operand.
+    let unary = *op == 4 || (12..=15).contains(op);
+    let y = if unary { 0 } else { long_bits(y)? };
+    let result = bits_compute(*op, x, y).ok_or("operação de bits desconhecida")?;
+    Ok(match *op {
+        BITS_TEST => Value::Bool(result != 0),
+        _ => Value::Int(result),
+    })
+}
+
+/// Operation `op` on `x` and `y` as `bits_compute` of the runtime, or
+/// `None` for an unknown code.
+fn bits_compute(op: i64, x: i64, y: i64) -> Option<i64> {
+    let n = (y & 63) as u32;
+    Some(match op {
+        0 => x & y,                    // BITS_AND
+        1 => x | y,                    // BITS_OR
+        2 => x ^ y,                    // BITS_XOR
+        3 => x & !y,                   // BITS_AND_NOT
+        4 => !x,                       // BITS_NOT
+        5 => x << n,                   // BITS_SHIFT_LEFT
+        6 => x >> n,                   // BITS_SHIFT_RIGHT
+        7 => ((x as u64) >> n) as i64, // BITS_UNSIGNED_SHIFT_RIGHT
+        BITS_TEST => (x >> n) & 1,
+        9 => x | bit(y),                     // BITS_SET
+        10 => x & !bit(y),                   // BITS_CLEAR
+        11 => x ^ bit(y),                    // BITS_FLIP
+        12 => i64::from(x.count_ones()),     // BITS_BIT_COUNT
+        13 => i64::from(x.leading_zeros()),  // BITS_LEADING_ZEROS
+        14 => i64::from(x.trailing_zeros()), // BITS_TRAILING_ZEROS
+        15 => x.reverse_bits(),              // BITS_REVERSE
+        16 => x.wrapping_add(y),             // BITS_WRAPPING_ADD
+        17 => x.wrapping_sub(y),             // BITS_WRAPPING_SUBTRACT
+        18 => x.wrapping_mul(y),             // BITS_WRAPPING_MULTIPLY
+        _ => return None,
+    })
 }
 
 /// Installs `name` as a two-long operation `op`.
@@ -65,10 +118,15 @@ fn long_pair(name: &str, a: &[Value]) -> Result<(i64, i64), String> {
     }
 }
 
-/// The bits of long `v`; any other value is an error, as on the JVM.
+/// The bits of long `v`, or of a boxed Byte widened to a long (#1364); any
+/// other value is an error, as on the JVM.
 fn long_bits(v: &Value) -> Result<i64, String> {
     match v {
         Value::Int(n) => Ok(*n),
+        Value::Host(object) if super::numbers::is_byte(v) => match object.boxed_number() {
+            Some(Value::Int(n)) => Ok(n),
+            _ => Err("operação de bits não suportada para host-object".to_string()),
+        },
         other => Err(format!(
             "operação de bits não suportada para {}",
             other.type_name()

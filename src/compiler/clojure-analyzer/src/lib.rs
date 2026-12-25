@@ -11,67 +11,71 @@
 //! primitive table), `top_level` (top-level form recognition: `def`/`defn`/
 //! `defrecord`/`defprotocol`/`extend-type`/`defmulti`/`defmethod`), `analysis`
 //! (scopes, captures, and the expression analyzer -- the cohesive core, not
-//! split further), `destructure` (vector and map binding patterns rewritten during
-//! expansion), `optimizations` (the transient-accumulator rewrite),
-//! `primitives` (the primitive name table and arity checks), and `host_classes`/
-//! `interop` (the ADR-0021 host-class registry and Java interop lowering). Submodules share
+//! split further), `optimizations` (the transient-accumulator rewrite),
+//! `primitives` (the primitive name table and arity checks), and `interop`
+//! (Java interop through the ADR-0021 host-class registry and its lowering,
+//! which live in `clojure_expand` and the bootstrap interpreter shares). Submodules share
 //! crate-internal helpers freely; only the historical public surface below is
 //! re-exported outside the crate.
 
 mod expand;
 mod extend_maps;
+mod extend_type;
+mod forward_declarations;
 
 pub use expand::expand_all;
-pub use threading::{expand_threading, THREADING_MACROS};
 
 mod analysis;
 mod ast;
 mod binding;
-mod case_star;
 mod catch_clauses;
 mod class_names;
 mod compiler_control;
-mod comprehension;
-mod conditional;
+mod computed_extend;
 mod constructor_table;
 mod core_aliases;
-mod core_names;
+mod core_interfaces;
+mod definterfaces;
 mod defonce;
 mod deftypes;
-mod destructure;
-mod fn_conditions;
 mod global_defs;
 mod go_blocks;
-mod host_classes;
+mod if_folding;
+use clojure_expand::host_classes;
+mod indexed_methods;
 mod int_literal;
 mod interop;
 mod jvm_interop;
-mod letfn;
 mod lexical_defmethod;
 mod lexical_defn;
+mod lexical_extend;
 mod literal_meta;
-mod loops;
+mod multi_hierarchy;
+mod multi_queries;
 mod mutable_fields;
-mod named_fn;
 mod ns_mappings;
+mod ns_unmap;
 mod optimizations;
 mod prim_values;
 mod primitives;
 mod protocol_interfaces;
 mod protocol_interop;
 mod protocol_values;
-mod proxy;
 mod queries;
 mod quote;
+mod reachability;
 mod record_fields;
 mod records;
+mod redefinitions;
 mod refers;
 mod reflection;
 mod regex_dialect;
-mod reify;
-mod threading;
+mod reify_protocols;
+mod runtime_macroexpand;
 mod top_level;
+mod top_level_do;
 mod type_names;
+mod unchecked_math;
 mod var_objects;
 
 pub use ast::{
@@ -79,7 +83,15 @@ pub use ast::{
     PrintOp, Program, QueryOp, RefOp, RegexOp, StringOp,
 };
 pub use host_classes::JdkEmulation;
+pub use reachability::prune_unreachable_functions;
 pub use top_level::{analyze, analyze_with, AnalyzeOptions};
+pub use top_level_do::{splice_top_level_do, top_level_do_body};
+
+/// Whether the analyzer compiles a call of `clojure.core/<name>` as a backend
+/// primitive rather than as a call of a compiled function (#1185).
+pub fn is_primitive(name: &str) -> bool {
+    primitives::prim_of(name).is_some()
+}
 
 #[cfg(test)]
 pub(crate) use clojure_diagnostics::Diagnostics;

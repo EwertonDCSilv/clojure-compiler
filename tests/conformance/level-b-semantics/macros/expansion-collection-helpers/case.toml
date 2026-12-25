@@ -1,0 +1,11 @@
+id = "b.macros.expansion_collection_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros call into, list*, merge, empty, key, val, flatten, group-by and clojure.set's union, difference and intersection, unqualified, as clojure.core/... and through an alias, while they expand (#1070)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1070"

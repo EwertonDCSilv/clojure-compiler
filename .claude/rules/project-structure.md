@@ -20,8 +20,9 @@ Use their principles within the existing Clojure/Cranelift architecture.
 - Keep source forms/spans in the reader, resolution and semantic checks in the
   analyzer, backend-neutral transformations in `clojure-ir`, and Cranelift lowering
   in `clojure-codegen`. The CLI composes these stages and loads source dependencies.
-- Runtime C fragments under `src/compiler/clojure-codegen/runtime/` are included in
-  one translation unit. A file split does not create a new ABI or standalone library.
+- Runtime C fragments under `src/compiler/clojure-codegen/runtime/` form one
+  translation unit in the amalgamation and one per runtime module in the default
+  build (#1210). A file split does not create a new ABI or standalone library.
 - Use domain-specific modules and the least visibility needed. Do not create broad
   `utils`, `common`, or `misc` modules, or expose internals just to simplify tests.
 - Follow ADR-0012's file-kind limits and `config/rust-file-size-baseline.json`.

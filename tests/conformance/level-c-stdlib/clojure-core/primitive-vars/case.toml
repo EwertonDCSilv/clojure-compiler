@@ -1,0 +1,11 @@
+id = "c.clojure_core.primitive_vars"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "(resolve 'inc) and (var inc) of core primitives give a Var whose deref is the function, and float plus the primitive array casts (doubles, longs, ...) exist, in both engines (#1355)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1355"

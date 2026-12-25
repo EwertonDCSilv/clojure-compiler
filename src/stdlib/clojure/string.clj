@@ -30,11 +30,22 @@
 (defn join
   "Returns the items of `coll` converted with `str` and joined, eagerly.
 
-  With `separator`, it is placed between consecutive items; nil items become
-  empty strings, as on the JVM."
+  With `separator`, converted with `str` too, it is placed between consecutive
+  items; nil items become empty strings, as on the JVM. The text accumulates in
+  one native StringBuilder, so the cost is linear in the result length (#405)."
   ([coll] (join "" coll))
   ([separator coll]
-   (reduce (fn [acc item] (str acc item)) "" (interpose separator coll))))
+   (let [sep (str separator)
+         sb (__cljn-sb-new 16)]
+     (loop [items (seq coll)
+            first? true]
+       (if items
+         (do
+           (when-not first?
+             (__cljn-sb-append sb sep))
+           (__cljn-sb-append sb (str (first items)))
+           (recur (next items) false))
+         (__cljn-sb-to-string sb))))))
 
 (defn starts-with?
   "Returns true when string `s` begins with string `substr`."
@@ -118,6 +129,15 @@
   [s]
   (__cljn-str-trim s 2))
 
+(defn trim-newline
+  "Returns `s` without its trailing newline and carriage-return characters
+  (#1229); other trailing whitespace is kept."
+  [s]
+  (loop [end (count s)]
+    (if (and (pos? end) (contains? #{\newline \return} (nth s (dec end))))
+      (recur (dec end))
+      (subs s 0 end))))
+
 (defn blank?
   "Returns true when `s` is nil, empty, or only ASCII whitespace."
   [s]
@@ -151,6 +171,13 @@
     (if (and (pos? n) (= "" (nth lines (dec n))))
       (recur (dec n))
       (subvec lines 0 n))))
+
+(defn escape
+  "Returns `s` with each character `c` for which `(cmap c)` is truthy replaced
+  by `(str (cmap c))`; other characters are kept. `cmap` is usually a map
+  from characters to strings, but any function works (#1128). Eager."
+  [s cmap]
+  (apply str (map (fn [c] (if-let [replacement (cmap c)] (str replacement) c)) s)))
 
 (defn split-lines
   "Returns a vector of the lines of `s`, split on `\\n` or `\\r\\n`.

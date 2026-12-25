@@ -1,0 +1,11 @@
+id = "b.macros.build_time_data_definitions"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A macro body reads another namespace's def of data and defonce atom, which a macro updates at build time, and its own namespace's defonce keeps the first value, as meander's parser registry needs (#1113)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1113"

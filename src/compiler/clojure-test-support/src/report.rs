@@ -6,6 +6,13 @@ use serde::Serialize;
 use std::fs;
 use std::path::Path;
 
+/// Revision of the [`VerifyReport`] schema. Version 3 reports one entry per
+/// engine and context, with `engine`, `context` and `phase` (#1188).
+pub const REPORT_SCHEMA_VERSION: u32 = 3;
+
+/// The engine name of oracle reports.
+pub(crate) const JVM_ENGINE: &str = "jvm";
+
 /// Versioned report emitted by verification and oracle operations.
 #[derive(Clone, Debug, Serialize)]
 pub struct VerifyReport {
@@ -17,7 +24,7 @@ pub struct VerifyReport {
     pub success: bool,
     /// Aggregate counters and duration.
     pub summary: Summary,
-    /// Per-case results sorted by case identifier.
+    /// Per-run results sorted by case identifier, engine and context.
     pub cases: Vec<CaseReport>,
 }
 
@@ -99,6 +106,31 @@ pub(crate) fn write_report(
     );
     fs::write(report_directory.join(format!("{stem}-summary.txt")), text)
         .map_err(|error| format!("cannot write text report: {error}"))
+}
+
+/// One line per run that makes a verification fail, in report order:
+/// `FAIL <id> [<engine>/<context>, <phase>]: <first message line>` (without
+/// the phase when the report has none) or
+/// `UNEXPECTED PASS <id> [<engine>/<context>]`. Printed before the summary so
+/// a CI log names the blocking runs without the JSON report.
+pub fn blocking_case_lines(cases: &[CaseReport]) -> Vec<String> {
+    cases
+        .iter()
+        .filter_map(|case| {
+            let run = match case.phase {
+                Some(phase) => format!("{}/{}, {}", case.engine, case.context, phase.name()),
+                None => format!("{}/{}", case.engine, case.context),
+            };
+            match case.result {
+                ResultKind::Fail => {
+                    let first = case.message.lines().next().unwrap_or("");
+                    Some(format!("FAIL {} [{run}]: {first}", case.id))
+                }
+                ResultKind::UnexpectedPass => Some(format!("UNEXPECTED PASS {} [{run}]", case.id)),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 /// Formats a one-line, stable human summary of a verification report.

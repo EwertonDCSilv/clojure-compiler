@@ -1,0 +1,13 @@
+;; String/valueOf, Double/valueOf and .isInfinite (#1259).
+(println (String/valueOf 12) (String/valueOf \c) (String/valueOf true)
+         (String/valueOf 1.5) (String/valueOf :k) (String/valueOf "s"))
+(println (pr-str (String/valueOf [1 "a"])) (pr-str (String/valueOf {:a 1})))
+(println (try (String/valueOf nil) (catch NullPointerException _ :npe)))
+(println (Double/valueOf "1.5") (Double/valueOf " -2.25 ") (Double/valueOf 2.5)
+         (Double/valueOf "1e3") (Double/isNaN (Double/valueOf "NaN")))
+(println (try (Double/valueOf "x") (catch NumberFormatException e (.getMessage e)))
+         (try (Double/valueOf "") (catch NumberFormatException e (.getMessage e))))
+(println (.isInfinite (Double/valueOf "Infinity")) (.isInfinite 1.0)
+         (.isInfinite ##-Inf) (.isInfinite ##NaN))
+(println (try (.isInfinite nil) (catch NullPointerException _ :npe)))
+(println (map #(.isInfinite %) [0.5 ##Inf]))

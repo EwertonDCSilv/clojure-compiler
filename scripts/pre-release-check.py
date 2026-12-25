@@ -6,8 +6,10 @@ by default): the three Native × JVM `extreme.csv` files, their provenance JSON 
 Protobuf HTTP `rounds.csv`/`environment.txt`. The check runs these stages in order and
 separates correctness checks from comparative measurements. The default is serial:
 
-1. tests: `make quality`, `make test-runtime-sanitize`, `make compatibility` and
-   `make benchmarks` (native checksums); the first failure stops the run;
+1. tests: `make quality`, `make test-runtime-sanitize`, `make compatibility`,
+   `make runtime-modules-check` (runtime module inventory, per-module build and
+   link-report gates, #1215) and `make benchmarks` (native checksums); the first
+   failure stops the run;
 2. Exercism compatibility: after `make release`, `benchmarks/exercism/compile-all.sh`
    compiles the `references`, `concepts` and `all` scopes into private TSV reports;
 3. measurement: N rounds of `make benchmarks-compare` and the HTTP benchmark through
@@ -72,7 +74,8 @@ TOTALS_DOCUMENTS = {"README.md": ".", "README.pt-BR.md": ",", "docs/SNAPSHOT.md"
 PUBLICATION_ROUNDS = 10
 EXIT_CODES = {"APROVADO": 0, "REGRESSAO": 1, "FALHA": 3, "INCONCLUSIVO": 4}
 TEST_STAGES = (("quality", ["quality"]), ("sanitize", ["test-runtime-sanitize"]),
-               ("compatibility", ["compatibility"]), ("checksums", ["benchmarks"]))
+               ("compatibility", ["compatibility"]),
+               ("runtime-modules", ["runtime-modules-check"]), ("checksums", ["benchmarks"]))
 MEMORY_SCOPE = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryHigh=14G",
                 "-p", "MemoryMax=16G", "-p", "MemorySwapMax=2G"]
 OVERRIDE_VARIABLES = ("CLJN_GC_STRESS", "CLJN_GC_OFF", "CLJN_IR_OPT", "CLJN_IR_EXPERIMENT",

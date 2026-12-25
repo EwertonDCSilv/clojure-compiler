@@ -48,6 +48,14 @@ fn invalid_commands_and_filters_report_actionable_errors() {
             "oracle requires --check or --bless",
         ),
         (&["oracle", "--check"], "set CLOJURE_CLASSPATH"),
+        (
+            &["parity-baseline"],
+            "parity-baseline requires --check or --write",
+        ),
+        (
+            &["parity-report", "--baseline", "missing.tsv"],
+            "cannot read missing.tsv",
+        ),
         (&["reader-coverage", "--root"], "--root requires a value"),
         (
             &["reader-coverage", "--unknown", "x"],
@@ -162,4 +170,29 @@ fn verify_reports_an_empty_selection_without_compiler_work() {
     assert_eq!(report["success"], true);
     assert_eq!(report["summary"]["total"], 0);
     assert!(report["cases"].as_array().unwrap().is_empty());
+}
+
+/// The default parity report reads the committed baseline, wherever the CLI
+/// runs, and prints the text form it writes.
+#[test]
+fn parity_report_reads_the_committed_baseline() {
+    let directory = tempfile::tempdir().unwrap();
+    let reports = directory.path().join("reports");
+    let output = run(
+        &[
+            "parity-report",
+            "--report-directory",
+            reports.to_str().unwrap(),
+        ],
+        directory.path(),
+    );
+    assert!(output.status.success(), "{:?}", output);
+    let text = fs::read_to_string(reports.join("parity-report.txt")).unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), text);
+    assert!(text.starts_with("Bootstrap × AOT × JVM parity\ncases: "));
+    let report: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(reports.join("parity-report.json")).unwrap())
+            .unwrap();
+    assert!(report["strict_parity"]["count"].as_u64().unwrap() > 0);
+    assert!(reports.join("parity-report.csv").is_file());
 }

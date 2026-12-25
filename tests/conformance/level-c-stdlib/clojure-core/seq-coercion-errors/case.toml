@@ -1,0 +1,12 @@
+id = "c.clojure_core.seq_coercion_errors"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Sequence functions given a value that is not seqable throw the JVM's catchable IllegalArgumentException, and nth on an unindexed value its UnsupportedOperationException, with the JVM's class and message; apply spreads a string, map, byte array or queue through seq instead of dropping its items (#1061)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1061"
+namespace = "clojure.core"

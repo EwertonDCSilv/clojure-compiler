@@ -1,0 +1,3 @@
+true nil nil
+Could not locate no/such_lib__init.class, no/such_lib.clj or no/such_lib.cljc on classpath. Please check that namespaces with dashes use underscores in the Clojure file name.
+Could not locate app/missing__init.class, app/missing.clj or app/missing.cljc on classpath. :loaded

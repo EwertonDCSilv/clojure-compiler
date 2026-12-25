@@ -1,0 +1,8 @@
+true false true true true true
+#{:java} (:any :common :java) (:ecma :java :java8) #{:c.core.hierarchies/rect} (:c.core.hierarchies/rect :c.core.hierarchies/shape) (:c.core.hierarchies/circle :c.core.hierarchies/rect :c.core.hierarchies/square) nil
+:java-a :common-a :java-a :other
+:rect :some-shape :rect :unknown
+true false
+"Cyclic derivation: :java8 has :any as ancestor" ":java8 already has :common as ancestor" true
+:unknown false
+true :a :a :a true

@@ -1,0 +1,11 @@
+id = "b.namespaces.top_level_alias_keywords"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A top-level alias call with quoted symbols, also inside try and do, names a namespace for the later ::alias/k keywords and for ns-aliases, as kaocha aliases clojure.spec.test.check (#1127)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1127"

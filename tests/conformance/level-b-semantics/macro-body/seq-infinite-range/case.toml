@@ -1,0 +1,13 @@
+id = "b.macro_body.seq_infinite_range"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Infinite (range) and (repeat x), and lazy mapcat and sequence over them, agree on JVM, AOT and the bootstrap engine when a consumer takes a prefix, run directly and inside a macro body (#1222)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1222"

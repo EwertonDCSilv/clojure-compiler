@@ -1,0 +1,20 @@
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:iae "Don't know how to create ISeq from: java.lang.Double"]
+[:iae "Don't know how to create ISeq from: clojure.lang.Keyword"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:iae "Don't know how to create ISeq from: java.lang.Double"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:uoe "nth not supported on this type: Long"]
+[:uoe "nth not supported on this type: Keyword"]
+nil
+nil
+1
+"abc"
+([:a 1])
+3
+(1 2)
+(0 1 2)
+()

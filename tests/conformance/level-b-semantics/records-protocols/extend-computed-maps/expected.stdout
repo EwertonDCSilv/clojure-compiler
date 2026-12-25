@@ -1,0 +1,3 @@
+[:f a] [:g a 1] false [1 2]
+[:f :k] [:kw 2] true
+[:f 1] No implementation of method: :g of protocol: #'app.main/P found for class: java.lang.Long

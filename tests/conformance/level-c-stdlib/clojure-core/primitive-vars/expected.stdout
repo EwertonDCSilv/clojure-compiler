@@ -1,0 +1,7 @@
+#'clojure.core/double #'clojure.core/inc #'clojure.core/inc #'clojure.core/+
+true 42 6 2
+true true true
+#'clojure.core/frequencies nil
+1.0 2.5 Value out of range for float: -Infinity Value out of range for float: 1.0E300
+[1 2] [a b] [3]
+true true true true true true true true

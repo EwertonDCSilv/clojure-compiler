@@ -1,0 +1,11 @@
+id = "b.interop.java_net_uri"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "java.net.URI from URI/create and (URI. s), with str, .toString, class, instance? and uri?, as clojure.spec.gen.alpha builds URIs (#1309); two URIs of equal text are not compared, as native URIs are equal only when identical."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1309"

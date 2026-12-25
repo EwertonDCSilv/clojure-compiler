@@ -1,0 +1,11 @@
+id = "b.macros.macro_body_case"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "case evaluated while a macro expands, in the macro body and in a helper the macro calls, dispatches on constants, lists of constants, strings and nil, falls back to the default and throws No matching clause without one, as on the JVM (#1220)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1220"

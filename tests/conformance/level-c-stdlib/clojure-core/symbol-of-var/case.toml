@@ -1,0 +1,12 @@
+id = "c.clojure_core.symbol_of_var"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "symbol of a Var gives its qualified name symbol, as Clojure 1.10+ converts a Var, in compiled code and in the interpreter (#1289)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1289"
+namespace = "clojure.core"

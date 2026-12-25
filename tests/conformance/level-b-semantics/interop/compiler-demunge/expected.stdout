@@ -1,0 +1,2 @@
+"clojure.core/assoc-in" "my-ns.core/valid?" "a>>b" "plain" "x--y" "*out*"
+my-app.core/do-it!

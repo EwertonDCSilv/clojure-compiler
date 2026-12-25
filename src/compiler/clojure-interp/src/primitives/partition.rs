@@ -1,10 +1,12 @@
 //! `partition` of the bootstrap `clojure.core` (#968).
 //!
 //! Macros such as `clojure.template/do-template`, the shape behind
-//! `clojure.test/are`, group their arguments with `partition`. The bootstrap
-//! has no lazy sequences, so it builds every chunk eagerly. A nonpositive
-//! size or step would make the JVM's lazy sequence infinite; here it is an
-//! error instead.
+//! `clojure.test/are`, group their arguments with `partition`. This native
+//! builds every chunk eagerly, and a nonpositive size or step, which would
+//! make the JVM's lazy sequence infinite, is an error instead. A build
+//! session replaces it with the compiled core's lazy `partition`, which also
+//! takes an infinite source (#1285); a session without the compiled core
+//! keeps this one.
 
 use super::{install_fn, seq_or_err};
 use crate::Interp;

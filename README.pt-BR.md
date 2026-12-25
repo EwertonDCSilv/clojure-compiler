@@ -115,7 +115,10 @@ arquiteturais ficam em [`specs/`](specs/README.md).
   `group-by`, ...), de mapas e strings (`subs`, subconjunto de `format`), referências
   (`atom`, `swap!`, `volatile!`, `delay`, `memoize`), Vars `^:dynamic` do usuário com
   `binding` e reflexão de namespaces (`resolve`, `ns-resolve`, `find-ns`).
-- `clojure.string` (sem regex), `clojure.set`, `clojure.walk`, subconjunto de
+- `clojure.string` (sem regex), `clojure.set`, `clojure.walk`, `clojure.zip`,
+  `clojure.data`, `clojure.core.reducers` (`fold` sequencial),
+  `clojure.java.browse`, a parte de relatório de erros de `clojure.repl`,
+  `clojure.main` e `clojure.stacktrace`, subconjunto de
   `clojure.pprint`, `clojure.edn/read-string` e `clojure.java.io` sobre o `cljn.io`
   nativo (arquivos, diretórios, streams de texto e bytes, acesso aleatório, symlinks)
   e `cljn.process` (`getenv`, `cwd`).
@@ -307,15 +310,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
   soluções é mantido separadamente pela suíte de conformidade.
 
-A referência Native × JVM publicada usa o compilador `1200b86`, medido em
-2026-12-22 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
+A referência Native × JVM publicada usa o compilador `12dc182`, medido em
+2026-12-25 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
 fixa a revisão upstream `4a4c4fd`.
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 2,94 / 22,39 s | 2,88 / 47,79 s | 1,9 / 120,1 MiB |
-| Cormen/CLRS | 8,86 / 16,20 s | 8,82 / 30,45 s | 4,7 / 273,0 MiB |
-| Exercism | 7,51 / 8,16 s | 7,49 / 11,88 s | 4,7 / 428,9 MiB |
+| Cracking | 2,74 / 22,39 s | 2,61 / 47,79 s | 2,0 / 120,1 MiB |
+| Cormen/CLRS | 6,75 / 16,20 s | 6,67 / 30,45 s | 5,0 / 273,0 MiB |
+| Exercism | 7,24 / 8,16 s | 7,22 / 11,88 s | 5,0 / 428,9 MiB |
 
 Os 98 checksums coincidem. As medições foram refeitas com `make pre-release-check`: dez rodadas completas,
 980 comparações Native/JVM validadas, novos dados e 18 SVGs regenerados. A
@@ -368,6 +371,7 @@ Listados na ordem do pipeline. Os contratos de cada componente estão indexados 
 | `clojure-span` | Armazenamento de fonte UTF-8, spans em bytes e posições de exibição |
 | `clojure-diagnostics` | Códigos de diagnóstico estáveis e renderização determinística |
 | `clojure-syntax` | Formas do reader com spans e representação de metadados |
+| `clojure-expand` | Vocabulário de formas compartilhado pelo compilador e pelo interpretador de bootstrap: como um símbolo nomeia uma forma ou macro de `clojure.core`, os expansores das macros do core e o destructuring |
 | `clojure-reader` | Tokenização, reader macros, syntax quote e parsing de formas |
 | `clojure-value` | Valores do interpretador de bootstrap |
 | `clojure-interp` | Interpretador de bootstrap usado por `eval`, `run` e pela infraestrutura de macros |

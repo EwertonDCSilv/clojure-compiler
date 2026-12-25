@@ -1,0 +1,45 @@
+true java.lang.ArithmeticException 6
+
+Testing demo.report-test
+
+FAIL in (failing) (input.clj:16)
+arithmetic nested
+two and two
+expected: (= 5 (+ 2 2))
+  actual: (not (= 5 4))
+
+FAIL in (failing) (input.clj:17)
+expected: (nil? 1)
+  actual: (not (nil? 1))
+
+FAIL in (failing) (input.clj:18)
+expected: (get {:a false} :a)
+  actual: (not (get {:a false} :a))
+
+FAIL in (failing) (input.clj:19)
+expected: (thrown? IllegalStateException (+ 1 1))
+  actual: nil
+
+Ran 4 tests containing 13 assertions.
+4 failures, 0 errors.
+{:test 4, :pass 9, :fail 4, :error 0, :type :summary}
+false true
+nil
+
+FAIL in (failing) (input.clj:16)
+arithmetic nested
+two and two
+expected: (= 5 (+ 2 2))
+  actual: (not (= 5 4))
+
+FAIL in (failing) (input.clj:17)
+expected: (nil? 1)
+  actual: (not (nil? 1))
+
+FAIL in (failing) (input.clj:18)
+expected: (get {:a false} :a)
+  actual: (not (get {:a false} :a))
+
+FAIL in (failing) (input.clj:19)
+expected: (thrown? IllegalStateException (+ 1 1))
+  actual: nil

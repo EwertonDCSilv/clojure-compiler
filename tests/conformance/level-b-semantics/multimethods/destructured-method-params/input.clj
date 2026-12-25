@@ -1,0 +1,20 @@
+(ns b.destructured-method-params)
+
+;; Method parameters destructure as fn parameters do (#1350).
+(defmulti node (fn [x & _] (first x)))
+(defmethod node :text [[_ & text]] (apply str text))
+(defmethod node :pair [[_ a b]] (+ a b))
+(defmethod node :map [[_ {:keys [x y]}]] [x y])
+(defmethod node :rest [& xs] (count xs))
+(defmethod node :arities ([v] (node [:rest] v v)) ([v w] (vector v w)))
+(println (node [:text "a" "b" "c"]))
+(println (node [:pair 1 2]))
+(println (node [:map {:x 1 :y 2}]))
+(println (node [:rest] 1 2))
+(println (node [:arities]) (node [:arities] 9))
+(defmulti inner (fn [x & _] (first x)))
+(defn lexical []
+  (defmethod inner :a [[_ v]] (* 2 v))
+  (defmethod inner :b [& more] (count more))
+  [(inner [:a 21]) (inner [:b] 1)])
+(println (lexical))

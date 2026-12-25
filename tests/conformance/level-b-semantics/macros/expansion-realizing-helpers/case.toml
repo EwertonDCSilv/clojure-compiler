@@ -1,0 +1,11 @@
+id = "b.macros.expansion_realizing_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros call doall and dorun with one and two arguments, partition and partition-all with every arity, as failjure's attempt-all and tools.macro do (#922)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/922"

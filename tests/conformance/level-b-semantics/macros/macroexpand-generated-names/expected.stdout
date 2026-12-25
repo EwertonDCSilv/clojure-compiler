@@ -1,0 +1,7 @@
+(clojure.core/let [or__5602__auto__ a] (if or__5602__auto__ or__5602__auto__ (clojure.core/or b)))
+(clojure.core/let [v__1__auto__ (inc 1)] (clojure.core/+ v__1__auto__ v__1__auto__))
+(clojure.core/let [temp__5825__auto__ (f)] (clojure.core/when temp__5825__auto__ (clojure.core/let [x temp__5825__auto__] (g x))))
+(clojure.core/let [temp__5823__auto__ (f)] (if temp__5823__auto__ (clojure.core/let [x temp__5823__auto__] (g x)) :none))
+(clojure.core/let [G__150 a] (if (clojure.core/nil? G__150) nil (clojure.core/-> G__150 b)))
+(clojure.core/when-let [xs__6385__auto__ (clojure.core/seq xs)] (clojure.core/let [x (clojure.core/first xs__6385__auto__)] x))
+42

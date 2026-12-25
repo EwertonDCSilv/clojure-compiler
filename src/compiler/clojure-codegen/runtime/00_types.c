@@ -13,6 +13,11 @@
  * precise shadow stack. CLJN_GC_STRESS=1 collects at every allocation to test
  * rooting contracts.
  */
+/* POSIX and BSD declarations (sigaction, sigaltstack) under strict -std=c11.
+ * Harnesses that include system headers first define it themselves. */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +25,26 @@
 #include <stddef.h>
 #include <setjmp.h>
 #include <unistd.h>
+#include <errno.h>
+
+/*
+ * Linkage of the runtime's internal entry points (#1210). The runtime is
+ * one translation unit of fragments, where an internal function or object
+ * shared between fragments is `static`. Built per module
+ * (CLJN_SPLIT_RUNTIME), each module is its own translation unit, and the
+ * internal entry points one module uses from another (02_internal.c) are
+ * hidden globals: visible to the other objects of the executable, never
+ * exported from it. CLJN_INTERNAL marks such a definition and its
+ * prototypes; CLJN_INTERNAL_DATA declares such an object without defining
+ * it in the split build.
+ */
+#ifdef CLJN_SPLIT_RUNTIME
+#define CLJN_INTERNAL __attribute__((visibility("hidden")))
+#define CLJN_INTERNAL_DATA extern __attribute__((visibility("hidden")))
+#else
+#define CLJN_INTERNAL static
+#define CLJN_INTERNAL_DATA static
+#endif
 
 typedef intptr_t Value;
 
@@ -71,13 +96,13 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
 
 /* Header of every heap object: `type` is its T_* tag, `mark` the mark bit of the
  * running collection, `szc` the size class whose free list recycles it (0 for a
- * direct allocation), `hash` the cached text hash of a keyword, and `next_all`
+ * direct allocation), `hash` the cached hasheq of a keyword, and `next_all`
  * links all allocated objects for the sweep. */
 typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
-    uint32_t hash;        /* T_KW: hash do texto, guardado no interning (#478); demais tipos não usam */
+    uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag; T_VEC: VEC_ENTRY_FLAG */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 /* Text object for T_STR, T_SYM and T_KW. `data` points just past the header
@@ -97,10 +122,33 @@ typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fie
  * cells keep hash 0, as obj_alloc clears it. */
 typedef struct { Cons c; Value meta; } MetaCons;
 #define CONS_META_FLAG 1u
+/* ABI: negative method IDs reserve the core capabilities; program method IDs
+ * are positive. They match clojure-analyzer/src/core_interfaces.rs. -1 to -4
+ * serve records and deftypes; the rest, the `clojure.lang` interfaces and
+ * `Object` methods of a `reify` (#1366). */
+#define CORE_ASSOC_ONE ((Value)(-1))
+#define CORE_NTH ((Value)(-2))
+#define CORE_NTH_OR ((Value)(-3))
+#define CORE_RECORD_TO_STRING ((Value)(-4))
+#define CORE_COUNT ((Value)(-5))
+#define CORE_LOOKUP ((Value)(-6))
+#define CORE_LOOKUP_OR ((Value)(-7))
+#define CORE_SEQ ((Value)(-8))
+#define CORE_INVOKE ((Value)(-9))
+#define CORE_APPLY_TO ((Value)(-10))
+#define CORE_DEREF ((Value)(-11))
+#define CORE_HASHEQ ((Value)(-12))
+#define CORE_EQUALS ((Value)(-13))
+#define CORE_HASH_CODE ((Value)(-14))
+#define CORE_META ((Value)(-15))
+#define CORE_WITH_META ((Value)(-16))
+/* The first interface capability: registering it or a later one turns on
+ * cljn_capability. */
+#define CORE_CAPABILITY_FIRST_INTERFACE (-5)
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
 /* Small immutable collections stored as flat arrays. */
-typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* set (array simples) */
+typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
 typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
 typedef struct { Obj h; Value type_name; Value map; } Record; /* defrecord: nome + mapa */
@@ -115,7 +163,9 @@ typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n 
 /* Persistent left-leaning red-black tree. Sorted sets store value == key and
  * ordering is defined by cljn_compare. */
 typedef struct { Obj h; Value key; Value val; Value left; Value right; int64_t red; } TNode;
-typedef struct { Obj h; int64_t count; Value root; Value meta; } Sorted; /* T_SMAP / T_SSET, metadata (#962) */
+/* T_SMAP / T_SSET: count, LLRB root, metadata (#962) and comparator (#1103),
+ * NIL for the natural order of compare_raw or a function of two arguments. */
+typedef struct { Obj h; int64_t count; Value root; Value meta; Value cmp; } Sorted;
 /* Structural vector transients own editable trie nodes through a unique token.
  * Map/set transients are mutable boxes around persistent values. */
 typedef struct { Obj h; } Edit;
@@ -124,8 +174,13 @@ enum { WR_STDOUT = 0, WR_STDERR = 1, WR_STRING = 2, WR_FILE = 3, WR_BYTES = 4 };
 typedef struct { Obj h; int64_t kind; char *buf; size_t len; size_t cap; void *fp; int64_t closed; } Writer; /* T_WRITER; fp=FILE* p/ WR_FILE */
 /* Reader source for stdin, an in-memory Str cursor, or FILE*. */
 enum { RD_STDIN = 0, RD_STRING = 1, RD_FILE = 2, RD_BYTES = 3 };
-/* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O. */
-typedef struct { Obj h; int64_t kind; Value src; int64_t pos; void *fp; Value pushback; int64_t closed; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
+/* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O.
+ * `jclass` is the JVM class name symbol that `class`, `instance?` and protocol
+ * dispatch report for a character reader (#1085), or NIL for java.lang.Object;
+ * a GC edge. `kind` and `closed` share one word, keeping the 64-byte layout:
+ * a larger Reader changed GCC's constant-propagation clones of obj_alloc and
+ * slowed allocation-heavy programs by up to 4% (#1085). */
+typedef struct { Obj h; int32_t kind; int32_t closed; Value src; int64_t pos; void *fp; Value pushback; Value jclass; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
 /* Binary array, mutable only through `aset` (#452). GC treats it as a leaf and
  * sweep frees `data`. */
 typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */
@@ -179,11 +234,22 @@ typedef struct {
     Value (*items)(void *ref, long limit);
     int64_t (*relate)(int op, Value a, Value b);
 } JvmBridgeHooks;
-static JvmBridgeHooks jvm_hooks;
+CLJN_INTERNAL_DATA JvmBridgeHooks jvm_hooks; /* defined in 10_gc.c */
 /* Core operations call this on their failure path (#602): it throws the
  * catchable :jvm-unsupported-operation for a Java handle and returns for any
  * other value, which keeps its fatal diagnostic. Defined in 98_host_objects.c. */
 static void java_unsupported_check(Value v, const char *op);
+/* Throw the JVM's exception of operand `v` of numeric operation `op`, which is
+ * not a number (100_exceptions.c, #1062). Does not return. */
+static void throw_not_number(Value v, const char *op);
+/* Throw the JVM's ClassCastException of using `v` as an instance of class
+ * `target`, or for nil the NullPointerException `null_message`, through the
+ * core's cast hook (100_exceptions.c, #1063). A NULL `null_message` keeps the
+ * fatal diagnostic `fatal` for nil, as does a missing hook. Does not return. */
+static void die_cast(const char *target, const char *null_message, Value v, const char *fatal);
+/* Throw the JVM's catchable type error of `receiver` whose message starts with
+ * `missing` (60_records_and_dispatch.c, #1061). Does not return. */
+static void throw_type_error(const char *missing, Value receiver, const char *fatal);
 /* Core collection operations on a Java handle (#600), defined in
  * 98_host_objects.c. ABI: the operation codes of Invoke.collection. */
 enum { JAVA_COUNT = 0, JAVA_GET = 1, JAVA_NTH = 2, JAVA_CONTAINS = 3, JAVA_EMPTY = 4 };
@@ -224,6 +290,9 @@ static Value host_lazy_force(Value v);
 /* Iterate caches one Cons in the same slots as LazySeq, but is nonempty
  * even before its successor thunk runs. */
 static int host_iterate_p(Value v);
+/* An Eduction (#885) builds a fresh seq at every use; nothing caches it. */
+static int host_eduction_p(Value v);
+static Value host_eduction_seq(Value v);
 static Value host_seq_cell(Value v);
 Value cljn_throw(Value v); /* 100_exceptions.c */
 typedef struct HttpConns HttpConns; /* 155_http_connections.c */
@@ -235,8 +304,10 @@ typedef struct { Obj h; int listen_fd; int conn_fd; HttpConns *conns; } HttpServ
 typedef struct { Obj h; Value inner; } TBox; /* T_TBOX (mapa/set transiente) */
 /* T_REF: atom (kind 0), volatile (1), pending delay holding its thunk (2) or
  * realized delay holding its value (3) (issue #280). `meta` is the metadata
- * map of an atom, or NIL (#903). `value` and `meta` are GC edges. */
-typedef struct { Obj h; int64_t kind; Value value; Value meta; } Ref;
+ * map of an atom, or NIL (#903). `watches` is the map of an atom's watch keys to
+ * their functions, or NIL when it has none (#1129). `value`, `meta` and
+ * `watches` are GC edges. */
+typedef struct { Obj h; int64_t kind; Value value; Value meta; Value watches; } Ref;
 /* Persistent 32-way bitmapped vector trie. A tail of up to 32 values gives
  * amortized O(1) conj; tree access and updates are O(log32 n). VNode.edit is NIL
  * for persistent nodes or an ownership token for transient nodes. */
@@ -246,6 +317,12 @@ typedef struct { Obj h; int64_t kind; Value value; Value meta; } Ref;
 typedef struct { Obj h; Value edit; Value slots[VWIDTH]; } VNode; /* T_VNODE: children or elements. */
 /* Persistent vector (T_VEC): element count, bit shift of the root level, root
  * and tail VNodes, the number of tail elements, and metadata (a GC edge). */
+/* `h.hash` of a two-item vector that a map produced as an entry, the JVM's
+ * clojure.lang.MapEntry (#1116): its class and dispatch key differ from a
+ * vector's, its value and `=` do not. INVARIANT: only map_entry_new sets it;
+ * every vector operation allocates an unmarked vector, as obj_alloc clears
+ * `h.hash`, so conj, assoc, pop and with-meta give a plain vector. */
+#define VEC_ENTRY_FLAG 1u
 typedef struct {
     Obj h;
     int64_t count, shift;
@@ -261,4 +338,31 @@ _Static_assert(offsetof(PVec, shift) == offsetof(TVec, shift), "vector shift lay
 _Static_assert(offsetof(PVec, root) == offsetof(TVec, root), "vector root layout");
 _Static_assert(offsetof(PVec, tail) == offsetof(TVec, tail), "vector tail layout");
 _Static_assert(offsetof(PVec, tail_len) == offsetof(TVec, tail_len), "vector tail length layout");
-static Value pv_nth(PVec *v, int64_t i); /* fwd */
+CLJN_INTERNAL Value pv_nth(PVec *v, int64_t i); /* fwd */
+
+/* Types shared by the runtime modules (#1210). */
+typedef struct { char *p; size_t len, cap; } SB;
+
+typedef void (*GcFinalizer)(Obj *o);
+
+/* One active cljn_try frame, linked to the enclosing one. `env` is the longjmp
+ * target of cljn_throw; `saved_sp` and `saved_gc_disabled` restore the
+ * shadow-stack depth and the no-GC nesting when an exception unwinds to it. */
+typedef struct Handler {
+    jmp_buf env;
+    struct Handler *prev;
+    size_t saved_sp;
+    int saved_gc_disabled;
+} Handler;
+
+/* ABI: built-in dynamic Var IDs shared with the analyzer. VAR_PRINT_NS_MAPS is
+ * *print-namespace-maps* (#642). */
+enum {
+    VAR_OUT = 0,
+    VAR_ERR = 1,
+    VAR_FLUSH = 2,
+    VAR_IN = 3,
+    VAR_ARGS = 4,
+    VAR_PRINT_NS_MAPS = 5,
+    NDYNVAR = 6
+};

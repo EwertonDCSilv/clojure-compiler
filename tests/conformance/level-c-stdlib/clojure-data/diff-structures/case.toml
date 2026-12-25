@@ -1,0 +1,11 @@
+id = "c.clojure_data.diff_structures"
+level = "C"
+area = "stdlib/clojure-data"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "clojure.data/diff splits atoms, sets, maps, sequentials, records and nested values into the JVM's [only-a only-b both] triples (#1218)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1218"

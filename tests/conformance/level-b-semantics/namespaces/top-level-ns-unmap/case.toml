@@ -1,0 +1,11 @@
+id = "b.namespaces.top_level_ns_unmap"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Top-level ns-unmap with *ns* or the quoted current namespace drops the mapping from resolve and ns-interns, a later definition maps it again, and compiled callers keep their function, as tools.reader hides ->TaggedLiteral (#1077)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1077"

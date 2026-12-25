@@ -1,0 +1,3 @@
+["circle 2" "other :square" :x1 [:none 5]]
+"No method in multimethod 'pair' for dispatch value: [:y 2]"
+[2 1 true true "other :circle"]

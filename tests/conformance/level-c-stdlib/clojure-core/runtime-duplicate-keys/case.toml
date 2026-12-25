@@ -1,0 +1,12 @@
+id = "c.clojure_core.runtime_duplicate_keys"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Keys equal at run time leave one entry in hash-map and hash-set, the last value winning, while map and set literals throw IllegalArgumentException `Duplicate key: k`, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1082"
+namespace = "clojure.core"

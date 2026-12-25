@@ -1,0 +1,11 @@
+id = "e.java_interop.arrays_copy_of_range"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.util.Arrays/copyOfRange of native Object[] and long[] arrays (#1259): inner, whole, empty and padded ranges, a copy independent of its source, the IllegalArgumentException of a reversed range and the ArrayIndexOutOfBoundsException messages of a negative and of a past-the-end start, as the JVM's System.arraycopy reports them."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1259"

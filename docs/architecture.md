@@ -16,6 +16,7 @@ and in the native runtime source.
 | `clojure-span` | [UTF-8 source storage, byte spans, and display locations](../src/compiler/clojure-span/src/lib.rs) |
 | `clojure-diagnostics` | [Stable diagnostic codes and deterministic rendering](../src/compiler/clojure-diagnostics/src/lib.rs) |
 | `clojure-syntax` | [Spanned reader forms and metadata representation](../src/compiler/clojure-syntax/src/lib.rs) |
+| `clojure-expand` | [Form vocabulary, core-macro expanders and destructuring shared by the analyzer, the bootstrap interpreter and build-time macro expansion](../src/compiler/clojure-expand/src/lib.rs) |
 | `clojure-reader` | [Tokenization, reader macros, and form parsing](../src/compiler/clojure-reader/src/lib.rs) |
 | `clojure-value` | [Bootstrap-interpreter values](../src/compiler/clojure-value/src/lib.rs) |
 | `clojure-interp` | [Bootstrap evaluation and its boundary from the native ABI](../src/compiler/clojure-interp/src/lib.rs) |

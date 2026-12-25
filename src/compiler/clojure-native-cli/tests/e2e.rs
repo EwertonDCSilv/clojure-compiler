@@ -1141,7 +1141,7 @@ fn compiles_large_hash_set() {
     if !have_cc() {
         return;
     }
-    // Small sets are arrays (O(n)); `conj` beyond eight entries promotes to HAMT.
+    // Small sets are arrays (O(n)) in the JVM's order (#1112); `conj` past eight promotes to HAMT.
     let src = r#"(ns hs.core)
 (defn build [n] (loop [i 1 s #{}] (if (<= i n) (recur (inc i) (conj s i)) s)))
 (defn -main []
@@ -1155,7 +1155,7 @@ fn compiles_large_hash_set() {
   (println (= (build 20) (build 20)) (= (build 20) (build 21))))
 (-main)"#;
     let expected =
-        "#{1 2 3}\n1000 true true false 42 nil\n1000 1001\n5050\n50\nfalse true\ntrue false\n";
+        "#{1 3 2}\n1000 true true false 42 nil\n1000 1001\n5050\n50\nfalse true\ntrue false\n";
     assert_eq!(build_and_run("cljn_e2e_hset", src), expected);
     assert_eq!(
         build_and_run_env("cljn_e2e_hset_gc", src, &[("CLJN_GC_STRESS", "1")]),
@@ -1191,7 +1191,7 @@ fn compiles_associative_indexed_dispatch() {
   (println (nth #{1 2 3} 5) (nth #{} 1 :cnf) (nth #{} 9 :cnf)))
 (-main)"#;
     let expected = "{:a 1, :b 2, :c 3}\n{:a 9, :d 4}\n1 2\n[10 99 30 40]\n{:k :v}\n\
-#Pt{:x 10, :y 2}\n20 :c\n:nao :vazio :nnf nil\nfalse (:h)\n#{1 2 3}\n1005 2001 :cnf\n";
+#Pt{:x 10, :y 2}\n20 :c\n:nao :vazio :nnf nil\nfalse (:h)\n#{1 3 2}\n1005 2001 :cnf\n";
     assert_eq!(build_and_run("cljn_e2e_ai", src), expected);
     assert_eq!(
         build_and_run_env("cljn_e2e_ai_gc", src, &[("CLJN_GC_STRESS", "1")]),
@@ -1418,7 +1418,7 @@ fn read_string_edn_reader() {
     (println (get cfg :port) (get cfg :hosts)))
   (println (read-string "[1, 2, 3]")))
 (-main)"##;
-    let expected = "42 -7 nil true\n:kw true\n[1 [2 {:x [3 4]}] :k s]\n#{1 2 3} (1 2 3)\ntrue A\n8080 [a b]\n[1 2 3]\n";
+    let expected = "42 -7 nil true\n:kw true\n[1 [2 {:x [3 4]}] :k s]\n#{1 3 2} (1 2 3)\ntrue A\n8080 [a b]\n[1 2 3]\n";
     assert_eq!(build_and_run("read_string_edn", src), expected);
     assert_eq!(
         build_and_run_env("read_string_edn_gc", src, &[("CLJN_GC_STRESS", "1")]),
@@ -1861,7 +1861,7 @@ fn compiles_collections() {
     (println s (count s) (conj s 4) (contains? s 2)))
   (println (= [1 2 3] [1 2 3]) (= {:a 1} {:a 1}) (= #{1 2} #{2 1})))
 (-main)"#;
-    let expected = "[1 2 3 4]\n[1 99 3] 30 [1 2 3]\n1 2 {:a 1, :b 2, :c 3} {:b 2} (:a :b) (1 2) true\n#{1 2 3} 3 #{1 2 3 4} true\ntrue true true\n";
+    let expected = "[1 2 3 4]\n[1 99 3] 30 [1 2 3]\n1 2 {:a 1, :b 2, :c 3} {:b 2} (:a :b) (1 2) true\n#{1 3 2} 3 #{1 4 3 2} true\ntrue true true\n";
     assert_eq!(build_and_run("cljn_e2e_coll", src), expected);
     assert_eq!(
         build_and_run_env("cljn_e2e_coll_gc", src, &[("CLJN_GC_STRESS", "1")]),

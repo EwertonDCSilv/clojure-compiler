@@ -1,0 +1,11 @@
+id = "b.macros.expansion_try_catch"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Macro bodies use binding, throw, try with catch by class and superclass (ExceptionInfo, IllegalArgumentException, RuntimeException, Throwable), finally, ex-info, ex-message, ex-data and ex-cause at expansion time (#921)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/921"

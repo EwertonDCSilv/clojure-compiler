@@ -1,0 +1,5 @@
+(prn (take 5 (range)) (first (range)) (nth (range) 7) (take 3 (repeat :x)))
+(prn (take-while #(< % 4) (range)) (take 3 (map inc (range))) (take 3 (filter even? (range))))
+(prn (take 4 (sequence (map inc) (range))) (into [] (comp (map inc) (take 3)) (range)))
+(prn (take 6 (mapcat (fn [x] [x x]) (range))) (take 3 (sequence (mapcat range) (range))))
+(prn (range 4) (range 2 6) (range 10 0 -4))

@@ -34,8 +34,8 @@ fn regex_identity_and_explicit_string_conversion_match_bootstrap_contract() {
         panic!("expected vector");
     };
     assert_eq!(
-        items.as_ref(),
-        &[
+        items.to_vec(),
+        vec![
             Value::Bool(true),
             Value::Bool(false),
             Value::str(r"\d+"),

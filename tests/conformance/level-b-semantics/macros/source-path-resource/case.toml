@@ -1,0 +1,11 @@
+id = "b.macros.source_path_resource"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A macro reads a resource that sits beside the sources through (comp read-string slurp io/resource), as cljfmt's read-resource does, without --resource-path, since the JVM classpath holds the source directories (#1228)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1228"

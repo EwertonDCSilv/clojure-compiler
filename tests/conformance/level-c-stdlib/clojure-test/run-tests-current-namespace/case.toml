@@ -1,0 +1,12 @@
+id = "c.clojure_test.run_tests_current_namespace"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "*ns* is the namespace whose top-level forms are running, user before the first ns form, and (run-tests) without arguments runs it, as while the JVM loads a file with two namespaces."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1087"
+namespace = "clojure.test"

@@ -1,0 +1,9 @@
+"inner" true
+clojure.lang.ExceptionInfo: outer
+{:k 1}
+java.lang.RuntimeException: inner
+user/f (user.clj:3)
+java.lang.String.valueOf (String.java:10)
+user$f.invokeStatic (:-1)
+("clojure.lang.ExceptionInfo: outer" "{:k 1}")
+("clojure.lang.ExceptionInfo: outer" "{:k 1}" "Caused by: java.lang.RuntimeException: inner")

@@ -5,12 +5,21 @@ compilado, o runtime é C embutido em `clojure-codegen` e exposto ao objeto Cran
 ABI C. Os crates Rust `clojure-value` e `clojure-interp` mantêm a representação do
 interpretador de bootstrap; eles não são a representação ABI do executável nativo.
 
-Os subsistemas C ficam em arquivos separados sob `clojure-codegen/runtime/`, mas são
-concatenados na ordem declarada pelo codegen e compilados como uma única unidade de
-tradução. `clojure-codegen/runtime.c` permanece como entrada compatível para ferramentas
-C diretas.
+Os subsistemas C ficam em arquivos separados sob `clojure-codegen/runtime/`, concatenados
+na ordem declarada pelo codegen. O build padrão compila cada módulo do runtime como unidade
+de tradução própria e liga só os módulos do plano de link (#1210); `CC` explícito, a ponte
+JVM e o fallback compilam uma única unidade. O modelo de módulos e o gate de promoção estão
+em [ARCHITECTURE](ARCHITECTURE.md#módulos-do-runtime). `clojure-codegen/runtime.c`
+permanece como entrada compatível para ferramentas C diretas.
 
 ## Representação atual
+
+The entry points and data objects that generated code imports are rows of
+`runtime/abi.tsv` (#1209), with their C types, in declaration order. `make
+runtime-abi` generates their prototypes into `runtime/01_abi.c`, which the C compiler
+checks against each definition; `clojure-codegen` declares its Cranelift imports from
+the same table. A signature that changes on one side only fails to compile. GC effects
+are not part of the table yet (**Planned**, #1263).
 
 O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 
@@ -47,9 +56,20 @@ mista fixnum/float.
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's
 results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
 Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
-the clock and process id, not the JVM's. `cljn_math` is the runtime's only libm client,
-so the default Linux link adds `-lm` only when the program keeps it after
-`--gc-sections`; custom `CC`, JVM and non-Linux builds always add `-lm`.
+the clock and process id, not the JVM's.
+`System/exit`, `Thread/sleep` (#606), `System/nanoTime` (#999) and
+`System/currentTimeMillis` (#606) reach `cljn_process_control` (`170_process.c`)
+through `__cljn-process-control`: exit flushes stdout and stderr and calls `exit`
+without unwinding, so no `finally` runs; sleep waits with `poll(2)` in whole
+milliseconds; the clocks read the C11 calendar clock (`timespec_get`), since
+strict C11 hides the monotonic `clock_gettime`.
+
+`cljn_math` is the runtime's only libm client. Code generation records the
+runtime symbols each program imports, and `runtime_modules::link_plan` maps them
+to the runtime modules of `config/runtime-inventory.tsv` and their platform
+libraries (#1207). The default Linux link passes only those libraries, so it adds
+`-lm` only for a program that imports the math module; custom `CC`, JVM and
+non-Linux builds keep the whole runtime and always add `-lm`.
 
 **`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
 arbitrary-precision integers for both `clojure.lang.BigInt` and
@@ -213,8 +233,8 @@ de keyword e símbolo; depois dele o codegen volta a construir o valor a cada av
 | Lista/Cons | lista ligada imutável | ✅ |
 | Vetor | trie bitmap de 32 vias, tail e path-copying | ✅ |
 | Mapa pequeno | array-map em ordem de inserção, até 8 entradas | ✅ |
-| Mapa grande | HAMT bitmap de 32 vias com nós de colisão | ✅ |
-| Set pequeno | array-set compacto | ✅ |
+| Mapa grande | HAMT bitmap de 32 vias com nós de colisão; hash escalar = hasheq da JVM, iteração na ordem do trie da JVM, `dissoc` por path-copy (#1112) | ✅ |
+| Set pequeno | array-set compacto, membros na ordem de iteração da JVM (#1112) | ✅ |
 | Set grande | HAMT de 32 vias | ✅ |
 | Record | nome nominal + mapa persistente de campos | ✅ |
 | Queue | duas sequências | futuro |
@@ -257,13 +277,37 @@ set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
 `IFn` does: keywords and symbols look themselves up in their argument and maps
 look up their argument, both with an optional not-found; sets take one argument
 and vectors index with `nth`. The wrapper is not rooted, so generated code calls it
-before any further allocation; its entry does not allocate. A Var calls its
+before any further allocation; its entry allocates only to throw a wrong-arity error. A Var calls its
 current value (#956). Records and other values stay non-callable, as on the JVM:
 `cljn_as_fn` calls the hook that the compiled core installs with
 `__cljn-not-fn-hook!` (`cljn_set_not_fn_hook`, a permanent GC root), which
 throws the JVM's catchable ClassCastException to `clojure.lang.IFn`, or a
 NullPointerException for nil (#963). Before the hook is installed the call
 exits with `valor chamado não é uma função`.
+
+A numeric operation (`+ - * /` and their `'` variants, `inc`, `dec`, `quot`,
+`rem`, `mod`, the comparisons, `min` and `max`) given an operand that is not a
+number calls `throw_not_number`. A Java handle keeps its catchable
+unsupported-operation error (#602); any other value goes to the hook that the
+compiled core installs with `__cljn-cast-hook!` (`cljn_set_cast_hook`, a
+permanent GC root), which receives a detail string and the operand: the class
+name `java.lang.Number`, for the JVM's catchable ClassCastException with the
+JVM's message naming both classes and their modules, or for nil the message of
+the NullPointerException it throws, `Cannot invoke "Object.getClass()" because
+"x" is null` (#1062). Before the hook is installed the operation exits with
+`argumento não-numérico em <op>`. The class name of a character is still
+`java.lang.Object` (#1094).
+
+The same hook, through `die_cast(target, null_message, v, fatal)`, throws the
+JVM's exception of a wrong receiver (#1063): `conj` (`IPersistentCollection`),
+`assoc` (`Associative`), `dissoc` (`IPersistentMap`), `conj!`, `assoc!`,
+`dissoc!` and `persistent!` (their transient interfaces), `name` and
+`namespace` (`Named`), `subs`, `symbol` and `keyword` (`String`), and the
+bounds of `subs` and the argument of `char` (`Number`). A nil receiver gets
+the JVM's NullPointerException message of the operation where the JVM throws
+one; where it is not verified the call keeps its fatal diagnostic, as every
+such call does before the hook is installed. A double bound of `subs`
+truncates, as on the JVM.
 
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.
@@ -279,9 +323,42 @@ O subconjunto atual implementa:
 - lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):
   sem implementação exata, um record usa a de `java.util.Map` (chave 1006), uma seq
   lazy, `iterate` ou `repeat` (chaves `clojure.lang.LazySeq`, `Iterate`, `Repeat`) usa
-  a de `clojure.lang.ISeq` (chave 1002, #977) e qualquer valor não-nil usa a de
-  `Object` (chave 1020), como na JVM (#462); multimétodos e
+  a de `clojure.lang.ISeq` (chave 1002, #977), a host class uses the one of its
+  nearest listed ancestor in the `105_class_hierarchy.c` parent table, superclass
+  before interfaces at each level (#1056), e qualquer valor não-nil usa a de
+  `Object` (chave 1020), como na JVM (#462). The fallbacks run out of line, so the
+  exact-key path is unchanged; multimétodos e
   capacidades do core usam o lookup exato (`cljn_lookup_method`);
+- a direct-mapped cache of 1024 entries holds the full result of each protocol
+  lookup, fallbacks and "no implementation" included, keyed by method and type key
+  identity (#1106). A hit costs O(1) instead of a walk of the method table;
+  `cljn_register_method` empties the cache, and its keys and implementations are GC
+  roots;
+- a method without an implementation for its receiver calls
+  `cljn_no_method(missing, receiver)`. `missing` is the JVM message up to the class
+  name, which the analyzer builds for each dispatch stub. The runtime hands both to
+  the hook that the compiled core installs with `__cljn-no-method-hook!`
+  (`cljn_set_no_method_hook`, a permanent GC root). The hook throws the catchable
+  `IllegalArgumentException`
+  `No implementation of method: :m of protocol: #'ns/P found for class: C`, with
+  `nil` for nil (#1057). Before the hook is installed the call exits with
+  `protocolo não implementado para o tipo`;
+- the same hook throws the type errors of seq coercion (#1061): `first`, `rest`
+  and `seq` of a value that is not seqable, which `concat`, `reduce`, `into`,
+  `map` and `apply` reach, throw `IllegalArgumentException`
+  `Don't know how to create ISeq from: <class>`, and `nth` of a value that is
+  neither indexed nor sequential throws `UnsupportedOperationException`
+  `nth not supported on this type: <simple class name>`. Before the core installs
+  the hook these calls keep their fatal diagnostics. `apply` spreads a last
+  argument that is not a vector, set or cons chain through `seq`, so strings,
+  maps, byte arrays and queues spread their items;
+- the same hook throws the remaining type errors of a wrong receiver (#1063):
+  `keys` and `vals` of a value that is not seqable reach `first`; `count` of a
+  number, boolean, keyword or symbol throws `UnsupportedOperationException`
+  `count not supported on this type: <simple class name>`; `symbol` of a value
+  it cannot convert throws `IllegalArgumentException`
+  `no conversion to symbol`. A `missing` that does not end with `: ` is the
+  whole message;
 - tabela de métodos mantida como root permanente do GC.
 
 `extend-protocol` expands into ordered `extend-type` declarations before analysis.
@@ -332,7 +409,12 @@ character outside the BMP is one 4-byte sequence and two units; reading either
 unit yields its surrogate half as a Char, its seq yields both halves, and `subs`
 may split the pair. `cljn_str_from` and `cljn_str_concat` join an adjacent
 high/low surrogate pair into its 4-byte character, so `(apply str (seq s))`
-round-trips and equal texts have equal bytes. Because every runtime string already
+round-trips and equal texts have equal bytes. Converting a unit index to a byte
+offset scans the text, except in ASCII text, where unit `i` is byte `i` (#1099).
+The first index query on a string records its unit count and an ASCII flag in
+the otherwise unused `h.hash` header word. After that, `count` is O(1) for any
+string, and `nth`, `get`, `.charAt` and `subs` are O(1) for an ASCII string.
+Because every runtime string already
 holds no adjacent pair, `cljn_str_concat` checks only the seam between its operands
 (#653). For a three-argument `str` whose final argument is a string literal,
 `cljn_str_concat3` concatenates the converted values in one allocation and
@@ -344,14 +426,24 @@ and `bytes` still emit its WTF-8 bytes (a known difference). Indices convert by
 scanning in O(n); byte lengths remain available through `bytes`.
 
 Maps and records are sequences of `[k v]` entries (#316) in the order `keys` uses;
-entries are two-item vectors (there is no `MapEntry` type), so `key`/`val` read
-positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
+entries are two-item vectors that the runtime marks as map entries (#1116): the
+`VEC_ENTRY_FLAG` in the header hash field gives them type key 1027, class
+`clojure.lang.MapEntry`, and protocol dispatch on `MapEntry` and `AMapEntry`
+before the vector key and on `java.util.Map$Entry` and `IMapEntry` (key 1031)
+after it, as the JVM tries the `APersistentVector` superclass of an entry
+before its interfaces (#1356). They equal and hash
+as the vector `[k v]`; `conj`, `assoc`, `pop` and other updates return plain
+vectors. `key`/`val` read positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
 
 ## GC e roots
 
 O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele não
 escaneia conservadoramente a pilha nativa: o codegen mantém referências vivas em uma
 shadow stack.
+The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
+segregated by size class, with allocation and mark bitmaps; a collection marks, frees
+the unmarked objects by the bitmaps, and leaves the free lists to be refilled lazily,
+one slab at a time, by the allocations of each size class.
 
 - Functions with local slots or a temporarily rooted heap result delimit the root
   frame; proven balanced zero-slot functions omit it according to
@@ -379,12 +471,49 @@ Class-based `catch` follows the registered host-class hierarchy (ADR-0021 slice 
 the value is rethrown after `finally`. Throwables are `T_HOST` objects
 (`runtime/98_host_objects.c`) holding their class symbol, message, cause and, for
 `ExceptionInfo`, data; `type` returns the class, `str` the JVM `toString`, and print a
-one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` is empty because native
-frames are not reported. Values thrown directly (data maps, keywords) have no class:
+one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` returns a native Object[]
+of StackTraceElements (#1292): empty for a Throwable, because native frames are not
+reported, and for a Thread the two frames the JVM's starts with,
+`java.lang.Thread.getStackTrace` and an unknown caller `cljn.native.unknown`. Values thrown directly (data maps, keywords) have no class:
 `catch Exception` and `catch Throwable` select them, narrower classes do not. A class
 name outside the registry (for example `cljn.io/IOException`) still catches every value.
 
-Erros de tipo, aridade, overflow, divisão por zero e índices inválidos continuam
+Unbounded recursion in compiled code throws `java.lang.StackOverflowError`
+(`runtime/102_stack_guard.c`, #1100), registered under `java.lang.VirtualMachineError`
+→ `Error`, so `catch Exception` does not select it. The entry of every generated
+function compares the machine stack pointer with `cljn_stack_limit` and, below it,
+calls `cljn_throw_stack_overflow`, which throws the error built by the compiled core's
+hook (`__cljn-stack-overflow-hook!`) through the normal `cljn_throw` path; the handler
+that catches it restores the limit. The core arms the guard at startup from the
+`[stack]` mapping of `/proc/self/maps` and `RLIMIT_STACK`, keeping 256 KiB for C runtime
+frames; an unlimited stack leaves it disabled. Recursion inside the C runtime (printing,
+equality, hashing or GC marking of deeply nested values) is not checked: a SIGSEGV
+handler on an alternate signal stack recognizes a fault in the stack guard zone and exits
+1 with `erro: java.lang.StackOverflowError: estouro da pilha nativa dentro do runtime`,
+which is not catchable. Only the main thread is guarded. Exhausting the shadow stack
+(`GC_STACK_CAP` slots) stays a fatal diagnostic.
+
+A call that no arity accepts throws the JVM's catchable `clojure.lang.ArityException`,
+an `IllegalArgumentException` (#1064). The fallthrough of a generated entry's arity
+dispatch calls `cljn_throw_arity` with the argument count and the static bytes of the
+function's JVM name (`ns/name`, or `fn` for a lambda); a key or collection wrapper
+passes the called value. Both reach the hook that the compiled core installs with
+`__cljn-arity-hook!` (`cljn_set_arity_hook`, a permanent GC root), which builds
+`Wrong number of args (n) passed to: <target>`, naming a keyword by itself and a
+collection or symbol by its class. Before the hook is installed the call exits with
+`erro: aridade errada (recebeu n argumentos)`. A call with a wrong arity that the
+analyzer sees statically is still E0103.
+
+A multimethod call whose dispatch value has neither an exact nor a class method asks
+the hook that the compiled core installs with `__cljn-multi-isa-hook!`
+(`cljn_set_multi_isa_hook`, a permanent GC root) before the `:default` method (#1272).
+The runtime passes the multimethod ID fixnum, the dispatch value and a fresh vector of
+the multimethod's dispatch values; the hook returns the one chosen by `isa?` of the
+multimethod's hierarchy and its `prefer-method` table, or nil. The core installs the
+hook with the first `derive` into the global hierarchy or the first `:hierarchy`
+option, so a program without hierarchies never pays for it.
+
+Erros de tipo, overflow, divisão por zero e índices inválidos continuam
 diagnósticos fatais e não são convertidos em valores capturáveis. Source stack traces
 remain planned. `ex-info` returns an `ExceptionInfo` (a nil data map throws
 `IllegalArgumentException`); `ex-message` and `ex-cause` read any throwable; `ex-data`
@@ -415,8 +544,8 @@ continua registrando os contratos ainda não promovidos.
   one `--jvm-classpath` recorded in the binary.
 - Starting the JVM sets the process locale from the environment. The fragment then
   restores `LC_NUMERIC` to `"C"`, so native doubles keep printing as `12.5` under
-  any locale (#607). The runtime's only locale-sensitive conversion is that `%g`
-  formatting of doubles.
+  any locale (#607). The runtime's only locale-sensitive conversion is the
+  `%.*e` formatting and `strtod` reading of doubles in `89_double_text.c` (#619).
 - It defines the JDK-only class `cljn.bridge.Invoke` from bytes embedded at build
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.

@@ -1,0 +1,3 @@
+E0137
+nome de lib 'set.x' com ponto na lista de prefixo 'clojure': nomes de lib dentro de listas de prefixo não podem conter pontos
+input.clj:2:22

@@ -1,6 +1,9 @@
-# Only Cargo manifests and compiler/stdlib sources enter the build context.
+# Only Cargo manifests, compiler/stdlib sources and the runtime inventory that
+# clojure-codegen embeds (`include_str!`) enter the build context.
 **
 !Cargo.toml
 !Cargo.lock
 !src/
 !src/**
+!config/
+!config/runtime-inventory.tsv

@@ -1,0 +1,11 @@
+id = "b.macros.macro_body_compiler_vars"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro body reads *warn-on-reflection*, *unchecked-math* and *assert* and can set! them, as the compiler and clojure.main bind them while a file compiles; set! of a dynamic Var works inside binding and throws on its root, as on the JVM (#1223)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1223"

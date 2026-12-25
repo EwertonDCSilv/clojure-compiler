@@ -19,7 +19,7 @@
 //! compared by their last dotted segment, as protocol and record names are
 //! project-global in the native subset.
 
-use crate::core_names::names_form;
+use clojure_expand::names_form;
 use clojure_span::Spanned;
 use clojure_syntax::{Form, SForm};
 use std::collections::{HashMap, HashSet};

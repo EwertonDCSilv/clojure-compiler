@@ -10,6 +10,7 @@
 //! Positions are code-point offsets into the subject, as the matcher works on
 //! code points; callers slice the subject's `char`s with them.
 
+mod flags;
 mod matcher;
 mod parse;
 
@@ -55,6 +56,18 @@ impl Pattern {
                 caps[0] = end.map(|end| (start, end));
                 caps
             })
+        })
+    }
+
+    /// The match of the whole of `text`, as `Matcher.matches` (`re-matches`)
+    /// requires: anchored at its start and at its end.
+    pub(crate) fn matches(&self, text: &[char]) -> Option<Match> {
+        let matcher = Matcher { text };
+        let mut caps: Captures = vec![None; self.groups + 1];
+        let whole = matcher.node(&self.root, 0, &mut caps, &mut |end, _| end == text.len());
+        whole.then(|| {
+            caps[0] = Some((0, text.len()));
+            caps
         })
     }
 

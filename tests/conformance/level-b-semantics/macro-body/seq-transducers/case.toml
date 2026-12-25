@@ -1,0 +1,13 @@
+id = "b.macro_body.seq_transducers"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Transducers, reduced, into with a transducer, sequence, cat and eduction agree on JVM, AOT and the bootstrap engine, run directly and inside a macro body, where the bootstrap evaluates the compiled core's definitions (#1199)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1199"

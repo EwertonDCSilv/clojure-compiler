@@ -1,0 +1,11 @@
+id = "b.references.dynamic_defn_binding"
+level = "B"
+area = "semantics/references"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "defn and defn- with ^:dynamic or ^{:dynamic true} define dynamic Vars that binding rebinds for calls from other functions, restored on exit and on an exception, as math.combinatorics binds a memoized defn- (#875)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/875"

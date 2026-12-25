@@ -1,0 +1,11 @@
+id = "b.interop.host_parse_arrays_itype"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Float/parseFloat reads a double; Long/parseLong and Integer/parseInt take a radix and throw the JVM's NumberFormatException messages; java.util.Arrays/copyOf truncates or pads long, byte and Object arrays into a fresh array; Class.isArray is true only for array classes; clojure.lang.IType holds for deftype values, not records (#1130)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1130"

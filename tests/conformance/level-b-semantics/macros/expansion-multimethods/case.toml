@@ -1,0 +1,11 @@
+id = "b.macros.expansion_multimethods"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Macro bodies and their helpers dispatch through defmulti/defmethod defined earlier in the namespace, at expansion time: a keyword or fn dispatch, vector dispatch values, :default and a custom default, the JVM's missing-method IllegalArgumentException, methods, get-method and remove-method (#1090)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1090"

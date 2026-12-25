@@ -16,8 +16,8 @@
 //! than a symbol or `nil` stay unchanged, so the analyzer still reports `extend`
 //! as unresolved.
 
-use crate::core_names::names_form;
 use crate::top_level::match_defprotocol;
+use clojure_expand::names_form;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;

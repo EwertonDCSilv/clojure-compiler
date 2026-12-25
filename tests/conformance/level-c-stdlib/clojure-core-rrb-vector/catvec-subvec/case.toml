@@ -1,0 +1,11 @@
+id = "c.clojure_core_rrb_vector.catvec_subvec"
+level = "C"
+area = "stdlib/clojure-core-rrb-vector"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "The embedded clojure.core.rrb-vector: catvec of 0 to 6 vectors, subvec with and without an end, vector, vec and vector-of :object give the JVM's values as native vectors, as fipp's deque uses them. JVM oracle classpath: Clojure 1.12.5 plus core.rrb-vector 0.1.2 (#1302)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1302"
