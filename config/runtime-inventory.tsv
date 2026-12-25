@@ -118,12 +118,16 @@ define	110_multimethods.c	cljn_default_kw	local
 define	110_multimethods.c	cljn_multi_call	export
 define	110_multimethods.c	cljn_multi_method	export
 define	110_multimethods.c	cljn_multi_register	export
+define	110_multimethods.c	cljn_set_multi_isa_hook	export
 define	110_multimethods.c	gc_mark_multi	local
 define	110_multimethods.c	multi_ambiguous	local
 define	110_multimethods.c	multi_class_entry_p	local
 define	110_multimethods.c	multi_class_method	local
 define	110_multimethods.c	multi_dispatch_fn	local
 define	110_multimethods.c	multi_fallback	local
+define	110_multimethods.c	multi_isa_hook	local
+define	110_multimethods.c	multi_isa_method	local
+define	110_multimethods.c	multi_keys	local
 define	110_multimethods.c	multi_table	local
 define	120_test_introspection.c	cljn_gc_force	export
 define	120_test_introspection.c	cljn_gc_live_objects	export
@@ -568,7 +572,10 @@ define	50_sorted_collections.c	cljn_sorted_map_empty	export
 define	50_sorted_collections.c	cljn_sorted_set_conj	export
 define	50_sorted_collections.c	cljn_sorted_set_empty	export
 define	50_sorted_collections.c	cljn_vec_pair	local
-define	50_sorted_collections.c	cmp_bytes	local
+define	50_sorted_collections.c	cmp_named	local
+define	50_sorted_collections.c	cmp_text	local
+define	50_sorted_collections.c	cmp_utf16_pair	local
+define	50_sorted_collections.c	cmp_utf16_units	local
 define	50_sorted_collections.c	compare_class	local
 define	50_sorted_collections.c	compare_double_of	local
 define	50_sorted_collections.c	compare_doubles	local
@@ -1268,7 +1275,6 @@ platform	41_hash_sets.c	libc.so.6	__stack_chk_fail
 platform	42_hash_maps.c	libc.so.6	__stack_chk_fail
 platform	42_hash_maps.c	libgcc	__popcountdi2
 platform	50_sorted_collections.c	libc.so.6	__stack_chk_fail
-platform	50_sorted_collections.c	libc.so.6	memcmp
 platform	60_records_and_dispatch.c	libc.so.6	__stack_chk_fail
 platform	60_records_and_dispatch.c	libc.so.6	memcmp
 platform	60_records_and_dispatch.c	libc.so.6	memcpy
@@ -1386,6 +1392,7 @@ require	10_gc.c	90_print.c	gc_mark_print_hook
 require	10_gc.c	98_host_objects.c	host_iterate_p
 require	10_gc.c	98_host_objects.c	host_lazy_p
 require	110_multimethods.c	02_internal.c	gc_disabled
+require	110_multimethods.c	100_exceptions.c	call_fn3
 require	110_multimethods.c	100_exceptions.c	cljn_throw
 require	110_multimethods.c	105_class_hierarchy.c	class_symbol_isa
 require	110_multimethods.c	10_gc.c	cljn_gc_popn
@@ -1401,6 +1408,8 @@ require	110_multimethods.c	10_gc.c	xalloc
 require	110_multimethods.c	20_values_and_functions.c	cljn_as_fn
 require	110_multimethods.c	20_values_and_functions.c	cljn_kw
 require	110_multimethods.c	20_values_and_functions.c	lookup_callable
+require	110_multimethods.c	30_vector.c	cljn_vec_conj
+require	110_multimethods.c	30_vector.c	cljn_vec_empty
 require	110_multimethods.c	42_hash_maps.c	cljn_map_alloc
 require	110_multimethods.c	42_hash_maps.c	cljn_map_set
 require	110_multimethods.c	60_records_and_dispatch.c	cljn_lookup_method
@@ -1775,6 +1784,8 @@ require	50_sorted_collections.c	60_records_and_dispatch.c	cljn_contains
 require	50_sorted_collections.c	80_core_operations.c	b2v
 require	50_sorted_collections.c	80_core_operations.c	cljn_equal_raw
 require	50_sorted_collections.c	80_core_operations.c	cljn_truthy
+require	50_sorted_collections.c	80_core_operations.c	named_slash
+require	50_sorted_collections.c	85_writers.c	utf8_decode
 require	60_records_and_dispatch.c	100_exceptions.c	call_fn2
 require	60_records_and_dispatch.c	100_exceptions.c	call_fn3
 require	60_records_and_dispatch.c	100_exceptions.c	die_cast

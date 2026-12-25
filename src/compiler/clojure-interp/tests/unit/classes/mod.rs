@@ -56,3 +56,21 @@ fn a_host_object_is_an_instance_of_the_registered_classes_it_inherits() {
     assert_eq!(instance(read_port, &Value::Int(1)), Some(false));
     assert_eq!(instance("a.Unregistered", &channel), None);
 }
+
+#[test]
+fn class_isa_follows_the_registry_superclasses_and_object() {
+    // `isa?` of class name symbols in the interpreter (#1272).
+    assert!(class_isa("java.lang.Long", "java.lang.Long"));
+    assert!(class_isa(
+        "java.lang.IllegalArgumentException",
+        "java.lang.RuntimeException"
+    ));
+    assert!(class_isa("java.lang.Long", "java.lang.Object"));
+    assert!(!class_isa(
+        "java.lang.RuntimeException",
+        "java.lang.IllegalArgumentException"
+    ));
+    assert!(!class_isa("app.Unknown", "java.lang.Object"));
+    // Interfaces and the other JVM superclasses wait for #1305.
+    assert!(!class_isa("java.lang.Long", "java.lang.Number"));
+}

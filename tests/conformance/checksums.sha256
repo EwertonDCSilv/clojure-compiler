@@ -1295,6 +1295,9 @@ f5f6e20b6f71ab1497f74235ae465ac08dad739e84bfff1fdd07da3ab8c82ea0  level-b-semant
 463af10a634fdc666933185055c5e9d539d4889a43a27cccb1a530b409b3ad7e  level-b-semantics/macros/clojure-library-helpers/clojure/parity/macros.clj
 d8503a99d4015b363b53cad6de759f0e957eeeeaf823d4f1a4200e592c5e1c75  level-b-semantics/macros/clojure-library-helpers/expected.stdout
 e7390636b6df3c0da7262d3306b0a1ccf57cce40baa798afb8d893bde2552046  level-b-semantics/macros/clojure-library-helpers/input.clj
+982760fef2fbd56caab5b4f4ee530f760c952552259417c556f2214e324d8f5e  level-b-semantics/macros/compiler-specials-set-macro/case.toml
+6e97b32650b86caee50911ca9184184d46f2939a02bcbb68d6683eb1cf48b881  level-b-semantics/macros/compiler-specials-set-macro/expected.stdout
+30c2b959be01d9e39caf0458da6ff95463828b715d0c2edca8d92c18ee1307ea  level-b-semantics/macros/compiler-specials-set-macro/input.clj
 a4c39094abd6bf5cba6a36452d21974c903bad87a4a0c600e30f8cc9ee7dc55e  level-b-semantics/macros/core-macro-hygiene/case.toml
 c344753a3606038a683522879615fd3c1e8bda899c44be6fda0931ee74373599  level-b-semantics/macros/core-macro-hygiene/expected.stdout
 62787f559d6fcebcba42dca92205d8121be6c01c53cdd5f31bbd5c5d8924f2fc  level-b-semantics/macros/core-macro-hygiene/input.clj
@@ -1382,6 +1385,9 @@ d97271282481d2d65e5185e7fe349e7d2deb749c173a2cfc8797d713faef7be4  level-b-semant
 d35bcb0627fe287d497005a516f9436a45008c39fc6d96a5994d12dc005b2c50  level-b-semantics/macros/interpreter-core-parity/case.toml
 233080d5dfc1018339754fcdbed9b248b9b865e7504cabe194dfdf04f3b2764a  level-b-semantics/macros/interpreter-core-parity/expected.stdout
 2f4db2cf0a917758534a0c81951c06630da0248c66e2f2ed48f7036eed8a1d00  level-b-semantics/macros/interpreter-core-parity/input.clj
+365d099c25efef5a711fb1a289b8da34b3a6efc298a6ea9f30bbcb19147d5c87  level-b-semantics/macros/jdk-constants-map-entries/case.toml
+8c81f7b0f6e63f18078084887b36cea127055388a1aad8caa6df5c830eb1d42e  level-b-semantics/macros/jdk-constants-map-entries/expected.stdout
+b928cd17a8b04cfeafec19cc9b6484f232321276bfe7f79c64a68e0e4c68f76e  level-b-semantics/macros/jdk-constants-map-entries/input.clj
 1829030c62765d07f29fd2203026bebfe1919fc96bd0985e58f66ed5d71f7981  level-b-semantics/macros/local-macros/case.toml
 6aa45427c2ae9cd56d5944ad50e2a19fa3d3cab94578df6babdf5dd4dabf5a3a  level-b-semantics/macros/local-macros/expected.stdout
 5d41d6632a297fc889d9d63e4e16daa514ed5ef4afb31a71950a4bdf5891b40e  level-b-semantics/macros/local-macros/input.clj
@@ -1470,9 +1476,9 @@ cd6fd3c36d99962cde4c9340295270bddf74c200278a7e84d2590c4be514dc26  level-b-semant
 2c209fbb054bc29e034370a54236495b98e34795758b5fd8345da36f12bb2298  level-b-semantics/macros/var-methods-core-alias/case.toml
 6a50fbac518d1e50b49c1ce2dd459ecb058fc9dd9fe237689f5b0b6787f9cd4f  level-b-semantics/macros/var-methods-core-alias/expected.stdout
 1531d164e109165d70eec9ec5c4ecf46ed30f30f3673aa3f3bf8d60420000b01  level-b-semantics/macros/var-methods-core-alias/input.clj
-8c6fda0ee3c820fe046c104cf5657973f24986d24aac45d697988793bc951394  level-b-semantics/multimethods/hierarchy-dispatch/case.toml
+af39468de7a2d12879325991e5d655282aca2af79c5878ae9cfca56052c757f9  level-b-semantics/multimethods/hierarchy-dispatch/case.toml
 79d9224a52689f2931d8c19f5c4980490d3fb0d393277e77b4bf7767ae441f1e  level-b-semantics/multimethods/hierarchy-dispatch/expected.stdout
-a73c40d15c28e8aad5a3afe777961ba0cd1f381c54ab78f703ccd1e9bc4d4204  level-b-semantics/multimethods/hierarchy-dispatch/input.clj
+0842529d271242557271a5307ee3ccfc29b96a896eb75ba08dbd5c344620c268  level-b-semantics/multimethods/hierarchy-dispatch/input.clj
 3624f86779305c41516569d1ec348c3c2eca8bbd772079ad26b8b880e979681a  level-b-semantics/multimethods/keyword-and-default-dispatch/case.toml
 78c7555fd4c86172f962baaa4358d694061d78350f8b66687ac3c7cfdf7d532d  level-b-semantics/multimethods/keyword-and-default-dispatch/expected.stdout
 3332b6af5df8a1fe00dc3c4adc946ee32e1bf5a43d83071bf2bab925536ec849  level-b-semantics/multimethods/keyword-and-default-dispatch/input.clj
@@ -1554,6 +1560,10 @@ c3b720885b66e96983b665e59082f6cd08b222e287ac28293afd940e8d391107  level-b-semant
 5d7f7fc9d03da5a3fce794e115a89ec8691b8148847158373216445578b1bcb4  level-b-semantics/namespaces/use-as-alias/input.clj
 b57d8a870dcc8f3c8aaf8b30308d6b32847db956a5d23dcb962ddb6551b22d0c  level-b-semantics/namespaces/use-as-alias/lib/colors.clj
 7286b1052cb6c557cef5cf7c7fa41e81bcd0e1f1ed3bc624ee76c4953743a26f  level-b-semantics/namespaces/use-as-alias/lib/shapes.clj
+93029b8d0feb2fb27a9a6578a45a354124f792a0c8682e2d79b8555a83d69263  level-b-semantics/namespaces/use-only-list/case.toml
+16b0c9213e84a46b8c9f37f39ed63ca6a13884051e4df121917d492fdad2c507  level-b-semantics/namespaces/use-only-list/expected.stdout
+4cb21c3efae038df15ba6e40a279337e704a9a1c61d464d3688d89b725e5d6fa  level-b-semantics/namespaces/use-only-list/input.clj
+2c7acdb0000800b2af1587d8ef00b329756b3cb360e397175537627178b66525  level-b-semantics/namespaces/use-only-list/lib/macros.clj
 1969e6ab6de065a537bec9eddb0581e0005ee9a7f424fd81b91ae104316fcb5d  level-b-semantics/official-reader/division/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-b-semantics/official-reader/division/expected.stdout
 968e02a3eb60f76699c0c79146f874146986693fdaff97b839e6693822f60c11  level-b-semantics/official-reader/division/input.clj
@@ -2555,6 +2565,9 @@ d417406fc4096b84e860eb0ea239704f066d3a5fe350fd23141bb82f2ebf9af7  level-c-stdlib
 1adab797dfa1abf36799cbced49ab483f55634f1c0f90dbfb4db310c79e6c131  level-c-stdlib/clojure-core/hashes-and-disj/case.toml
 442f0e841f0cdd790d585402b53e2ab0e5516b3bb2f930e8c085f47714640b34  level-c-stdlib/clojure-core/hashes-and-disj/expected.stdout
 85fed832c735590527287065eafc561b3628be9db85e9d3119402afa8d35d6bc  level-c-stdlib/clojure-core/hashes-and-disj/input.clj
+7f7e1ea9afbb085c26eb4de74042431365e5c5186b419d35f22896b397aeab62  level-c-stdlib/clojure-core/hierarchies-multimethod-dispatch/case.toml
+649d93502022e95dfa0d58ceb06fa5b6d961808d17ba0dbfcfeea91ceb1c9ba3  level-c-stdlib/clojure-core/hierarchies-multimethod-dispatch/expected.stdout
+129462049b17ff7a9cd3017b8408a801f4cedd6c4c5152679258d4efc9a7498b  level-c-stdlib/clojure-core/hierarchies-multimethod-dispatch/input.clj
 79aea13afa6605d36b41aebc1faf32ee2cafc1290cf0a5f1d91e4bc8182ef0b3  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/case.toml
 dfad02b41f6042d9ca25b3339710f319b025f05099b952f59e440b7cbc65e193  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/expected.stdout
 3bdc187bb346d07e834ae560d662d20fa814510ad03e887f12a275e2c02b8d7f  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/input.clj
@@ -3108,6 +3121,9 @@ c246f5d2bd73c12f6591f59d374f04e3f0adba739d5f8cf52d7a6aea3595e33c  level-c-stdlib
 df532a9cdd6b64ed6d786a7ca4eb4ff6a44da9340563685eb5b09eaad114b871  level-c-stdlib/clojure-core/type-queries-gensym/case.toml
 47aa79fd11c7e763645a9616be76a8de510a0535edbd6549d4ed7df6764a3d5f  level-c-stdlib/clojure-core/type-queries-gensym/expected.stdout
 6bcdaa902ae964d09aaf12a9b9848fa2c3de65a50c7ccc65319b0f8dc278bce2  level-c-stdlib/clojure-core/type-queries-gensym/input.clj
+e8587bd70e080290c0e2e386a5837ffa3a0d8f8f1e0b685513812b42983da799  level-c-stdlib/clojure-core/unchecked-int-num-keywordize/case.toml
+5ae58a4144eb191fbd935e7c0e394e3d779a368e59b99075fd0a4a1bacdfff82  level-c-stdlib/clojure-core/unchecked-int-num-keywordize/expected.stdout
+97f633fce162ca38e4681d8bcd91028a3ef23e9c2641e0378c2a4b85f70c8026  level-c-stdlib/clojure-core/unchecked-int-num-keywordize/input.clj
 19aeb4dd96168edc715ab35fce5cf24d5307607dcd478523a5ca4454681f3922  level-c-stdlib/clojure-core/update-in-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/update-in-invalid-arity/expected.stderr
 a10013c600af6d57cd5f9e6df3ca3a7214372e3f152c5fee3f9244b5d526daf2  level-c-stdlib/clojure-core/update-in-invalid-arity/input.clj

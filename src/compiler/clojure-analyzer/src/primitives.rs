@@ -192,6 +192,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-no-method-hook!" => Prim::Query(QueryOp::SetNoMethodHook),
         "__cljn-cast-hook!" => Prim::Query(QueryOp::SetCastHook),
         "__cljn-arity-hook!" => Prim::Query(QueryOp::SetArityHook),
+        "__cljn-multi-isa-hook!" => Prim::Query(QueryOp::SetMultiIsaHook),
         "__cljn-stack-overflow-hook!" => Prim::Query(QueryOp::SetStackOverflowHook),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),

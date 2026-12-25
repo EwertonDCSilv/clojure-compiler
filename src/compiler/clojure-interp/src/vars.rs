@@ -123,6 +123,16 @@ fn install_var_methods(it: &mut Interp) {
     }
 }
 
+/// Adds `:macro true` to the metadata of `var` unless it has it.
+fn mark_macro(var: &Var) {
+    let flag = (Value::keyword(Name::simple("macro")), Value::Bool(true));
+    let mut entries = map_entries(&var.meta.borrow());
+    if !entries.contains(&flag) {
+        entries.push(flag);
+        *var.meta.borrow_mut() = Value::Map(clojure_value::PMap::from_pairs(entries));
+    }
+}
+
 /// The value the Var `value` holds now, its thread binding or its root, for
 /// `var-get`, `deref` and a call of the Var.
 ///
@@ -244,13 +254,45 @@ impl Interp {
             return None;
         }
         let var = self.intern_var(CORE_NS, name);
-        let flag = (Value::keyword(Name::simple("macro")), Value::Bool(true));
-        let mut entries = map_entries(&var.meta.borrow());
-        if !entries.contains(&flag) {
-            entries.push(flag);
-            *var.meta.borrow_mut() = Value::Map(clojure_value::PMap::from_pairs(entries));
-        }
+        mark_macro(&var);
         Some(var)
+    }
+
+    /// `(.setMacro v)`, which host interop lowers to
+    /// `(__cljn-host-setMacro-0 v)`: marks Var `v` `:macro true` and makes
+    /// its root function, which takes `&form` and `&env` first, the macro of
+    /// its qualified and simple names, as `defmacro` does (#1269). Returns
+    /// nil. An unbound Var is only marked.
+    ///
+    /// # Errors
+    ///
+    /// An arity error, a receiver that is not a Var, or the failure of the
+    /// argument.
+    pub(crate) fn sf_set_macro(
+        &mut self,
+        args: &[SForm],
+        env: &Option<Rc<Scope>>,
+        span: Span,
+    ) -> E {
+        let [receiver] = args else {
+            return Err(EvalError::at("setMacro requer 1 argumento", span).into());
+        };
+        let value = self.eval(receiver, env)?;
+        let Value::Var(var) = value.unmeta() else {
+            let kind = value.type_name();
+            return Err(
+                EvalError::at(format!("setMacro requer uma var, recebeu {kind}"), span).into(),
+            );
+        };
+        mark_macro(var);
+        if let Some(function) = var.root.borrow().clone() {
+            self.define_macro(
+                format!("{}/{}", var.namespace.name, var.name),
+                function.clone(),
+            );
+            self.define_macro(var.name.to_string(), function);
+        }
+        Ok(Value::Nil)
     }
 
     /// The qualified name of the unbound Var a `def` without an init

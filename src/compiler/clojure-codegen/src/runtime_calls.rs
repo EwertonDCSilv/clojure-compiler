@@ -85,6 +85,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::SetNoMethodHook) => self.una(self.rt.set_no_method_hook, args),
             Prim::Query(QueryOp::SetCastHook) => self.una(self.rt.set_cast_hook, args),
             Prim::Query(QueryOp::SetArityHook) => self.una(self.rt.set_arity_hook, args),
+            Prim::Query(QueryOp::SetMultiIsaHook) => self.una(self.rt.set_multi_isa_hook, args),
             Prim::Query(QueryOp::SetStackOverflowHook) => {
                 self.una(self.rt.set_stack_overflow_hook, args)
             }

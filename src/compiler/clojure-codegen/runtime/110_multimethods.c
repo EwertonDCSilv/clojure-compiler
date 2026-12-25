@@ -5,13 +5,21 @@
  * Dispatch functions are process-lifetime entries keyed by raw method ID.
  * Implementations reuse the protocol method table with structural dispatch
  * values, falling back to the cached :default keyword. `cljn_multi_method`
- * answers `get-method` with the same lookup (#1002).
- * GC: dispatch functions and :default are permanent roots, which
- * gc_mark_multi marks once the first multimethod registers it (#1208).
+ * answers `get-method` with the same lookup (#1002). Without an exact or class
+ * method, the compiled core's isa hook may choose another dispatch value by a
+ * hierarchy (#1272).
+ * GC: dispatch functions, :default and the isa hook are permanent roots, which
+ * gc_mark_multi marks once the first multimethod or the hook registers it
+ * (#1208).
  */
 typedef struct MultiEntry { int64_t mid; Value fn; struct MultiEntry *next; } MultiEntry;
 static MultiEntry *multi_table = NULL;
 static Value cljn_default_kw = 0;
+/* Compiled-core function of (mid, dv, keys) that returns the dispatch value
+ * among `keys` that `dv` reaches by `isa?`, or nil (#1272); 0 until the core
+ * installs it with the first hierarchy. GC: a permanent root once installed,
+ * marked by gc_mark_multi. */
+static Value multi_isa_hook = 0;
 static void gc_mark_multi(void); /* fwd */
 
 /*
@@ -86,14 +94,61 @@ static Value multi_class_method(int64_t mid, Value dv) {
 }
 
 /*
+ * `(__cljn-multi-isa-hook! f)`: installs `f`, a three-argument function of a
+ * multimethod ID fixnum, a dispatch value and the vector of the multimethod's
+ * dispatch values, as the chooser of a hierarchy method (#1272); returns nil.
+ * The compiled core installs it with its first hierarchy, so dispatch without
+ * hierarchies never calls it. Does not allocate.
+ * ABI: counterpart `set_multi_isa_hook` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_multi_isa_hook(Value f) {
+    gc_register_roots(gc_mark_multi);
+    multi_isa_hook = f;
+    return NIL;
+}
+
+/* The vector of the dispatch values of the methods of `mid`, newest first.
+ * Allocates. GC: the keys are permanent method-table roots; the vector is
+ * rooted while it grows. O(methods). */
+static Value multi_keys(int64_t mid) {
+    cljn_gc_push(cljn_vec_empty());
+    for (const MethodEntry *e = method_table; e; e = e->next) {
+        if (e->method_id == mid) {
+            gc_stack[gc_sp - 1] = cljn_vec_conj(gc_stack[gc_sp - 1], e->key);
+        }
+    }
+    Value keys = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return keys;
+}
+
+/* The method of `mid` for the dispatch value the isa hook chooses for `dv`
+ * among the multimethod's dispatch values (#1272), or NIL without a hook or a
+ * choice. Allocates the key vector; the hook may throw on an ambiguous
+ * dispatch. GC: `dv` must be rooted by the caller. O(methods) plus the hook. */
+static Value multi_isa_method(int64_t mid, Value dv) {
+    if (multi_isa_hook == 0) {
+        return NIL;
+    }
+    Value keys = multi_keys(mid);
+    Value key = call_fn3(multi_isa_hook, MK_FIX(mid), dv, keys);
+    return key == NIL ? NIL : cljn_lookup_method((Value)mid, key);
+}
+
+/*
  * The implementation of `mid` for dispatch value `dv` that has no exact one: the
  * method of the most specific class `dv` descends from, when `dv` is a class
- * name symbol (#365, #417); then the `:default` method. NIL when neither exists.
- * Allocates the cached :default keyword once.
+ * name symbol (#365, #417); then the method of the dispatch value the isa hook
+ * chooses by a hierarchy (#1272); then the `:default` method. NIL when none
+ * exists. Allocates the cached :default keyword once.
  * GC: `dv` must be rooted by the caller; the cached keyword is a permanent root.
  */
 static Value multi_fallback(int64_t mid, Value dv) {
     Value impl = multi_class_method(mid, dv);
+    if (impl != NIL) {
+        return impl;
+    }
+    impl = multi_isa_method(mid, dv);
     if (impl != NIL) {
         return impl;
     }
@@ -155,4 +210,5 @@ Value cljn_multi_method(Value mid, Value dv) {
 static void gc_mark_multi(void) {
     for (MultiEntry *e = multi_table; e; e = e->next) gc_mark(e->fn);
     if (cljn_default_kw) gc_mark(cljn_default_kw);
+    if (multi_isa_hook) gc_mark(multi_isa_hook);
 }

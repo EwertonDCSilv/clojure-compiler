@@ -239,3 +239,17 @@ fn macroexpand_returns_the_form_itself_when_nothing_expands() {
                      (identical? e (macroexpand-1 e)) (macroexpand e)])";
     assert_eq!(printed(source), "[true true true true false (inc 1)]");
 }
+
+#[test]
+fn map_entries_are_instances_of_the_map_entry_classes() {
+    // An entry is a `[key value]` vector here, so a two-item vector is one (#1270).
+    assert_eq!(
+        printed(
+            "(let [e (first {:a 1})]
+               [(instance? clojure.lang.MapEntry e) (instance? clojure.lang.IMapEntry e)
+                (instance? java.util.Map$Entry e) (instance? clojure.lang.MapEntry [1])
+                (instance? clojure.lang.MapEntry :k) (instance? clojure.lang.MapEntry {:a 1})])"
+        ),
+        "[true true true false false false]"
+    );
+}

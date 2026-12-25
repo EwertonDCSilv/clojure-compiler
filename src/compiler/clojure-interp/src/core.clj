@@ -10,6 +10,7 @@
 ;; so each name keeps the native or form (protocol helpers #1224 and #1267,
 ;; references #1237, lazy seqs #1198, queues #1247).
 (declare __class-depth __class-name __instance-of? __implements? __compare-and-set!
+         __cljn-multi-isa-key
          __delay-thunk __deref __future __realize! __reset! __watches
          __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop)
 
@@ -449,19 +450,38 @@
 ;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
 ;; `__add-method` (see multimethods.rs).
 ;; INVARIANT: a multimethod is a fn closing over an atom of
-;; `{:name :default :methods}`; called with the single argument
+;; `{:name :default :hierarchy :prefers :methods}`; called with the single argument
 ;; `__multi-table` it returns that atom instead of dispatching.
+;; Hierarchy dispatch (#1272) uses the compiled core's `isa?` through
+;; `__cljn-multi-isa-key`, once the compiled core's `derive` or a
+;; `:hierarchy` option has activated it, as the native runtime's isa hook.
 
 (def __multi-table :clojure.core/__multi-table)
 
+;; INVARIANT: true once a hierarchy exists that dispatch must consult.
+(def __multi-isa-active (atom false))
+
+(defn __cljn-multi-isa-hook!
+  "Activates hierarchy dispatch; `_hook` is the native runtime's chooser,
+  which the interpreter does not need. Called by the compiled core's
+  `derive` and `__cljn-multi-hierarchy!` (#1272). Bootstrap helper."
+  [_hook]
+  (reset! __multi-isa-active true)
+  nil)
+
 (defn __multi-method
-  "The method of multimethod state `state` for `dispatch-value`, else its
-  default method, else nil. Bootstrap helper."
+  "The method of multimethod state `state` for `dispatch-value`: the exact
+  one, else the one of the dispatch value it reaches by `isa?` in its
+  hierarchy once hierarchy dispatch is active (#1272), else its default
+  method, else nil. Bootstrap helper."
   [state dispatch-value]
   (let [table (:methods state)]
     (if (contains? table dispatch-value)
       (get table dispatch-value)
-      (get table (:default state)))))
+      (let [k (when (deref __multi-isa-active)
+                (__cljn-multi-isa-key (:hierarchy state) (:prefers state)
+                                      dispatch-value (keys table)))]
+        (get table (if (nil? k) (:default state) k))))))
 
 (defn __multi-call
   "Calls the method of multimethod state `state` for `args`; without one,
@@ -477,10 +497,12 @@
 
 (defn __multi-fn
   "A multimethod named `mname` that dispatches on `(apply dispatch args)`;
-  `default` is the dispatch value of its fallback method. Bootstrap helper
-  of `defmulti`."
-  [mname dispatch default]
-  (let [state (atom {:name mname :default default :methods {}})]
+  `default` is the dispatch value of its fallback method and `hierarchy` the
+  reference of its `:hierarchy` option, or nil for the global hierarchy.
+  Bootstrap helper of `defmulti`."
+  [mname dispatch default hierarchy]
+  (when (some? hierarchy) (__cljn-multi-isa-hook! nil))
+  (let [state (atom {:name mname :default default :hierarchy hierarchy :methods {}})]
     (fn [& args]
       (if (= args (list __multi-table))
         state
@@ -500,10 +522,21 @@
   (:methods (deref (multifn __multi-table))))
 
 (defn get-method
-  "The method of `multifn` for `dispatch-value`, else its default method, else
-  nil. Dispatch values compare with `=`; there are no hierarchies."
+  "The method of `multifn` for `dispatch-value` as a call would choose it: the
+  exact one, then by hierarchy (#1272), else its default method, else nil."
   [multifn dispatch-value]
   (__multi-method (deref (multifn __multi-table)) dispatch-value))
+
+(defn prefer-method
+  "Makes `multifn` prefer dispatch value `x` to `y` when both match a call
+  by hierarchy (#1272) and returns `multifn`. Unlike the JVM, a contradicting
+  earlier preference is not rejected."
+  [multifn x y]
+  (swap! (multifn __multi-table)
+         (fn [state]
+           (let [table (:prefers state)]
+             (assoc state :prefers (assoc table x (conj (get table x #{}) y))))))
+  multifn)
 
 (defn remove-method
   "Removes the method of `multifn` for `dispatch-value` and returns `multifn`."

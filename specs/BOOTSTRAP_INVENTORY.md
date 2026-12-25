@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 226 | 335 | 206 | 20 | 129 | 196 |
+| `fn` | 551 | 227 | 351 | 207 | 20 | 144 | 180 |
 | `macro` | 79 | 53 | 47 | 42 | 11 | 5 | 21 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 301 | 411 | 264 | 37 | 147 | 254 |
+| **all** | 702 | 302 | 427 | 265 | 37 | 162 | 238 |
 
 ## Names
 
@@ -136,7 +136,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `alter-meta!` | fn | head | core |
 | `alter-var-root` | fn | head | core |
 | `amap` | macro | macro | expander |
-| `ancestors` | fn | - | - |
+| `ancestors` | fn | - | core |
 | `and` | macro | macro | expander |
 | `any?` | fn | - | core |
 | `apply` | fn | head | core |
@@ -261,8 +261,8 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `deliver` | fn | - | - |
 | `denominator` | fn | - | core |
 | `deref` | fn | value | core |
-| `derive` | fn | - | - |
-| `descendants` | fn | - | - |
+| `derive` | fn | - | core |
+| `descendants` | fn | - | core |
 | `destructure` | fn | - | - |
 | `disj` | fn | value | core |
 | `disj!` | fn | value | - |
@@ -382,7 +382,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `into-array` | fn | - | core |
 | `ints` | fn | - | - |
 | `io!` | macro | - | - |
-| `isa?` | fn | - | - |
+| `isa?` | fn | - | core |
 | `iterate` | fn | value | core |
 | `iteration` | fn | - | - |
 | `iterator-seq` | fn | - | - |
@@ -415,7 +415,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `macroexpand` | fn | head | - |
 | `macroexpand-1` | fn | head | - |
 | `make-array` | fn | - | core |
-| `make-hierarchy` | fn | - | - |
+| `make-hierarchy` | fn | - | core |
 | `map` | fn | - | core |
 | `map-entry?` | fn | - | core |
 | `map-indexed` | fn | - | core |
@@ -450,7 +450,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `not` | fn | value | primitive |
 | `not-any?` | fn | - | core |
 | `not-empty` | fn | value | core |
-| `not-every?` | fn | - | - |
+| `not-every?` | fn | - | core |
 | `not=` | fn | value | core |
 | `ns` | macro | head | - |
 | `ns-aliases` | fn | head | - |
@@ -466,13 +466,13 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `nth` | fn | value | primitive |
 | `nthnext` | fn | - | core |
 | `nthrest` | fn | - | core |
-| `num` | fn | value | - |
+| `num` | fn | value | core |
 | `number?` | fn | value | core |
 | `numerator` | fn | - | core |
 | `object-array` | fn | - | core |
 | `odd?` | fn | value | core |
 | `or` | macro | macro | expander |
-| `parents` | fn | - | - |
+| `parents` | fn | - | core |
 | `parse-boolean` | fn | - | - |
 | `parse-double` | fn | - | - |
 | `parse-long` | fn | - | core |
@@ -494,7 +494,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `pos?` | fn | value | core |
 | `pr` | fn | value | primitive |
 | `pr-str` | fn | value | core |
-| `prefer-method` | fn | - | - |
+| `prefer-method` | fn | value | - |
 | `prefers` | fn | - | - |
 | `primitives-classnames` | var | - | - |
 | `print` | fn | value | primitive |
@@ -665,12 +665,12 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `true?` | fn | value | core |
 | `type` | fn | value | core |
 | `unchecked-add` | fn | value | core |
-| `unchecked-add-int` | fn | - | - |
+| `unchecked-add-int` | fn | - | core |
 | `unchecked-byte` | fn | - | primitive |
 | `unchecked-char` | fn | - | - |
 | `unchecked-dec` | fn | value | core |
-| `unchecked-dec-int` | fn | - | - |
-| `unchecked-divide-int` | fn | - | - |
+| `unchecked-dec-int` | fn | - | core |
+| `unchecked-divide-int` | fn | - | core |
 | `unchecked-double` | fn | - | - |
 | `unchecked-float` | fn | - | - |
 | `unchecked-inc` | fn | value | primitive |
@@ -678,14 +678,14 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `unchecked-int` | fn | - | primitive |
 | `unchecked-long` | fn | - | primitive |
 | `unchecked-multiply` | fn | value | core |
-| `unchecked-multiply-int` | fn | - | - |
+| `unchecked-multiply-int` | fn | - | core |
 | `unchecked-negate` | fn | value | core |
-| `unchecked-negate-int` | fn | - | - |
-| `unchecked-remainder-int` | fn | - | - |
+| `unchecked-negate-int` | fn | - | core |
+| `unchecked-remainder-int` | fn | - | core |
 | `unchecked-short` | fn | - | - |
 | `unchecked-subtract` | fn | value | core |
-| `unchecked-subtract-int` | fn | - | - |
-| `underive` | fn | - | - |
+| `unchecked-subtract-int` | fn | - | core |
+| `underive` | fn | - | core |
 | `unquote` | var | - | - |
 | `unquote-splicing` | var | - | - |
 | `unreduced` | fn | - | core |

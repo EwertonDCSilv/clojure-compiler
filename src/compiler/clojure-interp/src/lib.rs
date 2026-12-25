@@ -401,6 +401,7 @@ impl Interp {
                     "recur" => return self.sf_recur(args, env),
                     "ns" => return self.sf_ns(args),
                     "var" => return self.sf_var(args, span),
+                    "__cljn-host-setMacro-0" => return self.sf_set_macro(args, env, span),
                     "apply" => return self.sf_apply(args, env, span),
                     "with-out-str" => return self.sf_with_out_str(args, env, span),
                     "set!" => return self.sf_set(args, env, span),

@@ -84,6 +84,11 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.IPersistentVector" | "clojure.lang.APersistentVector" => {
             matches!(value, V::Vector(_))
         }
+        // A map entry is a `[key value]` vector here, so every two-item
+        // vector is one, where the JVM's `[1 2]` is not (#1270).
+        "clojure.lang.MapEntry" | "clojure.lang.IMapEntry" | "java.util.Map$Entry" => {
+            matches!(value, V::Vector(items) if items.len() == 2)
+        }
         "clojure.lang.IPersistentMap" | "clojure.lang.APersistentMap" | "java.util.Map" => {
             matches!(value, V::Map(_))
         }
@@ -140,6 +145,25 @@ fn host_class_instance(class: &str, value: &Value) -> Option<bool> {
         current = superclass_name(&name).map(str::to_owned);
     }
     find_class(class, JdkEmulation::Enabled).map(|_| false)
+}
+
+/// Whether class name `child` is `ancestor` or below it, as `isa?` compares
+/// classes (#1272): through the superclass chain of the host registry, which
+/// holds the Throwable family, or `java.lang.Object` for a known class.
+/// Unlike the native runtime's table, interfaces and the other JVM
+/// superclasses, such as `java.lang.Number` of `Long`, are not known (#1305).
+pub(super) fn class_isa(child: &str, ancestor: &str) -> bool {
+    if ancestor == "java.lang.Object" && child.contains('.') && known(child) {
+        return true;
+    }
+    let mut current = Some(child);
+    while let Some(name) = current {
+        if name == ancestor {
+            return true;
+        }
+        current = superclass_name(name);
+    }
+    false
 }
 
 /// Packages whose classes a protocol extension may name by their simple

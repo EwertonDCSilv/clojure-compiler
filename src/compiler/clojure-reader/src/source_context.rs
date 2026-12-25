@@ -229,7 +229,8 @@ fn require(form: &SForm, (prefix, refers): (&str, Refers), mut resolver: Resolve
                     }
                 }
             }
-            if let Some(Form::Vector(names)) = option(&parts[1..], refers.0) {
+            // A list of names refers them as a vector does (#1269).
+            if let Some(Form::Vector(names) | Form::List(names)) = option(&parts[1..], refers.0) {
                 for name in names {
                     let Form::Symbol(original) = name.node.strip_meta() else {
                         continue;

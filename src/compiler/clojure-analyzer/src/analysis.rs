@@ -370,9 +370,9 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
-            "get-method" => match self.analyze_get_method(args) {
+            "get-method" | "prefer-method" => match self.analyze_multi_query(&op.name, args) {
                 Some(lowered) => lowered,
-                None => self.resolve_call(op.ns.as_deref(), "get-method", args, span),
+                None => self.resolve_call(op.ns.as_deref(), &op.name, args, span),
             },
             "instance?" => match self
                 .analyze_multi_fn_instance(args)

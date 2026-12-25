@@ -324,7 +324,11 @@ fn install_conversions(it: &mut Interp) {
     install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
     install_fn(it, "int", |a| int_of(one(a)?).map(Value::Int));
     install_fn(it, "double", |a| Ok(Value::Float(to_f(as_num(one(a)?)?))));
-    install_fn(it, "num", |a| as_num(one(a)?).map(num_val));
+    // `num` casts to Number, so nil passes through, as on the JVM (#1271).
+    install_fn(it, "num", |a| match one(a)? {
+        Value::Nil => Ok(Value::Nil),
+        x => as_num(x).map(num_val),
+    });
     install_fn(it, "__cljn-bigint-literal", |a| match one(a)? {
         Value::Str(text) => bigint_literal(text).map(Value::BigInt),
         other => Err(format!(

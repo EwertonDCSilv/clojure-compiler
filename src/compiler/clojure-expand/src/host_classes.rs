@@ -181,6 +181,7 @@ const INTEGER: HostClass = HostClass {
         ("toHexString", 1),
         ("toBinaryString", 1),
         ("toOctalString", 1),
+        ("numberOfLeadingZeros", 1),
     ],
     fields: &["MIN_VALUE", "MAX_VALUE"],
     methods: &[("byteValue", 0)],
@@ -436,12 +437,13 @@ const THREAD: HostClass = HostClass {
 
 /// `clojure.lang.Compiler`, for its `CHAR_MAP` field: the character → munged
 /// name text table of Clojure 1.12.5 that libraries invert to demangle class
-/// names (#360).
+/// names (#360); and `specials`, the map of special form symbols that
+/// tools.macro reads (#1269).
 const COMPILER: HostClass = HostClass {
     name: "clojure.lang.Compiler",
     constructors: &[],
     statics: &[],
-    fields: &["CHAR_MAP"],
+    fields: &["CHAR_MAP", "specials"],
     methods: &[],
     superclass: None,
     constructor_family: None,
@@ -461,8 +463,9 @@ const PERSISTENT_QUEUE: HostClass = HostClass {
 
 /// `clojure.lang.Var` (#366): the object `(var x)` interns for a top-level
 /// definition; `deref` reads its current value, the `ns` and `sym` fields
-/// give its Namespace and simple name (#902), and `isBound`, `hasRoot` and
-/// `getRawRoot` read its root, as gloss asks (#1266).
+/// give its Namespace and simple name (#902), `isBound`, `hasRoot` and
+/// `getRawRoot` read its root, as gloss asks (#1266), and `setMacro` marks
+/// it a macro, as potemkin and state-flow do (#1269).
 const VAR: HostClass = HostClass {
     name: "clojure.lang.Var",
     constructors: &[],
@@ -474,6 +477,7 @@ const VAR: HostClass = HostClass {
         ("isBound", 0),
         ("hasRoot", 0),
         ("getRawRoot", 0),
+        ("setMacro", 0),
     ],
     superclass: None,
     constructor_family: None,
@@ -581,6 +585,7 @@ pub const REGISTRY: &[HostClass] = &[
     marker_class("clojure.lang.Namespace", None),
     slf4j::SLF4J_LOGGER,
     slf4j::SLF4J_MDC_ADAPTER,
+    javax_xml::XML_STREAM_CONSTANTS,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
     WRITER,
@@ -781,6 +786,8 @@ mod java_io;
 mod java_nio;
 #[path = "host_classes/java_util.rs"]
 mod java_util;
+#[path = "host_classes/javax_xml.rs"]
+mod javax_xml;
 #[path = "host_classes/slf4j.rs"]
 mod slf4j;
 #[path = "host_classes/throwables.rs"]

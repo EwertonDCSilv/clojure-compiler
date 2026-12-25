@@ -46,6 +46,7 @@ mod helpers;
 mod namespace;
 mod requires;
 mod scoped;
+mod set_macro;
 mod var_tests;
 
 use crate::session::BuildSession;
@@ -61,6 +62,7 @@ use definition::{
 use helpers::Helpers;
 use namespace::NamespaceMacros;
 use requires::Refs;
+use set_macro::{defines_macro, set_macro_target};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Maximum chain of nested expansions of one call before E0131.
@@ -131,7 +133,7 @@ impl Build<'_> {
         forms: Vec<SForm>,
     ) -> Result<Vec<SForm>, Diagnostic> {
         let refs = Refs::from_forms(&forms);
-        let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
+        let defines = forms.iter().any(defines_macro);
         if !defines && !refs.required().any(|t| self.registry.contains_key(t)) {
             let forms = var_tests::lift_all(forms, namespace);
             self.helpers.record(namespace, &forms);
@@ -265,6 +267,9 @@ impl GroupExpander<'_> {
                 continue;
             }
             self.record(&form);
+            if let Some(name) = set_macro_target(&form) {
+                self.set_macro(&form, &name)?;
+            }
             self.add_foreign_method(&form, &output)?;
             output.push(form);
         }

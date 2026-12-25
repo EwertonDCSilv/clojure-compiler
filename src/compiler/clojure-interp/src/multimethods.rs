@@ -6,14 +6,16 @@
 //! over by the multimethod fn:
 //!
 //! - `(defmulti name doc? attr-map? dispatch-fn & options)` becomes
-//!   `(def name (__multi-fn "name" dispatch-fn default))`, where `default` is
-//!   the `:default` option or `:default`; `:hierarchy` is ignored;
+//!   `(def name (__multi-fn "name" dispatch-fn default hierarchy))`, where
+//!   `default` is the `:default` option or `:default`, and `hierarchy` the
+//!   `:hierarchy` option or nil, for the global hierarchy (#1272);
 //! - `(defmethod name dispatch-value & fn-tail)` becomes
 //!   `(__add-method name dispatch-value (fn & fn-tail))`.
 //!
 //! Dispatch compares values with `=`, so a vector dispatch value matches
-//! element by element. There are no hierarchies: `isa?`, `derive` and
-//! `prefer-method` do not apply. Evaluating `defmulti` again replaces the
+//! element by element; without an exact match it follows `isa?` of the
+//! hierarchy once one exists (see `core.clj`). `prefer-method` does not
+//! apply. Evaluating `defmulti` again replaces the
 //! multimethod and drops its methods; the JVM keeps an existing one. The
 //! expander evaluates each top-level form once, so this does not arise there.
 
@@ -33,7 +35,7 @@ pub(crate) fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
     }
 }
 
-/// `(def name (__multi-fn "name" dispatch default))`.
+/// `(def name (__multi-fn "name" dispatch default hierarchy))`.
 fn expand_defmulti(args: &[SForm], span: Span) -> Option<SForm> {
     let (target, rest) = args.split_first()?;
     let Form::Symbol(name) = target.node.strip_meta() else {
@@ -45,7 +47,8 @@ fn expand_defmulti(args: &[SForm], span: Span) -> Option<SForm> {
         node(Form::sym("__multi-fn")),
         node(Form::Str(name.name.clone())),
         dispatch.clone(),
-        default_option(options).unwrap_or_else(|| node(Form::kw("default"))),
+        option(options, "default").unwrap_or_else(|| node(Form::kw("default"))),
+        option(options, "hierarchy").unwrap_or_else(|| node(Form::Nil)),
     ]));
     Some(node(Form::List(vec![
         node(Form::sym("def")),
@@ -66,11 +69,11 @@ fn without_documentation(mut rest: &[SForm]) -> &[SForm] {
     rest
 }
 
-/// The value form of the `:default` option among the `key value` `options`.
-fn default_option(options: &[SForm]) -> Option<SForm> {
-    let is_default = |key: &SForm| key.node.strip_meta() == &Form::kw("default");
+/// The value form of option `:name` among the `key value` `options`.
+fn option(options: &[SForm], name: &str) -> Option<SForm> {
+    let is_named = |key: &SForm| key.node.strip_meta() == &Form::kw(name);
     options.chunks(2).find_map(|pair| match pair {
-        [key, value] if is_default(key) => Some(value.clone()),
+        [key, value] if is_named(key) => Some(value.clone()),
         _ => None,
     })
 }

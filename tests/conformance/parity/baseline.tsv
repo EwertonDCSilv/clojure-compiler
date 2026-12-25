@@ -111,7 +111,7 @@ b.functions.variadic	agree	pass	pass	pass	-	-
 b.gc.collection_rooting	agree	pass	pass	pass	-	-
 b.gc.list_rooting	agree	pass	pass	pass	-	-
 b.gc.loop_garbage	agree	pass	pass	pass	-	-
-b.interop.atomic_reference_entry_iterator	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe desconhecida no bootstrap: 
+b.interop.atomic_reference_entry_iterator	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.interop.character_class	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.interop.deftype_constructor_scope	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	found for class java.util.regex.Pattern
 b.interop.deftype_field_access	agree	pass	pass	pass	-	-
@@ -203,6 +203,7 @@ b.macros.buildtime_clojure_string	agree	pass	pass	pass	-	-
 b.macros.buildtime_config	agree	pass	pass	pass	-	-
 b.macros.class_members_and_user_names	agree	pass	pass	pass	-	-
 b.macros.clojure_library_helpers	agree	pass	pass	pass	-	-
+b.macros.compiler_specials_set_macro	agree	pass	pass	pass	-	-
 b.macros.core_macro_hygiene	agree	pass	pass	pass	-	-
 b.macros.core_macro_vars	agree	pass	pass	pass	-	-
 b.macros.cross_namespace	agree	pass	pass	pass	-	-
@@ -228,6 +229,7 @@ b.macros.expansion_try_catch	agree	pass	pass	pass	-	-
 b.macros.gensym_across_namespaces	agree	pass	pass	pass	-	-
 b.macros.hinted_expansions	agree	pass	pass	pass	-	-
 b.macros.interpreter_core_parity	agree	pass	pass	pass	-	-
+b.macros.jdk_constants_map_entries	agree	pass	pass	pass	-	-
 b.macros.local_macros	bootstrap-gap	pass	pass	fail:compare	specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
 b.macros.local_shadows_core_macro	agree	pass	pass	pass	-	-
 b.macros.local_shadows_user_macro	agree	pass	pass	pass	-	-
@@ -253,7 +255,7 @@ b.macros.resolve_with_environment	agree	pass	pass	pass	-	-
 b.macros.threading_user_macros	agree	pass	pass	pass	-	-
 b.macros.user_defmacro	agree	pass	pass	pass	-	-
 b.macros.var_methods_core_alias	bootstrap-gap	pass	pass	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-b.multimethods.hierarchy_dispatch	both-gap	fail:build	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.multimethods.hierarchy_dispatch	agree	pass	pass	pass	-	-
 b.multimethods.keyword_and_default_dispatch	agree	pass	pass	pass	-	-
 b.multimethods.keyword_dispatch_function	agree	pass	pass	pass	-	-
 b.multimethods.numeric_and_multi_argument_dispatch	agree	pass	pass	pass	-	-
@@ -277,6 +279,7 @@ b.namespaces.top_level_alias_calls	bootstrap-gap	pass	pass	fail:build	specs/COMP
 b.namespaces.top_level_alias_keywords	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
 b.namespaces.top_level_ns_unmap	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.namespaces.use_as_alias	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
+b.namespaces.use_only_list	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	case=b.namespaces.use_only_list
 b.official_reader.division	aot-gap	fail:compare	pass	pass	tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc	xfail
 b.official_reader.instants_class	agree	pass	pass	pass	-	-
 b.official_reader.numbers_symbolic	both-gap	fail:build	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não suportado: .isNaN
@@ -531,6 +534,7 @@ c.clojure_core.get_in	agree	pass	pass	pass	-	-
 c.clojure_core.group_by	agree	pass	pass	pass	-	-
 c.clojure_core.hash_collection_order	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 c.clojure_core.hashes_and_disj	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+c.clojure_core.hierarchies_multimethod_dispatch	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.hierarchies_multimethod_dispatch
 c.clojure_core.ident_predicates_array_map_tap	agree	pass	pass	pass	-	-
 c.clojure_core.identity	agree	pass	pass	pass	-	-
 c.clojure_core.if_let	agree	pass	pass	pass	-	-
@@ -669,6 +673,7 @@ c.clojure_core.throwable_map_and_printing	bootstrap-gap	pass	fail:compare	fail:c
 c.clojure_core.transduce	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos
 c.clojure_core.type_predicates	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 c.clojure_core.type_queries_gensym	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+c.clojure_core.unchecked_int_num_keywordize	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.unchecked_int_num_keywordize
 c.clojure_core.update	agree	pass	pass	pass	-	-
 c.clojure_core.update_in	agree	pass	pass	pass	-	-
 c.clojure_core.var_metadata	agree	pass	pass	pass	-	-

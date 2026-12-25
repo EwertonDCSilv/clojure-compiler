@@ -1549,6 +1549,38 @@ static int test_multimethods_register_their_roots(void) {
     return 0;
 }
 
+/* An isa hook that checks its multimethod ID and dispatch value and chooses
+ * the oldest dispatch value, the last of the newest-first vector. */
+static Value last_key_isa_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 3);
+    CHECK(argv[0] == MK_FIX(9002));
+    CHECK(obj_type(argv[1]) == T_KW);
+    PVec *keys = (PVec *)argv[2];
+    CHECK(obj_type(argv[2]) == T_VEC && keys->count == 2);
+    return pv_nth(keys, 1);
+}
+
+/* Without an exact or class method, a multimethod call takes the method of
+ * the dispatch value the installed isa hook chooses, and none without a hook
+ * (#1272). */
+static int test_multimethods_without_an_exact_method_ask_the_isa_hook(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_kw("a", 1));
+    cljn_gc_set(base + 1, cljn_kw("b", 1));
+    cljn_gc_set(base + 2, cljn_kw("zzz", 3));
+    Value a_impl = cljn_make_fn((Value)(intptr_t)&last_key_isa_hook, 3, 0);
+    cljn_register_method((Value)9002, gc_stack[base], a_impl);
+    cljn_register_method((Value)9002, gc_stack[base + 1], cljn_make_fn((Value)(intptr_t)&last_key_isa_hook, 3, 0));
+    CHECK(multi_isa_method(9002, gc_stack[base + 2]) == NIL);
+    CHECK(cljn_set_multi_isa_hook(cljn_make_fn((Value)(intptr_t)&last_key_isa_hook, 3, 0)) == NIL);
+    cljn_gc_force();
+    CHECK(multi_isa_method(9002, gc_stack[base + 2]) == cljn_lookup_method((Value)9002, gc_stack[base]));
+    multi_isa_hook = 0;
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Editing can form a surrogate pair across the deletion boundary, then split
  * it at a UTF-16 index on truncation. Growth adds zero bytes and keeps identity. */
 static int test_string_builder_edits_utf16(void) {
@@ -4083,6 +4115,7 @@ int main(void) {
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_gc_root_markers_register_once_and_run_each_collection() == 0);
     CHECK(test_multimethods_register_their_roots() == 0);
+    CHECK(test_multimethods_without_an_exact_method_ask_the_isa_hook() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
     CHECK(test_persistent_vector_metadata() == 0);

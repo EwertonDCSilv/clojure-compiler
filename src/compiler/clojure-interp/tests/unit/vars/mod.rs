@@ -145,3 +145,21 @@ fn an_excluded_core_macro_does_not_resolve() {
     let source = "(ns demo (:refer-clojure :exclude [when])) [(resolve 'when) (resolve 'and)]";
     assert_eq!(printed(source).unwrap(), "[nil #'clojure.core/and]");
 }
+
+#[test]
+fn set_macro_turns_a_function_var_into_a_macro() {
+    let source = "(ns demo) (defn twice [&form &env x] (list 'do x x)) (declare later)
+                  (def n (atom 0))
+                  [(.setMacro #'twice) (:macro (meta #'twice)) (.setMacro #'later)
+                   (:macro (meta #'later)) (do (twice (swap! n inc)) @n)
+                   (macroexpand-1 '(demo/twice 1))]";
+    assert_eq!(printed(source).unwrap(), "[nil true nil true 2 (do 1 1)]");
+}
+
+#[test]
+fn set_macro_rejects_other_receivers_and_arities() {
+    let receiver = printed("(.setMacro 1)").unwrap_err();
+    assert!(receiver.contains("setMacro requer uma var"), "{receiver}");
+    let arity = printed("(__cljn-host-setMacro-0)").unwrap_err();
+    assert!(arity.contains("setMacro requer 1 argumento"), "{arity}");
+}

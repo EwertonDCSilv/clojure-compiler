@@ -125,6 +125,8 @@ pub(crate) struct Runtime {
     pub(crate) process_control: FuncId, // (op,a,b)->nil (cljn_process_control)
     // ABI: runtime/110_multimethods.c `cljn_multi_method` (#1002).
     pub(crate) multi_method: FuncId, // (mid,dv)->fn|nil (cljn_multi_method)
+    // ABI: runtime/110_multimethods.c `cljn_set_multi_isa_hook` (#1272).
+    pub(crate) set_multi_isa_hook: FuncId, // (f)->nil
     // ABI: runtime/27_bigint_conversion.c `cljn_double_to_integer` (ADR-0027, #911).
     pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
     // ABI: runtime/28_ratio.c `cljn_ratio_part` (ADR-0027, #912).
@@ -456,6 +458,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         hasheq: f("cljn_hasheq"),
         process_control: f("cljn_process_control"),
         multi_method: f("cljn_multi_method"),
+        set_multi_isa_hook: f("cljn_set_multi_isa_hook"),
         ratio_part: f("cljn_ratio_part"),
         sorted_empty_by: f("cljn_sorted_empty_by"),
         sorted_comparator: f("cljn_sorted_comparator"),

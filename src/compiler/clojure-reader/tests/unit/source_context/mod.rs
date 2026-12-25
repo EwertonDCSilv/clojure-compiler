@@ -63,3 +63,15 @@ fn a_require_libspec_still_ignores_only() {
     let forms = crate::read_source(0, source, &resolver).expect("reader");
     assert_eq!(forms[1].node.to_string(), "(quote u/v)");
 }
+
+#[test]
+fn a_referred_name_list_resolves_as_a_vector_does() {
+    // `:only (names)`, as algo.monads writes it, and `:refer (names)` (#1269).
+    let resolver = Resolver::new("main");
+    let source = "(ns u (:use [a.b :only (v w)]) (:require [c.d :refer (x)])) [`v `w `x `y]";
+    let forms = crate::read_source(0, source, &resolver).expect("reader");
+    assert_eq!(
+        forms[1].node.to_string(),
+        "[(quote a.b/v) (quote a.b/w) (quote c.d/x) (quote u/y)]"
+    );
+}

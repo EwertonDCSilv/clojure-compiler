@@ -44,6 +44,7 @@ mod jvm_interop;
 mod lexical_defmethod;
 mod lexical_defn;
 mod literal_meta;
+mod multi_hierarchy;
 mod multi_queries;
 mod mutable_fields;
 mod ns_mappings;

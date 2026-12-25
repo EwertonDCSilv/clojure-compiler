@@ -176,10 +176,10 @@ fn class_object_and_thread_members_are_registered() {
 }
 
 #[test]
-fn compiler_is_a_default_import_with_its_char_map_field() {
+fn compiler_is_a_default_import_with_its_char_map_and_specials_fields() {
     let compiler = find_class("Compiler").expect("Compiler is imported by default");
     assert_eq!(compiler.name, "clojure.lang.Compiler");
-    assert_eq!(compiler.fields, &["CHAR_MAP"]);
+    assert_eq!(compiler.fields, &["CHAR_MAP", "specials"], "#1269");
     assert!(find_class("clojure.lang.Compiler").is_some());
     assert!(
         find_class("Named").is_none(),

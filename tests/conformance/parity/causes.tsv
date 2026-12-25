@@ -73,6 +73,7 @@ specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
 specs/COMPATIBILITY_SPEC.md	case=b.macros.expansion_predicates
 specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
 specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
+specs/COMPATIBILITY_SPEC.md	case=b.namespaces.use_only_list
 # native records print without their namespace (an expected-diff case),
 # where the interpreter prints the JVM's `#ns.Name{...}` (#1267)
 specs/COMPATIBILITY_SPEC.md	case=b.records_protocols.record
@@ -163,6 +164,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são s
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_normal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_boundary
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_boundary
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.hierarchies_multimethod_dispatch
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reader_conditional
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.official_reader.instants
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.string_starts_ends_with
@@ -174,6 +176,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe 
 # interpreter errors that are not the JVM's exceptions yet (#1282)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.exceptions.arity_exception
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.wrong_receiver_errors
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.unchecked_int_num_keywordize
 
 # `binding` of a dynamic var another namespace defines (#1257)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 

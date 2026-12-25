@@ -271,6 +271,13 @@ pub(crate) fn analyze_expanded(
                 }),
                 Err(d) => diags.push(d),
             }
+            // `:hierarchy href` registers its reference after the dispatch fn (#1272).
+            if let Some(href) = crate::multi_hierarchy::hierarchy_option(f) {
+                match an.analyze(&crate::multi_hierarchy::registration(mid, href), false) {
+                    Ok(registration) => main_body.push(registration),
+                    Err(d) => diags.push(d),
+                }
+            }
         } else if let Some((name, dv_form, params, body_forms)) = match_defmethod(f) {
             let target = an.resolve_top(None, &name);
             let Some(&mid) = target.and_then(|sym| multis.get(&sym)) else {

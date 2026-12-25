@@ -496,6 +496,15 @@ collection or symbol by its class. Before the hook is installed the call exits w
 `erro: aridade errada (recebeu n argumentos)`. A call with a wrong arity that the
 analyzer sees statically is still E0103.
 
+A multimethod call whose dispatch value has neither an exact nor a class method asks
+the hook that the compiled core installs with `__cljn-multi-isa-hook!`
+(`cljn_set_multi_isa_hook`, a permanent GC root) before the `:default` method (#1272).
+The runtime passes the multimethod ID fixnum, the dispatch value and a fresh vector of
+the multimethod's dispatch values; the hook returns the one chosen by `isa?` of the
+multimethod's hierarchy and its `prefer-method` table, or nil. The core installs the
+hook with the first `derive` into the global hierarchy or the first `:hierarchy`
+option, so a program without hierarchies never pays for it.
+
 Erros de tipo, overflow, divisão por zero e índices inválidos continuam
 diagnósticos fatais e não são convertidos em valores capturáveis. Source stack traces
 remain planned. `ex-info` returns an `ExceptionInfo` (a nil data map throws

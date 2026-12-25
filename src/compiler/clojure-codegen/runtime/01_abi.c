@@ -90,6 +90,7 @@ Value cljn_math(Value op, Value x, Value y);
 Value cljn_hasheq(Value op, Value x, Value y);
 Value cljn_process_control(Value op, Value a, Value b);
 Value cljn_multi_method(Value mid, Value dv);
+Value cljn_set_multi_isa_hook(Value f);
 Value cljn_ratio_part(Value r, Value part);
 Value cljn_sorted_empty_by(Value kind, Value cmp);
 Value cljn_sorted_comparator(Value coll);

@@ -9,6 +9,46 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- Hierarchies exist in compiled code and the bootstrap interpreter, from one
+  definition in the compiled core: `make-hierarchy`, `derive`, `underive`,
+  `isa?` (with vectors item by item), `parents`, `ancestors` and
+  `descendants`, including the JVM's cyclic derivation error (#1272). A
+  multimethod call without an exact or class method dispatches by `isa?` of
+  the global hierarchy or of the `:hierarchy` option, and `prefer-method` on
+  a named multimethod breaks ties, as the JVM's MultiFn chooses. The native
+  runtime asks the compiled core's isa hook (`cljn_set_multi_isa_hook`) only
+  on that slow path, and only once a hierarchy exists, so other dispatch does
+  not change. In the interpreter, `isa?` of classes knows only the host
+  registry's superclasses (#1305). `derive` asserts namespaced keywords, as
+  the JVM does, so the `hierarchy-dispatch` case now derives `::dog` and runs
+  active against the JVM oracle. regal now stops at a `defmethod` with
+  destructured parameters (#421).
+- Compiled code gains `unchecked-add-int`, `unchecked-subtract-int`,
+  `unchecked-multiply-int`, `unchecked-negate-int`, `unchecked-dec-int`,
+  `unchecked-divide-int` and `unchecked-remainder-int`, which coerce with
+  `int` and wrap around 32 bits, `num`, `clojure.walk/keywordize-keys` and
+  `Integer/numberOfLeadingZeros` (#1271); results are Longs, where the JVM
+  gives Integers. The interpreter's `(num nil)` returns nil, as on the JVM.
+  inflections now compiles and runs; math.numeric-tower stops at
+  BigDecimal `.setScale` (#1304) and instaparse at its `deftype` with
+  collection interfaces (#876).
+- The static fields of `javax.xml.stream.XMLStreamConstants` read in macro
+  bodies, `run` and compiled code, as Longs where the JVM gives Integers,
+  and `instance?` of `clojure.lang.MapEntry`, `IMapEntry` and
+  `java.util.Map$Entry` in the interpreter is true for map entries (#1270),
+  as data.xml's `static-case` and core.logic's pattern compiler ask. An
+  interpreter map entry is a `[key value]` vector, so any two-item vector
+  passes, unlike the JVM. data.xml now stops at `definline` (#1303),
+  core.logic at `definterface` (#1273).
+- `clojure.lang.Compiler/specials` is the map of the 24 special form symbols
+  of Clojure 1.12.5, each mapped to nil, in macro bodies, `run` and compiled
+  code, and a top-level `(.setMacro #'f)` makes the function `f` of `&form`
+  and `&env` a macro for the forms that follow (#1269). tools.macro now loads
+  and algo.monads runs under `run` as on the JVM; compiled, both stop at
+  `macroexpand-1` at run time (#1297). In compiled code `.setMacro` only
+  returns nil, as Var metadata is not native (#920). A `:use` `:only` or
+  `:require` `:refer` option written as a list refers its names for
+  syntax-quote as a vector does, and `not-every?` exists.
 - In a macro body, `(var and)`, `#'when` and `resolve` of a core macro give
   its `clojure.core` Var, with `:macro true` in its metadata (#1268), as
   midje's `chatty-checker` asks; they used to fail with `var não

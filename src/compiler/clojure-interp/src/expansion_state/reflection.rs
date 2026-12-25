@@ -113,6 +113,19 @@ pub(super) fn install_type_natives(it: &mut Interp) {
         Value::Native(NativeFn::keeping_meta(name, call))
     };
     it.define("class", one("class", classes::class_value));
+    // `(__cljn-class-isa? child ancestor)` of the compiled core's `isa?`.
+    let class_isa = |args: &[Value]| match args {
+        [Value::Symbol(child), Value::Symbol(ancestor)] => Ok(Value::Bool(classes::class_isa(
+            &child.to_string(),
+            &ancestor.to_string(),
+        ))),
+        [_, _] => Ok(Value::Bool(false)),
+        _ => Err("__cljn-class-isa? requer 2 argumentos".to_string()),
+    };
+    it.define(
+        "__cljn-class-isa?",
+        Value::Native(NativeFn::new("__cljn-class-isa?", class_isa)),
+    );
     it.define("type", one("type", classes::type_value));
     let class_depth = |args: &[Value]| match args {
         [Value::Str(type_name)] => Ok(Value::Int(classes::extension_depth(type_name) as i64)),

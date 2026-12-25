@@ -52,3 +52,19 @@ fn multi_fn_instance_is_true_only_for_a_named_multimethod() {
     assert!(other.contains("Bool(false)"), "{other}");
     assert!(!other.contains("Bool(true)"), "{other}");
 }
+
+#[test]
+fn prefer_method_of_a_named_multimethod_registers_with_the_core() {
+    // Without the compiled core, the registration names the core function (#1272).
+    let errors = analyzed(&format!("{LIBRARY}(prefer-method r/report :a :b)"))
+        .expect_err("the compiled core is not loaded");
+    assert!(
+        errors.iter().any(|e| e.contains("__cljn-multi-prefer!")),
+        "{errors:?}"
+    );
+    let errors = analyzed(&format!(
+        "{LIBRARY}(let [m report] (prefer-method m :a :b))"
+    ))
+    .expect_err("a local is no static multimethod");
+    assert_eq!(errors, vec!["E0101 função não resolvida: prefer-method"]);
+}

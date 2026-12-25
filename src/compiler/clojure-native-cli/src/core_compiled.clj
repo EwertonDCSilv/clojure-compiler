@@ -1090,6 +1090,14 @@
 
 (declare throw-cast-error)
 
+(defn num
+  "Returns number `x` unchanged, and nil for nil, as the JVM's cast to
+  Number (#1271). Any other value throws ClassCastException."
+  [x]
+  (if (or (nil? x) (number? x))
+    x
+    (throw-cast-error "java.lang.Number" x)))
+
 (defn ==
   "Compares adjacent numeric values. A single argument returns true. Integer
   pairs compare exactly; other pairs compare by value, exactly between
@@ -1152,6 +1160,13 @@
   result."
   [pred coll]
   (not (some pred coll)))
+
+(defn not-every?
+  "Returns true when `pred` is falsey for some item of `coll`, the negation of
+  `every?`; false for an empty `coll` (#1269). Stops at the first falsey
+  result."
+  [pred coll]
+  (not (every? pred coll)))
 
 (defn any?
   "Returns true for any argument, nil and false included (#1075)."
@@ -2238,6 +2253,95 @@
   []
   compiler-char-map)
 
+(defn __cljn-host-Compiler-specials
+  "`Compiler/specials`: the map from the 24 special form symbols of Clojure
+  1.12.5 to nil (#1269), built on each read, so a program that never reads it
+  initializes nothing (#1277). The JVM maps each to its parser object, and `&`
+  to nil; as there, only the keys are meant to be read."
+  []
+  (zipmap '[& . case* catch clojure.core/import* def deftype* do finally fn* if
+            let* letfn* loop* monitor-enter monitor-exit new quote recur reify*
+            set! throw try var]
+          (repeat nil)))
+
+;; `javax.xml.stream.XMLStreamConstants` (#1270): the StAX event type codes,
+;; Integers on the JVM and Longs here, which data.xml's `static-case` reads.
+
+(defn __cljn-host-XMLStreamConstants-START_ELEMENT
+  "`XMLStreamConstants/START_ELEMENT`, 1."
+  []
+  1)
+
+(defn __cljn-host-XMLStreamConstants-END_ELEMENT
+  "`XMLStreamConstants/END_ELEMENT`, 2."
+  []
+  2)
+
+(defn __cljn-host-XMLStreamConstants-PROCESSING_INSTRUCTION
+  "`XMLStreamConstants/PROCESSING_INSTRUCTION`, 3."
+  []
+  3)
+
+(defn __cljn-host-XMLStreamConstants-CHARACTERS
+  "`XMLStreamConstants/CHARACTERS`, 4."
+  []
+  4)
+
+(defn __cljn-host-XMLStreamConstants-COMMENT
+  "`XMLStreamConstants/COMMENT`, 5."
+  []
+  5)
+
+(defn __cljn-host-XMLStreamConstants-SPACE
+  "`XMLStreamConstants/SPACE`, 6."
+  []
+  6)
+
+(defn __cljn-host-XMLStreamConstants-START_DOCUMENT
+  "`XMLStreamConstants/START_DOCUMENT`, 7."
+  []
+  7)
+
+(defn __cljn-host-XMLStreamConstants-END_DOCUMENT
+  "`XMLStreamConstants/END_DOCUMENT`, 8."
+  []
+  8)
+
+(defn __cljn-host-XMLStreamConstants-ENTITY_REFERENCE
+  "`XMLStreamConstants/ENTITY_REFERENCE`, 9."
+  []
+  9)
+
+(defn __cljn-host-XMLStreamConstants-ATTRIBUTE
+  "`XMLStreamConstants/ATTRIBUTE`, 10."
+  []
+  10)
+
+(defn __cljn-host-XMLStreamConstants-DTD
+  "`XMLStreamConstants/DTD`, 11."
+  []
+  11)
+
+(defn __cljn-host-XMLStreamConstants-CDATA
+  "`XMLStreamConstants/CDATA`, 12."
+  []
+  12)
+
+(defn __cljn-host-XMLStreamConstants-NAMESPACE
+  "`XMLStreamConstants/NAMESPACE`, 13."
+  []
+  13)
+
+(defn __cljn-host-XMLStreamConstants-NOTATION_DECLARATION
+  "`XMLStreamConstants/NOTATION_DECLARATION`, 14."
+  []
+  14)
+
+(defn __cljn-host-XMLStreamConstants-ENTITY_DECLARATION
+  "`XMLStreamConstants/ENTITY_DECLARATION`, 15."
+  []
+  15)
+
 (defn __cljn-check-record-string
   "Returns a valid Object.toString override result, including nil.
   Other results throw ExceptionInfo where the JVM casts to String."
@@ -2489,6 +2593,66 @@
   [x]
   (let [i (int x)]
     (if (== i 2147483647) -2147483648 (+ i 1))))
+
+;; The 32-bit unchecked operations (#1271). Each coerces its arguments with
+;; `int`, so a value beyond the int range throws ArithmeticException `integer
+;; overflow` and a double truncates, as on the JVM, then wraps the exact result
+;; to 32 bits. Results are Longs; the JVM returns Integers.
+
+(declare arithmetic-error)
+
+(defn- wrap-int
+  "Returns integer `x` wrapped to the 32-bit two's complement range."
+  [x]
+  (let [low (bit-and x 4294967295)]
+    (if (> low 2147483647) (- low 4294967296) low)))
+
+(defn unchecked-add-int
+  "Returns `x` plus `y` as ints, wrapping around 32 bits (#1271)."
+  [x y]
+  (wrap-int (+ (int x) (int y))))
+
+(defn unchecked-subtract-int
+  "Returns `x` minus `y` as ints, wrapping around 32 bits (#1271)."
+  [x y]
+  (wrap-int (- (int x) (int y))))
+
+(defn unchecked-multiply-int
+  "Returns `x` times `y` as ints, wrapping around 32 bits (#1271). The exact
+  product of two ints fits in a Long."
+  [x y]
+  (wrap-int (* (int x) (int y))))
+
+(defn unchecked-negate-int
+  "Returns the negation of `x` as an int; Integer/MIN_VALUE is its own
+  negation (#1271)."
+  [x]
+  (wrap-int (- (int x))))
+
+(defn unchecked-dec-int
+  "Returns `x` minus one as an int, wrapping Integer/MIN_VALUE to
+  Integer/MAX_VALUE (#1271)."
+  [x]
+  (wrap-int (- (int x) 1)))
+
+(defn unchecked-divide-int
+  "Returns the quotient of `x` by `y` as ints, truncated toward zero;
+  Integer/MIN_VALUE divided by -1 wraps to itself (#1271). A zero `y` throws
+  ArithmeticException `/ by zero`."
+  [x y]
+  (let [d (int y)]
+    (if (zero? d)
+      (arithmetic-error "/ by zero")
+      (wrap-int (quot (int x) d)))))
+
+(defn unchecked-remainder-int
+  "Returns the remainder of `x` by `y` as ints, with the sign of `x` (#1271).
+  A zero `y` throws ArithmeticException `/ by zero`."
+  [x y]
+  (let [d (int y)]
+    (if (zero? d)
+      (arithmetic-error "/ by zero")
+      (rem (int x) d))))
 
 (defn unchecked-dec
   "Returns `x` minus one, wrapping Long/MIN_VALUE to Long/MAX_VALUE (#1076);
@@ -3998,6 +4162,14 @@
   the 64-bit integer `x`; 64 for 0 and 0 for a negative `x` (#997)."
   [x]
   (__cljn-bits 13 (bit-operand x) 0))
+
+(defn __cljn-host-Integer-numberOfLeadingZeros-1
+  "`(Integer/numberOfLeadingZeros x)`: the zero bits above the highest one bit
+  of `x` coerced with `int`; 32 for 0 and 0 for a negative `x`, as
+  math.numeric-tower's `integer-length` reads it (#1271)."
+  [x]
+  (let [i (int x)]
+    (if (neg? i) 0 (- (__cljn-host-Long-numberOfLeadingZeros-1 i) 32))))
 
 (defn __cljn-host-Long-numberOfTrailingZeros-1
   "`(Long/numberOfTrailingZeros x)`: the zero bits below the lowest one bit of
@@ -5758,6 +5930,14 @@
   (if (var? v)
     (not= 'clojure.lang.Var$Unbound (__cljn-host-object-class (__cljn-host-getRawRoot-0 v)))
     (host-unsupported "hasRoot" v)))
+
+(defn __cljn-host-setMacro-0
+  "`(.setMacro v)`: returns nil for Var `v` (#1269). The build has already
+  expanded the calls that follow a top-level `(.setMacro #'f)` as macro calls.
+  Var metadata is not native (#920), so unlike the JVM the Var gains no
+  `:macro` key at run time. Other receivers throw `:unsupported-host-call`."
+  [v]
+  (if (var? v) nil (host-unsupported "setMacro" v)))
 
 ;; Namespace mappings (#902). `table-fn` is the build's synthesized
 ;; `__cljn-ns-mapping-table`; see clojure-analyzer/src/ns_mappings.rs for its shape.
@@ -8261,6 +8441,197 @@
          (if (= n (count p))
            (cons p (partition n step pad (drop step s)))
            (list (take n (concat p pad)))))))))
+
+;; -- Hierarchies (#1272) ------------------------------------------------------
+;; A hierarchy is the map `{:parents :ancestors :descendants}` of `make-hierarchy`,
+;; each a map from a tag to its set of tags. `derive` and `underive` of two
+;; arguments update the global hierarchy, which `isa?`, `parents`, `ancestors`,
+;; `descendants` and multimethod dispatch read by default. Class tags are class
+;; name symbols; unlike the JVM, `parents` and `ancestors` of a class list only
+;; what the hierarchy derives, not its JVM superclasses.
+
+(declare __cljn-multi-isa-hook! __cljn-multi-isa-method-key)
+
+(defn make-hierarchy
+  "Returns a new, empty hierarchy."
+  []
+  {:parents {} :descendants {} :ancestors {}})
+
+;; INVARIANT: the global hierarchy, replaced by `derive` and `underive` of two
+;; arguments, as the JVM's private `global-hierarchy` Var is.
+;; A literal, not `(make-hierarchy)`: a program that never derives links no
+;; hierarchy function (#1277).
+(def ^:private global-hierarchy (atom {:parents {} :descendants {} :ancestors {}}))
+
+(defn isa?
+  "Returns true when `child` equals `parent`, is a class name symbol below the
+  class `parent`, derives from `parent` in hierarchy `h` (default the global
+  one), or is a vector whose items are each `isa?` the item of vector `parent`
+  at the same index. Eager."
+  ([child parent] (isa? @global-hierarchy child parent))
+  ([h child parent]
+   (or (= child parent)
+       (__cljn-class-isa? child parent)
+       (contains? (get (:ancestors h) child) parent)
+       (and (vector? parent) (vector? child) (= (count parent) (count child))
+            (every? true? (map (fn [c p] (isa? h c p)) child parent))))))
+
+(defn parents
+  "Returns the set of the immediate parents of `tag` in hierarchy `h` (default
+  the global one), or nil."
+  ([tag] (parents @global-hierarchy tag))
+  ([h tag] (not-empty (get (:parents h) tag))))
+
+(defn ancestors
+  "Returns the set of the ancestors of `tag` in hierarchy `h` (default the
+  global one), or nil."
+  ([tag] (ancestors @global-hierarchy tag))
+  ([h tag] (not-empty (get (:ancestors h) tag))))
+
+(defn descendants
+  "Returns the set of the descendants of `tag` in hierarchy `h` (default the
+  global one), or nil."
+  ([tag] (descendants @global-hierarchy tag))
+  ([h tag] (not-empty (get (:descendants h) tag))))
+
+(defn- hierarchy-closure
+  "Returns relation `m` with `target` and its `targets` added to the set of
+  `source` and of each of its `sources`, the step of `derive`."
+  [m source sources target targets]
+  (reduce (fn [ret k] (assoc ret k (reduce conj (get targets k #{}) (cons target (targets target)))))
+          m
+          (cons source (sources source))))
+
+(defn- derive-new
+  "Returns hierarchy `h` with `tag` deriving from `parent`, which it does not
+  yet. Throws Exception for a derivation that exists through another tag or
+  is cyclic, as on the JVM."
+  [h tag parent]
+  (let [ta (:ancestors h)
+        td (:descendants h)]
+    (when (contains? (ta tag) parent)
+      (throw (host-throwable 'java.lang.Exception (print-str tag "already has" parent "as ancestor") nil nil)))
+    (when (contains? (ta parent) tag)
+      (throw (host-throwable 'java.lang.Exception (print-str "Cyclic derivation:" parent "has" tag "as ancestor") nil nil)))
+    {:parents (assoc (:parents h) tag (conj (get (:parents h) tag #{}) parent))
+     :ancestors (hierarchy-closure ta tag td parent ta)
+     :descendants (hierarchy-closure td parent ta tag td)}))
+
+(defn derive
+  "With two arguments, makes keyword or symbol `tag` derive from `parent` in the
+  global hierarchy and returns nil; both must be namespace-qualified, or `tag`
+  a class name symbol. With hierarchy `h`, returns `h` with the derivation.
+  Asserts the arguments and throws Exception for a cyclic derivation, as on
+  the JVM."
+  ([tag parent]
+   (assert (namespace parent))
+   (assert (or (class? tag) (and (or (keyword? tag) (symbol? tag)) (namespace tag))))
+   (swap! global-hierarchy derive tag parent)
+   (__cljn-multi-isa-hook! __cljn-multi-isa-method-key)
+   nil)
+  ([h tag parent]
+   (assert (not= tag parent))
+   (assert (or (keyword? tag) (symbol? tag)))
+   (assert (or (keyword? parent) (symbol? parent)))
+   (if (contains? (get (:parents h) tag) parent)
+     h
+     (derive-new h tag parent))))
+
+(defn underive
+  "With two arguments, removes the derivation of `tag` from `parent` from the
+  global hierarchy and returns nil. With hierarchy `h`, returns `h` without it,
+  rebuilt from the remaining parent relations."
+  ([tag parent] (swap! global-hierarchy underive tag parent) nil)
+  ([h tag parent]
+   (if (contains? (get (:parents h) tag) parent)
+     (let [remaining (assoc (:parents h) tag (disj (get (:parents h) tag) parent))]
+       (reduce (fn [acc [t ps]] (reduce (fn [acc p] (derive acc t p)) acc ps))
+               (make-hierarchy)
+               remaining))
+     h)))
+
+(defn- hierarchy-value
+  "Returns the hierarchy that `h`, a hierarchy map or a reference such as a Var
+  or atom, holds now, or the global hierarchy for nil."
+  [h]
+  (cond
+    (nil? h) @global-hierarchy
+    (map? h) h
+    :else @h))
+
+(defn- prefers?
+  "Whether dispatch value `x` is preferred to `y` in prefer table `table`,
+  a map from a value to the set of values it is preferred to, directly or
+  through the parents of either in hierarchy `h`, as the JVM's MultiFn."
+  [h table x y]
+  (or (contains? (get table x) y)
+      (some (fn [p] (prefers? h table x p)) (parents h y))
+      (some (fn [p] (prefers? h table p y)) (parents h x))))
+
+(defn- dominates?
+  "Whether dispatch value `x` wins over `y`: preferred to it or `isa?` it."
+  [h table x y]
+  (or (prefers? h table x y) (isa? h x y)))
+
+(defn- best-isa-key
+  "The step of `__cljn-multi-isa-key` for dispatch value `k`: the dominating
+  one of `k` and the `best` so far when `dv` is `isa?` `k`."
+  [h table dv best k]
+  (if-not (isa? h dv k)
+    best
+    (let [winner (if (or (nil? best) (dominates? h table k best)) k best)]
+      (when-not (dominates? h table winner k)
+        (throw (ex-info "despacho ambíguo de multimethod" {:kind :ambiguous-dispatch :dispatch-value dv})))
+      winner)))
+
+(defn __cljn-multi-isa-key
+  "Returns the dispatch value among `ks` that `dv` is `isa?` and that dominates
+  every other such value, by prefer table `table` or by `isa?`, in the
+  hierarchy that reference or hierarchy `href` holds, the global one for
+  nil; nil without a match (#1272). This is multimethod dispatch after an
+  exact match fails, in both engines, as the JVM's MultiFn chooses. Matches
+  that neither dominates throw `{:kind :ambiguous-dispatch :dispatch-value
+  dv}`, where the JVM throws IllegalArgumentException."
+  [href table dv ks]
+  (let [h (hierarchy-value href)]
+    (reduce (fn [best k] (best-isa-key h table dv best k)) nil ks)))
+
+;; INVARIANT: the hierarchy each multimethod with a `:hierarchy` option
+;; dispatches by, a reference or a hierarchy, by multimethod ID.
+(def ^:private multi-hierarchies (atom {}))
+
+;; INVARIANT: the prefer table of each multimethod by ID, which
+;; `prefer-method` fills (#1272).
+(def ^:private multi-prefers (atom {}))
+
+(defn __cljn-multi-isa-method-key
+  "The runtime's hook for a multimethod call without an exact method (#1272):
+  returns the dispatch value among `ks`, the dispatch values of multimethod
+  number `mid`, that `dv` reaches by `isa?` in its `:hierarchy`, else the
+  global one, or nil. Installed by the first `derive` into the global
+  hierarchy and the first `:hierarchy` option, so dispatch without
+  hierarchies does not call it."
+  [mid dv ks]
+  (__cljn-multi-isa-key (get @multi-hierarchies mid) (get @multi-prefers mid) dv ks))
+
+(defn __cljn-multi-prefer!
+  "Records that multimethod number `mid` prefers dispatch value `x` to `y`,
+  for `(prefer-method multi x y)` (#1272), and returns nil. Unlike the JVM,
+  a preference that contradicts an earlier one is not rejected."
+  [mid x y]
+  (swap! multi-prefers
+         (fn [tables]
+           (let [table (get tables mid {})]
+             (assoc tables mid (assoc table x (conj (get table x #{}) y))))))
+  nil)
+
+(defn __cljn-multi-hierarchy!
+  "Makes multimethod number `mid` dispatch by hierarchy reference `h`, the
+  value of its `:hierarchy` option (#1272), and returns nil."
+  [mid h]
+  (swap! multi-hierarchies assoc mid h)
+  (__cljn-multi-isa-hook! __cljn-multi-isa-method-key)
+  nil)
 
 (defn partition-by
   "Returns a lazy seq of seqs of consecutive items of `coll` for which `(f item)`

@@ -135,6 +135,11 @@ pub enum QueryOp {
     /// `clojure.lang.ArityException`, given the argument count and the called
     /// function's name or the called keyword or collection; returns nil (#1064).
     SetArityHook,
+    /// `__cljn-multi-isa-hook!`: installs the three-argument function that
+    /// chooses, by `isa?`, the dispatch value of a multimethod call without
+    /// an exact method, given the multimethod ID, the dispatch value and the
+    /// vector of the method dispatch values; returns nil (#1272).
+    SetMultiIsaHook,
     /// `__cljn-stack-overflow-hook!`: installs the function of no arguments
     /// that throws `java.lang.StackOverflowError` and arms the native stack
     /// guard; returns nil (#1100).
@@ -171,6 +176,7 @@ impl QueryOp {
             | QueryOp::SetNoMethodHook
             | QueryOp::SetCastHook
             | QueryOp::SetArityHook
+            | QueryOp::SetMultiIsaHook
             | QueryOp::SetStackOverflowHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter

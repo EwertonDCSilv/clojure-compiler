@@ -59,6 +59,9 @@ fn long_double_and_num_convert() {
         printed("[(double 3) (double 2N) (num 5) (num 1.5)]"),
         "[3.0 2.0 5 1.5]"
     );
+    // `num` casts to Number: nil passes, a non-number fails (#1271).
+    assert_eq!(printed("(num nil)"), "nil");
+    assert!(failure("(num :k)").contains("esperava número"));
     assert!(failure("(long 9223372036854775808N)").contains("fora do intervalo de long"));
     assert!(failure("(long 1e19)").contains("fora do intervalo de long"));
     assert!(failure("(long :k)").contains("long: esperava número"));
