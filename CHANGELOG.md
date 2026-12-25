@@ -1219,8 +1219,9 @@ tags.
   math.numeric-tower, regal, rewrite-clj, schema, slingshot, test.check and
   tools.reader, one card each with the namespaces exercised, binary size and
   upstream commit. It groups the other 35 projects by the cause of their first
-  build diagnostic and lists each diagnostic in full. Its menu and footer are
-  the home page's. It notes that library functions depending on Java classes outside
+  build diagnostic, names the projects in each group, and ends with a call to
+  open an issue for another library. Its menu and footer are the home page's.
+  It notes that library functions depending on Java classes outside
   the supported interop may not compile. The page is translated into the
   site's seven languages.
 - `reify` of the `clojure.lang` interfaces `Counted`, `ILookup`, `Indexed`,
