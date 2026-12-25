@@ -13,13 +13,14 @@
 //! as U+FFFD where the runtime copies the raw bytes, and `valid-utf8?` tells
 //! whether they are valid UTF-8.
 //!
-//! The interpreter's only Byte values are `Byte/MIN_VALUE` and
-//! `Byte/MAX_VALUE` (#1359): `unchecked-byte` returns the Long of the
-//! truncated byte, and `__cljn-byte?` holds for every Long in `-128..=127`,
-//! so `(aset bytes i 9)` succeeds here where compiled code, like the JVM,
-//! requires a Byte.
+//! `unchecked-byte` returns the boxed `java.lang.Byte` of the truncated
+//! value (#1364), as the runtime's immediate Byte, so `aget` of a byte array,
+//! `byte` and `.byteValue` give Bytes, and `__cljn-byte?` holds only for a
+//! Byte: `(aset bytes i 9)` fails as in compiled code and on the JVM. The
+//! array keeps its items as signed Longs; `seq`, `vec` and `nth` box them
+//! ([`super::host_objects::array_items`]).
 
-use super::install_fn;
+use super::{install_fn, numbers};
 use crate::Interp;
 use clojure_value::{HostObject, PVec, Value};
 use std::rc::Rc;
@@ -64,20 +65,30 @@ pub(crate) fn install(it: &mut Interp) {
         [bytes, Value::Int(index), Value::Int(value)] => store(bytes, *index, *value),
         _ => Err("__cljn-bset! requer bytes, um índice e um octeto".into()),
     });
-    install_fn(it, "unchecked-byte", |a| match one(a, "unchecked-byte")? {
-        Value::Int(n) => Ok(Value::Int(i64::from(*n as i8))),
-        Value::Float(x) => Ok(Value::Int(i64::from(*x as i64 as i8))),
-        other => Err(format!(
-            "unchecked-byte requer um número, não {}",
-            other.type_name()
-        )),
+    install_fn(it, "unchecked-byte", |a| {
+        truncated_byte(one(a, "unchecked-byte")?).map(numbers::boxed_byte)
     });
     install_fn(it, "__cljn-byte?", |a| {
-        let value = one(a, "__cljn-byte?")?;
-        Ok(Value::Bool(
-            matches!(value, Value::Int(n) if i8::try_from(*n).is_ok()),
-        ))
+        Ok(Value::Bool(numbers::is_byte(one(a, "__cljn-byte?")?)))
     });
+}
+
+/// `(unchecked-byte x)`: the low 8 bits of integer `x`, or of a double
+/// truncated toward zero, as the JVM's `(byte)` cast keeps them.
+///
+/// # Errors
+///
+/// When `x` is not a number.
+fn truncated_byte(x: &Value) -> Result<i8, String> {
+    match numbers::as_num(x) {
+        Ok(numbers::Num::I(n)) => Ok(n as i8),
+        Ok(numbers::Num::B(n)) => Ok(n as i8),
+        Ok(numbers::Num::F(x)) => Ok(x as i64 as i8),
+        Err(_) => Err(format!(
+            "unchecked-byte requer um número, não {}",
+            x.type_name()
+        )),
+    }
 }
 
 /// The single argument of native `name`.
@@ -101,18 +112,28 @@ fn bytes_of_octets(octets: &PVec) -> Result<Value, String> {
             _ => Err("bytes: byte fora de 0..255".to_string()),
         })
         .collect::<Result<PVec, String>>()?;
+    Ok(byte_array(signed))
+}
+
+/// The byte array of the signed bytes `signed`.
+pub(super) fn byte_array(signed: PVec) -> Value {
     let object = HostObject::new(BYTE_ARRAY_CLASS, vec![Value::Vector(signed)]);
-    Ok(Value::Host(Rc::new(object)))
+    Value::Host(Rc::new(object))
+}
+
+/// The byte array of `octets`.
+pub(super) fn octet_array(octets: &[u8]) -> Value {
+    byte_array(
+        octets
+            .iter()
+            .map(|byte| Value::Int(i64::from(*byte as i8)))
+            .collect(),
+    )
 }
 
 /// The byte array of the UTF-8 encoding of `text`.
 fn utf8_bytes(text: &str) -> Value {
-    let signed = text
-        .bytes()
-        .map(|byte| Value::Int(i64::from(byte as i8)))
-        .collect();
-    let object = HostObject::new(BYTE_ARRAY_CLASS, vec![Value::Vector(signed)]);
-    Value::Host(Rc::new(object))
+    octet_array(text.as_bytes())
 }
 
 /// The signed bytes of byte array `value`.
@@ -120,7 +141,7 @@ fn utf8_bytes(text: &str) -> Value {
 /// # Errors
 ///
 /// When `value` is not a byte array.
-fn byte_items(value: &Value) -> Result<PVec, String> {
+pub(super) fn byte_items(value: &Value) -> Result<PVec, String> {
     match value.unmeta() {
         Value::Host(object) if object.class == BYTE_ARRAY_CLASS => match object.slot(0) {
             Some(Value::Vector(items)) => Ok(items),
@@ -135,7 +156,7 @@ fn byte_items(value: &Value) -> Result<PVec, String> {
 /// # Errors
 ///
 /// When `value` is not a byte array.
-fn raw_bytes(value: &Value) -> Result<Vec<u8>, String> {
+pub(super) fn raw_bytes(value: &Value) -> Result<Vec<u8>, String> {
     Ok(byte_items(value)?.iter().map(|b| octet(b) as u8).collect())
 }
 

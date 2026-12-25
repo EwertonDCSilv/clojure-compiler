@@ -38,6 +38,22 @@ use clojure_value::{NativeFn, Scope, Value};
 use std::collections::HashSet;
 use std::rc::Rc;
 
+/// The interface whose instances the compiled core's
+/// `__cljn-closeable-instance?` tells, as compiled `instance?` calls it
+/// (`clojure_expand::class_values::type_predicate`, #1363).
+const CLOSEABLE: &str = "java.io.Closeable";
+
+/// `(__cljn-closeable-instance? value)`, the compiled core's test of
+/// `instance? java.io.Closeable`, which knows the native streams, the
+/// stream views and deftypes with a Closeable method.
+fn closeable_test(value: &SForm, span: Span) -> SForm {
+    let predicate = Spanned::new(
+        Form::Symbol(Name::simple("__cljn-closeable-instance?")),
+        span,
+    );
+    Spanned::new(Form::List(vec![predicate, value.clone()]), span)
+}
+
 #[path = "classes.rs"]
 mod classes;
 pub(crate) use classes::class_name;
@@ -429,11 +445,14 @@ impl Interp {
             return Err(EvalError::at("instance? requer classe e valor", span).into());
         };
         let class = self.class_operand(class, env, span)?;
-        let value = self.eval(value, env)?;
         // A short name an `:import` names stands for its class (#1247).
         let class = self
             .imported_class(&class)
             .map_or(class.clone(), str::to_owned);
+        if class == CLOSEABLE {
+            return self.eval(&closeable_test(value, span), env);
+        }
+        let value = self.eval(value, env)?;
         // A record or type a namespace declares is a class too (#1267).
         classes::instance(&class, &value)
             .or_else(|| self.protocol_instance(&classes::class_name(&value), &class))

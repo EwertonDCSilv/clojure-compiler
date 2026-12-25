@@ -14,7 +14,6 @@ ADR-0030 AD1	cljn.io/
 ADR-0030 AD1	bytes: esperava string
 ADR-0030 AD1	cljn.process/
 ADR-0030 AD1	símbolo não resolvido: __cljn-process-
-ADR-0030 AD1	símbolo não resolvido: byte-output-stream
 ADR-0030 AD1	classe desconhecida em catch: cljn.io/IOException
 ADR-0030 AD1	símbolo não resolvido: spit
 ADR-0030 AD1	símbolo não resolvido: slurp
@@ -171,24 +170,16 @@ specs/adr/0021-native-host-class-registry.md	membro do host não suportado: Char
 https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não suportado: .isNaN
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 
-
 # `binding` of a dynamic var another namespace defines (#1257)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 
-
-# runtime byte streams the interpreter does not provide yet (#1363, after
-# #1358)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1363	símbolo não resolvido: byte-input-stream
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1363	símbolo não resolvido: byte-output-stream
 
 # runtime primitives the interpreter does not provide yet (#1281)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 
 
-
 # deftype and defrecord implementing collection interfaces (#876)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
-
 
 # missing or divergent clojure.core functions
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent
@@ -210,6 +201,3 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_intero
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=c.clojure_core.native_object_arrays
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1311	case=e.dynamic_loading.top_level_require
 
-# Byte values and reduce over an IReduceInit reify in the interpreter (#1364)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1364	case=d.pedestal.ring_codec
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1364	case=e.java_interop.ring_codec_bytes

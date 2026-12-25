@@ -104,6 +104,32 @@ tags.
   implementations. `.write` on a string writer works in the interpreter.
   `c.clojure_core.print_method_str` and `b.records_protocols.extend_map`
   agree in both engines.
+- Bytes in the bootstrap interpreter are `java.lang.Byte` values, as on the
+  JVM and in compiled code (#1364): `unchecked-byte`, `byte`, `aget` of a
+  byte array, `.byteValue` and the items `seq`, `nth` and `get` read from a
+  byte array (`.getBytes` included) give the boxed Byte of #1359,
+  `__cljn-byte?` holds only for a Byte, so `aset` of a byte array requires
+  one, the bit operations take a Byte as its long, and `format`'s `%x`,
+  `%X` and `%o` print a negative Byte's 8 bits.
+  `(reify clojure.lang.IReduceInit (reduce [this f init] ...))` takes the
+  compiled program's expansion, which `reduce` folds through its method.
+  `d.pedestal.ring_codec` and `e.java_interop.ring_codec_bytes` run in both
+  engines. With #1363, the parity baseline goes from 558 to 576 agreeing
+  cases.
+- The bootstrap interpreter provides the runtime's byte streams (#1363):
+  `byte-input-stream`, `byte-output-stream`, `read-bytes`, `write-bytes!`,
+  `output-bytes`, `byte-input?` and `byte-output?` back
+  `ByteArrayInputStream`, `ByteArrayOutputStream`, `OutputStreamWriter`,
+  `PushbackInputStream`, the piped streams and the `java.nio` channel views,
+  and text printed to a byte output stream is appended as UTF-8. `read` and
+  `clojure.edn/read` read one form at a time from a native reader
+  (`reader-eof?`, `read-from`, `__cljn-read-from-tagged`), `instance?
+  java.io.Closeable` uses the compiled core's test, the channel predicates
+  are no longer shadowed by natives that were always false, and a `future`
+  whose body throws keeps the exception, which each `deref` throws as an
+  `ExecutionException`, as on the JVM. `e.java_interop.java_io_stream_views`,
+  `java_nio_byte_buffers`, `piped_streams_and_future` and `java_io_file`
+  run in both engines.
 - The bootstrap interpreter expands each call of a shared core macro and
   each destructuring `let`, `loop` and `fn` once per form, as the JVM
   expands a form once, and every closure of one `fn` form shares its parsed
@@ -151,9 +177,7 @@ tags.
   the compiled core's member, and protocol dispatch ranks a registered host
   class by its superclass depth, so a `PushbackReader` extension wins over a
   `Reader` one, and `identical?` compares writers by identity, so a
-  StringWriter's `.append` returns the writer itself. Byte streams remain
-  (#1363), and Byte values and `reduce` over an `IReduceInit` reify
-  (#1364) stop `ring.util.codec`.
+  StringWriter's `.append` returns the writer itself.
 
 - Protocol dispatch of map entries follows the JVM's superclass-first order
   in both engines (#1356): an extension to `java.util.Map$Entry` or

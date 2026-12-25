@@ -15,7 +15,10 @@
 //!   becomes `(__extend-computed! P (class x) {"m" f})` (#1355);
 //! - `(reify P (m [this] ...) ...)` becomes `(__reify [P {"m" (fn ...)}] ...)`,
 //!   a map from `:clojure.core/reify` to its methods, since natives drop the
-//!   metadata of the values they return; a section for `Object` is ignored.
+//!   metadata of the values they return; a section for `Object` is ignored;
+//! - `(reify clojure.lang.IReduceInit (reduce [this f init] ...))` takes the
+//!   compiled program's expansion (`clojure_expand::macros::reify`), a host
+//!   object the compiled core's `reduce` folds through its method (#1364).
 //!
 //! A method chooses the reified implementation of its receiver, then the
 //! implementation of the type extended last among the receiver's types other
@@ -23,6 +26,7 @@
 //! classes build-time `instance?` knows. A reified value is a map, so `map?`
 //! is true of it, unlike on the JVM.
 
+use crate::{Control, EvalError, Interp};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -56,6 +60,35 @@ pub(crate) fn expand(
         "extend" => build.extend(args),
         "reify" => build.reify(args),
         _ => None,
+    }
+}
+
+impl Interp {
+    /// Expands the protocol macro `name` with operands `args`: a `reify` the
+    /// shared expander rewrites, `IReduceInit` or destructured parameters,
+    /// takes its expansion, with locals from this interpreter's gensym
+    /// counter, and any other call this module's [`expand`].
+    ///
+    /// # Errors
+    ///
+    /// A malformed form.
+    pub(crate) fn expand_protocol_macro(
+        &mut self,
+        name: &str,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<SForm, Control> {
+        if name == "reify" {
+            let counter = self.gensym.clone();
+            let mut gensym = |prefix: &str| format!("{prefix}{}", counter.next());
+            if let Some(form) = clojure_expand::macros::reify::expand(name, args, span, &mut gensym)
+            {
+                return Ok(form);
+            }
+        }
+        let resolve = |short: &str| self.imported_class(short).map(str::to_owned);
+        expand(name, args, span, &resolve)
+            .ok_or_else(|| Control::Err(EvalError::at(format!("forma malformada: {name}"), span)))
     }
 }
 

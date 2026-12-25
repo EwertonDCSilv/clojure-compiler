@@ -16,7 +16,8 @@
          __delay-thunk __deref __future __realize! __reset! __watches
          __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop
          __cljn-host-object __cljn-host-object-slot __cljn-host-object-set!
-         throw-cast-error __cljn-read-edn-tagged string-writer writer->string)
+         throw-cast-error __cljn-read-edn-tagged string-writer writer->string
+         __cljn-read-form-from __cljn-read-edn-from __failed-future host-throwable)
 
 (defn identity "Returns its argument." [x] x)
 
@@ -149,9 +150,17 @@
 
 (defn future-call
   "A future of `(f)`. The bootstrap calls `f` in the calling thread, as
-  ADR-0030 AD8 allows, so the future is realized when it is returned."
+  ADR-0030 AD8 allows, so the future is realized when it is returned. What `f`
+  throws is kept: each `deref` throws a java.util.concurrent.ExecutionException
+  over it, as on the JVM (#1363)."
   [f]
-  (__future (f)))
+  (let [outcome (try [true (f)] (catch Throwable e [false e]))
+        value (second outcome)]
+    (if (first outcome)
+      (__future value)
+      (__failed-future
+       (fn [] (throw (host-throwable 'java.util.concurrent.ExecutionException
+                                     (str value) value nil)))))))
 
 (defn __notify-watches
   "Calls each watch of atom `a` with its key, `a`, `old` and `value`, in the
@@ -822,6 +831,27 @@
   (let [parsed (__cljn-read-edn-tagged s)]
     (if (nil? parsed)
       (throw (ex-info "read-string: EDN inválido" {:kind :invalid-input}))
+      (__edn-untag (first parsed) tagfn))))
+
+(defn read-from
+  "The next form of native reader `r` in the Clojure syntax, as the runtime's
+  `cljn_read_from` reads it for `read`; text the reader rejects throws an
+  ex-info of `{:kind :invalid-input}` (#1363). Bootstrap helper."
+  [r]
+  (let [parsed (__cljn-read-form-from r)]
+    (if (nil? parsed)
+      (throw (ex-info "read: entrada inválida" {:kind :invalid-input}))
+      (first parsed))))
+
+(defn __cljn-read-from-tagged
+  "The next EDN value of native reader `r`, each `#tag value` replaced by
+  `(tagfn tag value)`, as the runtime's `cljn_read_from_tagged` reads it for
+  `clojure.edn/read`; text the reader rejects throws an ex-info of
+  `{:kind :invalid-input}` (#1363)."
+  [r tagfn]
+  (let [parsed (__cljn-read-edn-from r)]
+    (if (nil? parsed)
+      (throw (ex-info "read: EDN inválido" {:kind :invalid-input}))
       (__edn-untag (first parsed) tagfn))))
 
 (defn __print-method-text

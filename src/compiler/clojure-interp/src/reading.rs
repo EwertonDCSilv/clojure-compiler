@@ -76,6 +76,47 @@ fn read_edn_tagged(args: &[Value]) -> Result<Value, String> {
     })
 }
 
+/// The syntax a form is read in from a native reader.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Syntax {
+    /// The Clojure syntax of `read`, as `read-string` reads it.
+    Clojure,
+    /// EDN with every tag marked, as `__cljn-read-edn-tagged` reads it.
+    TaggedEdn,
+}
+
+/// The form of `text` that starts at byte `position` and the byte position
+/// just after it, or `None` when the reader rejects it or the text has no
+/// form left, which the runtime's `rs_read_from` throws as
+/// `{:kind :invalid-input}`.
+pub(crate) fn read_form_at(text: &str, position: usize, syntax: Syntax) -> Option<(Value, usize)> {
+    let rest = text.get(position..)?;
+    let mut markers = TagMarkers;
+    let mut reader = FormReader::new(0, rest);
+    if syntax == Syntax::TaggedEdn {
+        reader = reader.with_data_readers(&mut markers);
+    }
+    let form = reader.read_one().ok()??;
+    let end = usize::try_from(reader.offset()).ok()?;
+    Some((form_to_value(&form), position + end))
+}
+
+/// The byte position of the first character at or after `position` of
+/// `text` that is not whitespace, a comma or in a `;` comment, as the
+/// runtime's `rs_ws` skips before `reader-eof?` answers.
+pub(crate) fn skip_separators(text: &str, position: usize) -> usize {
+    let mut at = position.min(text.len());
+    loop {
+        let rest = text.get(at..).unwrap_or("");
+        let trimmed = rest.trim_start_matches(|c: char| c.is_whitespace() || c == ',');
+        at += rest.len() - trimmed.len();
+        if !trimmed.starts_with(';') {
+            return at;
+        }
+        at += trimmed.find('\n').map_or(trimmed.len(), |end| end + 1);
+    }
+}
+
 /// `(read-string s)`: the first form of `s` as data.
 ///
 /// # Errors

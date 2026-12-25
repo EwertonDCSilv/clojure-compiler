@@ -10,7 +10,10 @@
 //! state, since a host object's class is fixed here; the runtime changes the
 //! class in place. Characters are Unicode scalars, as the runtime decodes
 //! UTF-8. `close` marks a reader closed and leaves any other value alone:
-//! the interpreter's writers have no closed state.
+//! the interpreter's writers have no closed state. A byte input stream
+//! (`super::byte_streams`, #1363) is a native reader whose text slot holds
+//! a byte array, so `reader?`, `close`, `stream-closed` and `closeable?` hold
+//! for it as for the runtime's `RD_BYTES` readers.
 //!
 //! INVARIANT: the semantics match `cljn_string_reader`, `cljn_read_char_from`,
 //! `cljn_read_line_from` and `cljn_unread_char_to`; a change there must
@@ -25,8 +28,8 @@ use std::rc::Rc;
 const READER_CLASS: &str = "clojure.lang.LineNumberingPushbackReader";
 /// The value of slot 0 of every native reader.
 const MARKER: &str = "__cljn-native-reader";
-/// Slot of the text.
-const TEXT: usize = 1;
+/// Slot of the text, or the byte array of a byte input stream.
+pub(super) const TEXT: usize = 1;
 /// Slot of the byte position of the next character.
 const POSITION: usize = 2;
 /// Slot of the pushed-back character, or nil.
@@ -37,7 +40,7 @@ const CLOSED: usize = 4;
 /// Installs the character reader primitives.
 pub(super) fn install(it: &mut Interp) {
     install_fn(it, "string-reader", |args| match args {
-        [Value::Str(text)] => Ok(string_reader(Value::Str(text.clone()))),
+        [Value::Str(text)] => Ok(new_reader(READER_CLASS, Value::Str(text.clone()))),
         _ => Err("with-in-str: esperava string".to_string()),
     });
     install_fn(it, "reader?", |args| {
@@ -75,8 +78,9 @@ pub(super) fn install(it: &mut Interp) {
     });
 }
 
-/// A reader at the start of `text`.
-fn string_reader(text: Value) -> Value {
+/// A native reader of class `class` at the start of `text`, a string or,
+/// for a byte input stream, a byte array.
+pub(super) fn new_reader(class: &str, text: Value) -> Value {
     let slots = vec![
         Value::keyword(clojure_syntax::Name::simple(MARKER)),
         text,
@@ -84,11 +88,11 @@ fn string_reader(text: Value) -> Value {
         Value::Nil,
         Value::Bool(false),
     ];
-    Value::Host(Rc::new(HostObject::new(READER_CLASS, slots)))
+    Value::Host(Rc::new(HostObject::new(class, slots)))
 }
 
 /// The host object of native reader `value`, or `None` for another value.
-fn reader(value: &Value) -> Option<Rc<HostObject>> {
+pub(super) fn reader(value: &Value) -> Option<Rc<HostObject>> {
     match value.unmeta() {
         Value::Host(object) => match object.slot(0) {
             Some(Value::Keyword(name)) if name.name == MARKER && name.ns.is_none() => {
@@ -137,11 +141,15 @@ fn text_at(object: &HostObject) -> (Text, usize) {
         Some(Value::Str(text)) => text,
         _ => Text::from(""),
     };
-    let position = match object.slot(POSITION) {
+    (text, position(object))
+}
+
+/// The position of the next character, or byte, of `object`.
+pub(super) fn position(object: &HostObject) -> usize {
+    match object.slot(POSITION) {
         Some(Value::Int(n)) => usize::try_from(n).unwrap_or(0),
         _ => 0,
-    };
-    (text, position)
+    }
 }
 
 /// Takes the pushed-back character of `object`, if any.
@@ -155,7 +163,7 @@ fn take_pushback(object: &HostObject) -> Option<char> {
 }
 
 /// Moves `object` to byte position `position`.
-fn advance(object: &HostObject, position: usize) {
+pub(super) fn advance(object: &HostObject, position: usize) {
     object.set_slot(
         POSITION,
         Value::Int(i64::try_from(position).unwrap_or(i64::MAX)),
@@ -219,11 +227,11 @@ fn stream_closed(value: Option<&Value>) -> Value {
     }
 }
 
-/// `(closeable? x)`: true for a reader and a string writer, which
-/// `cljn.io/close!` may close, false for the standard streams.
+/// `(closeable? x)`: true for a reader, a string writer and a byte output
+/// stream, which `cljn.io/close!` may close, false for the standard streams.
 fn closeable(value: Option<&Value>) -> bool {
     match value {
-        Some(Value::Writer(writer)) => matches!(**writer, Writer::Buffer(_)),
+        Some(Value::Writer(writer)) => matches!(**writer, Writer::Buffer(_) | Writer::Bytes(_)),
         Some(other) => reader(other).is_some(),
         None => false,
     }

@@ -139,3 +139,11 @@ fn a_native_function_equals_only_itself() {
         Value::Native(crate::NativeFn::new("f", |_| Ok(Value::Nil)))
     );
 }
+
+#[test]
+fn a_failed_future_is_realized_and_keeps_its_thunk() {
+    let failed = Rc::new(DelayCell::failed_future(Value::Int(1)));
+    assert!(failed.future && failed.is_realized());
+    assert_eq!(*failed.thunk.borrow(), Some(Value::Int(1)));
+    assert_eq!(pr_str(&Value::Delay(failed)), "#<future :failed>");
+}

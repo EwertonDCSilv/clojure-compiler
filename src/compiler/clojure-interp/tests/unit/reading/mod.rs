@@ -67,3 +67,20 @@ fn edn_read_string_applies_the_readers_and_throws_for_malformed_text() {
         .eval_source("test", "(__cljn-read-string-tagged \"[\" vector)")
         .is_err());
 }
+
+#[test]
+fn separators_and_comments_are_skipped() {
+    assert_eq!(skip_separators(" ,\t; c\n x", 0), 8);
+    assert_eq!(skip_separators("x", 0), 0);
+    assert_eq!(skip_separators("; only", 0), 6);
+    assert_eq!(skip_separators("ab", 5), 2);
+}
+
+#[test]
+fn a_form_is_read_from_a_position() {
+    let (value, end) = read_form_at("1 [2 3] 4", 1, Syntax::Clojure).expect("a form");
+    assert_eq!(clojure_value::pr_str(&value), "[2 3]");
+    assert_eq!(end, 7);
+    assert_eq!(read_form_at("1 ", 1, Syntax::Clojure), None);
+    assert_eq!(read_form_at("é", 1, Syntax::Clojure), None);
+}

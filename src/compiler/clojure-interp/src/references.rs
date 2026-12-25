@@ -10,7 +10,9 @@
 //! the atom, the old and the new value, as the JVM does after every
 //! successful change, even to an equal value; `future-call` calls its
 //! function in the calling thread, as ADR-0030 AD8 allows, and wraps the
-//! value with `__future`, so a future is realized when it is created.
+//! value with `__future`, so a future is realized when it is created; a
+//! body that throws gives `__failed-future` of a thunk that throws the
+//! JVM's `ExecutionException` at each `deref` (#1363).
 //!
 //! `compare-and-set!` compares the current value with `identical?`, as the
 //! JVM compares references. An atom's metadata comes from `:meta` and is
@@ -105,7 +107,8 @@ fn install_watches(it: &mut Interp) {
     });
 }
 
-/// Installs `__cljn-delay`, `__future`, `__delay-thunk` and `__realize!`.
+/// Installs `__cljn-delay`, `__future`, `__failed-future`, `__delay-thunk`
+/// and `__realize!`.
 fn install_delays(it: &mut Interp) {
     native(it, "__cljn-delay", |a| {
         let [thunk] = arity::<1>("delay", a)?;
@@ -114,6 +117,12 @@ fn install_delays(it: &mut Interp) {
     keeping_meta(it, "__future", |a| {
         let [value] = arity::<1>("future", a)?;
         Ok(Value::Delay(Rc::new(DelayCell::future(value.clone()))))
+    });
+    native(it, "__failed-future", |a| {
+        let [thunk] = arity::<1>("__failed-future", a)?;
+        Ok(Value::Delay(Rc::new(DelayCell::failed_future(
+            thunk.clone(),
+        ))))
     });
     native(it, "__delay-thunk", |a| match a {
         [Value::Delay(cell)] => Ok(cell.thunk.borrow().clone().unwrap_or(Value::Nil)),

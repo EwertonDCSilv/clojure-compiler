@@ -47,10 +47,13 @@ fn non_octets_and_other_values_are_rejected() {
 fn nth_get_and_contains_read_a_byte_array_by_index() {
     use crate::primitives::{contains, get, nth};
     let bytes = bytes_of_octets(&octets(&[1, 254])).expect("octets");
-    assert!(matches!(nth(&bytes, 1, None), Ok(Value::Int(-2))));
+    // As on the JVM, an item of a byte array is a Byte (#1364).
+    let item = nth(&bytes, 1, None).expect("an item");
+    assert!(numbers::is_byte(&item) && item == Value::Int(-2));
     assert!(matches!(nth(&bytes, 2, Some(Value::Nil)), Ok(Value::Nil)));
     assert!(nth(&bytes, 2, None).is_err());
-    assert!(matches!(get(&bytes, &Value::Int(0)), Value::Int(1)));
+    let first = get(&bytes, &Value::Int(0));
+    assert!(numbers::is_byte(&first) && first == Value::Int(1));
     assert!(matches!(get(&bytes, &Value::Int(-1)), Value::Nil));
     assert!(contains(&bytes, &Value::Int(1)));
     assert!(!contains(&bytes, &Value::Int(2)));
@@ -60,4 +63,31 @@ fn nth_get_and_contains_read_a_byte_array_by_index() {
 fn bytes_of_a_string_are_its_utf8_encoding() {
     assert_eq!(signed(&utf8_bytes("aé")), vec![97, -61, -87]);
     assert!(signed(&utf8_bytes("")).is_empty());
+}
+
+#[test]
+fn unchecked_byte_keeps_the_low_eight_bits() {
+    assert_eq!(truncated_byte(&Value::Int(200)), Ok(-56));
+    assert_eq!(truncated_byte(&Value::Int(-129)), Ok(127));
+    assert_eq!(truncated_byte(&Value::Float(-1.9)), Ok(-1));
+    assert_eq!(truncated_byte(&Value::BigInt(256)), Ok(0));
+    assert_eq!(truncated_byte(&numbers::boxed_byte(-3)), Ok(-3));
+    assert_eq!(
+        truncated_byte(&Value::str("1")),
+        Err("unchecked-byte requer um número, não string".to_string())
+    );
+}
+
+#[test]
+fn only_a_boxed_byte_is_a_byte() {
+    assert!(numbers::is_byte(&numbers::boxed_byte(1)));
+    assert!(!numbers::is_byte(&Value::Int(1)));
+}
+
+#[test]
+fn the_items_of_a_byte_array_are_bytes() {
+    let bytes = octet_array(&[1, 255]);
+    let items = super::super::host_objects::array_items(&bytes).expect("an array");
+    assert!(items.iter().all(numbers::is_byte));
+    assert_eq!(items.get(1), Some(&Value::Int(-1)));
 }

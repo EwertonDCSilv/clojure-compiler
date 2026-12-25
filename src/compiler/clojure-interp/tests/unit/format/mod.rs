@@ -95,3 +95,19 @@ fn missing_arguments_and_wrong_types_fail() {
 fn text_without_directives_is_unchanged() {
     assert_eq!(run("plain", &[]).unwrap(), "plain");
 }
+
+#[test]
+fn a_negative_byte_prints_its_eight_bits_in_hex_and_octal() {
+    let byte = super::super::numbers::boxed_byte(-61);
+    assert_eq!(
+        run(
+            "%02X %x %o %d",
+            &[byte.clone(), byte.clone(), byte.clone(), byte]
+        ),
+        Ok("C3 c3 303 -61".to_string())
+    );
+    assert_eq!(
+        run("%X", &[Value::Int(-61)]),
+        Ok("FFFFFFFFFFFFFFC3".to_string())
+    );
+}

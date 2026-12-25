@@ -150,17 +150,28 @@ pub(crate) fn reader_field(value: &Value, key: &Value) -> Option<Value> {
 
 /// The items of `value`, in index order, when it is a native array of the
 /// compiled core, whose slot 0 holds them as a vector or as a transient
-/// vector (#1360).
+/// vector (#1360); a byte array's signed Longs are boxed as Bytes (#1364).
 pub(crate) fn array_items(value: &Value) -> Option<PVec> {
     match value.unmeta() {
         Value::Host(object) if ARRAY_CLASSES.contains(&&*object.class) => {
             let slot = object.slot(0)?;
-            match super::transients::held(&slot).unwrap_or(slot) {
-                Value::Vector(items) => Some(items),
-                _ => None,
+            let Value::Vector(items) = super::transients::held(&slot).unwrap_or(slot) else {
+                return None;
+            };
+            match object.class == super::byte_arrays::BYTE_ARRAY_CLASS {
+                true => Some(items.iter().map(boxed_item).collect()),
+                false => Some(items),
             }
         }
         _ => None,
+    }
+}
+
+/// The Byte of a byte array's signed item `item`.
+fn boxed_item(item: &Value) -> Value {
+    match item {
+        Value::Int(n) => super::numbers::boxed_byte(*n as i8),
+        other => other.clone(),
     }
 }
 

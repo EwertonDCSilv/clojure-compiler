@@ -353,10 +353,19 @@ fn install_conversions(it: &mut Interp) {
     }
 }
 
-/// The `java.lang.Byte` of `n`, a host object boxing it (#1359).
-fn boxed_byte(n: i8) -> Value {
-    let object = clojure_value::HostObject::new("java.lang.Byte", vec![Value::Int(i64::from(n))]);
+/// The class of a boxed Byte.
+pub(super) const BYTE_CLASS: &str = "java.lang.Byte";
+
+/// The `java.lang.Byte` of `n`, a host object boxing it (#1359), as
+/// `unchecked-byte`, `aget` of a byte array and its items give it (#1364).
+pub(super) fn boxed_byte(n: i8) -> Value {
+    let object = clojure_value::HostObject::new(BYTE_CLASS, vec![Value::Int(i64::from(n))]);
     Value::Host(std::rc::Rc::new(object))
+}
+
+/// Whether `value` is a boxed `java.lang.Byte`.
+pub(super) fn is_byte(value: &Value) -> bool {
+    matches!(value.unmeta(), Value::Host(object) if object.class == BYTE_CLASS)
 }
 
 /// `(long v)`: a long unchanged, a BigInt in the long range, a double

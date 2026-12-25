@@ -268,12 +268,14 @@ impl Printer<'_, '_> {
         }
     }
 
-    /// Writes a delay or future as `#<delay value>`, or `#<delay :pending>`
-    /// before a delay is realized.
+    /// Writes a delay or future as `#<delay value>`, `#<delay :pending>`
+    /// before a delay is realized, or `#<future :failed>` for a future
+    /// whose body threw.
     fn write_delay(&mut self, out: &mut String, cell: &DelayCell) {
         out.push_str(if cell.future { "#<future " } else { "#<delay " });
         match &*cell.value.borrow() {
             Some(value) => self.write(out, value),
+            None if cell.future => out.push_str(":failed"),
             None => out.push_str(":pending"),
         }
         out.push('>');
@@ -281,11 +283,15 @@ impl Printer<'_, '_> {
 }
 
 /// Writes `writer` as `pr` (`readable`) or `str` prints it: a string
-/// writer's `str` is its text, as `StringWriter.toString` on the JVM, and any
-/// other form is `#object[class]`.
+/// writer's `str` is its text, as `StringWriter.toString` on the JVM, a byte
+/// output stream's is its bytes decoded as UTF-8, as
+/// `ByteArrayOutputStream.toString`, and any other form is `#object[class]`.
 fn write_writer(out: &mut String, writer: &Writer, readable: bool) {
     match writer {
         Writer::Buffer(text) if !readable => out.push_str(&text.borrow()),
+        Writer::Bytes(bytes) if !readable => {
+            out.push_str(&String::from_utf8_lossy(&bytes.borrow()))
+        }
         _ => {
             out.push_str("#object[");
             out.push_str(writer.class_name());

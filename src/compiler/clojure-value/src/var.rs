@@ -139,7 +139,9 @@ impl AtomCell {
 /// A delay or a future, `clojure.lang.Delay` and a `future-call` future on
 /// the JVM (#1237). A delay runs its thunk at the first `deref`/`force` and
 /// keeps the value; the bootstrap runs a future's body in the calling
-/// thread when it is created, so a future is always realized.
+/// thread when it is created, so a future is always realized. A future
+/// whose body threw keeps a thunk that throws again at every `deref`
+/// (#1363).
 pub struct DelayCell {
     /// Whether the cell is a future rather than a delay.
     pub future: bool,
@@ -168,9 +170,20 @@ impl DelayCell {
         }
     }
 
-    /// Whether the value is computed, as `realized?` tests.
+    /// A future whose body threw: `thunk` throws its failure at every
+    /// `deref`, as `deref` of a failed JVM future throws.
+    pub fn failed_future(thunk: Value) -> DelayCell {
+        DelayCell {
+            future: true,
+            thunk: RefCell::new(Some(thunk)),
+            value: RefCell::new(None),
+        }
+    }
+
+    /// Whether the value is computed, as `realized?` tests: a future, which
+    /// has run, always is.
     pub fn is_realized(&self) -> bool {
-        self.value.borrow().is_some()
+        self.future || self.value.borrow().is_some()
     }
 }
 

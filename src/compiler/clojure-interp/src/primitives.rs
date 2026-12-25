@@ -15,6 +15,8 @@ mod big_integers;
 mod bits;
 #[path = "primitives/byte_arrays.rs"]
 mod byte_arrays;
+#[path = "primitives/byte_streams.rs"]
+mod byte_streams;
 #[path = "primitives/char_readers.rs"]
 mod char_readers;
 #[path = "primitives/class_codes.rs"]
@@ -39,6 +41,8 @@ mod ordering;
 mod partition;
 #[path = "primitives/queues.rs"]
 mod queues;
+#[path = "primitives/reader_forms.rs"]
+mod reader_forms;
 #[path = "primitives/runtime_math.rs"]
 mod runtime_math;
 #[path = "primitives/runtime_regex.rs"]
@@ -99,6 +103,8 @@ pub(crate) fn install(it: &mut Interp) {
     big_integers::install(it);
     class_codes::install(it);
     char_readers::install(it);
+    byte_streams::install(it);
+    reader_forms::install(it);
     files::install(it);
     runtime_math::install(it);
     ordering::install(it);

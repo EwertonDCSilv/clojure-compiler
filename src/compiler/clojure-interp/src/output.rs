@@ -61,16 +61,17 @@ impl Sink {
             Writer::Stdout => self.stdout.borrow_mut().push_str(text),
             Writer::Stderr => self.stderr.borrow_mut().push_str(text),
             Writer::Buffer(buffer) => buffer.borrow_mut().push_str(text),
+            Writer::Bytes(bytes) => bytes
+                .borrow_mut()
+                .extend_from_slice(encoded(text.to_string()).as_bytes()),
         }
     }
 }
 
 /// Installs the compiled core's writer primitives (#1315): `writer?`,
-/// `write-to`, which appends a string to a writer, `byte-output?`,
-/// `byte-input?`, `writable-channel?` and `readable-channel?`, false of every
-/// interpreter value (#1357, #1363),
-/// `flush-writer`, which has nothing to flush, and `writer->string`, the text
-/// of a string writer.
+/// `write-to`, which appends a string to a writer, as UTF-8 to a byte output
+/// stream (#1363), `flush-writer`, which has nothing to flush, and
+/// `writer->string`, the text of a string writer.
 fn install_writer_primitives(it: &mut Interp, sink: &Sink) {
     let is_writer = |args: &[Value]| Ok(Value::Bool(matches!(args, [Value::Writer(_)])));
     it.define(
@@ -89,17 +90,6 @@ fn install_writer_primitives(it: &mut Interp, sink: &Sink) {
         "write-to",
         Value::Native(NativeFn::new("write-to", write_to)),
     );
-    // The interpreter has no byte streams or channels yet (#1363), so
-    // `.write` of the compiled core reaches its writer branch (#1357).
-    for predicate in [
-        "byte-output?",
-        "byte-input?",
-        "writable-channel?",
-        "readable-channel?",
-    ] {
-        let none = |_: &[Value]| Ok(Value::Bool(false));
-        it.define(predicate, Value::Native(NativeFn::new(predicate, none)));
-    }
     let flush = |_: &[Value]| Ok(Value::Nil);
     it.define(
         "flush-writer",

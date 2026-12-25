@@ -125,7 +125,7 @@ b.interop.date_to_instant	agree	pass	pass	pass	-	-
 b.interop.deftype_constructor_scope	agree	pass	pass	pass	-	-
 b.interop.deftype_field_access	agree	pass	pass	pass	-	-
 b.interop.deftype_instance	agree	pass	pass	pass	-	-
-b.interop.deftype_reader_fields	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
+b.interop.deftype_reader_fields	agree	pass	pass	pass	-	-
 b.interop.fipp_ednize_members	agree	pass	pass	pass	-	-
 b.interop.fipp_instant_members	agree	pass	pass	pass	-	-
 b.interop.host_parse_arrays_itype	agree	pass	pass	pass	-	-
@@ -139,7 +139,7 @@ b.interop.linked_list	bootstrap-gap	pass	fail:run	fail:build	https://github.com/
 b.interop.numeric_reader_members	agree	pass	pass	pass	-	-
 b.interop.object_identity	agree	pass	pass	pass	-	-
 b.interop.print_writer	agree	pass	pass	pass	-	-
-b.interop.pushback_reader_capacity	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
+b.interop.pushback_reader_capacity	agree	pass	pass	pass	-	-
 b.interop.reader_factories	agree	pass	pass	pass	-	-
 b.interop.regex_matcher	agree	pass	pass	pass	-	-
 b.interop.rt_check_spec_asserts	agree	pass	pass	pass	-	-
@@ -147,14 +147,14 @@ b.interop.schema_host_members	agree	pass	pass	pass	-	-
 b.interop.spec_alpha_members	agree	pass	pass	pass	-	-
 b.interop.specter_mutable_cell	agree	pass	pass	pass	-	-
 b.interop.sql_date_to_instant	agree	pass	pass	pass	-	-
-b.interop.stream_arities	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
+b.interop.stream_arities	agree	pass	pass	pass	-	-
 b.interop.string_builder_char_sequence	agree	pass	pass	pass	-	-
 b.interop.string_builder_edits	agree	pass	pass	pass	-	-
 b.interop.string_writer_append	agree	pass	pass	pass	-	-
 b.interop.synchronized_weak_hash_map	agree	pass	pass	pass	-	-
 b.interop.util_date_constructor	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 b.io.input.stdin_invalid_utf8	both-gap	fail:compare	fail:compare	fail:compare	ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
-b.io_binary.roundtrip_zero_and_ff	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+b.io_binary.roundtrip_zero_and_ff	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
 b.io_dynamic_bindings.flush_on_newline_disabled	agree	pass	pass	pass	-	-
 b.io_dynamic_bindings.out_restored	agree	pass	pass	pass	-	-
 b.io_dynamic_bindings.stderr_redirection	agree	pass	pass	pass	-	-
@@ -378,7 +378,7 @@ c.cljn_io.byte_count.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030
 c.cljn_io.byte_input_stream.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.byte_input_stream.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.byte_input_stream.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.byte_output_stream.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.byte_output_stream.boundary	agree	pass	pass	pass	-	-
 c.cljn_io.byte_output_stream.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.byte_output_stream.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.bytes.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
@@ -451,9 +451,9 @@ c.cljn_io.move_.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	
 c.cljn_io.normalize.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.normalize.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.normalize.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.output_bytes.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.output_bytes.boundary	agree	pass	pass	pass	-	-
 c.cljn_io.output_bytes.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.output_bytes.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.output_bytes.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
 c.cljn_io.output_stream.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.output_stream.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.output_stream.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -469,9 +469,9 @@ c.cljn_io.position.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 A
 c.cljn_io.read_block_.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.read_block_.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.read_block_.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.read_bytes.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.read_bytes.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
 c.cljn_io.read_bytes.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.read_bytes.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.read_bytes.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
 c.cljn_io.read_char.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.read_char.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.read_char.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -511,9 +511,9 @@ c.cljn_io.unread_char.normal	allowed-difference	pass	fail:run	fail:build	ADR-003
 c.cljn_io.write_.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.write_.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.write_.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.write_bytes_.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.write_bytes_.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
 c.cljn_io.write_bytes_.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.cljn_io.write_bytes_.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
+c.cljn_io.write_bytes_.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	bytes: esperava string
 c.cljn_io.writer.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.writer.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.cljn_io.writer.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -536,8 +536,8 @@ c.clojure_core.bigdecimal_value_of	bootstrap-gap	pass	fail:run	fail:build	https:
 c.clojure_core.bit_and	agree	pass	pass	pass	-	-
 c.clojure_core.boolean_simple_keyword_q	agree	pass	pass	pass	-	-
 c.clojure_core.butlast_partition_by	agree	pass	pass	pass	-	-
-c.clojure_core.byte_array_indexed_access	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_array_indexed_access
-c.clojure_core.byte_values	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_values
+c.clojure_core.byte_array_indexed_access	agree	pass	pass	pass	-	-
+c.clojure_core.byte_values	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	operação requer inteiros
 c.clojure_core.cat_mapcat_transducer	agree	pass	pass	pass	-	-
 c.clojure_core.clock_sleep	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 c.clojure_core.comment	agree	pass	pass	pass	-	-
@@ -648,9 +648,9 @@ c.clojure_core.protocol_lazy_seq_dispatch	agree	pass	pass	pass	-	-
 c.clojure_core.queue_peek_pop_filterv	agree	pass	pass	pass	-	-
 c.clojure_core.range	agree	pass	pass	pass	-	-
 c.clojure_core.range_start_end_step	agree	pass	pass	pass	-	-
-c.clojure_core.read.boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+c.clojure_core.read.boundary	agree	pass	pass	pass	-	-
 c.clojure_core.read.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.clojure_core.read.normal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+c.clojure_core.read.normal	agree	pass	pass	pass	-	-
 c.clojure_core.read_eval_var	agree	pass	pass	pass	-	-
 c.clojure_core.read_line.boundary	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	var não encontrada: *in*
 c.clojure_core.read_line.error	both-gap	fail:compare	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -752,10 +752,10 @@ c.clojure_core_reducers.views_and_fold	agree	pass	pass	pass	-	-
 c.clojure_core_rrb_vector.catvec_subvec	agree	pass	pass	pass	-	-
 c.clojure_data.diff_structures	agree	pass	pass	pass	-	-
 c.clojure_edn.read-string	pending	pending	pending	pending	-	-
-c.clojure_edn.read.boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+c.clojure_edn.read.boundary	agree	pass	pass	pass	-	-
 c.clojure_edn.read.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
-c.clojure_edn.read.normal	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-c.clojure_edn.read.tagged	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+c.clojure_edn.read.normal	agree	pass	pass	pass	-	-
+c.clojure_edn.read.tagged	agree	pass	pass	pass	-	-
 c.clojure_edn.read_string.boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	read-string
 c.clojure_edn.read_string.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.clojure_edn.read_string.normal	agree	pass	pass	pass	-	-
@@ -844,7 +844,7 @@ d.macros.user_macro_api	agree	pass	pass	pass	-	-
 d.metadata.metadata_api	agree	pass	pass	pass	-	-
 d.namespaces.cross_namespace_api	both-gap	fail:build	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 d.pedestal.interceptor_chain	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-d.pedestal.ring_codec	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1364	case=d.pedestal.ring_codec
+d.pedestal.ring_codec	agree	pass	pass	pass	-	-
 d.pedestal.service_protocols	agree	pass	pass	pass	-	-
 d.pedestal.service_protocols_gc	agree	pass	pass	pass	-	-
 d.persistent_structures.gc_stress_index	agree	pass	pass	pass	-	-
@@ -878,13 +878,13 @@ e.java_interop.date_classes	bootstrap-gap	pass	fail:run	fail:build	https://githu
 e.java_interop.double_statics	agree	pass	pass	pass	-	-
 e.java_interop.enumeration_seq	agree	pass	pass	pass	-	-
 e.java_interop.instance_types	agree	pass	pass	pass	-	-
-e.java_interop.java_io_file	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
-e.java_interop.java_io_stream_views	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: byte-output-stream
-e.java_interop.java_nio_byte_buffers	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: byte-output-stream
-e.java_interop.line_numbering_reader	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
-e.java_interop.piped_streams_and_future	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: byte-output-stream
+e.java_interop.java_io_file	agree	pass	pass	pass	-	-
+e.java_interop.java_io_stream_views	agree	pass	pass	pass	-	-
+e.java_interop.java_nio_byte_buffers	agree	pass	pass	pass	-	-
+e.java_interop.line_numbering_reader	agree	pass	pass	pass	-	-
+e.java_interop.piped_streams_and_future	agree	pass	pass	pass	-	-
 e.java_interop.protocol_interface_targets	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-e.java_interop.ring_codec_bytes	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1364	case=e.java_interop.ring_codec_bytes
+e.java_interop.ring_codec_bytes	agree	pass	pass	pass	-	-
 e.java_interop.ring_codec_tokens	agree	pass	pass	pass	-	-
 e.java_interop.shell_and_process	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 e.java_interop.simple_date_format	agree	pass	pass	pass	-	-

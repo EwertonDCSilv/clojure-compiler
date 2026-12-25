@@ -740,12 +740,7 @@ impl Interp {
                 Ok(list(def))
             }
             n if shared_macros::expands(n) => self.expand_shared(n, args, span),
-            n if protocols::MACROS.contains(&n) => {
-                let resolve = |short: &str| self.imported_class(short).map(str::to_owned);
-                protocols::expand(n, args, span, &resolve).ok_or_else(|| {
-                    Control::Err(EvalError::at(format!("forma malformada: {name}"), span))
-                })
-            }
+            n if protocols::MACROS.contains(&n) => self.expand_protocol_macro(n, args, span),
             _ => multimethods::expand(name, args, span).ok_or_else(|| {
                 Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span))
             }),

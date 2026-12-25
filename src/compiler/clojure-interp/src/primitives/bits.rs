@@ -118,10 +118,15 @@ fn long_pair(name: &str, a: &[Value]) -> Result<(i64, i64), String> {
     }
 }
 
-/// The bits of long `v`; any other value is an error, as on the JVM.
+/// The bits of long `v`, or of a boxed Byte widened to a long (#1364); any
+/// other value is an error, as on the JVM.
 fn long_bits(v: &Value) -> Result<i64, String> {
     match v {
         Value::Int(n) => Ok(*n),
+        Value::Host(object) if super::numbers::is_byte(v) => match object.boxed_number() {
+            Some(Value::Int(n)) => Ok(n),
+            _ => Err("operação de bits não suportada para host-object".to_string()),
+        },
         other => Err(format!(
             "operação de bits não suportada para {}",
             other.type_name()

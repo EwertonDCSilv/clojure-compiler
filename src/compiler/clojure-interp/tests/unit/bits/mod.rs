@@ -71,3 +71,10 @@ fn runtime_bits_follow_the_long_statics() {
     assert!(eval("(__cljn-bits 99 1 1)").is_err());
     assert!(eval("(__cljn-bits 0 1.5 1)").is_err());
 }
+
+#[test]
+fn a_boxed_byte_takes_part_as_its_long() {
+    let byte = super::super::numbers::boxed_byte(-1);
+    assert_eq!(long_bits(&byte), Ok(-1));
+    assert!(long_bits(&Value::str("1")).is_err());
+}

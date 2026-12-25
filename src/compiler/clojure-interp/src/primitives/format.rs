@@ -119,9 +119,9 @@ fn convert(spec: &Spec, arg: &Value) -> Result<String, String> {
             })
         }
         'd' => integer(arg, spec.conversion).map(|n| signed(spec, n.to_string(), n < 0)),
-        'x' => integer(arg, 'x').map(|n| format!("{:x}", n as i64)),
-        'X' => integer(arg, 'X').map(|n| format!("{:X}", n as i64)),
-        'o' => integer(arg, 'o').map(|n| format!("{:o}", n as i64)),
+        'x' => radix_bits(arg, 'x').map(|n| format!("{n:x}")),
+        'X' => radix_bits(arg, 'X').map(|n| format!("{n:X}")),
+        'o' => radix_bits(arg, 'o').map(|n| format!("{n:o}")),
         'f' => float(arg, 'f').map(|x| signed(spec, fixed(x, spec), x.is_sign_negative())),
         'e' | 'E' => float(arg, spec.conversion).map(|x| {
             let text = scientific(x, spec);
@@ -156,13 +156,29 @@ fn string_of(arg: &Value) -> String {
     }
 }
 
-/// The integer value of `arg` for conversion `c`.
+/// The integer value of `arg` for conversion `c`, the integer of a boxed
+/// Byte or BigInteger included.
 fn integer(arg: &Value, c: char) -> Result<i128, String> {
     match arg {
         Value::Int(n) => Ok(i128::from(*n)),
         Value::BigInt(n) => Ok(*n),
+        Value::Host(object) => match object.boxed_number() {
+            Some(number) => integer(&number, c),
+            None => Err(format!("format: %{c} não aceita {}", arg.type_name())),
+        },
         other => Err(format!("format: %{c} não aceita {}", other.type_name())),
     }
+}
+
+/// The bits `%x`, `%X` and `%o` print for `arg`: a negative Byte's 8-bit and
+/// any other integer's 64-bit two's complement, as `java.util.Formatter`
+/// renders Byte and Long values (#1364).
+fn radix_bits(arg: &Value, c: char) -> Result<u64, String> {
+    let n = integer(arg, c)?;
+    Ok(match super::numbers::is_byte(arg) {
+        true => u64::from(n as u8),
+        false => n as i64 as u64,
+    })
 }
 
 /// The floating-point value of `arg` for conversion `c`.
