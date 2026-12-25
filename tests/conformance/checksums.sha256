@@ -2650,6 +2650,9 @@ e120fee17ab06997a10c2a642892db249d203d610d18ddf95b0e4696e054c4eb  level-c-stdlib
 cd024498588c6dd415ad14f4e216102fd88dcf46d08b8a4159b8deb84dd641e7  level-c-stdlib/clojure-core/ensure-reduced/case.toml
 8fdda58b56c124b437d445613cf5739e9ad30141aa50594240b935c05bcff03c  level-c-stdlib/clojure-core/ensure-reduced/expected.stdout
 4a8a879171bc9ca0e2c3eba8af0fa9a98640c89b9c88bde63e86c81356ce8dc4  level-c-stdlib/clojure-core/ensure-reduced/input.clj
+38e25e5834e22c1bcfcddb6c4004214877f99cf38a0d90bf6c7526fd93762d4c  level-c-stdlib/clojure-core/even-odd-integer-kinds/case.toml
+729c1a8601250bf0ac4d4d630f17117de420aefcc08faefd731cae03a8c80c06  level-c-stdlib/clojure-core/even-odd-integer-kinds/expected.stdout
+7d8dc8d9e3aa39ad0ab6e5a977d44818b1c8e483bffdd97206ec7e45f5c7fccb  level-c-stdlib/clojure-core/even-odd-integer-kinds/input.clj
 498e637e66abcd156c66249be0a510abe7f5d6fa634e1af7e6b469e08a24c4cc  level-c-stdlib/clojure-core/even-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/even-q-invalid-arity/expected.stderr
 6cbbaa3849414cbbba09b511c967989330e08efe6e2000d0b6cdfc3ffea84494  level-c-stdlib/clojure-core/even-q-invalid-arity/input.clj

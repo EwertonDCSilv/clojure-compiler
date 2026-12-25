@@ -40,6 +40,7 @@ mod defonce;
 mod deftypes;
 mod global_defs;
 mod go_blocks;
+mod if_folding;
 use clojure_expand::host_classes;
 mod indexed_methods;
 mod int_literal;

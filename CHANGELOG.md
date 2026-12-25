@@ -9,6 +9,9 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- The bootstrap interpreter's `even?` and `odd?` accept a `java.lang.Byte` or
+  `java.math.BigInteger` object as the integer it boxes, as compiled code does,
+  instead of failing with `esperava inteiro` (#1370).
 
 - Host values behave in the bootstrap interpreter as in compiled code
   (#1280). Dates and Timestamps print as `#inst`, UUIDs as `#uuid`, and
@@ -2462,6 +2465,17 @@ tags.
   survey is removed from the repository root.
 
 ### Performance
+- An `if` whose test is a literal of fixed truthiness compiles to the branch it
+  takes (#1369). `cond` expands as on the JVM, `(if :else expr (cond))`, and its
+  `:else` test no longer materializes the keyword and calls the runtime
+  truthiness test on every evaluation; both branches are still analyzed, and
+  `macroexpand` is unchanged. `cracking/05-integer-square-root` drops from 3.65
+  to 3.30 billion user instructions, the level of master.
+- `(if (int? x) ...)` tests the fixnum tag bit in line and calls the runtime
+  only for other values, and `even?`/`odd?` answer a Long or Byte without
+  calling `integer?`, and `odd?` without calling `even?` (#1370). The
+  `cracking/05-power-of-two` and `06-modular-power` benchmarks drop from 5.88
+  and 3.16 to 2.71 and 1.90 billion user instructions, 25% and 18% below master.
 - The native heap keeps objects of up to 512 bytes in 1 MiB slabs segregated by
   size class, with an allocation and a mark bitmap per slab, mapped with `mmap`
   (#1316). A collection marks, then frees every unmarked object by the bitmaps,

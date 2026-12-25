@@ -413,6 +413,11 @@ fn is_odd(v: &Value) -> Result<bool, String> {
     match v {
         Value::Int(n) => Ok(n % 2 != 0),
         Value::BigInt(n) => Ok(n % 2 != 0),
+        // A java.lang.Byte or BigInteger object is the integer it boxes (#1370).
+        Value::Host(object) => match object.boxed_number() {
+            Some(n) => is_odd(&n),
+            None => Err("esperava inteiro".into()),
+        },
         _ => Err("esperava inteiro".into()),
     }
 }

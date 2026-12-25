@@ -1,0 +1,7 @@
+[[true false] [false true] [false true] [true false] [true false] [false true] [true false] [true false] [false true]]
+[[false true] [true false] [true false] [false true]]
+[[true false] [false true] [false true] [false true] [true false]]
+[[true false] [false true] [false true] [true false] [false true]]
+[[true false] [false true]]
+[500 500]
+("Argument must be an integer: 2.0" "Argument must be an integer: s" "Argument must be an integer: :k")

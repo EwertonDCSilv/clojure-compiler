@@ -75,15 +75,23 @@
 (defn even?
   "Returns true when integer `n`, a fixnum, boxed Long, Byte or BigInt, is
   evenly divisible by two. Any other value, a double included, throws the
-  JVM's IllegalArgumentException `Argument must be an integer: n` (#1062)."
+  JVM's IllegalArgumentException `Argument must be an integer: n` (#1062).
+  A Long or Byte is tested first, by an inline tag check (#1370), so the
+  common case calls neither `integer?` nor the BigInt test."
   [n]
-  (if (integer? n)
+  (if (int? n)
     (= (mod n 2) 0)
-    (integer-argument-error n)))
+    (if (integer? n)
+      (= (mod n 2) 0)
+      (integer-argument-error n))))
 (defn odd?
   "Returns true when integer `n`, a fixnum, boxed Long, Byte or BigInt, is not
-  even. A non-integer throws as `even?` does."
-  [n] (not (even? n)))
+  even. A non-integer throws as `even?` does. A Long or Byte is answered
+  without calling `even?` (#1370); `(mod n 2)` is 0 or 1 for any sign."
+  [n]
+  (if (int? n)
+    (= (mod n 2) 1)
+    (not (even? n))))
 (defn max
   "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
 

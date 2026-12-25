@@ -292,7 +292,7 @@ impl<'a> Analyzer<'a> {
                     Some(e) => self.analyze(e, tail)?,
                     None => Ast::Nil,
                 };
-                Ok(Ast::If(Box::new(test), Box::new(then), Box::new(els)))
+                Ok(crate::if_folding::fold_if(test, then, els))
             }
             "do" => self.analyze_body(args, span, tail),
             "let" | "let*" => self.analyze_let(args, span, tail),

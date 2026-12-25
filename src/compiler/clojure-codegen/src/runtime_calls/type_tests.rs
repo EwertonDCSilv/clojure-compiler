@@ -5,7 +5,8 @@
 //! `reduce` dispatches on them on every call. A value has one of the tested
 //! types when it is an aligned, non-null heap pointer whose header starts with
 //! one of the type bytes of [`type_test_tags`]; every immediate answers `false`,
-//! as `obj_type` returns 0 for it.
+//! as `obj_type` returns 0 for it. `int?` as the test of an `if` checks the
+//! fixnum tag bit in line and calls the runtime only for other values (#1370).
 //!
 //! As a value the test yields `true` or `false`. As the test of an `if`,
 //! [`FnGen::type_test_condition`] branches on the type byte directly, without
@@ -97,10 +98,42 @@ impl FnGen<'_> {
         else {
             return Ok(None);
         };
+        if *prim == Prim::IntP {
+            return self.int_test_operand(&args[0]).map(Some);
+        }
         let Some(tags) = type_test_tags(*prim) else {
             return Ok(None);
         };
         self.type_test_operand(&args[0], tags).map(Some)
+    }
+
+    /// Evaluates `arg` and returns an `i8` that is nonzero when it is an
+    /// integer of `int?` (#1370): a fixnum answers in line, by its tag bit;
+    /// any other value, a boxed Long or a Byte, asks `cljn_intp`.
+    /// GC: `cljn_intp` does not allocate; the operand stays rooted until the
+    /// merge.
+    fn int_test_operand(&mut self, arg: &Ast) -> Result<CValue, Diagnostic> {
+        let (value, pushed) = self.operand(arg)?;
+        let slow = self.builder.create_block();
+        let merge = self.builder.create_block();
+        self.builder.append_block_param(merge, types::I8);
+        let tag = self.builder.ins().band_imm_s(value, 1);
+        let fixnum = self.builder.ins().icmp_imm_s(IntCC::NotEqual, tag, 0);
+        self.builder
+            .ins()
+            .brif(fixnum, merge, &[fixnum.into()], slow, &[]);
+        self.builder.switch_to_block(slow);
+        self.builder.seal_block(slow);
+        let answer = self.call1(self.rt.intp, value);
+        let integer = self
+            .builder
+            .ins()
+            .icmp_imm_s(IntCC::NotEqual, answer, FALSEV);
+        self.builder.ins().jump(merge, &[integer.into()]);
+        self.builder.switch_to_block(merge);
+        self.builder.seal_block(merge);
+        self.gc_popn(pushed as usize);
+        Ok(self.builder.block_params(merge)[0])
     }
 
     /// Evaluates `arg` and returns an `i8` that is nonzero when it is a heap

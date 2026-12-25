@@ -563,6 +563,7 @@ c.clojure_core.dotimes_while_long_identical	agree	pass	pass	pass	-	-
 c.clojure_core.drop	agree	pass	pass	pass	-	-
 c.clojure_core.drop_repeat_take_nth_merge_values	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	apply: último argumento deve ser
 c.clojure_core.ensure_reduced	agree	pass	pass	pass	-	-
+c.clojure_core.even_odd_integer_kinds	agree	pass	pass	pass	-	-
 c.clojure_core.even_q	agree	pass	pass	pass	-	-
 c.clojure_core.every_q	agree	pass	pass	pass	-	-
 c.clojure_core.filter	agree	pass	pass	pass	-	-
