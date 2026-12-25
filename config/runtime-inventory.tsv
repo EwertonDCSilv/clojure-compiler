@@ -116,7 +116,10 @@ define	10_gc.c	xalloc	local
 define	10_gc.c	xrealloc	local
 define	110_multimethods.c	cljn_default_kw	local
 define	110_multimethods.c	cljn_multi_call	export
+define	110_multimethods.c	cljn_multi_dispatch_fn	export
+define	110_multimethods.c	cljn_multi_id	export
 define	110_multimethods.c	cljn_multi_method	export
+define	110_multimethods.c	cljn_multi_record	export
 define	110_multimethods.c	cljn_multi_register	export
 define	110_multimethods.c	cljn_set_multi_isa_hook	export
 define	110_multimethods.c	gc_mark_multi	local

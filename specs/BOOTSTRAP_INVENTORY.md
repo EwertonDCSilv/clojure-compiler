@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 229 | 356 | 209 | 20 | 147 | 175 |
+| `fn` | 551 | 229 | 358 | 209 | 20 | 149 | 173 |
 | `macro` | 79 | 54 | 48 | 43 | 11 | 5 | 20 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 8 | 3 | 5 | 5 | 36 |
-| **all** | 702 | 305 | 434 | 269 | 36 | 165 | 232 |
+| **all** | 702 | 305 | 436 | 269 | 36 | 167 | 230 |
 
 ## Names
 
@@ -185,7 +185,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `bound-fn` | macro | - | - |
 | `bound-fn*` | fn | - | - |
 | `bound?` | fn | value | core |
-| `bounded-count` | fn | - | - |
+| `bounded-count` | fn | - | core |
 | `butlast` | fn | - | core |
 | `byte` | fn | - | core |
 | `byte-array` | fn | - | core |
@@ -234,7 +234,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `construct-proxy` | fn | - | - |
 | `contains?` | fn | value | primitive |
 | `count` | fn | value | primitive |
-| `counted?` | fn | - | - |
+| `counted?` | fn | - | core |
 | `create-ns` | fn | - | - |
 | `create-struct` | fn | - | - |
 | `cycle` | fn | - | core |

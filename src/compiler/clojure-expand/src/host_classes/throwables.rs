@@ -94,7 +94,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub static CLASSES: [HostClass; 27] = [
+pub static CLASSES: [HostClass; 28] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
@@ -108,6 +108,11 @@ pub static CLASSES: [HostClass; 27] = [
     },
     // The other Error schema.macros' `try-catchall` rethrows (#1345).
     throwable_class("java.lang.LinkageError", "java.lang.Error"),
+    // The failed static initializer fipp.util's `instant-supported?` catches (#1346).
+    throwable_class(
+        "java.lang.ExceptionInInitializerError",
+        "java.lang.LinkageError",
+    ),
     // Thrown when generated code exhausts the native stack (#1100).
     throwable_class("java.lang.VirtualMachineError", "java.lang.Error"),
     throwable_class(

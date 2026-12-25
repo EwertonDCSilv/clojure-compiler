@@ -172,6 +172,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_cor
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reader_conditional
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.official_reader.instants
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.string_starts_ends_with
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=b.interop.util_date_constructor
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	recebeu host-object
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	throw requer uma exceção, não host-object
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class: org.slf4j

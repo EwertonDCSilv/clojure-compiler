@@ -61,9 +61,14 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.Volatile" => {
             matches!(value, V::Atom(cell) if cell.kind == CellKind::Volatile)
         }
-        "clojure.lang.IDeref" => matches!(value, V::Atom(_) | V::Var(_) | V::Delay(_)),
+        // `reduced` builds a host object; Reduced is an IDeref on the JVM (#1346).
+        "clojure.lang.IDeref" => {
+            matches!(value, V::Atom(_) | V::Var(_) | V::Delay(_))
+                || matches!(value, V::Host(object) if object.class == "clojure.lang.Reduced")
+        }
         "clojure.lang.Delay" => matches!(value, V::Delay(cell) if !cell.future),
-        "clojure.lang.IPending" => matches!(value, V::Delay(_)),
+        // Delays, futures and lazy seqs report whether they are realized (#1351).
+        "clojure.lang.IPending" => matches!(value, V::Delay(_) | V::LazySeq(_)),
         "java.util.concurrent.Future" => matches!(value, V::Delay(cell) if cell.future),
         "clojure.lang.Var" => matches!(value, V::Var(_)),
         "clojure.lang.Namespace" => matches!(value, V::Namespace(_)),
@@ -98,7 +103,7 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
         }
         "clojure.lang.IPersistentList" => matches!(value, V::List(_)),
         "clojure.lang.ISeq" => is_seq(value),
-        "clojure.lang.LazySeq" | "clojure.lang.IPending" => matches!(value, V::LazySeq(_)),
+        "clojure.lang.LazySeq" => matches!(value, V::LazySeq(_)),
         "clojure.lang.Sequential" | "java.util.List" => {
             is_seq(value) || matches!(value, V::Vector(_))
         }

@@ -44,6 +44,8 @@ pub fn type_predicate(full: &str) -> Option<&'static str> {
         | "clojure.lang.AMapEntry"
         | "clojure.lang.MapEntry" => "map-entry?",
         "java.io.Closeable" => "__cljn-closeable-instance?",
+        // Delays, futures, LazySeqs and Iterates (#1351).
+        "clojure.lang.IPending" => "__cljn-pending?",
         // Native comparators are functions, as AFunctions are on the JVM (#1132).
         "java.util.Comparator" => "fn?",
         _ => return None,

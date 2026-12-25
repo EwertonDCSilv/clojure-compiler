@@ -3108,6 +3108,41 @@ static int test_char_and_short_arrays_are_native_arrays(void) {
     return 0;
 }
 
+/* Atoms, volatiles and delays share the Ref type key 1029 (#1346), which an
+ * `extend` of clojure.lang.IDeref registers; their `class` is still Object. */
+static int test_refs_have_the_ideref_type_key(void) {
+    Value base = cljn_gc_enter(1);
+    for (int kind = 0; kind < 3; kind++) {
+        Value ref = cljn_ref_new(MK_FIX(kind), MK_FIX(7));
+        cljn_gc_set(base, ref);
+        CHECK(cljn_type_key(ref) == MK_FIX(1029));
+    }
+    CHECK(cljn_type_key(MK_FIX(1)) != MK_FIX(1029));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A recorded multimethod function finds its number and dispatch function
+ * (#1347); another value finds none, and the record survives a collection. */
+static int test_multi_record_finds_the_number_of_its_function(void) {
+    Value base = cljn_gc_enter(2);
+    Value dispatch = cljn_str_from("dispatch", 8);
+    cljn_gc_set(base, dispatch);
+    cljn_multi_register((Value)9001, dispatch); /* raw ID, as generated code passes it */
+    Value stub = cljn_str_from("stub", 4);
+    cljn_gc_set(base + 1, stub);
+    CHECK(cljn_multi_id(stub) == NIL);
+    CHECK(cljn_multi_record(MK_FIX(9001), stub) == NIL);
+    CHECK(cljn_multi_id(stub) == MK_FIX(9001));
+    CHECK(cljn_multi_dispatch_fn(MK_FIX(9001)) == dispatch);
+    CHECK(cljn_multi_id(NIL) == NIL && cljn_multi_id(dispatch) == NIL);
+    CHECK(cljn_multi_record(MK_FIX(9002), dispatch) == NIL && cljn_multi_id(dispatch) == NIL);
+    cljn_gc_force();
+    CHECK(cljn_multi_id(stub) == MK_FIX(9001));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Embedded resources (#409): only a java.net.URL host object is a resource, and
  * `slurp` returns its content slot, the same string, without I/O. */
 static int test_embedded_resource_slurps_its_content(void) {
@@ -4213,6 +4248,8 @@ int main(void) {
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_char_and_short_arrays_are_native_arrays() == 0);
+    CHECK(test_refs_have_the_ideref_type_key() == 0);
+    CHECK(test_multi_record_finds_the_number_of_its_function() == 0);
     CHECK(test_string_writer_and_file_values() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);

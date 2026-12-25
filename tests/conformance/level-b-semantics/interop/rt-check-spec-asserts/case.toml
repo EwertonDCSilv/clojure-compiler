@@ -1,0 +1,11 @@
+id = "b.interop.rt_check_spec_asserts"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The static field clojure.lang.RT/checkSpecAsserts that clojure.spec.alpha's check-asserts? reads and check-asserts changes with set!, written as (. Class F) and as Class/F, false by default, with the JVM's output, in both engines (#1353)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1353"

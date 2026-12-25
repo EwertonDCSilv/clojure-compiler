@@ -1,0 +1,11 @@
+id = "b.interop.fipp_ednize_members"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The members fipp.util and fipp.ednize use: catching java.lang.ExceptionInInitializerError, satisfies? of a protocol without methods extended by extend-type and extend-protocol, and extend-protocol of clojure.lang.IDeref (atoms, volatiles, delays, Vars, reduced values and futures) beside Object, with the JVM's output, in both engines (#1346)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1346"

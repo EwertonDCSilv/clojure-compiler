@@ -1186,6 +1186,7 @@
          __cljn-class-isa? __cljn-sorted-comparator
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-ref-meta __cljn-ref-set-meta! __cljn-ref-watches __cljn-ref-set-watches!
+         __cljn-multi-id __cljn-multi-method __cljn-multi-dispatch-fn
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-trim __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
@@ -1246,6 +1247,17 @@
       (future-object? x)
       (and (incremental-sequence? x)
            (nil? (__cljn-host-object-slot x 0)))))
+
+(defn __cljn-pending?
+  "Whether `x` is a clojure.lang.IPending, the `instance?` test of that class
+  (#1351): a delay, a native future, or a LazySeq or Iterate cell."
+  [x]
+  (or (delay? x) (future-object? x) (incremental-sequence? x)))
+
+(defn __cljn-host-isRealized-0
+  "`(.isRealized p)`: whether IPending `p` is realized, as `realized?` (#1351)."
+  [p]
+  (realized? p))
 
 (defn var?
   "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
@@ -1762,6 +1774,25 @@
   Deferred sequence objects stay distinct from lists after forcing."
   [x]
   (and (seq? x) (not (incremental-sequence? x))))
+
+(defn counted?
+  "Returns true when `coll` counts its items in constant time, as a JVM
+  `clojure.lang.Counted` does: vectors, maps (records included), sets and lists
+  (#1347). nil, strings and lazy or deferred seqs are not. Unlike the JVM, a
+  realized cons seq is a list here, so it is counted, while a `range` and the
+  seq of a vector or map are not."
+  [coll]
+  (or (vector? coll) (map? coll) (set? coll) (list? coll)))
+
+(defn bounded-count
+  "Returns the count of `coll` when it is `counted?`, else the number of its
+  first items up to `n`, realizing at most `n` of them (#1347). The
+  differences of `counted?` from the JVM apply."
+  [n coll]
+  (if (counted? coll)
+    (count coll)
+    (loop [i 0 s (seq coll)]
+      (if (and s (< i n)) (recur (inc i) (next s)) i))))
 
 (declare __cljn-vec-meta __cljn-vec-with-meta __cljn-namespace)
 
@@ -2501,6 +2532,7 @@
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.Error java.lang.ThreadDeath java.lang.LinkageError
+                java.lang.ExceptionInInitializerError
                 java.lang.VirtualMachineError java.lang.StackOverflowError
                 java.lang.IllegalArgumentException clojure.lang.ArityException
                 java.lang.IllegalStateException
@@ -3277,13 +3309,14 @@
           :else (recur (inc i) (conj tokens c)))))))
 
 (defn- check-native-date-field
-  "Throws IllegalArgumentException for field token `token` outside the native
-  letters `y M d H m s S` or a textual month (`MMM`), which the JVM formats but
-  the native formatter does not."
-  [token]
+  "Throws IllegalArgumentException for field token `token` of a `formatter`
+  class pattern (`SimpleDateFormat` or `DateTimeFormatter`) outside the
+  native letters `y M d H m s S` or a textual month (`MMM`), which the JVM
+  formats but the native formatters do not."
+  [formatter token]
   (let [[letter n] token]
     (when (or (nil? (__cljn-str-index-of "yMdHmsS" letter 0)) (and (= "M" letter) (> n 2)))
-      (date-pattern-error (str "SimpleDateFormat: o campo " (apply str (repeat n letter))
+      (date-pattern-error (str formatter ": o campo " (apply str (repeat n letter))
                                " não é suportado nativamente; use as letras y M d H m s S")))))
 
 (defn __cljn-host-new-SimpleDateFormat-1
@@ -3294,7 +3327,7 @@
   [pattern]
   (when-not (string? pattern) (host-unsupported "SimpleDateFormat." pattern))
   (let [tokens (date-pattern-tokens pattern)]
-    (doseq [field (remove string? tokens)] (check-native-date-field field))
+    (doseq [field (remove string? tokens)] (check-native-date-field "SimpleDateFormat" field))
     (__cljn-host-object 'java.text.SimpleDateFormat [tokens (time-zone "UTC" 0)])))
 
 (defn- date-format?
@@ -3344,19 +3377,32 @@
     (neg? year) (str "-" (zero-padded (- year) 4))
     :else (zero-padded year 4)))
 
+(defn- iso-fields
+  "The UTC fields `[year month day hour minute second millis]` of epoch
+  `millis` in the proleptic Gregorian calendar of java.time, with an
+  astronomical year and a 1-based month."
+  [millis]
+  (let [days (floor-div millis 86400000)
+        day-time (- millis (* days 86400000))
+        [year month day] (gregorian-date (+ days 719163 305))]
+    [year month day (quot day-time 3600000) (mod (quot day-time 60000) 60)
+     (mod (quot day-time 1000) 60) (mod day-time 1000)]))
+
+(defn- iso-local-text
+  "The ISO-8601 local date-time text of UTC fields `[year month day hour
+  minute second millis]`, without a fraction: `2024-01-02T03:04:05`."
+  [[year month day hour minute sec]]
+  (str (iso-year-text year) "-" (zero-padded month 2) "-" (zero-padded day 2)
+       "T" (zero-padded hour 2) ":" (zero-padded minute 2) ":" (zero-padded sec 2)))
+
 (defn- iso-instant-text
   "The DateTimeFormatter/ISO_INSTANT text of epoch `millis` in the proleptic
   Gregorian calendar, with the milliseconds as a fraction only when nonzero:
   `2024-01-02T03:04:05.678Z` (#1314)."
   [millis]
-  (let [days (floor-div millis 86400000)
-        day-time (- millis (* days 86400000))
-        [year month day] (gregorian-date (+ days 719163 305))
-        fraction (mod day-time 1000)]
-    (str (iso-year-text year) "-" (zero-padded month 2) "-" (zero-padded day 2)
-         "T" (zero-padded (quot day-time 3600000) 2)
-         ":" (zero-padded (mod (quot day-time 60000) 60) 2)
-         ":" (zero-padded (mod (quot day-time 1000) 60) 2)
+  (let [fields (iso-fields millis)
+        fraction (nth fields 6)]
+    (str (iso-local-text fields)
          (if (zero? fraction) "" (str "." (zero-padded fraction 3))) "Z")))
 
 (defn- instant-of
@@ -3395,14 +3441,25 @@
 ;; and a ZonedDateTime the epoch milliseconds of its instant (slot 0).
 
 (defn __cljn-host-new-Date-1
-  "`(java.sql.Date. millis)`: the java.sql.Date of epoch `millis`, an `inst?`
-  whose `inst-ms` and `.getTime` are `millis` (#1348). Unlike the JVM it prints
-  as `#object`, not as an `#inst`, and `str` is not its `yyyy-mm-dd` text.
-  Another argument throws `:unsupported-host-call`."
-  [millis]
+  "`(Class. millis)` for class symbol `cls`, java.util.Date or java.sql.Date,
+  which share this constructor (#1352): the instant of epoch `millis`, an
+  `inst?` whose `inst-ms` and `.getTime` are `millis`. A java.util.Date is the
+  value an `#inst` literal reads (#1352); a java.sql.Date (#1348), unlike the
+  JVM, prints as `#object`, not as an `#inst`, and its `str` is not the
+  `yyyy-mm-dd` text. Another argument throws `:unsupported-host-call`."
+  [cls millis]
   (if (integer? millis)
-    (__cljn-host-object 'java.sql.Date [millis])
+    (__cljn-host-object cls [millis])
     (host-unsupported "Date." millis)))
+
+(declare __cljn-host-System-currentTimeMillis-0)
+
+(defn __cljn-host-new-Date-0
+  "`(java.util.Date.)`: the current instant, at millisecond precision (#1352);
+  class symbol `cls` is always java.util.Date, which alone has this
+  constructor."
+  [cls]
+  (__cljn-host-object cls [(__cljn-host-System-currentTimeMillis-0)]))
 
 (defn __cljn-host-toLocalDate-0
   "`(.toLocalDate d)`: the java.time.LocalDate of java.sql.Date `d` in UTC, the
@@ -3444,24 +3501,104 @@
   []
   (__cljn-host-object 'java.time.format.DateTimeFormatter ["ISO_INSTANT"]))
 
-(defn- iso-instant-format
-  "The ISO_INSTANT text of java.time.Instant `instant`; another argument throws
-  `:unsupported-host-call`."
-  [instant]
-  (if (instant-object? instant)
-    (__cljn-host-object-slot instant 0)
-    (host-unsupported "format" instant)))
+(defn __cljn-host-DateTimeFormatter-ISO_LOCAL_DATE_TIME
+  "`DateTimeFormatter/ISO_LOCAL_DATE_TIME`: the formatter of a
+  ZonedDateTime's local date and time, `2024-01-02T03:04:05.6`, the fraction
+  without trailing zeros and omitted when zero (#1351)."
+  []
+  (__cljn-host-object 'java.time.format.DateTimeFormatter ["ISO_LOCAL_DATE_TIME"]))
+
+(defn __cljn-host-DateTimeFormatter-ofPattern-1
+  "`(DateTimeFormatter/ofPattern pattern)`: a formatter of ZonedDateTimes in
+  `pattern` (#1351), slot 0 its tokens. Quoted text and the letters
+  `y M d H m s S` are supported, `S` the leading digits of the fraction of a
+  second; other letters and textual months throw IllegalArgumentException,
+  where the JVM formats them, illegal letters throw with the SimpleDateFormat
+  message, and the optional-section brackets `[ ]` are literal text."
+  [pattern]
+  (when-not (string? pattern) (host-unsupported "ofPattern" pattern))
+  (let [tokens (date-pattern-tokens pattern)]
+    (doseq [field (remove string? tokens)] (check-native-date-field "DateTimeFormatter" field))
+    (__cljn-host-object 'java.time.format.DateTimeFormatter [tokens])))
+
+(defn __cljn-host-ZoneId-of-1
+  "`(ZoneId/of id)`: the zone `id`, which natively is a UTC zone only: `GMT`,
+  `UTC` or `Z` (#1351). Another id throws `:unsupported-host-call`, where the
+  JVM reads its time-zone database."
+  [id]
+  (if (contains? #{"GMT" "UTC" "Z"} id)
+    (__cljn-host-object 'java.time.ZoneId [id])
+    (host-unsupported "ZoneId/of" id)))
+
+(defn __cljn-host-atZone-1
+  "`(.atZone instant zone)`: the java.time.ZonedDateTime of java.time.Instant
+  `instant` in ZoneId `zone`, always a UTC zone (#1351), slot 0 its epoch
+  milliseconds. Other arguments throw `:unsupported-host-call`."
+  [instant zone]
+  (if (and (instant-object? instant) (= 'java.time.ZoneId (__cljn-host-object-class zone)))
+    (__cljn-host-object 'java.time.ZonedDateTime [(inst-ms instant)])
+    (host-unsupported "atZone" instant)))
+
+(defn- without-trailing-zeros
+  "The text `s` without its trailing `0` characters."
+  [s]
+  (if (= "0" (subs s (dec (count s))))
+    (recur (subs s 0 (dec (count s))))
+    s))
+
+(defn- pattern-field-text
+  "The text of DateTimeFormatter field token `[letter count]` for UTC fields
+  `fields`: `S` is the leading `count` digits of the fraction of a second,
+  zero-filled past the milliseconds; other letters as in SimpleDateFormat."
+  [[letter n :as token] fields]
+  (if (= "S" letter)
+    (let [digits (str (zero-padded (nth fields 6) 3) (apply str (repeat n "0")))]
+      (subs digits 0 n))
+    (date-field-text token fields)))
+
+(defn- zoned-format
+  "The text of ZonedDateTime `zoned` in DateTimeFormatter `f`: ISO_INSTANT,
+  ISO_LOCAL_DATE_TIME or a pattern of `ofPattern` (#1351)."
+  [f zoned]
+  (let [millis (__cljn-host-object-slot zoned 0)
+        fields (iso-fields millis)
+        kind (__cljn-host-object-slot f 0)
+        fraction (nth fields 6)]
+    (cond
+      (= "ISO_INSTANT" kind) (iso-instant-text millis)
+      (= "ISO_LOCAL_DATE_TIME" kind)
+      (str (iso-local-text fields)
+           (if (zero? fraction) "" (without-trailing-zeros (str "." (zero-padded fraction 3)))))
+      :else (apply str (map (fn [token] (if (string? token) token (pattern-field-text token fields)))
+                            kind)))))
+
+(defn- temporal-format
+  "The text of `temporal` in DateTimeFormatter `f`: a java.time.Instant only
+  in ISO_INSTANT (#1314), a ZonedDateTime in any (#1351); another argument
+  throws `:unsupported-host-call`, where the JVM throws
+  UnsupportedTemporalTypeException."
+  [f temporal]
+  (cond
+    (= 'java.time.ZonedDateTime (__cljn-host-object-class temporal)) (zoned-format f temporal)
+    (and (instant-object? temporal) (= "ISO_INSTANT" (__cljn-host-object-slot f 0)))
+    (__cljn-host-object-slot temporal 0)
+    :else (host-unsupported "format" temporal)))
 
 (defn __cljn-host-format-1
   "`(.format formatter instant)`: the text of `instant` (a Date, a Timestamp or
-  epoch milliseconds) in a SimpleDateFormat's pattern and zone, or the
-  ISO_INSTANT text of a java.time.Instant (#1314). Eager. Another receiver or
-  argument throws `:unsupported-host-call`."
+  epoch milliseconds) in a SimpleDateFormat's pattern and zone, or of a
+  java.time value in a DateTimeFormatter (#1314); `(.format zoned formatter)`,
+  the text of ZonedDateTime `zoned` in DateTimeFormatter `formatter` (#1351).
+  Eager. Another receiver or argument throws `:unsupported-host-call`."
   [f instant]
-  (cond
-    (date-format? f) (simple-date-format f instant)
-    (= 'java.time.format.DateTimeFormatter (__cljn-host-object-class f)) (iso-instant-format instant)
-    :else (host-unsupported "format" f)))
+  (let [receiver (__cljn-host-object-class f)]
+    (cond
+      (date-format? f) (simple-date-format f instant)
+      (= 'java.time.format.DateTimeFormatter receiver) (temporal-format f instant)
+      (and (= 'java.time.ZonedDateTime receiver)
+           (= 'java.time.format.DateTimeFormatter (__cljn-host-object-class instant)))
+      (zoned-format instant f)
+      :else (host-unsupported "format" f))))
 
 (defn- formatted-instant
   "Returns `[millis offset]` of `%t` argument `arg`: a Calendar's instant and the
@@ -4273,6 +4410,13 @@
   `:unsupported-host-call`."
   [x]
   (if (or (string? x) (integer? x)) (bigdec x) (host-unsupported "BigDecimal." x)))
+
+(defn __cljn-host-BigDecimal-valueOf-1
+  "`(BigDecimal/valueOf x)`: integer `x` at scale 0, or double `x` from its
+  `Double.toString` text, as `bigdec` gives both (#1347). Another argument
+  throws `:unsupported-host-call`."
+  [x]
+  (if (or (integer? x) (float? x)) (bigdec x) (host-unsupported "valueOf" x)))
 
 ;; The directed rounding modes of java.math.BigDecimal (#1304), whose
 ;; values are the JVM's legacy `ROUND_*` constants.
@@ -5632,6 +5776,27 @@
   in the function's field. Another receiver throws `:unsupported-host-call`."
   [f cache]
   (if (fn? f) cache (host-unsupported "__methodImplCache" f)))
+
+(defn- multi-id
+  "The number of multimethod `f`, as program initialization records it
+  (#1347); another value throws `:unsupported-host-call` naming `member`."
+  [member f]
+  (or (__cljn-multi-id f) (host-unsupported member f)))
+
+(defn __cljn-host-getMethod-1
+  "`(.getMethod mm dv)`: the method a call of multimethod `mm` would run for
+  dispatch value `dv`, as `get-method` chooses it, or nil (#1347). Unlike
+  `get-method`, `mm` may be any value naming a top-level `defmulti` at run
+  time, such as a Var's value. Another receiver throws `:unsupported-host-call`."
+  [mm dv]
+  (__cljn-multi-method (multi-id "getMethod" mm) dv))
+
+(defn __cljn-host-dispatchFn-0
+  "`(.dispatchFn mm)`: the dispatch function of multimethod `mm` (#1347). A
+  keyword or other callable value is returned as the function that calls it,
+  not as itself. Another receiver throws `:unsupported-host-call`."
+  [mm]
+  (__cljn-multi-dispatch-fn (multi-id "dispatchFn" mm)))
 
 (defn __cljn-host-new-SeqIterator-1
   "`(clojure.lang.SeqIterator. s)`: an iterator over the items of `s`; reading
@@ -7440,6 +7605,24 @@
                              (str "No matching method " method " found taking "
                                   (count args) " args")
                              nil nil)))))
+
+;; INVARIANT: the value of the static field clojure.lang.RT/checkSpecAsserts
+;; (#1353): false, the JVM's default without the clojure.spec.check-asserts
+;; system property, until a `set!` of the field changes it.
+(def ^:private check-spec-asserts (volatile! false))
+
+(defn __cljn-host-RT-checkSpecAsserts
+  "`clojure.lang.RT/checkSpecAsserts`: whether clojure.spec.alpha's `assert`
+  checks, false until a `set!` of the field (#1353). Unlike the JVM, the
+  `clojure.spec.check-asserts` system property is not read."
+  []
+  @check-spec-asserts)
+
+(defn __cljn-host-RT-checkSpecAsserts-1
+  "`(set! clojure.lang.RT/checkSpecAsserts flag)`: stores `flag` in the field
+  and returns it (#1353)."
+  [flag]
+  (vreset! check-spec-asserts flag))
 
 (defn __cljn-host-RT-nextID-0
   "Returns the next runtime ID from the same counter as gensym."

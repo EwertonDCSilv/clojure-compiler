@@ -83,9 +83,11 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 
 /// The dispatch keys of the native types that implement JVM interface
 /// `typename` (#1260): keywords and symbols for `clojure.lang.Named`, strings
-/// and StringBuilders for `java.lang.CharSequence`, and lists and seqs,
-/// vectors (with their map entries) and sets for `java.util.Collection`;
-/// `None` for any other name. Maps are not Collections, as on the JVM.
+/// and StringBuilders for `java.lang.CharSequence`, lists and seqs, vectors
+/// (with their map entries) and sets for `java.util.Collection`, and the
+/// atoms, volatiles and delays of the runtime's Ref type for
+/// `clojure.lang.IDeref` (#1346); `None` for any other name. Maps are not
+/// Collections, as on the JVM.
 ///
 /// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
 pub(crate) fn interface_codes(typename: &str) -> Option<&'static [i64]> {
@@ -93,18 +95,38 @@ pub(crate) fn interface_codes(typename: &str) -> Option<&'static [i64]> {
         "clojure.lang.Named" | "Named" => Some(&[1004, 1012]),
         "java.lang.CharSequence" | "CharSequence" => Some(&[1001, 1013]),
         "java.util.Collection" | "Collection" => Some(&[1002, 1005, 1007]),
+        "clojure.lang.IDeref" | "IDeref" => Some(&[1029]),
         _ => None,
+    }
+}
+
+/// The host-object classes that implement JVM interface `typename` beside
+/// the native types of [`interface_codes`]: for `clojure.lang.IDeref`, Vars,
+/// `reduced` values and the futures of `future-call` (#1346).
+///
+/// ABI: `cljn_type_key` returns these class name symbols for their instances.
+pub(crate) fn interface_host_classes(typename: &str) -> &'static [&'static str] {
+    match typename {
+        "clojure.lang.IDeref" | "IDeref" => &[
+            "clojure.lang.Var",
+            "clojure.lang.Reduced",
+            "clojure.core$future_call$reify",
+        ],
+        _ => &[],
     }
 }
 
 /// JDK classes that no native value is an instance of, so an `extend-type`
 /// of them can never dispatch and compiles to nothing (#1260): the boxed
-/// `Short` and `Float`, which native numbers never produce, and the
-/// `AtomicInteger` that the runtime does not emulate.
-const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 3] = [
+/// `Short` and `Float`, which native numbers never produce, the
+/// `AtomicInteger` that the runtime does not emulate, and `java.lang.Class`,
+/// since native class values are symbols (#1351): fipp.ednize's extension of
+/// Class is never reached, and a symbol takes its own or the Object one.
+const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 4] = [
     "java.lang.Short",
     "java.lang.Float",
     "java.util.concurrent.atomic.AtomicInteger",
+    "java.lang.Class",
 ];
 
 /// Whether `typename`, by fully qualified name or a `java.lang` short name,
@@ -125,13 +147,14 @@ pub(crate) fn without_native_values(typename: &str) -> bool {
 /// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
 /// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
 /// falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 23] = [
+const HOST_OBJECT_CLASSES: [&str; 24] = [
     "clojure.lang.Var",
-    // The emulated UUID, Dates and Instant of the compiled core (#896, #1260,
-    // #1314, #1348).
+    // The emulated UUID, Dates, Timestamp and Instant of the compiled core
+    // (#896, #1260, #1314, #1348, #1351).
     "java.util.UUID",
     "java.util.Date",
     "java.sql.Date",
+    "java.sql.Timestamp",
     "java.time.Instant",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",

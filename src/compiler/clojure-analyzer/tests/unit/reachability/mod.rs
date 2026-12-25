@@ -59,9 +59,10 @@ fn a_closure_keeps_its_lambda_and_what_the_lambda_calls() {
 #[test]
 fn global_initializers_and_registrations_are_roots() {
     assert!(keeps("(defn f [] 1) (def x (f))", "__f"));
-    // A registered method stays without callers; its dispatch stub needs one.
+    // A registered method stays without callers, and so does the dispatch
+    // stub, which program initialization records for `.getMethod` (#1347).
     let multi = "(defmulti area :shape) (defmethod area :square [m] 1) 0";
-    assert_eq!(pruned(multi).0, ["__method_0"]);
+    assert_eq!(pruned(multi).0, ["__method_0", "user__area"]);
     let called = "(defmulti area :shape) (defmethod area :square [m] 1) (area {})";
     assert!(keeps(called, "area"), "{:?}", pruned(called).0);
     let protocol = "(defprotocol P (m [x])) (extend-type Long P (m [x] x)) 0";

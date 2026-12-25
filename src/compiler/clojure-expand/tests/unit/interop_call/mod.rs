@@ -95,3 +95,34 @@ fn a_member_without_a_one_argument_form_is_not_a_member_set() {
         );
     }
 }
+
+#[test]
+fn a_static_field_set_becomes_the_one_argument_static_call() {
+    let span = Span::point(0, 0);
+    for source in [
+        "(set! clojure.lang.RT/checkSpecAsserts flag)",
+        "(set! (. clojure.lang.RT checkSpecAsserts) flag)",
+    ] {
+        let call = member_set(&set_args(source), span, JdkEmulation::Enabled).expect(source);
+        let Form::List(items) = call.node else {
+            panic!("a call");
+        };
+        assert_eq!(
+            items[0].node,
+            Form::Symbol(Name::qualified("clojure.lang.RT", "checkSpecAsserts")),
+            "{source}"
+        );
+        assert_eq!(items[1].node, Form::sym("flag"), "{source}");
+    }
+    // A static field without a one-argument static, or a missing class, is not one.
+    for source in [
+        "(set! Math/PI 3)",
+        "(set! (. Missing F) 1)",
+        "(set! (. x) 1)",
+    ] {
+        assert!(
+            member_set(&set_args(source), span, JdkEmulation::Enabled).is_none(),
+            "{source}"
+        );
+    }
+}

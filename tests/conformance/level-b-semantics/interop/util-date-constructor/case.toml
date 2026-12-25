@@ -1,0 +1,11 @@
+id = "b.interop.util_date_constructor"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "(java.util.Date. millis), as clojure.spec.gen.alpha's inst? generator builds instants, and (java.util.Date.) for the current instant, beside java.sql.Date's own constructor of the same short name, with the JVM's output (#1352). The bootstrap interpreter prints and compares Date host objects as other host objects (#1280)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1352"

@@ -167,31 +167,46 @@ pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {
 /// `:as-alias` declares only reader qualification and does not load a
 /// dependency.
 pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
-    use clojure_expand::namespace_decl::{libspec, libspecs, AliasKind, Clause};
+    let mut requires = declared_requires(forms);
+    requires.extend(forms.iter().flat_map(called_requires));
+    requires
+}
+
+/// Whether `spec` loads its namespace: an `:as-alias` only declares reader
+/// qualification.
+fn loads(spec: &clojure_expand::namespace_decl::Libspec) -> bool {
+    use clojure_expand::namespace_decl::AliasKind;
+    !spec
+        .aliases
+        .iter()
+        .any(|alias| alias.kind == AliasKind::AsAlias)
+}
+
+/// The namespaces the `ns` forms among `forms` load, by their `:require` and
+/// `:use` clauses, in declaration order.
+fn declared_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
+    use clojure_expand::namespace_decl::libspecs;
     use clojure_syntax::Form;
-    let loads = |spec: &clojure_expand::namespace_decl::Libspec| {
-        !spec
-            .aliases
-            .iter()
-            .any(|alias| alias.kind == AliasKind::AsAlias)
-    };
-    let declared = forms
+    forms
         .iter()
         .filter(|form| starts_with_ns(form))
         .filter_map(|form| match form.node.strip_meta() {
             Form::List(items) => Some(libspecs(items.get(2..).unwrap_or_default())),
             _ => None,
-        });
-    let called = forms.iter().map(|form| {
-        let specs = clojure_reader::top_level_requires(form);
-        specs
-            .iter()
-            .filter_map(|spec| libspec(spec, Clause::Require))
-            .collect::<Vec<_>>()
-    });
-    declared
-        .chain(called)
+        })
         .flatten()
+        .filter(loads)
+        .map(|spec| spec.lib)
+        .collect()
+}
+
+/// The namespaces top-level `form` loads through the literal libspecs of its
+/// `require` calls (#1311); empty for any other form.
+fn called_requires(form: &clojure_syntax::SForm) -> Vec<String> {
+    use clojure_expand::namespace_decl::{libspec, Clause};
+    clojure_reader::top_level_requires(form)
+        .iter()
+        .filter_map(|spec| libspec(spec, Clause::Require))
         .filter(loads)
         .map(|spec| spec.lib)
         .collect()
@@ -269,6 +284,10 @@ pub(crate) struct Project {
 pub(crate) struct LoadState {
     /// Namespaces whose forms are already in the program.
     pub(crate) loaded: std::collections::HashSet<String>,
+    /// Namespaces being loaded whose `ns` form is already in the program, so
+    /// that a require of one loads nothing, as the JVM's `ns` adds the
+    /// namespace to `*loaded-libs*` before the forms that follow it (#1346).
+    declared: std::collections::HashSet<String>,
     /// Namespaces being loaded, outermost first.
     stack: Vec<String>,
     /// Sources read with a data reader tag, in load order.
@@ -277,8 +296,9 @@ pub(crate) struct LoadState {
 
 /// Loads `requires` and their transitive dependencies into `out`, in dependency
 /// (post-order) order, before any dependent, skipping the namespaces that
-/// [`is_preloaded`] names. Detects cycles and missing files,
-/// and records in `state` each file that uses a tag of `project.readers`.
+/// [`is_preloaded`] names and those already loaded or declared. Detects cycles
+/// and missing files, and records in `state` each file that uses a tag of
+/// `project.readers`.
 ///
 /// Resolution is offline and deterministic: no Maven, JAR, Git, or network access.
 pub(crate) fn load_deps(
@@ -289,7 +309,7 @@ pub(crate) fn load_deps(
     out: &mut Vec<clojure_syntax::SForm>,
 ) -> Result<(), String> {
     for ns in requires {
-        if is_preloaded(ns) || state.loaded.contains(ns) {
+        if is_preloaded(ns) || state.loaded.contains(ns) || state.declared.contains(ns) {
             continue;
         }
         if state.stack.contains(ns) {
@@ -298,26 +318,51 @@ pub(crate) fn load_deps(
                 state.stack.join(" -> ")
             ));
         }
-        let (source_name, text) = namespace_source(ns, &project.roots)?;
-        let sid = sm.add(source_name, text.clone());
-        let (forms, tagged) =
-            crate::data_readers::read_project_source(sid, &text, &project.readers)
-                .map_err(|d| d.render(sm))?;
-        let mut sub = parse_requires(&forms);
-        sub.extend(implicit_builtin_requires(&forms));
-        // A built-in module may reference its own qualified names (for example a
-        // `cljn.io` helper naming `cljn.io/IOException`); dropping the self-edge
-        // keeps the auto-load scan from reporting a spurious dependency cycle.
-        sub.retain(|dep| dep != ns);
-        state.stack.push(ns.clone());
-        load_deps(&sub, project, sm, state, out)?;
-        state.stack.pop();
-        if tagged {
-            state.tagged.push(sid);
-        }
-        out.extend(forms);
-        state.loaded.insert(ns.clone());
+        load_namespace(ns, project, sm, state, out)?;
     }
+    Ok(())
+}
+
+/// Loads the source of namespace `ns` into `out`: first what its `ns` form
+/// requires and the built-in modules it names, then its forms in order. A
+/// top-level `require` loads its namespaces where it stands, as the JVM
+/// evaluates it, and a copy of the `ns` form follows them, so the forms after
+/// it belong to `ns` again (#1346).
+fn load_namespace(
+    ns: &str,
+    project: &Project,
+    sm: &mut SourceMap,
+    state: &mut LoadState,
+    out: &mut Vec<clojure_syntax::SForm>,
+) -> Result<(), String> {
+    let (source_name, text) = namespace_source(ns, &project.roots)?;
+    let sid = sm.add(source_name, text.clone());
+    let (forms, tagged) = crate::data_readers::read_project_source(sid, &text, &project.readers)
+        .map_err(|d| d.render(sm))?;
+    let mut declared = declared_requires(&forms);
+    declared.extend(implicit_builtin_requires(&forms));
+    // A built-in module may reference its own qualified names (for example a
+    // `cljn.io` helper naming `cljn.io/IOException`); dropping the self-edge
+    // keeps the auto-load scan from reporting a spurious dependency cycle.
+    declared.retain(|dep| dep != ns);
+    state.stack.push(ns.to_owned());
+    load_deps(&declared, project, sm, state, out)?;
+    state.declared.insert(ns.to_owned());
+    let ns_form = forms.iter().find(|form| starts_with_ns(form)).cloned();
+    for form in forms {
+        let before = out.len();
+        load_deps(&called_requires(&form), project, sm, state, out)?;
+        if out.len() > before {
+            out.extend(ns_form.clone());
+        }
+        out.push(form);
+    }
+    state.stack.pop();
+    state.declared.remove(ns);
+    if tagged {
+        state.tagged.push(sid);
+    }
+    state.loaded.insert(ns.to_owned());
     Ok(())
 }
 

@@ -85,3 +85,27 @@ fn class_isa_follows_the_runtime_parent_table() {
     assert!(!class_isa("java.lang.Number", "java.lang.Long"));
     assert!(!class_isa("java.lang.String", "java.lang.Number"));
 }
+
+#[test]
+fn a_reduced_value_is_an_ideref() {
+    let reduced = Value::Host(std::rc::Rc::new(clojure_value::HostObject::new(
+        "clojure.lang.Reduced",
+        vec![Value::Int(1)],
+    )));
+    assert_eq!(instance("clojure.lang.IDeref", &reduced), Some(true));
+    let other = Value::Host(std::rc::Rc::new(clojure_value::HostObject::new(
+        "java.util.UUID",
+        vec![],
+    )));
+    assert_eq!(instance("clojure.lang.IDeref", &other), Some(false));
+}
+
+#[test]
+fn delays_and_lazy_seqs_are_ipending() {
+    let lazy = Value::LazySeq(clojure_value::LazySeq::new(Value::Nil));
+    assert_eq!(instance("clojure.lang.IPending", &lazy), Some(true));
+    assert_eq!(
+        instance("clojure.lang.IPending", &Value::Int(1)),
+        Some(false)
+    );
+}

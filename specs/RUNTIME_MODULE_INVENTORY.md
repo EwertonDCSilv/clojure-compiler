@@ -57,7 +57,7 @@ fragments outside it refer to, which a module boundary must expose or root.
 | `100_exceptions.c` | 22 | 6 | `02_internal.c` (3), `102_stack_guard.c` (1), `10_gc.c` (5), `20_values_and_functions.c` (1), `90_print.c` (2), `98_host_objects.c` (1) | libc.so.6 (10) |
 | `102_stack_guard.c` | 18 | 3 | `100_exceptions.c` (1), `10_gc.c` (2) | libc.so.6 (16) |
 | `105_class_hierarchy.c` | 10 | 2 | `10_gc.c` (1), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1) | libc.so.6 (3) |
-| `110_multimethods.c` | 15 | 4 | `02_internal.c` (1), `100_exceptions.c` (2), `105_class_hierarchy.c` (1), `10_gc.c` (10), `20_values_and_functions.c` (3), `30_vector.c` (2), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `90_print.c` (2) | libc.so.6 (6) |
+| `110_multimethods.c` | 18 | 7 | `02_internal.c` (1), `100_exceptions.c` (2), `105_class_hierarchy.c` (1), `10_gc.c` (10), `20_values_and_functions.c` (3), `30_vector.c` (2), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `90_print.c` (2) | libc.so.6 (6) |
 | `120_test_introspection.c` | 2 | 2 | `10_gc.c` (2) | — |
 | `130_io.c` | 57 | 53 | `00_types.c` (1), `02_internal.c` (4), `100_exceptions.c` (2), `10_gc.c` (12), `20_values_and_functions.c` (2), `30_vector.c` (1), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (2), `80_core_operations.c` (1), `85_writers.c` (8), `98_host_objects.c` (3) | libc.so.6 (38) |
 | `140_reader.c` | 40 | 5 | `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (4), `20_values_and_functions.c` (5), `30_vector.c` (1), `41_hash_sets.c` (1), `42_hash_maps.c` (2), `60_records_and_dispatch.c` (2), `80_core_operations.c` (2), `85_writers.c` (1), `98_host_objects.c` (1), `99_regex_program.c` (1) | libc.so.6 (7) |

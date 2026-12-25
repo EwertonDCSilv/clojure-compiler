@@ -4,7 +4,7 @@ use super::*;
 
 /// The rows of `class_parents` in `runtime/105_class_hierarchy.c`; update it
 /// with the table, so a row the parser misses or invents fails here.
-const RUNTIME_ROWS: usize = 94;
+const RUNTIME_ROWS: usize = 95;
 
 #[test]
 fn the_parser_reads_every_row_of_the_runtime_table() {

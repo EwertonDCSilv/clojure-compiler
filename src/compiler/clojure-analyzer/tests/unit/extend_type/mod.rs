@@ -84,3 +84,36 @@ fn an_unknown_class_or_method_is_still_a_diagnostic() {
         .collect();
     assert_eq!(messages, ["método de protocolo desconhecido: q"]);
 }
+
+#[test]
+fn a_marker_protocol_registers_true_for_each_extended_class() {
+    let source = "(defprotocol M \"A marker.\") (defrecord R [])
+                  (extend-type R M) (extend-protocol M Long String)";
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let program = crate::analyze(&forms).expect("analyzes");
+    let marks: Vec<_> = program
+        .main_body
+        .iter()
+        .filter_map(|ast| match ast {
+            Ast::RegisterMethod { impl_fn, key, .. } => Some((impl_fn.as_ref(), key.as_ref())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks.len(), 3);
+    assert!(marks
+        .iter()
+        .all(|(value, _)| matches!(value, Ast::Bool(true))));
+    assert!(matches!(marks[1].1, Ast::Int(1000)));
+}
+
+#[test]
+fn a_protocol_with_methods_is_not_a_marker() {
+    // Naming `P` registers only its method; satisfying `P` takes an implementation.
+    assert_eq!(
+        keys(&format!("{PROTOCOL} (extend-type Long P (p [x] 1))")),
+        ["1000"]
+    );
+    let forms =
+        clojure_reader::read_all(0, &format!("{PROTOCOL} (satisfies? P 1)")).expect("reader");
+    assert!(crate::analyze(&forms).is_ok());
+}

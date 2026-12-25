@@ -1,6 +1,6 @@
 //! Dependency discovery from `ns` declarations.
 
-use super::parse_requires;
+use super::{called_requires, declared_requires, parse_requires};
 
 fn requires(text: &str) -> Vec<String> {
     parse_requires(&clojure_reader::read_all(0, text).unwrap())
@@ -34,4 +34,15 @@ fn top_level_require_calls_load_their_literal_libspecs() {
         ["b.core", "c"]
     );
     assert!(requires("(ns app) (defn f [] (require 'late))").is_empty());
+}
+
+#[test]
+fn ns_requires_load_first_and_top_level_requires_at_their_form() {
+    // `load_namespace` loads the `ns` requires before the forms, and each
+    // top-level require where it stands (#1346).
+    let forms = clojure_reader::read_all(0, "(ns app (:require a)) (def x 1) (require 'b)")
+        .expect("reader");
+    assert_eq!(declared_requires(&forms), ["a"]);
+    let called: Vec<_> = forms.iter().map(called_requires).collect();
+    assert_eq!(called, [vec![], vec![], vec!["b".to_string()]]);
 }

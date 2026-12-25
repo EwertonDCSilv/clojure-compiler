@@ -68,3 +68,15 @@ fn prefer_method_of_a_named_multimethod_registers_with_the_core() {
     .expect_err("a local is no static multimethod");
     assert_eq!(errors, vec!["E0101 função não resolvida: prefer-method"]);
 }
+
+#[test]
+fn a_defmulti_records_its_function_after_its_dispatch_function() {
+    // The record is a runtime primitive, so no compiled core is needed (#1347).
+    let text = analyzed("(defmulti area :shape) (defmulti tree :kind)").expect("analyzes");
+    assert_eq!(text.matches("Query(MultiRecord)").count(), 2, "{text}");
+    let form = clojure_reader::read_all(0, "(defmulti tree :kind :hierarchy #'h)")
+        .expect("reader")
+        .remove(0);
+    let forms = super::registrations(&form, 3);
+    assert_eq!(forms.len(), 2, "the record, then the hierarchy");
+}

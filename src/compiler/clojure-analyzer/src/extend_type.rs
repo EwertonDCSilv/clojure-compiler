@@ -5,10 +5,15 @@
 //! extended class has ([`dispatch_keys`]): one key for a record, a `deftype`,
 //! a built-in type or a host-object class, several for a JVM interface that
 //! several native types implement (`clojure.lang.Named`,
-//! `java.lang.CharSequence`, `java.util.Collection`), and none for a JDK class
+//! `java.lang.CharSequence`, `java.util.Collection`, `clojure.lang.IDeref`
+//! with its host classes too), and none for a JDK class
 //! that no native value has (`java.lang.Short`, `java.time.Instant`, …). An
 //! extension of such a class compiles to nothing, its bodies unanalyzed, since
 //! no value can ever dispatch to it.
+//!
+//! A protocol without methods, a marker such as fipp's `IOverride` (#1346),
+//! has a reserved method ID of its own; extending a class with it registers
+//! `true` under that ID, which `satisfies?` then finds.
 
 use crate::analysis::Analyzer;
 use crate::ast::{Ast, Dispatch, Function};
@@ -16,6 +21,7 @@ use crate::primitives::unsupported;
 use crate::top_level::{core_capability_mid, key_for, MethodDecl, MethodImpls};
 use clojure_diagnostics::Diagnostics;
 use clojure_span::Span;
+use clojure_syntax::{Form, SForm};
 
 /// The `RegisterMethod` forms of `(extend-type typename impls...)` at
 /// `span`, after the lambdas they make are pushed to the analyzer's
@@ -59,6 +65,79 @@ pub(crate) fn extend_type(
     registrations
 }
 
+/// The `RegisterMethod` forms of top-level `(extend-type typename ...)` form
+/// `form`: those of its method `impls` ([`extend_type`]) and of the marker
+/// protocols it lists ([`extend_markers`]).
+pub(crate) fn extend_form(
+    an: &mut Analyzer<'_>,
+    form: &SForm,
+    typename: &str,
+    impls: MethodImpls,
+    diags: &mut Diagnostics,
+) -> Vec<Ast> {
+    let mut registrations = extend_type(an, typename, impls, form.span, diags);
+    let protocols = extended_protocols(form);
+    registrations.extend(extend_markers(an, typename, &protocols, form.span, diags));
+    registrations
+}
+
+/// The `RegisterMethod` forms that mark `typename` as satisfying each marker
+/// protocol among `protocols` (#1346): the value `true` under the marker's
+/// reserved ID. A protocol with methods registers nothing here; an unknown
+/// class adds its diagnostic to `diags`.
+fn extend_markers(
+    an: &Analyzer<'_>,
+    typename: &str,
+    protocols: &[String],
+    span: Span,
+    diags: &mut Diagnostics,
+) -> Vec<Ast> {
+    let markers: Vec<i64> = protocols.iter().filter_map(|p| marker_id(an, p)).collect();
+    if markers.is_empty() {
+        return Vec::new();
+    }
+    let Some(keys) = dispatch_keys(typename, an) else {
+        diags.push(unsupported(
+            format!("tipo desconhecido em extend-type: {typename}"),
+            span,
+        ));
+        return Vec::new();
+    };
+    markers
+        .iter()
+        .flat_map(|&mid| {
+            keys.iter().map(move |key| Ast::RegisterMethod {
+                method_id: mid,
+                key: Box::new(key.clone()),
+                impl_fn: Box::new(Ast::Bool(true)),
+            })
+        })
+        .collect()
+}
+
+/// The reserved method ID of `protocol` when it is a program protocol without
+/// methods, a marker (#1346); `None` for any other name.
+fn marker_id(an: &Analyzer<'_>, protocol: &str) -> Option<i64> {
+    let &mid = an.protocols.get(protocol)?;
+    (!an.protos.values().any(|&(method, _)| method == mid)).then_some(mid)
+}
+
+/// The protocol names that `(extend-type typename P (m ...) Q ...)` lists: the
+/// symbols among its implementation items, unqualified.
+fn extended_protocols(form: &SForm) -> Vec<String> {
+    let Form::List(items) = form.node.strip_meta() else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .skip(2)
+        .filter_map(|item| match item.node.strip_meta() {
+            Form::Symbol(name) => Some(name.name.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The runtime method ID of `mname`: a core capability's reserved negative
 /// ID, else the program protocol method's.
 ///
@@ -76,7 +155,16 @@ pub(crate) fn dispatch_keys(typename: &str, an: &Analyzer<'_>) -> Option<Vec<Ast
         return Some(vec![key]);
     }
     if let Some(codes) = crate::type_names::interface_codes(typename) {
-        return Some(codes.iter().map(|&code| Ast::Int(code)).collect());
+        let classes = crate::type_names::interface_host_classes(typename)
+            .iter()
+            .map(|class| Ast::Symbol((*class).to_owned()));
+        return Some(
+            codes
+                .iter()
+                .map(|&code| Ast::Int(code))
+                .chain(classes)
+                .collect(),
+        );
     }
     crate::type_names::without_native_values(typename).then(Vec::new)
 }

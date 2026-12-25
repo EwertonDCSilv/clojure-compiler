@@ -29,15 +29,17 @@ pub enum JdkEmulation {
 /// The emulated JDK classes; every slice of #893's group registers here.
 pub const CLASSES: [HostClass; 30] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds
-    // (#895), `toInstant` gives a java.time.Instant (#1314).
+    // (#895), `toInstant` gives a java.time.Instant (#1314). Its constructors
+    // share the `Date` family with java.sql.Date's, whose short name is the
+    // same (#1352).
     HostClass {
         name: "java.util.Date",
-        constructors: &[],
+        constructors: &[0, 1],
         statics: &[],
         fields: &[],
         methods: &[("getTime", 0), ("toInstant", 0)],
         superclass: None,
-        constructor_family: None,
+        constructor_family: Some("Date"),
     },
     // A millisecond-precision instant that prints its ISO_INSTANT text (#1314).
     HostClass {
@@ -45,16 +47,17 @@ pub const CLASSES: [HostClass; 30] = [
         constructors: &[],
         statics: &[("ofEpochMilli", 1)],
         fields: &[],
-        methods: &[("toEpochMilli", 0)],
+        methods: &[("toEpochMilli", 0), ("atZone", 1)],
         superclass: None,
         constructor_family: None,
     },
-    // Only `ISO_INSTANT`, as clojure.data.json writes dates (#1314).
+    // `ISO_INSTANT`, as clojure.data.json writes dates (#1314), and
+    // `ISO_LOCAL_DATE_TIME` and `ofPattern`, as fipp.ednize.instant does (#1351).
     HostClass {
         name: "java.time.format.DateTimeFormatter",
         constructors: &[],
-        statics: &[],
-        fields: &["ISO_INSTANT"],
+        statics: &[("ofPattern", 1)],
+        fields: &["ISO_INSTANT", "ISO_LOCAL_DATE_TIME"],
         methods: &[("format", 1)],
         superclass: None,
         constructor_family: None,
@@ -120,7 +123,7 @@ pub const CLASSES: [HostClass; 30] = [
         fields: &[],
         methods: &[("toLocalDate", 0)],
         superclass: Some("java.util.Date"),
-        constructor_family: None,
+        constructor_family: Some("Date"),
     },
     HostClass {
         name: "java.time.LocalDate",
@@ -134,7 +137,7 @@ pub const CLASSES: [HostClass; 30] = [
     HostClass {
         name: "java.time.ZoneId",
         constructors: &[],
-        statics: &[("systemDefault", 0)],
+        statics: &[("systemDefault", 0), ("of", 1)],
         fields: &[],
         methods: &[],
         superclass: None,
@@ -145,7 +148,7 @@ pub const CLASSES: [HostClass; 30] = [
         constructors: &[],
         statics: &[],
         fields: &[],
-        methods: &[("toInstant", 0)],
+        methods: &[("toInstant", 0), ("format", 1)],
         superclass: None,
         constructor_family: None,
     },
@@ -232,11 +235,12 @@ pub const CLASSES: [HostClass; 30] = [
     },
     // `(BigDecimal. s)` over the native T_BIGDEC (#914, #917); `.setScale`
     // to scale 0 with the directed rounding modes, as
-    // clojure.math.numeric-tower's `floor` and `ceil` (#1304).
+    // clojure.math.numeric-tower's `floor` and `ceil` (#1304); `valueOf`,
+    // as clojure.spec.gen.alpha's `decimal?` generator (#1347).
     HostClass {
         name: "java.math.BigDecimal",
         constructors: &[1],
-        statics: &[],
+        statics: &[("valueOf", 1)],
         fields: &["ROUND_UP", "ROUND_DOWN", "ROUND_CEILING", "ROUND_FLOOR"],
         methods: &[("setScale", 2)],
         superclass: None,

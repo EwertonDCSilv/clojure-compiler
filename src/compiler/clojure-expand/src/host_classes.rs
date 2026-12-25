@@ -534,10 +534,6 @@ pub const REGISTRY: &[HostClass] = &[
     COMPILER,
     static_class("clojure.lang.PersistentList", &[("create", 1)]),
     static_class("clojure.lang.PersistentHashSet", &[("createWithCheck", 1)]),
-    static_class(
-        "clojure.lang.RT",
-        &[("map", 1), ("nextID", 0), ("baseLoader", 0)],
-    ),
     // Constructor reflection over program records and deftypes (#933).
     static_class(
         "clojure.lang.Reflector",

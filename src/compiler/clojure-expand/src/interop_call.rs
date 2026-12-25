@@ -413,33 +413,63 @@ pub fn static_field_read(
         .then(|| core_call(static_field_function(host, field), Vec::new(), span))
 }
 
-/// `(set! (.member target) value)` as the one-argument member call
-/// `(.member target value)`, the native counterpart of the JVM bridge's field
-/// write (#1345). `None` unless `args` is that place and value and the
-/// registry has `member` with one argument, so the caller keeps its own
-/// `set!` diagnostic for every other target.
+/// `(set! place value)` of a registered host member, as a call the caller
+/// lowers like any other: `(set! (.member target) value)` is the one-argument
+/// member call `(.member target value)` (#1345), the native counterpart of the
+/// JVM bridge's field write, and `(set! Class/F value)` or `(set! (. Class F)
+/// value)` of a static field is the one-argument static call `(Class/F value)`
+/// (#1353). `None` unless the registry has that one-argument member, so the
+/// caller keeps its own `set!` diagnostic for every other target.
 pub fn member_set(args: &[SForm], span: Span, emulation: JdkEmulation) -> Option<SForm> {
     let [place, value] = args else {
         return None;
     };
-    let Form::List(items) = place.node.strip_meta() else {
-        return None;
-    };
-    let [head, target] = items.as_slice() else {
-        return None;
-    };
+    let call = |items: Vec<SForm>| Spanned::new(Form::List(items), span);
+    match place.node.strip_meta() {
+        Form::List(items) => match items.as_slice() {
+            [head, target] => instance_member_set(head, emulation)
+                .then(|| call(vec![head.clone(), target.clone(), value.clone()])),
+            [dot, class, field] if is_symbol(dot, ".") => {
+                let (Form::Symbol(class), Form::Symbol(field)) =
+                    (class.node.strip_meta(), field.node.strip_meta())
+                else {
+                    return None;
+                };
+                static_field_set(&class.to_string(), &field.name, emulation)
+                    .map(|head| call(vec![Spanned::new(head, place.span), value.clone()]))
+            }
+            _ => None,
+        },
+        Form::Symbol(Name {
+            ns: Some(class),
+            name,
+        }) => static_field_set(class, name, emulation)
+            .map(|head| call(vec![Spanned::new(head, place.span), value.clone()])),
+        _ => None,
+    }
+}
+
+/// Whether `head` is `.member` for a member the registry has with one argument.
+fn instance_member_set(head: &SForm, emulation: JdkEmulation) -> bool {
     let Form::Symbol(Name { ns: None, name }) = head.node.strip_meta() else {
-        return None;
+        return false;
     };
-    let Some(Operator::Instance(member)) = classify(None, name) else {
-        return None;
-    };
-    has_instance_method(member, 1, emulation).then(|| {
-        Spanned::new(
-            Form::List(vec![head.clone(), target.clone(), value.clone()]),
-            span,
-        )
-    })
+    matches!(classify(None, name), Some(Operator::Instance(member))
+        if has_instance_method(member, 1, emulation))
+}
+
+/// The `Class/F` head of the static call that writes static field `field` of
+/// registered class `class`, when that class has both the field and a
+/// one-argument static `field` (#1353).
+fn static_field_set(class: &str, field: &str, emulation: JdkEmulation) -> Option<Form> {
+    let host = crate::host_classes::find_class(class, emulation)?;
+    (host.fields.contains(&field) && host.statics.contains(&(field, 1)))
+        .then(|| Form::Symbol(Name::qualified(class, field)))
+}
+
+/// Whether `form` is the unqualified symbol `name`.
+fn is_symbol(form: &SForm, name: &str) -> bool {
+    matches!(form.node.strip_meta(), Form::Symbol(Name { ns: None, name: n }) if n == name)
 }
 
 #[cfg(test)]

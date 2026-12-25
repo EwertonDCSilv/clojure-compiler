@@ -147,6 +147,7 @@ Value cljn_type_key(Value v) {
         case T_RATIO: return MK_FIX(1023); /* clojure.lang.Ratio (#912) */
         case T_BIGDEC: return MK_FIX(1024); /* java.math.BigDecimal (#914) */
         case T_FLOAT: return MK_FIX(1028); /* java.lang.Double (#1260) */
+        case T_REF: return MK_FIX(1029); /* atoms, volatiles, delays: IDeref (#1346) */
         case T_HOST: return ((HostObject *)v)->cls; /* class name symbol (#325) */
         case T_VEC: return MK_FIX(map_entry_p(v) ? 1027 : 1005); /* clojure.lang.MapEntry (#1116) */
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);

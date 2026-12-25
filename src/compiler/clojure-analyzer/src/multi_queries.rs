@@ -19,6 +19,12 @@
 //!
 //! `get-method` and `prefer-method` on any other first argument stay
 //! unresolved calls.
+//!
+//! For `.getMethod` and `.dispatchFn` on a multimethod known only at run time,
+//! as clojure.spec.alpha reads one from a Var (#1347), program initialization
+//! records each multimethod's function with its ID by the runtime primitive
+//! `(clojure.core/__cljn-multi-record! <id> name)` ([`registrations`]), which
+//! `__cljn-multi-id` reads back.
 
 use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Prim, QueryOp};
@@ -117,6 +123,31 @@ impl Analyzer<'_> {
                 .map(|value| Ast::Do(vec![value, Ast::Bool(false)])),
         )
     }
+}
+
+/// The forms program initialization runs after registering the dispatch
+/// function of top-level `defmulti` form `f`, multimethod number
+/// `method_id`: the run-time record of its function (#1347), then the
+/// registration of its `:hierarchy` reference, if any (#1272).
+pub(crate) fn registrations(f: &SForm, method_id: i64) -> Vec<SForm> {
+    let Form::List(items) = f.node.strip_meta() else {
+        return Vec::new();
+    };
+    let Some(name) = items.get(1) else {
+        return Vec::new();
+    };
+    let node = |form: Form| Spanned::new(form, name.span);
+    let record = node(Form::List(vec![
+        node(Form::Symbol(Name::qualified(
+            "clojure.core",
+            "__cljn-multi-record!",
+        ))),
+        node(Form::Int(method_id)),
+        name.clone(),
+    ]));
+    let hierarchy = crate::multi_hierarchy::hierarchy_option(f)
+        .map(|href| crate::multi_hierarchy::registration(method_id, href));
+    std::iter::once(record).chain(hierarchy).collect()
 }
 
 #[cfg(test)]

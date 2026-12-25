@@ -8,11 +8,16 @@
  * answers `get-method` with the same lookup (#1002). Without an exact or class
  * method, the compiled core's isa hook may choose another dispatch value by a
  * hierarchy (#1272).
- * GC: dispatch functions, :default and the isa hook are permanent roots, which
+ * The function a `defmulti` defines is recorded with its number, so
+ * `.getMethod` and `.dispatchFn` reach the table from that value (#1347).
+ * GC: dispatch functions, recorded functions, :default and the isa hook are
+ * permanent roots, which
  * gc_mark_multi marks once the first multimethod or the hook registers it
  * (#1208).
  */
-typedef struct MultiEntry { int64_t mid; Value fn; struct MultiEntry *next; } MultiEntry;
+/* `stub` is the multimethod's own function once cljn_multi_record names it
+ * (#1347), else NIL. */
+typedef struct MultiEntry { int64_t mid; Value fn; Value stub; struct MultiEntry *next; } MultiEntry;
 static MultiEntry *multi_table = NULL;
 static Value cljn_default_kw = 0;
 /* Compiled-core function of (mid, dv, keys) that returns the dispatch value
@@ -36,7 +41,7 @@ void cljn_multi_register(Value mid, Value fn) {
     cljn_gc_popn(1);
     gc_register_roots(gc_mark_multi);
     MultiEntry *e = xalloc(sizeof(MultiEntry));
-    e->mid = (int64_t)mid; e->fn = callable; e->next = multi_table; multi_table = e;
+    e->mid = (int64_t)mid; e->fn = callable; e->stub = NIL; e->next = multi_table; multi_table = e;
 }
 /* Dispatch function registered for multimethod `mid`, or NIL. O(number of
  * multimethods); does not allocate. */
@@ -206,9 +211,59 @@ Value cljn_multi_method(Value mid, Value dv) {
     cljn_gc_popn(1);
     return impl;
 }
+/*
+ * `(.dispatchFn multi)` (#1347): the dispatch function registered for
+ * multimethod number `mid`, a fixnum, as cljn_multi_register stored it (a
+ * keyword's cljn_as_fn wrapper, for example), or NIL before registration.
+ * Does not allocate. O(number of multimethods).
+ * ABI: counterpart `multi_dispatch_fn` in clojure-codegen/src/runtime_abi.rs (unary).
+ */
+Value cljn_multi_dispatch_fn(Value mid) {
+    if (!IS_FIX(mid)) {
+        die(".dispatchFn: identificador de multimethod inválido");
+    }
+    return multi_dispatch_fn(FIX(mid));
+}
+/*
+ * Record `f`, the function a top-level `defmulti` defines, as multimethod
+ * number `mid`, which program initialization registered just before (#1347),
+ * so that `(.getMethod f dv)` and `(.dispatchFn f)` find `mid` from `f` at run
+ * time. Returns NIL; a `mid` without registration records nothing.
+ * GC: `f` becomes a permanent root, marked by gc_mark_multi. Does not
+ * allocate. O(number of multimethods).
+ * ABI: counterpart `multi_record` in clojure-codegen/src/runtime_abi.rs (binary).
+ */
+Value cljn_multi_record(Value mid, Value f) {
+    for (MultiEntry *e = multi_table; e; e = e->next) {
+        if (IS_FIX(mid) && e->mid == FIX(mid)) {
+            e->stub = f;
+            break;
+        }
+    }
+    return NIL;
+}
+/*
+ * The number, a fixnum, of the multimethod whose recorded function is `f`
+ * (cljn_multi_record, #1347), or NIL for any other value. Compares by
+ * identity. Does not allocate. O(number of multimethods).
+ * ABI: counterpart `multi_id` in clojure-codegen/src/runtime_abi.rs (unary).
+ */
+Value cljn_multi_id(Value f) {
+    for (MultiEntry *e = multi_table; e; e = e->next) {
+        if (f != NIL && e->stub == f) {
+            return MK_FIX(e->mid);
+        }
+    }
+    return NIL;
+}
 /* Mark every registered dispatch function and the cached `:default` keyword. */
 static void gc_mark_multi(void) {
-    for (MultiEntry *e = multi_table; e; e = e->next) gc_mark(e->fn);
+    for (MultiEntry *e = multi_table; e; e = e->next) {
+        gc_mark(e->fn);
+        if (e->stub != NIL) {
+            gc_mark(e->stub);
+        }
+    }
     if (cljn_default_kw) gc_mark(cljn_default_kw);
     if (multi_isa_hook) gc_mark(multi_isa_hook);
 }

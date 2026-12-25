@@ -119,6 +119,15 @@ pub enum QueryOp {
     /// `__cljn-multi-method`: the method of the multimethod whose ID is the
     /// first argument for the dispatch value of the second, or nil (#1002).
     MultiMethod,
+    /// `__cljn-multi-dispatch-fn`: the dispatch function of the multimethod
+    /// whose ID is the argument, or nil (#1347).
+    MultiDispatchFn,
+    /// `__cljn-multi-record!`: records the second argument as the function of
+    /// the multimethod whose ID is the first; returns nil (#1347).
+    MultiRecord,
+    /// `__cljn-multi-id`: the ID of the multimethod whose recorded function is
+    /// the argument, or nil (#1347).
+    MultiId,
     /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
@@ -177,6 +186,8 @@ impl QueryOp {
             | QueryOp::SetCastHook
             | QueryOp::SetArityHook
             | QueryOp::SetMultiIsaHook
+            | QueryOp::MultiDispatchFn
+            | QueryOp::MultiId
             | QueryOp::SetStackOverflowHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter
@@ -189,6 +200,7 @@ impl QueryOp {
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
             | QueryOp::MultiMethod
+            | QueryOp::MultiRecord
             | QueryOp::RatioPart
             | QueryOp::SortedEmptyBy
             | QueryOp::SetReaderClass => 2,

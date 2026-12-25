@@ -503,7 +503,8 @@
   Bootstrap helper of `defmulti`."
   [mname dispatch default hierarchy]
   (when (some? hierarchy) (__cljn-multi-isa-hook! nil))
-  (let [state (atom {:name mname :default default :hierarchy hierarchy :methods {}})]
+  (let [state (atom {:name mname :default default :hierarchy hierarchy :methods {}
+                     :dispatch dispatch})]
     (fn [& args]
       (if (= args (list __multi-table))
         state
@@ -527,6 +528,18 @@
   exact one, then by hierarchy (#1272), else its default method, else nil."
   [multifn dispatch-value]
   (__multi-method (deref (multifn __multi-table)) dispatch-value))
+
+(defn __cljn-host-getMethod-1
+  "`(.getMethod multifn dv)`: the method `get-method` chooses (#1347).
+  Bootstrap counterpart of the compiled core's member function."
+  [multifn dv]
+  (get-method multifn dv))
+
+(defn __cljn-host-dispatchFn-0
+  "`(.dispatchFn multifn)`: the dispatch function of `multifn` (#1347).
+  Bootstrap counterpart of the compiled core's member function."
+  [multifn]
+  (:dispatch (deref (multifn __multi-table))))
 
 (defn prefer-method
   "Makes `multifn` prefer dispatch value `x` to `y` when both match a call
@@ -644,3 +657,11 @@
   value for the reflective form of the same name (#1153)."
   [form]
   (macroexpand form))
+
+(defn install-timestamp-print!
+  "Does nothing: the bootstrap interpreter has no print-method, so a
+  java.sql.Timestamp prints as an `#object`, not as the `#inst` the compiled
+  core installs (#1351). Bootstrap counterpart of the compiled core's
+  installer, which `(Timestamp. millis)` calls."
+  []
+  nil)

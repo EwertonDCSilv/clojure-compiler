@@ -1,0 +1,12 @@
+id = "c.clojure_core.bigdecimal_value_of"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "BigDecimal/valueOf of a long at scale 0 and of a double from its Double.toString text, as clojure.spec.gen.alpha's decimal? generator calls it, with the JVM's output (#1347). The bootstrap interpreter has no BigDecimal values (#1253)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1347"
+namespace = "clojure.core"

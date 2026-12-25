@@ -9,6 +9,11 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- A top-level `require` loads its namespace where it stands, between the
+  forms of the requiring namespace, and a require of a namespace whose `ns`
+  form already ran loads nothing, as the JVM's `*loaded-libs*` does, so an
+  extension that requires its loader back (`fipp.ednize.instant`) no longer
+  fails the build with a dependency cycle (#1346).
 - `aset` on an `object-array` or `long-array` changes it in place in
   `clojure-native run` and macro bodies, as in compiled code, so `aclone`,
   `amap` and `areduce` work there too, and `byte-array`, `bytes?`, `byte` and
@@ -1044,6 +1049,28 @@ tags.
   `ZoneId/systemDefault` (always UTC) and the `.toInstant` of the resulting
   `ZonedDateTime`, in both engines; `clojure.data.json` now builds unmodified and
   writes a `java.sql.Date` as the JVM does in UTC (#1348).
+- The `fipp.util` and `fipp.ednize` members, in both engines (#1346): catching
+  `java.lang.ExceptionInInitializerError`; `satisfies?` of a protocol without
+  methods, which `extend-type` and `extend-protocol` mark; and
+  `extend-protocol` of `clojure.lang.IDeref`, which atoms, volatiles, delays,
+  Vars, `reduced` values and futures dispatch to.
+- The `clojure.spec.alpha` members, in both engines (#1347): `.getMethod` and
+  `.dispatchFn` of a multimethod read from its Var at run time, through a
+  record of each `defmulti` function and the runtime entry points
+  `cljn_multi_record`, `cljn_multi_id` and `cljn_multi_dispatch_fn`;
+  `counted?` and `bounded-count`; and `BigDecimal/valueOf` in compiled code.
+  A `defmulti` without callers is no longer pruned, since the record names it.
+- `(java.util.Date. millis)` and `(java.util.Date.)` in both engines, beside
+  `java.sql.Date`'s constructor of the same short name (#1352).
+- The static field `clojure.lang.RT/checkSpecAsserts`, false by default, which
+  `set!` changes as `(set! Class/F v)` or `(set! (. Class F) v)`, in both
+  engines (#1353).
+- The `fipp.ednize` and `fipp.ednize.instant` members, in both engines (#1351):
+  `extend-protocol` of `java.sql.Timestamp`, and of `java.lang.Class`, which
+  is never reached because class values are symbols; `instance?` of
+  `clojure.lang.IPending` with `.isRealized`; and `Instant` `.atZone` in a
+  UTC `ZoneId/of` zone, formatted by `DateTimeFormatter/ofPattern`,
+  `ISO_LOCAL_DATE_TIME` and `ISO_INSTANT`.
 - `uri?` and a minimal `java.net.URI` in both engines (#1309): `URI/create`
   and `(URI. s)` keep the text, which `str` and `.toString` return and `pr`
   frames as `#object[java.net.URI "..."]`. The text is not parsed, and two

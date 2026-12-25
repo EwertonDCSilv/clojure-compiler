@@ -1,0 +1,11 @@
+id = "e.dynamic_loading.top_level_require_cycle"
+level = "E"
+area = "ecosystem/dynamic-loading"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A namespace whose top-level require loads an extension that requires it back, as fipp.ednize loads fipp.ednize.instant: the required namespace's ns form has already run, so the build reports no cycle and the extension's forms run at the require, as on the JVM (#1346)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1346"

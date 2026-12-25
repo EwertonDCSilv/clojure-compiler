@@ -298,6 +298,11 @@ fn host_object_keys_name_leaf_host_object_classes_only() {
     assert_eq!(host_object_key("Throwable"), None, "it has subclasses");
     assert_eq!(host_object_key("Object"), None);
     assert_eq!(host_object_key("java.lang.Class"), None);
+    assert_eq!(
+        host_object_key("Timestamp"),
+        Some("java.sql.Timestamp"),
+        "fipp.ednize extends Timestamp (#1351)"
+    );
     assert_eq!(host_object_key("a.b.Var"), None);
 }
 
@@ -376,4 +381,11 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
         unknown.len() == 1 && unknown[0].starts_with("E0140"),
         "{unknown:?}"
     );
+}
+
+#[test]
+fn class_values_are_symbols_so_class_has_no_native_values() {
+    assert!(without_native_values("java.lang.Class"));
+    assert!(without_native_values("Class"));
+    assert!(!without_native_values("java.lang.String"));
 }

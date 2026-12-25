@@ -86,6 +86,9 @@ fn	cljn_math	Value	Value op, Value x, Value y
 fn	cljn_hasheq	Value	Value op, Value x, Value y
 fn	cljn_process_control	Value	Value op, Value a, Value b
 fn	cljn_multi_method	Value	Value mid, Value dv
+fn	cljn_multi_dispatch_fn	Value	Value mid
+fn	cljn_multi_record	Value	Value mid, Value f
+fn	cljn_multi_id	Value	Value f
 fn	cljn_set_multi_isa_hook	Value	Value f
 fn	cljn_ratio_part	Value	Value r, Value part
 fn	cljn_sorted_empty_by	Value	Value kind, Value cmp

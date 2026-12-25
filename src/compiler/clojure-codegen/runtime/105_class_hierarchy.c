@@ -238,6 +238,8 @@ static const ClassParents class_parents[] = {
      "java.lang.Throwable"},
     {"java.lang.Exception",
      "java.lang.Throwable"},
+    {"java.lang.ExceptionInInitializerError",
+     "java.lang.LinkageError"},
     {"java.lang.IllegalArgumentException",
      "java.lang.RuntimeException"},
     {"java.lang.IllegalStateException",

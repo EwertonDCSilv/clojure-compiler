@@ -147,9 +147,9 @@ pub(crate) fn analyze_expanded(
             record_fields.extend(fields.iter().cloned());
             sigs.insert(format!("->{name}"), vec![(fields.len(), false)]);
         } else if let Some((pname, methods)) = match_defprotocol(f) {
-            if !methods.is_empty() {
-                protocols.insert(pname, next_mid);
-            }
+            protocols.insert(pname, next_mid);
+            // A marker protocol reserves an ID for `satisfies?` (#1346).
+            next_mid += i64::from(methods.is_empty());
             for (mname, arities) in methods {
                 protos.insert(mname.clone(), (next_mid, arities[0]));
                 sigs.insert(mname, arities.iter().map(|&a| (a, false)).collect());
@@ -255,7 +255,7 @@ pub(crate) fn analyze_expanded(
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {
             let registrations =
-                crate::extend_type::extend_type(&mut an, &typename, impls, f.span, &mut diags);
+                crate::extend_type::extend_form(&mut an, f, &typename, impls, &mut diags);
             main_body.extend(registrations);
         } else if let Some((name, df_form)) = match_defmulti(f) {
             let name = mangle(&an.cur_ns, &name);
@@ -276,9 +276,9 @@ pub(crate) fn analyze_expanded(
                 }),
                 Err(d) => diags.push(d),
             }
-            // `:hierarchy href` registers its reference after the dispatch fn (#1272).
-            if let Some(href) = crate::multi_hierarchy::hierarchy_option(f) {
-                match an.analyze(&crate::multi_hierarchy::registration(mid, href), false) {
+            // The run-time record and `:hierarchy` follow the dispatch fn (#1272, #1347).
+            for registration in crate::multi_queries::registrations(f, mid) {
+                match an.analyze(&registration, false) {
                     Ok(registration) => main_body.push(registration),
                     Err(d) => diags.push(d),
                 }
