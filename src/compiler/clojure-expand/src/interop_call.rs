@@ -112,6 +112,26 @@ pub fn looks_like_class(name: &str) -> bool {
     last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
 }
 
+/// The class symbol of the type hint on `form`, `^Name x` or
+/// `^{:tag Name} x`, or `None` without a symbol hint.
+pub fn type_hint(form: &SForm) -> Option<&Name> {
+    let Form::Meta { meta, .. } = &form.node else {
+        return None;
+    };
+    match &meta.node {
+        Form::Symbol(name) => Some(name),
+        Form::Map(pairs) => pairs
+            .iter()
+            .find_map(|(key, value)| match (&key.node, &value.node) {
+                (Form::Keyword(k), Form::Symbol(name)) if k.ns.is_none() && k.name == "tag" => {
+                    Some(name)
+                }
+                _ => None,
+            }),
+        _ => None,
+    }
+}
+
 /// Classifies operator `ns/name` as an interop form, or `None`.
 pub fn classify<'a>(ns: Option<&'a str>, name: &'a str) -> Option<Operator<'a>> {
     if let Some(class) = ns {

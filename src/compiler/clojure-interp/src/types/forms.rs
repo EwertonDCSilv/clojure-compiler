@@ -1,8 +1,10 @@
 //! The forms a type definition of the build-time interpreter evaluates
 //! (#1267): its constructors `->T` and `map->T`, the protocol extensions of
-//! its inline methods, whose bodies bind the fields, and the constructor and
+//! its inline methods, whose bodies bind the immutable fields and read the
+//! mutable ones in place, and the constructor and
 //! field-read calls that its interop lowers to.
 
+use super::mutable::{rewrite_body, MutableFields};
 use super::Shape;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -111,9 +113,36 @@ impl Builder<'_> {
             clojure_expand::core_symbol("let", self.span),
             self.node(Form::Vector(self.field_bindings(params))),
         ];
-        let_form.extend(body.iter().cloned());
+        let_form.extend(self.body(params, body));
         let arity = self.list(vec![params.clone(), self.list(let_form)]);
         Some((name.name.clone(), arity))
+    }
+
+    /// `body`, of a method with parameter vector `params`, with its mutable
+    /// fields read and written in place ([`super::mutable`]).
+    fn body(&self, params: &SForm, body: &[SForm]) -> Vec<SForm> {
+        let this = match params.node.strip_meta() {
+            Form::Vector(params) => params.first(),
+            _ => None,
+        };
+        let Some(this) = this.filter(|p| matches!(p.node.strip_meta(), Form::Symbol(_))) else {
+            return body.to_vec();
+        };
+        let fields = self
+            .shape
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|(_, field)| self.shape.mutable.contains(field))
+            .map(|(index, field)| (field.as_str(), index))
+            .collect();
+        let mut cells = MutableFields {
+            this,
+            class: self.class,
+            fields,
+            span: self.span,
+        };
+        rewrite_body(&mut cells, params, body)
     }
 
     /// The `let` bindings of the fields a method with parameter vector
@@ -141,7 +170,9 @@ impl Builder<'_> {
             .fields
             .iter()
             .enumerate()
-            .filter(|(_, field)| !names.contains(&field.as_str()))
+            .filter(|(_, field)| {
+                !names.contains(&field.as_str()) && !self.shape.mutable.contains(field)
+            })
             .flat_map(|(index, field)| {
                 let read = field_read(this.clone(), &indices(index), field, self.span);
                 [self.symbol(field), read]

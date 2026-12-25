@@ -323,8 +323,10 @@ impl Interp {
     }
 
     /// The user macro `head` names: by its qualifier, resolved through the
-    /// current aliases, or unqualified by its simple name, then through the
-    /// current `ns` form's referrals.
+    /// current aliases; unqualified, the one of the code namespace, then one
+    /// the current `ns` form refers, then any by its simple name, except a
+    /// name of a core macro, which another namespace's macro does not
+    /// capture (#1307).
     pub(crate) fn user_macro(&self, head: &Name) -> Option<Value> {
         let found = match head.ns.as_deref() {
             Some(qualifier) => {
@@ -334,11 +336,20 @@ impl Interp {
                     .map_or(qualifier, String::as_str);
                 self.user_macros.get(&format!("{ns}/{}", head.name))
             }
-            None => self.user_macros.get(&head.name).or_else(|| {
-                self.referrals
-                    .targets(&head.name)
-                    .find_map(|target| self.user_macros.get(&target))
-            }),
+            None => self
+                .user_macros
+                .get(&format!("{}/{}", self.code_ns(), head.name))
+                .or_else(|| {
+                    self.referrals
+                        .targets(&head.name)
+                        .find_map(|target| self.user_macros.get(&target))
+                })
+                .or_else(|| {
+                    let name = head.name.as_str();
+                    let core = self.macros.contains(name)
+                        || clojure_expand::macros::CORE_MACROS.contains(&name);
+                    (!core).then(|| self.user_macros.get(&head.name))?
+                }),
         };
         found.cloned()
     }

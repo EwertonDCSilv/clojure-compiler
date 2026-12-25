@@ -2452,6 +2452,18 @@
   [cls message cause data]
   (__cljn-host-object cls [message cause data]))
 
+(defn __cljn-extend-fn
+  "The function of method keyword `k` in the method map `impls` that a
+  run-time `extend` gave the type of receiver `x` (#1274), or a throw of the
+  JVM's IllegalArgumentException `No implementation of method: k of protocol:
+  #'pname found for class: C` when the map lacks it. Compiled-code helper."
+  [impls k pname x]
+  (or (get impls k)
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "No implementation of method: " k " of protocol: #'"
+                                  pname " found for class: " (class x))
+                             nil nil))))
+
 (defn- builder-edit-index
   "Checks builder receiver and int argument, then returns its UTF-16 index or
   length. Deletion requires an existing unit, resizing accepts any nonnegative

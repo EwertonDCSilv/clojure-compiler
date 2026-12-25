@@ -2,7 +2,8 @@
 //! (#1267): `(T. args)` and `(new T args)` of a declared type build an
 //! instance, `(.-f x)` and `(.f x)` read field `f` of any declared type
 //! that has one, and `(.m x args)` calls the protocol method `m` that a
-//! declared type implements inline.
+//! declared type implements inline, or the method of an interface that
+//! `definterface` declared (#1273).
 
 use super::forms::{constructor_call, field_read};
 use crate::Interp;
@@ -99,6 +100,7 @@ impl Unregistered for TypeInterop<'_> {
     ) -> Option<SForm> {
         self.field_call(method, target, args, span)
             .or_else(|| self.method_call(method, target, args, span))
+            .or_else(|| self.0.interface_call(method, (target, args), span))
     }
 
     fn registered_instance(
@@ -108,8 +110,11 @@ impl Unregistered for TypeInterop<'_> {
         (target, args): (&SForm, &[SForm]),
         span: Span,
     ) -> SForm {
-        match self.field_call(method, target, args, span) {
-            Some(read) => read,
+        if let Some(read) = self.field_call(method, target, args, span) {
+            return read;
+        }
+        match self.0.hinted_interface_call(method, (target, args), span) {
+            Some(call) => call,
             None => self.method_or_native(method, native, target, args, span),
         }
     }

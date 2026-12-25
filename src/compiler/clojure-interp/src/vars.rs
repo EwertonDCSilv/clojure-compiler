@@ -29,7 +29,7 @@ use crate::{form_to_value, EvalError, Interp, E};
 
 /// The core macros the interpreter evaluates as special forms, besides
 /// [`clojure_expand::macros::CORE_MACROS`] and its bootstrap macros.
-const INTERPRETED_CORE_MACROS: [&str; 12] = [
+const INTERPRETED_CORE_MACROS: [&str; 13] = [
     "let",
     "loop",
     "fn",
@@ -42,6 +42,7 @@ const INTERPRETED_CORE_MACROS: [&str; 12] = [
     "ns",
     "deftype",
     "defrecord",
+    "definterface",
 ];
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};

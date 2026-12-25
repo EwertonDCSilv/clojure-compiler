@@ -23,6 +23,8 @@
 //! - [`macros`]: the core-macro expanders: conditionals, threading, loops,
 //!   `for`/`doseq`, `letfn`, named `fn`, `case*`, `reify`, `proxy` and the
 //!   host macros (#1148, #1149);
+//! - [`definterfaces`]: `definterface` as a protocol of hidden method
+//!   functions, and the calls and implementations that name it (#1273);
 //! - [`defmacro`]: the `defmacro` grammar and the `&form`/`&env` arity of a
 //!   macro function (#1234);
 //! - [`host_classes`]: the registry of the host classes compiled code
@@ -44,6 +46,7 @@
 
 pub mod class_values;
 pub mod core_names;
+pub mod definterfaces;
 pub mod defmacro;
 pub mod destructure;
 pub mod go_blocks;

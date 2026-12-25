@@ -104,3 +104,16 @@ fn a_namespace_that_excludes_fn_still_defines_macros_functions_and_methods() {
                   [(f) (g 1) (p 2)]";
     assert_eq!(printed(source).unwrap(), "[1 :one :long]");
 }
+
+#[test]
+fn a_macro_of_another_namespace_does_not_capture_a_core_macro() {
+    let source = "(ns lib.shadow (:refer-clojure :exclude [extend when]))
+                  (defmacro extend [& _] :shadowed)
+                  (defmacro when [& _] :shadowed)
+                  [(extend) (when)]
+                  (ns app.main)
+                  (defprotocol P (f [x]))
+                  (extend String P {:f (fn [x] :core)})
+                  [(f \"a\") (when true :core) (lib.shadow/extend)]";
+    assert_eq!(printed(source).unwrap(), "[:core :core :shadowed]");
+}

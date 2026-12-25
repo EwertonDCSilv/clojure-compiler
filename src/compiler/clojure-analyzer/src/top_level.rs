@@ -72,8 +72,12 @@ pub(crate) fn analyze_expanded(
     // map factories (#313); resolve/find-ns use a synthesized var table (#266, #281).
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
+    // `definterface` becomes a protocol before anything reads protocols (#1273),
+    // and a redefined `defn` a `def` of a function (#1275).
     // `deftype` lowers first, to host-object constructors and extend-type (#433).
     // Protocol interfaces and `:impls` need the inline implementors (#905).
+    let forms = &crate::definterfaces::rewrite(forms, options.jdk_emulation);
+    let forms = &crate::redefinitions::lower(forms);
     let forms = &crate::protocol_values::rewrite(forms);
     let (lowered, deftypes) = crate::deftypes::lower(forms);
     let (lowered, unmapped) = crate::ns_unmap::apply(&lowered);
@@ -126,9 +130,7 @@ pub(crate) fn analyze_expanded(
                 .insert(alias, target);
         }
         if let Some(decl) = match_def(f) {
-            if let Err(d) = globals.register(&cur_ns, decl, f.span) {
-                diags.push(d);
-            }
+            globals.register(&cur_ns, decl);
         } else if let Some((name, decls)) = match_defn(f) {
             sigs.insert(
                 mangle(&cur_ns, &name),

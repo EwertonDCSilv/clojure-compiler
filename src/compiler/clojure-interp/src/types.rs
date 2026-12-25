@@ -15,13 +15,16 @@
 //! slots the fields in order; a record is a map annotated with its
 //! [`clojure_value::RecordType`], so the map functions work on it.
 //! `(T. args)`, `(new T args)`, `(.-f x)` and `(.f x)` of a declared type
-//! lower to the natives of the `natives` submodule through [`TypeInterop`]. Limits: sections of
-//! interfaces and `Object` are ignored, so `(.method x)` calls only
-//! fields; fields are immutable, so `set!` of one fails; the record
-//! constructors take the declared fields only; and instances do not leave
-//! the interpreter, the generated code sees no such value.
+//! lower to the natives of the `natives` submodule through [`TypeInterop`].
+//! A section of an interface `definterface` declared implements its
+//! protocol, and `(.m x args)` calls its method ([`interfaces`], #1273). A
+//! `deftype` field marked mutable is read and `set!` in place ([`mutable`],
+//! #1306). Limits: sections of other interfaces and `Object` are ignored;
+//! the record constructors take the declared fields only; and instances do
+//! not leave the interpreter, the generated code sees no such value.
 
 use crate::{EvalError, Interp, E};
+use clojure_expand::definterfaces::Interfaces;
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
@@ -29,7 +32,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod forms;
+mod interfaces;
 mod interop;
+mod mutable;
 mod natives;
 use forms::{method_names, Builder};
 pub(crate) use interop::TypeInterop;
@@ -37,16 +42,20 @@ pub(crate) use natives::install;
 
 /// The special forms this module evaluates: the definitions, and
 /// `(__implements? interface x)`, the protocol dispatch test of core.clj.
-pub(crate) const FORMS: [&str; 3] = ["deftype", "defrecord", "__implements?"];
+pub(crate) const FORMS: [&str; 4] = ["deftype", "defrecord", "definterface", "__implements?"];
 
-/// The declared types of an interpreter, by fully qualified class name.
+/// The declared types of an interpreter, by fully qualified class name, and
+/// the interfaces `definterface` declared (#1273).
 #[derive(Default)]
-pub(crate) struct Types(HashMap<String, Shape>);
+pub(crate) struct Types(HashMap<String, Shape>, Interfaces);
 
 /// The fields of a declared type, and whether it is a record.
 #[derive(Clone)]
 struct Shape {
     fields: Vec<String>,
+    /// The fields marked mutable, which methods read and `set!` in place
+    /// (#1306).
+    mutable: Vec<String>,
     record: bool,
     /// The protocols the definition implements inline.
     protocols: Vec<Implemented>,
@@ -120,7 +129,7 @@ fn parse<'f>(head: &str, args: &'f [SForm]) -> Option<TypeDef<'f>> {
     let Form::Vector(fields) = fields.node.strip_meta() else {
         return None;
     };
-    let fields = fields
+    let names = fields
         .iter()
         .map(|field| match field.node.strip_meta() {
             Form::Symbol(field) if field.ns.is_none() => Some(field.name.clone()),
@@ -128,10 +137,17 @@ fn parse<'f>(head: &str, args: &'f [SForm]) -> Option<TypeDef<'f>> {
         })
         .collect::<Option<Vec<_>>>()?;
     let record = head == "defrecord";
+    let mutable = names
+        .iter()
+        .zip(fields)
+        .filter(|(_, field)| !record && mutable::is_mutable(field))
+        .map(|(name, _)| name.clone())
+        .collect();
     Some(TypeDef {
         name: name.name.clone(),
         shape: Shape {
-            fields,
+            fields: names,
+            mutable,
             record,
             protocols: Vec::new(),
         },
@@ -145,7 +161,8 @@ impl Interp {
     ///
     /// # Errors
     ///
-    /// See [`Interp::sf_deftype`] and [`Interp::sf_implements`].
+    /// See [`Interp::sf_deftype`], [`Interp::sf_implements`] and
+    /// [`Interp::sf_definterface`].
     pub(crate) fn type_form(
         &mut self,
         head: &str,
@@ -155,6 +172,7 @@ impl Interp {
     ) -> E {
         match head {
             "__implements?" => self.sf_implements(args, env, span),
+            "definterface" => self.sf_definterface(args, env, span),
             _ => self.sf_deftype(head, args, env, span),
         }
     }
@@ -249,9 +267,13 @@ impl Interp {
             return None;
         };
         let (ns, protocol) = qualified.split_once('/')?;
+        let interface = self.types.1.named(head);
         let methods = method_names(methods)
             .into_iter()
-            .map(|method| Name::qualified(ns, &method))
+            .map(|method| match interface {
+                Some(interface) => interface.method_name(&method),
+                None => Name::qualified(ns, &method),
+            })
             .collect();
         Some(Implemented {
             interface: format!("{}.{protocol}", ns.replace('-', "_")),

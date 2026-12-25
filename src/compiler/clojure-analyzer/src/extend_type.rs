@@ -64,14 +64,14 @@ pub(crate) fn extend_type(
 ///
 /// ABI: core capabilities use reserved negative IDs outside the positive
 /// program protocol-ID namespace (ADR-0008).
-fn method_id(an: &Analyzer<'_>, mname: &str) -> Option<i64> {
+pub(crate) fn method_id(an: &Analyzer<'_>, mname: &str) -> Option<i64> {
     core_capability_mid(mname).or_else(|| an.protos.get(mname).map(|&(mid, _)| mid))
 }
 
 /// The dispatch keys of the extended class `typename`, as [`key_for`] gives
 /// one, or every native type key of a JVM interface; an empty list for a JDK
 /// class without native values, and `None` for an unknown class.
-fn dispatch_keys(typename: &str, an: &Analyzer<'_>) -> Option<Vec<Ast>> {
+pub(crate) fn dispatch_keys(typename: &str, an: &Analyzer<'_>) -> Option<Vec<Ast>> {
     if let Some(key) = key_for(typename, an.records, an.deftypes) {
         return Some(vec![key]);
     }

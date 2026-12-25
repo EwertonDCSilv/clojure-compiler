@@ -9,6 +9,32 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `defn` and `defn-` with `^:dynamic` or `^{:dynamic true}` define dynamic
+  Vars in compiled code that `binding` rebinds for calls from other
+  functions, as math.combinatorics binds a memoized `defn-` (#875).
+- A later top-level `def`, `defn` or `defn-` of a name in compiled code
+  replaces its root, and functions defined before see the new value, instead
+  of failing with E0113 or an internal E0120 duplicate definition (#1275). A
+  `defn` of a name defined more than once compiles as a `def` of a function,
+  so its calls go through the Var. state-flow now stops at `.setMacro` of a
+  Var that holds another macro's Var (#1308).
+- `extend` with method maps computed at run time (`merge`, `assoc`, a Var),
+  and `extend` inside a function, register their methods when they run in
+  compiled code, as the JVM does; a method the map lacks throws the JVM's
+  `No implementation of method` IllegalArgumentException (#1274). loom now
+  builds and runs.
+- In the bootstrap interpreter, a macro that another namespace defines under
+  a core macro's name, such as loom's `loom.cljs/extend`, no longer captures
+  the core macro in namespaces that do not refer it (#1307).
+- The bootstrap interpreter reads a `deftype` field marked
+  `^:unsynchronized-mutable` or `^:volatile-mutable` from the instance at
+  each use and `set!` replaces it, as compiled code and the JVM do (#1306).
+- `definterface` works in compiled code and the bootstrap interpreter as a
+  protocol whose method functions have hidden names, so `update` or `range`
+  methods shadow nothing; `deftype`, `defrecord` and `extend-type` implement
+  it and `(.m x)` calls it by hint or by its unique method name (#1273). The
+  interpreter also reifies it. data.json and data.int-map now stop past
+  `definterface` (#1294, #876).
 - Hierarchies exist in compiled code and the bootstrap interpreter, from one
   definition in the compiled core: `make-hierarchy`, `derive`, `underive`,
   `isa?` (with vectors item by item), `parents`, `ancestors` and

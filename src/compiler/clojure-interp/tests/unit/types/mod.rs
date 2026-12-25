@@ -132,3 +132,41 @@ fn implements_rejects_a_non_string_interface_and_a_wrong_arity() {
     let arity = printed("(__implements? \"my_app.Frag\")").unwrap_err();
     assert!(arity.contains("requer a interface e um valor"), "{arity}");
 }
+
+#[test]
+fn an_interface_is_implemented_inline_and_called_through_its_methods() {
+    let source = "(ns demo) (definterface IStore (update [k f]) (size []) (toString []))
+                  (definterface Other (size []))
+                  (deftype S [m] Other (size [_] -1) IStore
+                    (update [_ k f] (S. (clojure.core/update m k f)))
+                    (size [_] (count m))
+                    (toString [_] \"S\"))
+                  (def r (reify IStore (size [_] 7)))
+                  (defn grow [^IStore s] (.update s :a (fnil inc 0)))
+                  [(.size ^IStore (grow (S. {}))) (.size ^Other (S. {:a 1 :b 2})) (.size ^IStore r)
+                   (.toString ^IStore (S. {})) (update {:a 1} :a inc)
+                   (instance? demo.IStore (S. {})) (resolve 'size)]";
+    assert_eq!(printed(source).unwrap(), "[1 -1 7 \"S\" {:a 2} true nil]");
+}
+
+#[test]
+fn a_malformed_interface_fails() {
+    let error = printed("(definterface I (m))").unwrap_err();
+    assert!(error.contains("definterface requer"), "{error}");
+}
+
+#[test]
+fn mutable_fields_are_read_and_set_in_place() {
+    let source = "(ns demo) (defprotocol Counter (bump [c]) (peek-at [c pos]))
+                  (deftype C [^:unsynchronized-mutable n ^:volatile-mutable log step]
+                    Counter
+                    (bump [this]
+                      (set! n (+ n step))
+                      (set! log (conj log n))
+                      (let [n :local] [n (quote n) this]))
+                    (peek-at [_ pos] [n pos (fn [log] log) log]))
+                  (def c (C. 0 [] 2))
+                  [(first (bump c)) (second (bump c)) (first (peek-at c 9))
+                   (second (peek-at c 9)) ((nth (peek-at c 1) 2) :arg) (nth (peek-at c 1) 3)]";
+    assert_eq!(printed(source).unwrap(), "[:local n 4 9 :arg [2 4]]");
+}

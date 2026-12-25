@@ -1,7 +1,8 @@
 //! Top-level data Var declarations and source-order root initialization.
 //!
 //! An initializer-free def interns one unbound Var. Further declarations
-//! preserve an existing value, and one later initializer may install a root.
+//! preserve an existing value, and each initializer installs a root in
+//! source order, a later one replacing an earlier one (#1275).
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
@@ -72,33 +73,20 @@ fn is_declared(form: &Form) -> bool {
         || is_declared(&form.node)
 }
 
-/// First-pass collection of Var indices and declarations that install a root.
+/// First-pass collection of the Var indices of top-level defs.
 #[derive(Default)]
 pub(crate) struct GlobalDefs {
     indices: HashMap<String, u32>,
-    initialized: HashSet<String>,
 }
 
 impl GlobalDefs {
-    /// Registers a single slot irrespective of the number of bare declarations.
-    /// E0113 still rejects a second initialized def.
-    pub(crate) fn register(
-        &mut self,
-        namespace: &str,
-        decl: Declaration<'_>,
-        span: Span,
-    ) -> Result<(), Diagnostic> {
+    /// Registers a single slot irrespective of the number of declarations:
+    /// a later initialized def of the name stores the same slot in source
+    /// order, replacing the root as the JVM does (#1275).
+    pub(crate) fn register(&mut self, namespace: &str, decl: Declaration<'_>) {
         let sym = mangle(namespace, decl.name);
-        if decl.initializer.is_some() && !self.initialized.insert(sym.clone()) {
-            return Err(Diagnostic::error(
-                "E0113",
-                format!("redefinição de def não suportada: {}", decl.name),
-            )
-            .with_span(span));
-        }
         let next = self.indices.len() as u32;
         self.indices.entry(sym).or_insert(next);
-        Ok(())
     }
 
     /// The permanent-root indices keyed by mangled namespace and name.

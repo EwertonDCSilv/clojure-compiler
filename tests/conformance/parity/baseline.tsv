@@ -205,6 +205,7 @@ b.macros.class_members_and_user_names	agree	pass	pass	pass	-	-
 b.macros.clojure_library_helpers	agree	pass	pass	pass	-	-
 b.macros.compiler_specials_set_macro	agree	pass	pass	pass	-	-
 b.macros.core_macro_hygiene	agree	pass	pass	pass	-	-
+b.macros.core_macro_not_captured	agree	pass	pass	pass	-	-
 b.macros.core_macro_vars	agree	pass	pass	pass	-	-
 b.macros.cross_namespace	agree	pass	pass	pass	-	-
 b.macros.cross_namespace_helpers	agree	pass	pass	pass	-	-
@@ -286,11 +287,13 @@ b.official_reader.numbers_symbolic	both-gap	fail:build	fail:run	fail:build	https
 b.official_reader.strings_empty	agree	pass	pass	pass	-	-
 b.official_reader.uuid_class	both-gap	fail:build	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	não suportado em build-time para #object[java.util.UUID]
 b.records_protocols.class_hierarchy_dispatch	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.records_protocols.definterface_deftype	agree	pass	pass	pass	-	-
 b.records_protocols.deftype_boundary	agree	pass	pass	pass	-	-
 b.records_protocols.deftype_indexed	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
 b.records_protocols.deftype_protocols	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.records_protocols.deftype_star	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype
 b.records_protocols.deftype_star_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype
+b.records_protocols.extend_computed_maps	agree	pass	pass	pass	-	-
 b.records_protocols.extend_exception_classes	agree	pass	pass	pass	-	-
 b.records_protocols.extend_jdk_classes	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 b.records_protocols.extend_list	agree	pass	pass	pass	-	-
@@ -311,6 +314,7 @@ b.records_protocols.records_are_maps	bootstrap-gap	pass	fail:run	fail:build	http
 b.records_protocols.reify_star	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.records_protocols.reify_star_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.references.atoms_volatiles_delays	agree	pass	pass	pass	-	-
+b.references.dynamic_defn_binding	agree	pass	pass	pass	-	-
 b.references.user_dynamic_binding	agree	pass	pass	pass	-	-
 b.references.var_objects	agree	pass	pass	pass	-	-
 b.references.with_bindings	agree	pass	pass	pass	-	-
@@ -320,6 +324,7 @@ b.special-forms.thread_bound_vars	agree	pass	pass	pass	-	-
 b.special-forms.top_level_do_defs	agree	pass	pass	pass	-	-
 b.special-forms.unbound_def_vars	agree	pass	pass	pass	-	-
 b.special-forms.unchecked_math_namespace	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	overflow em
+b.special_forms.def_redefinition	agree	pass	pass	pass	-	-
 b.special_forms.shadowed_special_forms	agree	pass	pass	pass	-	-
 b.symbols.literal_identity	agree	pass	pass	pass	-	-
 b.symbols.native_symbols	bootstrap-gap	pass	pass	fail:compare	specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
