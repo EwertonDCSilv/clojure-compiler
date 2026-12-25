@@ -538,8 +538,8 @@ continua registrando os contratos ainda não promovidos.
   one `--jvm-classpath` recorded in the binary.
 - Starting the JVM sets the process locale from the environment. The fragment then
   restores `LC_NUMERIC` to `"C"`, so native doubles keep printing as `12.5` under
-  any locale (#607). The runtime's only locale-sensitive conversion is that `%g`
-  formatting of doubles.
+  any locale (#607). The runtime's only locale-sensitive conversion is the
+  `%.*e` formatting and `strtod` reading of doubles in `89_double_text.c` (#619).
 - It defines the JDK-only class `cljn.bridge.Invoke` from bytes embedded at build
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.

@@ -741,6 +741,9 @@ b6415cfad5f62be5e8be6bd869f638f4bcd68daccc0c6e2219b3b31cdfab27fc  level-b-semant
 052f5e71b307a17b5e25d73defd2d198a2d3664e0968cc090a85714725d9793f  level-b-semantics/arithmetic/comparisons/case.toml
 97408a95dbe581aad104cad81021fa2c23d601734b46f26d34986857c89588f0  level-b-semantics/arithmetic/comparisons/expected.stdout
 529543feea6c2988f21ad09cae4eb638521eefc9f684eb483040e69a9f3961a8  level-b-semantics/arithmetic/comparisons/input.clj
+1c7d24dc57bdd8c6634438bf1ed5466fd32268bb46a38f84a6b6c668cf24e118  level-b-semantics/arithmetic/double-to-string/case.toml
+1a66cd449265aeab1e901e5243d4dcf82baa5aea14efe5a59500bcd747d0fd5c  level-b-semantics/arithmetic/double-to-string/expected.stdout
+6482e3b2268b2f851927f227ac33fdbd6a61b75811afe51bcb6a3ccce29bf70d  level-b-semantics/arithmetic/double-to-string/input.clj
 d72ef8823482bb96bab3f4959176dfa9bdce115b7cba0944f1b5f270c0beab71  level-b-semantics/arithmetic/float-codegen/case.toml
 5ca797740e932dd836206d2b4bea825c83bc47e25e45006d0a2b62fe71be40b6  level-b-semantics/arithmetic/float-codegen/expected.stdout
 b14d8b4ccaf7228c9b1e9480e1ce66ae987305bca6b5734e178cf09564afc1fa  level-b-semantics/arithmetic/float-codegen/input.clj
@@ -813,6 +816,9 @@ b250d8745184d871330c062c1107a5fac854bac52c8d96ed67e8b35394f26814  level-b-semant
 0b22ef648e22a631fe3d8d6745c9dbe56814a24f127fb98981d98a6e8070b1f0  level-b-semantics/collections/lists/case.toml
 ba1f8397aad9eb369b128d9707c03cb9f7912dc765743d74d9fb537ccc251610  level-b-semantics/collections/lists/expected.stdout
 24434d4f206810e4347f127d2165f4251ace3452b7c83761d179eef6a9382c82  level-b-semantics/collections/lists/input.clj
+05f158107bce4e88aeeb402a76be2a70cc10cf46d6b8660b1f04a1c4d5c873ab  level-b-semantics/collections/native-array-mutation/case.toml
+64f7e0960cf9867b73c5bf01ad6169419c23a379d1290f4a0cc3cc10e38907ec  level-b-semantics/collections/native-array-mutation/expected.stdout
+5abbcef3aabcd7cd7c0e53aa355069ca6004df1dae6e03c1d4803eef096ef77f  level-b-semantics/collections/native-array-mutation/input.clj
 1de82755f7b2f085294c5d4717bafd5882e7ec77ff1194139be35fba3471bc66  level-b-semantics/collections/sequence-ops/case.toml
 dfa4ba94270f2fa2f9eb4ff5deaed4ecf789adbd3c87a8de609c3dc08c8f7981  level-b-semantics/collections/sequence-ops/expected.stdout
 1af090198601048e5faf91e4175ba2f2ca4f7356f4decc3d401d5b057f01848b  level-b-semantics/collections/sequence-ops/input.clj
@@ -1023,6 +1029,9 @@ c04edf227d716a8d3d5987aeddea28b815f61cc9cf49dc0184f1e4e5ce127635  level-b-semant
 e445ed05b8b27f5f7ac99f2fcaa3d7797b8746d8e1012a9c65d716b26e1eeb27  level-b-semantics/interop/character-class/case.toml
 06a7dde9bc206b81cabe901cb45154070261f0ba9502c0d14eebbb8ea5a77d62  level-b-semantics/interop/character-class/expected.stdout
 09f2b2250ee80e39ce3ba6fed833dea3480a776e7f4778e71225958ca2b11ca4  level-b-semantics/interop/character-class/input.clj
+893d977d5026e0790f80e2c87e514b7f3fc1a91a1e57742f7074da36e3602fc1  level-b-semantics/interop/compiler-demunge/case.toml
+e8bd8710ed854f2406d8e78b295698d141dcff188660515069704762831422e8  level-b-semantics/interop/compiler-demunge/expected.stdout
+532e5e6c79583df0e718d8685c76a99be243d418f2bf62260cec7bd0ecb490d6  level-b-semantics/interop/compiler-demunge/input.clj
 f77e7454a4113f778b1f27b00a8605812238b5699b40e2bbe6600be43d5abe02  level-b-semantics/interop/data-json-members/case.toml
 cc744023278d6d2129a874e6a724413bddd4d5e105607820a8135c80d073dc92  level-b-semantics/interop/data-json-members/expected.stdout
 b971e98779eff7ce8ccef7bd9ba770c8539b81d3a659e265b8aad587a8a63975  level-b-semantics/interop/data-json-members/input.clj
@@ -1050,6 +1059,9 @@ a0258d9927b2e0558a013d12da56b48dfa5961ddcd8587c3b947d01a70f547c4  level-b-semant
 5f2bd8316eebcda0c253e2b8fccfe3a8d6672921d12e689d0c7deb02fd3313db  level-b-semantics/interop/java-lang-math/case.toml
 950bfd2ef5476e79274dbe203db3a0d4ed9429c63020a8a627b46c24fa1548e0  level-b-semantics/interop/java-lang-math/expected.stdout
 49cb4558381f30ca2e83535bb958d28bb255d33292306f48a1a4fef48001d4d6  level-b-semantics/interop/java-lang-math/input.clj
+b68f57ef273214cbc9454a7c7e6150e100df59fe8c3d8e0e171296a584d8968e  level-b-semantics/interop/java-net-uri/case.toml
+c9378b5850e4a18c4e23422a0a953ad577a34eefca07b3e3cb1ca6d47491f6d9  level-b-semantics/interop/java-net-uri/expected.stdout
+0dcac3b46f34c89c2f0f097660c761890fb30f1e266838f56b3784e0b5c52462  level-b-semantics/interop/java-net-uri/input.clj
 b9056881451e3975ab6b988341290be853ada1a9494585f239a590da7894a137  level-b-semantics/interop/jvm-seq-class-values/case.toml
 dcb828a8618a965bdc98c47a04f640111031cd6210c2b7def4923cdbe2afcdba  level-b-semantics/interop/jvm-seq-class-values/expected.stdout
 520bcc5f3958a46808f093a0c2b460a6b2c899c2f05de53fcbdc8761c4156781  level-b-semantics/interop/jvm-seq-class-values/input.clj
@@ -1276,7 +1288,7 @@ e5d7d7ed6552a7ee458c86a315a1056639bc25b0366b98e84fb3b8984cb26ff2  level-b-semant
 31fc875ac8e7fc224d640ea6ac58ee0bbba61712df8bb5f61b08cd2a9dd886bc  level-b-semantics/macro-body/string-str-subs/case.toml
 d0fe3e89eeded605cad4d2f4e9920538954476bda2cd88c96e1f22a403f50cfd  level-b-semantics/macro-body/string-str-subs/expected.stdout
 03ad797f04c7724bb1a965d5876afa7b15677059870d90010d7f797d8194c34f  level-b-semantics/macro-body/string-str-subs/input.clj
-78df45528e4ad50d568891c3bf4411e08cbb63f9564fd99be1597342c2465623  level-b-semantics/macro-body/top-level-require/case.toml
+eff1236420dd12be17629b2917495abadd32935c907f0b804970036477ad5e0c  level-b-semantics/macro-body/top-level-require/case.toml
 ff87fe085136231e9b27102514e51d535b0485cd453b06e6d8785312a6fead1b  level-b-semantics/macro-body/top-level-require/expected.stdout
 5abb15fcf9bfa703d7afc08cbf10e37d98d5fef5f7805bac210b9b42ddd8a195  level-b-semantics/macro-body/top-level-require/input.clj
 5d4b3d14bab3629cd07b159d41eb2921c2b0dfba6141829fc452526e8b713fb9  level-b-semantics/macro-body/var-alter-root/case.toml
@@ -3595,6 +3607,9 @@ fb38a6d2cb2c2ea966f1ccbe19ea7339d65d391ed5aa32618cd05ec8859144c5  level-e-ecosys
 b48831acc0fb37aaf4c018ea4a0a828472a7045b42fe17613b851c3eda0332e1  level-e-ecosystem/applications/polymorphic-service/case.toml
 c787324642ba93d0f15361ac2d54371dddc2749314bdade145f80bfb34db3acf  level-e-ecosystem/applications/polymorphic-service/expected.stdout
 b6eb7cb14c3fac61bd153b0a3bb2d6cadc1328495716d97511e0753a5cefddef  level-e-ecosystem/applications/polymorphic-service/input.clj
+f5cf4f24f45cb3d5a5d3263c6be662b5d236d03e0dfa318f8e540495e21fa3c0  level-e-ecosystem/concurrency/agent-send/case.toml
+c964fe050b69d7e16e3504c8a4f7c6daabfc195071042a9837424abc8b4279a6  level-e-ecosystem/concurrency/agent-send/expected.stdout
+d45392e36150c1804491ab57f4e9f349a92d720bc458d795ffb1ba14077cd26c  level-e-ecosystem/concurrency/agent-send/input.clj
 e4742bb84673809f6ced43b4b7cfe0392c3834149e906fbc06ab0aa3da6243a6  level-e-ecosystem/concurrency/future-api/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-e-ecosystem/concurrency/future-api/expected.stdout
 dffbc598a6f18dbefb175cc30bdca4267a07c993c9e93a6039c1ebb017e7ad58  level-e-ecosystem/concurrency/future-api/input.clj
@@ -3612,7 +3627,7 @@ bec5ec188175aa0faec4b5fa719cf401b47a11509d552766c6f69087bc26805b  level-e-ecosys
 4d82c9fc939f5b64eedb6365ad1696bc21e8e8e6e5454485532ada8d0e7e55dc  level-e-ecosystem/dynamic-loading/runtime-require/case.toml
 55ce804b8640953aba948b345b280f84c16f0350f89872c3636f06473bdc6ca8  level-e-ecosystem/dynamic-loading/runtime-require/expected.stdout
 543886c027e483a6846fed2c2fbd76b27d94a2ac7b7817db6ca04a2f2d1cf499  level-e-ecosystem/dynamic-loading/runtime-require/input.clj
-69d55dadcce1b5a12edddd0f24d3446552cee29b9b8bb546946440f1c92aab2f  level-e-ecosystem/dynamic-loading/top-level-require/case.toml
+027fc52fe90805dea6fcfe372efcad968a0b95e9e69d419d99af582f6d4b86f7  level-e-ecosystem/dynamic-loading/top-level-require/case.toml
 11b390113d3f553c25e1d77d78e3d1c3361524eb0c5c2582a058095c5ba94825  level-e-ecosystem/dynamic-loading/top-level-require/expected.stdout
 eb4af7bbd33f5b16b7897b34234e6f9531ed49fb55d2db8c7657354b9e0a1935  level-e-ecosystem/dynamic-loading/top-level-require/input.clj
 2dc7f192402434d01fbe5f8f93ae42d64a0c90d805935e8cc7df7a741c8f7de2  level-e-ecosystem/external-dependency/case.toml

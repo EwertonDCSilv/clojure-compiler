@@ -157,14 +157,17 @@ pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {
 }
 
 /// Extracts required namespace names from the `ns` form's `:require` and `:use`
-/// clauses (`:use` loads its targets too, issue #244).
+/// clauses (`:use` loads its targets too, issue #244) and from the literal
+/// libspecs of top-level `require` calls (#1311), as
+/// [`clojure_reader::top_level_requires`] finds them.
 ///
-/// Only literal `(ns name (:require spec...))` is inspected, with the libspec
-/// grammar of [`clojure_expand::namespace_decl`] (ADR-0013). A spec with an
+/// Only literal `(ns name (:require spec...))` and quoted `require` arguments
+/// are inspected, with the libspec grammar of
+/// [`clojure_expand::namespace_decl`] (ADR-0013). A spec with an
 /// `:as-alias` declares only reader qualification and does not load a
 /// dependency.
 pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
-    use clojure_expand::namespace_decl::{libspecs, AliasKind};
+    use clojure_expand::namespace_decl::{libspec, libspecs, AliasKind, Clause};
     use clojure_syntax::Form;
     let loads = |spec: &clojure_expand::namespace_decl::Libspec| {
         !spec
@@ -172,13 +175,22 @@ pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
             .iter()
             .any(|alias| alias.kind == AliasKind::AsAlias)
     };
-    forms
+    let declared = forms
         .iter()
         .filter(|form| starts_with_ns(form))
         .filter_map(|form| match form.node.strip_meta() {
             Form::List(items) => Some(libspecs(items.get(2..).unwrap_or_default())),
             _ => None,
-        })
+        });
+    let called = forms.iter().map(|form| {
+        let specs = clojure_reader::top_level_requires(form);
+        specs
+            .iter()
+            .filter_map(|spec| libspec(spec, Clause::Require))
+            .collect::<Vec<_>>()
+    });
+    declared
+        .chain(called)
         .flatten()
         .filter(loads)
         .map(|spec| spec.lib)

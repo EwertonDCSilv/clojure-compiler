@@ -95,6 +95,7 @@ pub const MODULES: &[RuntimeModule] = &[
             "81_long_bits.c",
             "85_writers.c",
             "86_hasheq.c",
+            "89_double_text.c",
             "90_print.c",
             "95_strings.c",
             "97_string_builder.c",

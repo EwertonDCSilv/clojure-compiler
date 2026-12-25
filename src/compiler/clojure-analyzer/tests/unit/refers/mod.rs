@@ -132,3 +132,24 @@ fn a_local_or_an_exclusion_turns_a_recognized_core_name_into_a_call() {
     let core = codes("(satisfies? 1 2)");
     assert!(core[0].starts_with("E0100"), "{core:?}");
 }
+
+#[test]
+fn a_top_level_require_adds_its_referred_names() {
+    // `(require '[lib :refer [x]])` outside `ns` refers `x` (#1311).
+    let mut refers = refers_of("(ns a (:require [b :refer [x]]))");
+    let call = read_all(0, "(when ok (require '[c :refer [y] :rename {y z}] 'd))")
+        .expect("reader")
+        .remove(0);
+    refers.add_top_level_requires(&call);
+    assert_eq!(refers.names.get("x").map(String::as_str), Some("b"));
+    assert_eq!(
+        refers.renames.get("z"),
+        Some(&("c".to_string(), "y".to_string()))
+    );
+    let mut computed = NamespaceRefers::default();
+    let late = read_all(0, "(defn f [] (require '[e :refer [w]]))")
+        .expect("reader")
+        .remove(0);
+    computed.add_top_level_requires(&late);
+    assert!(computed.names.is_empty());
+}

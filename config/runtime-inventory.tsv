@@ -648,6 +648,7 @@ define	60_records_and_dispatch.c	protocol_cache_slot	local
 define	60_records_and_dispatch.c	protocol_fallback_impl	local
 define	60_records_and_dispatch.c	protocol_parent_key	local
 define	60_records_and_dispatch.c	protocol_resolve	local
+define	60_records_and_dispatch.c	sb_nth	local
 define	60_records_and_dispatch.c	seq_class_key_p	local
 define	60_records_and_dispatch.c	seq_host_classes	local
 define	60_records_and_dispatch.c	throw_type_error	local
@@ -819,6 +820,17 @@ define	86_hasheq.c	named_text_hasheq	local
 define	86_hasheq.c	scalar_hasheq	local
 define	86_hasheq.c	utf16_next	local
 define	86_hasheq.c	utf16_string_hash	local
+define	89_double_text.c	double_fits	local
+define	89_double_text.c	double_java_text	local
+define	89_double_text.c	double_next_up	local
+define	89_double_text.c	double_parse_exponential	local
+define	89_double_text.c	double_plain_layout	local
+define	89_double_text.c	double_put_repeated	local
+define	89_double_text.c	double_reads_back	local
+define	89_double_text.c	double_scientific_layout	local
+define	89_double_text.c	double_shortest_digits	local
+define	89_double_text.c	double_sign_bit	local
+define	89_double_text.c	double_special_text	local
 define	90_print.c	cljn_pr	export
 define	90_print.c	cljn_print	export
 define	90_print.c	cljn_print_native	export
@@ -860,7 +872,6 @@ define	90_print.c	write_map	local
 define	90_print.c	write_native	local
 define	90_print.c	write_object_form	local
 define	90_print.c	write_sequence	local
-define	90_print.c	write_special_double	local
 define	90_print.c	write_stack_frame	local
 define	90_print.c	write_string	local
 define	90_print.c	write_string_builder	local
@@ -1317,6 +1328,13 @@ platform	85_writers.c	libc.so.6	stdout
 platform	85_writers.c	libc.so.6	strlen
 platform	86_hasheq.c	libc.so.6	__stack_chk_fail
 platform	86_hasheq.c	libc.so.6	memchr
+platform	89_double_text.c	libc.so.6	__stack_chk_fail
+platform	89_double_text.c	libc.so.6	memcpy
+platform	89_double_text.c	libc.so.6	snprintf
+platform	89_double_text.c	libc.so.6	strlen
+platform	89_double_text.c	libc.so.6	strpbrk
+platform	89_double_text.c	libc.so.6	strtod
+platform	89_double_text.c	libc.so.6	strtol
 platform	90_print.c	libc.so.6	__stack_chk_fail
 platform	90_print.c	libc.so.6	free
 platform	90_print.c	libc.so.6	memcmp
@@ -1840,6 +1858,7 @@ require	60_records_and_dispatch.c	80_core_operations.c	cljn_first
 require	60_records_and_dispatch.c	80_core_operations.c	cljn_rest
 require	60_records_and_dispatch.c	95_strings.c	str_unit_at
 require	60_records_and_dispatch.c	95_strings.c	str_units_before
+require	60_records_and_dispatch.c	97_string_builder.c	cljn_sb_to_string
 require	60_records_and_dispatch.c	98_host_objects.c	host_iterate_p
 require	60_records_and_dispatch.c	98_host_objects.c	host_lazy_p
 require	60_records_and_dispatch.c	98_host_objects.c	host_object_array_items
@@ -1915,6 +1934,7 @@ require	80_core_operations.c	81_long_bits.c	cljn_long
 require	80_core_operations.c	95_strings.c	str_unit_at
 require	80_core_operations.c	95_strings.c	str_unit_seq
 require	80_core_operations.c	95_strings.c	str_units_before
+require	80_core_operations.c	97_string_builder.c	cljn_sb_to_string
 require	80_core_operations.c	98_host_objects.c	host_class_p
 require	80_core_operations.c	98_host_objects.c	host_eduction_p
 require	80_core_operations.c	98_host_objects.c	host_eduction_seq
@@ -2002,6 +2022,8 @@ require	90_print.c	80_core_operations.c	named_slash
 require	90_print.c	85_writers.c	dynvar_get
 require	90_print.c	85_writers.c	utf8_encode
 require	90_print.c	85_writers.c	writer_write
+require	90_print.c	89_double_text.c	double_java_text
+require	90_print.c	89_double_text.c	double_special_text
 require	90_print.c	95_strings.c	str_join_seam
 require	90_print.c	98_host_objects.c	host_eduction_p
 require	90_print.c	98_host_objects.c	host_eduction_seq

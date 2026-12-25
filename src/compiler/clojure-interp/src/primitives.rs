@@ -11,6 +11,8 @@ use std::rc::Rc;
 
 #[path = "primitives/bits.rs"]
 mod bits;
+#[path = "primitives/byte_arrays.rs"]
+mod byte_arrays;
 #[path = "primitives/collections.rs"]
 mod collections;
 #[path = "primitives/decimal_text.rs"]
@@ -72,6 +74,7 @@ pub(crate) fn install(it: &mut Interp) {
     partition::install(it);
     collections::install(it);
     host_objects::install(it);
+    byte_arrays::install(it);
     queues::install(it);
     runtime_strings::install(it);
     runtime_math::install(it);
@@ -143,12 +146,6 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "string?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Str(_))))
     });
-    // The interpreter has no byte arrays yet (#1254), so the compiled core's
-    // array functions take their Object[] and long[] branches (#1259).
-    install_fn(it, "bytes?", |a| {
-        one(a)?;
-        Ok(Value::Bool(false))
-    });
     install_fn(it, "char?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Char(_))))
     });
@@ -197,6 +194,7 @@ pub(crate) fn install(it: &mut Interp) {
             match v {
                 Value::Nil => {}
                 Value::Regex(pattern) => s.push_str(pattern),
+                Value::Float(x) => s.push_str(&clojure_value::double_str_text(*x)),
                 _ => s.push_str(&print_str(v)),
             }
         }
@@ -494,8 +492,12 @@ fn conj(coll: Value, x: Value) -> Value {
     }
 }
 
-/// Item `idx` of a vector, list or string, else `default` or an error.
+/// Item `idx` of a vector, list, string or native array, else `default` or
+/// an error.
 fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
+    if let Some(items) = host_objects::array_items(v) {
+        return nth(&Value::Vector(items), idx, default);
+    }
     if idx < 0 {
         return default.ok_or_else(|| "nth: índice fora dos limites".into());
     }
@@ -510,8 +512,12 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
         .ok_or_else(|| "nth: índice fora dos limites".into())
 }
 
-/// Performs bootstrap lookup by map key, vector index, or set member.
+/// Performs bootstrap lookup by map key, vector or native array index, or set
+/// member.
 pub(crate) fn get(coll: &Value, key: &Value) -> Value {
+    if let Some(items) = host_objects::array_items(coll) {
+        return get(&Value::Vector(items), key);
+    }
     match coll {
         Value::Map(m) => m.get(key).cloned().unwrap_or(Value::Nil),
         Value::Vector(v) => match key {
@@ -553,8 +559,12 @@ fn pairs_of(items: &[Value]) -> Vec<(Value, Value)> {
         .collect()
 }
 
-/// Whether `key` is present in a map or set, or is a valid vector index.
+/// Whether `key` is present in a map or set, or is a valid vector or native
+/// array index.
 pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
+    if let Some(items) = host_objects::array_items(coll) {
+        return contains(&Value::Vector(items), key);
+    }
     match coll {
         Value::Map(m) => m.contains_key(key),
         Value::Set(s) => s.contains(key),

@@ -141,6 +141,7 @@ embed_runtime_modules!(
     ("math", "../runtime/82_math.c"),
     ("writers", "../runtime/85_writers.c"),
     ("hasheq", "../runtime/86_hasheq.c"),
+    ("double-text", "../runtime/89_double_text.c"),
     ("print", "../runtime/90_print.c"),
     ("strings", "../runtime/95_strings.c"),
     ("string-builder", "../runtime/97_string_builder.c"),

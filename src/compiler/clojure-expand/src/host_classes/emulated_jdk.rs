@@ -27,7 +27,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub const CLASSES: [HostClass; 22] = [
+pub const CLASSES: [HostClass; 23] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -116,6 +116,18 @@ pub const CLASSES: [HostClass; 22] = [
         name: "java.util.UUID",
         constructors: &[2],
         statics: &[("randomUUID", 0), ("fromString", 1)],
+        fields: &[],
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    },
+    // `java.net.URI` (#1309): a URI built from its text by `(URI. s)` or
+    // `URI/create`, as clojure.spec.gen.alpha generates them; `str` and
+    // `.toString` give the text, and `uri?` tests the class.
+    HostClass {
+        name: "java.net.URI",
+        constructors: &[1],
+        statics: &[("create", 1)],
         fields: &[],
         methods: &[],
         superclass: None,

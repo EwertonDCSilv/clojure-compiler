@@ -4,7 +4,8 @@
 //! Literal aliases, named refers, imports and core exclusions/renames are visible
 //! to later forms, from `:require` and from `:use` (`:as`, `:only`; #1256). So is a top-level `(alias 'a 'ns.name)` call with quoted
 //! symbols, also inside a top-level `do`, `try` (its body, `catch` and
-//! `finally`), `when` or `when-not` (#1127), as the JVM reads and evaluates a
+//! `finally`), `when` or `when-not` (#1127), and the `:as` of a top-level
+//! `(require '[lib :as a])` there (#1311), as the JVM reads and evaluates a
 //! file form by form. Other dynamic declarations and `:refer :all` require
 //! evaluation and are deliberately outside this reader boundary.
 
@@ -116,10 +117,53 @@ pub(super) fn after_form(
 }
 
 /// The `(alias, namespace)` pairs of the top-level `(alias 'a 'ns.name)`
-/// calls in `form`: the form itself, or one nested in the body of a `do`,
-/// `try` (with its `catch` and `finally` clauses), `when` or `when-not`.
-/// Arguments other than quoted simple symbols are skipped (#1127).
+/// calls in `form` and of the `:as` and `:as-alias` options of its top-level
+/// `require` libspecs (#1311): the form itself, or one nested in the body of
+/// a `do`, `try` (with its `catch` and `finally` clauses), `when` or
+/// `when-not`. Arguments other than quoted simple symbols, and libspecs other
+/// than quoted vectors, are skipped (#1127).
 pub fn top_level_aliases(form: &SForm) -> Vec<(String, String)> {
+    let aliases = top_level_calls(form, "alias")
+        .into_iter()
+        .filter_map(alias_call);
+    let required = top_level_requires(form);
+    aliases
+        .chain(required.iter().flat_map(libspec_aliases))
+        .collect()
+}
+
+/// The libspecs of the top-level `(require 'spec ...)` calls in `form`,
+/// found as [`top_level_aliases`] finds `alias` calls, each without its
+/// quote: `lib` or `[lib & options]`. A call that also passes an unquoted
+/// argument, such as a computed libspec, is evaluated only at run time, so
+/// none of its libspecs is returned (#1311).
+pub fn top_level_requires(form: &SForm) -> Vec<SForm> {
+    top_level_calls(form, "require")
+        .into_iter()
+        .filter_map(|args| {
+            args.iter()
+                .filter_map(require_argument)
+                .collect::<Option<Vec<_>>>()
+        })
+        .flatten()
+        .collect()
+}
+
+/// `Some` of the libspec that `require` argument `arg` quotes, or
+/// `Some(None)` for an argument known only at run time, which leaves the
+/// call to run time; `None` for a flag keyword such as `:reload`, which names
+/// no libspec and is skipped.
+fn require_argument(arg: &SForm) -> Option<Option<SForm>> {
+    match arg.node.strip_meta() {
+        Form::Keyword(_) => None,
+        _ => Some(quoted(arg)),
+    }
+}
+
+/// The argument lists of the calls of `clojure.core` function `name` that
+/// `form` makes at top level: `form` itself, or a call in the body of a
+/// top-level `do`, `try` (with its `catch` and `finally`), `when` or `when-not`.
+fn top_level_calls<'f>(form: &'f SForm, name: &str) -> Vec<&'f [SForm]> {
     let Form::List(items) = form.node.strip_meta() else {
         return Vec::new();
     };
@@ -130,13 +174,49 @@ pub fn top_level_aliases(form: &SForm) -> Vec<(String, String)> {
         return Vec::new();
     }
     let body = match head.name.as_str() {
-        "alias" => return alias_call(&items[1..]).into_iter().collect(),
+        called if called == name => return vec![&items[1..]],
         "do" | "try" | "finally" => &items[1..],
         "when" | "when-not" => items.get(2..).unwrap_or_default(),
         "catch" => items.get(3..).unwrap_or_default(),
         _ => return Vec::new(),
     };
-    body.iter().flat_map(top_level_aliases).collect()
+    body.iter()
+        .flat_map(|item| top_level_calls(item, name))
+        .collect()
+}
+
+/// The form that `(quote form)` quotes, else `None`.
+fn quoted(form: &SForm) -> Option<SForm> {
+    let Form::List(items) = form.node.strip_meta() else {
+        return None;
+    };
+    match items.as_slice() {
+        [quote, quoted] if quote.node.strip_meta() == &Form::sym("quote") => Some(quoted.clone()),
+        _ => None,
+    }
+}
+
+/// The `(alias, namespace)` pairs of the `:as` and `:as-alias` options of
+/// libspec vector `spec`; none for a symbol or a prefix list.
+fn libspec_aliases(spec: &SForm) -> Vec<(String, String)> {
+    let Form::Vector(parts) = spec.node.strip_meta() else {
+        return Vec::new();
+    };
+    let Some(Form::Symbol(target)) = parts.first().map(|f| f.node.strip_meta()) else {
+        return Vec::new();
+    };
+    if is_prefix_vector(parts) || target.ns.is_some() {
+        return Vec::new();
+    }
+    ["as", "as-alias"]
+        .into_iter()
+        .filter_map(|key| match option(&parts[1..], key) {
+            Some(Form::Symbol(alias)) if alias.ns.is_none() => {
+                Some((alias.name.clone(), target.name.clone()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// The pair of `(alias 'a 'ns.name)` arguments `args`, when both are quoted

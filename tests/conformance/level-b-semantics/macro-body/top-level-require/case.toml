@@ -9,10 +9,5 @@ contexts = ["direct", "macro-body"]
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "A top-level require with :as and :refer makes the library visible to the bootstrap engine, run directly and inside a macro body (ADR-0030)."
+reason = "A top-level require with :as and :refer makes the library visible to the bootstrap engine, run directly and inside a macro body (ADR-0030), and to compiled code, which loads it at build time (#1311)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1233"
-
-[expectations.aot]
-status = "xfail"
-reason = "AOT programs have no runtime require: function not resolved."
-tracking = "specs/COMPATIBILITY_SPEC.md"

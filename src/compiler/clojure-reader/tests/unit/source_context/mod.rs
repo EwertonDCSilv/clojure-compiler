@@ -1,4 +1,5 @@
-//! Unit tests for source_context.rs: top-level `alias` calls (#1127).
+//! Unit tests for source_context.rs: top-level `alias` calls (#1127) and
+//! `require` calls (#1311).
 
 use super::*;
 
@@ -74,4 +75,43 @@ fn a_referred_name_list_resolves_as_a_vector_does() {
         forms[1].node.to_string(),
         "[(quote a.b/v) (quote a.b/w) (quote c.d/x) (quote u/y)]"
     );
+}
+
+#[test]
+fn a_top_level_require_names_its_as_aliases() {
+    // `(require '[lib :as a])` outside `ns` aliases as `ns` does (#1311).
+    assert_eq!(
+        aliases("(require '[lib.greet :as g] 'lib.plain '[lib.meta :as-alias m])"),
+        [pair("g", "lib.greet"), pair("m", "lib.meta")]
+    );
+    assert_eq!(
+        aliases("(when ok (clojure.core/require '[a.b :as ab]))"),
+        [pair("ab", "a.b")]
+    );
+    assert!(aliases("(require '[a [b :as bb]])").is_empty());
+    assert!(aliases("(require '[a :as x/y])").is_empty());
+}
+
+#[test]
+fn top_level_requires_unquote_literal_libspecs_only() {
+    let specs = |source: &str| {
+        let form = crate::read_all(0, source).expect("reader").remove(0);
+        top_level_requires(&form)
+            .iter()
+            .map(|spec| format!("{:?}", spec.node))
+            .collect::<Vec<_>>()
+    };
+    let read = |source: &str| {
+        format!(
+            "{:?}",
+            crate::read_all(0, source).expect("reader").remove(0).node
+        )
+    };
+    assert_eq!(
+        specs("(do (require 'a.b '[c.d :as cd] :reload))"),
+        [read("a.b"), read("[c.d :as cd]")]
+    );
+    assert!(specs("(require (symbol \"a.b\"))").is_empty());
+    assert!(specs("(require 'a.b lib)").is_empty());
+    assert!(specs("(defn f [] (require 'a.b))").is_empty());
 }

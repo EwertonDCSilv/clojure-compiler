@@ -45,6 +45,7 @@ The order is dependency-sensitive:
 | `81_long_bits.c` | 64-bit Long bit operations and the `long`, `int`, `unchecked-long` and `unchecked-int` coercions of clojure.lang.RT (`cljn_bits`, #890) |
 | `82_math.c` | `java.lang.Math` statics over libm doubles with Java's NaN, infinity and -0.0 results (`cljn_math`, #996) |
 | `86_hasheq.c` | the JVM's `hash` (Clojure's hasheq with Murmur3) of scalars, the integer steps of collection hashes and `System/identityHashCode` (`cljn_hasheq`, #1074, #1078) |
+| `89_double_text.c` | the `Double.toString` text of doubles that printing uses: shortest round-trip digits, at least two, and the JVM's plain or `E` layout (#619) |
 | `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
 | `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |

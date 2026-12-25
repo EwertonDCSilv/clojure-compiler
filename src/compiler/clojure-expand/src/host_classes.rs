@@ -415,11 +415,12 @@ const THREAD: HostClass = HostClass {
 /// `clojure.lang.Compiler`, for its `CHAR_MAP` field: the character → munged
 /// name text table of Clojure 1.12.5 that libraries invert to demangle class
 /// names (#360); and `specials`, the map of special form symbols that
-/// tools.macro reads (#1269).
+/// tools.macro reads (#1269); and `demunge`, its inverse, which
+/// clojure.spec.alpha applies to function class names (#1310).
 const COMPILER: HostClass = HostClass {
     name: "clojure.lang.Compiler",
     constructors: &[],
-    statics: &[],
+    statics: &[("demunge", 1)],
     fields: &["CHAR_MAP", "specials"],
     methods: &[],
     superclass: None,

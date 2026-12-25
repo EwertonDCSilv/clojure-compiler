@@ -69,6 +69,7 @@ fn str_of(value: &Value) -> String {
     match value {
         Value::Nil => String::new(),
         Value::Regex(source) => source.to_string(),
+        Value::Float(x) => clojure_value::double_str_text(*x),
         other => print_str(other),
     }
 }

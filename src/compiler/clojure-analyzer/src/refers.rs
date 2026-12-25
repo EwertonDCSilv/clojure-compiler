@@ -138,6 +138,20 @@ impl NamespaceRefers {
     }
 }
 
+impl NamespaceRefers {
+    /// Records the referred names of the literal libspecs of the top-level
+    /// `require` calls in `form`, as [`clojure_reader::top_level_requires`]
+    /// finds them, for the forms after it, as the JVM evaluates the call
+    /// before reading them (#1311).
+    pub(crate) fn add_top_level_requires(&mut self, form: &SForm) {
+        for spec in clojure_reader::top_level_requires(form) {
+            if let Some(spec) = libspec(&spec, Clause::Require) {
+                self.add_libspec(&spec);
+            }
+        }
+    }
+}
+
 /// The names `(ns name clauses...)` refers, or an empty set for other forms.
 pub(crate) fn form_refers(f: &SForm) -> NamespaceRefers {
     let mut refers = NamespaceRefers::default();

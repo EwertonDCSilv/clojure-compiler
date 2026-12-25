@@ -334,7 +334,8 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
 /* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
  * and AtomicReference (#1079) (slot 0: its value), Thread (slot 0: its toString text), java.io.File
  * (#431, slot 0: its path), its Path sun.nio.fs.UnixPath (#970, slot 0: the
- * same path) and clojure.lang.Namespace (#901, slot 0: its name). `str` gives the
+ * same path), clojure.lang.Namespace (#901, slot 0: its name) and java.net.URI
+ * (#1309, slot 0: its text). `str` gives the
  * slot alone; print adds the JVM-like frame without the identity hash. Appends to
  * `b` only. */
 static void write_object_form(SB *b, const HostObject *x, int mode) {
@@ -463,6 +464,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         || print_class_is(x->cls, "java.io.File")
         || print_class_is(x->cls, "sun.nio.fs.UnixPath")
         || print_class_is(x->cls, "clojure.lang.Namespace")
+        || print_class_is(x->cls, "java.net.URI")
         || print_class_is(x->cls, "sun.nio.cs.UTF_8")) {
         write_object_form(b, x, mode);
         return;
@@ -595,26 +597,6 @@ static void write_val(SB *b, Value v, int mode) {
     write_native(b, v, mode);
 }
 
-/* Writes NaN and the infinities as the JVM printer does (`##NaN`, `##Inf`,
- * `##-Inf`) and returns 1; returns 0 for every finite double. `d != d` holds
- * only for NaN, and finite doubles never exceed DBL_MAX in magnitude, so no
- * <math.h> is needed. Does not allocate beyond the buffer growth of `b`. */
-static int write_special_double(SB *b, double d) {
-    if (d != d) {
-        sb_str(b, "##NaN");
-        return 1;
-    }
-    if (d > 1.7976931348623157e308) {
-        sb_str(b, "##Inf");
-        return 1;
-    }
-    if (d < -1.7976931348623157e308) {
-        sb_str(b, "##-Inf");
-        return 1;
-    }
-    return 0;
-}
-
 static void write_sequence(SB *b, Value v, int inner);
 
 /* Print eduction `v` (#885) as the items of a fresh seq, as the JVM prints
@@ -679,12 +661,16 @@ static void write_native(SB *b, Value v, int mode) {
         }
         case T_BYTES: { char t[32]; int n=snprintf(t,sizeof t,"#bytes[%ld]",(long)((Bytes*)v)->len); sb_write(b,t,(size_t)n); return; }
         case T_FLOAT: {
-            if (write_special_double(b, ((Float*)v)->d)) return;
-            /* %g, ensuring a trailing ".0" so integral doubles still read as floats. */
-            char t[32]; int n=snprintf(t,sizeof t,"%g",((Float*)v)->d);
-            int marked=0; for (int i=0;i<n;i++){ char ch=t[i]; if(ch=='.'||ch=='e'||ch=='E'||ch=='n'||ch=='i'){marked=1;break;} }
-            if (!marked && n<30) { t[n++]='.'; t[n++]='0'; }
-            sb_write(b,t,(size_t)n); return;
+            /* The JVM's printed or Double.toString text (#619, 89_double_text.c). */
+            double d = ((Float *)v)->d;
+            const char *special = double_special_text(d, mode == PRINT_STR);
+            if (special) {
+                sb_str(b, special);
+                return;
+            }
+            char t[DOUBLE_TEXT_MAX];
+            sb_write(b, t, double_java_text(d, t));
+            return;
         }
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;

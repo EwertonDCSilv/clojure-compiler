@@ -9,6 +9,23 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `aset` on an `object-array` or `long-array` changes it in place in
+  `clojure-native run` and macro bodies, as in compiled code, so `aclone`,
+  `amap` and `areduce` work there too, and `byte-array`, `bytes?`, `byte` and
+  `unchecked-byte` are available in the interpreter, whose `nth`, `get` and
+  `contains?` read native arrays by index (#1312).
+- Doubles print with JDK 21's `Double.toString` text in compiled programs
+  and in the bootstrap interpreter (#619): `(println 1e7)` writes `1.0E7`
+  instead of `1e+07`, and `(/ 1.0 3)` writes `0.3333333333333333` instead of
+  `0.333333`. `str` of NaN and the infinities gives `NaN`, `Infinity` and
+  `-Infinity`, as on the JVM. Checked against the JVM on 10,000 random
+  doubles and every power of two. The runtime's new `89_double_text.c`
+  fragment computes the text.
+- A top-level `(require '[lib :as a :refer [x]])` outside the `ns` form,
+  also inside a top-level `do`, `try`, `when` or `when-not`, now loads `lib`
+  into the build and makes `a/...` and `x` resolve in the forms that follow,
+  as on the JVM (#1311). Two conformance cases that recorded the gap are now
+  active.
 - A `def` whose value is the Var of a macro, followed by `.setMacro` of its
   Var, now expands as that macro in compiled programs, in its own namespace
   and from namespaces that require it, as `state-flow.api` re-exports
@@ -1002,6 +1019,13 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- `uri?` and a minimal `java.net.URI` in both engines (#1309): `URI/create`
+  and `(URI. s)` keep the text, which `str` and `.toString` return and `pr`
+  frames as `#object[java.net.URI "..."]`. The text is not parsed, and two
+  URIs are `=` only when identical.
+- `clojure.lang.Compiler/demunge` in both engines (#1310): munged names of
+  `Compiler/CHAR_MAP` become their characters and `$` becomes `/`, longest
+  name first, as clojure.spec.alpha reads a function's symbol.
 - `definline` in both engines (#1303): a syntax-quote template is evaluated
   symbolically on the parameters into the body of a `defn`, so the function
   is called directly and used as a value, as clojure.data.xml's

@@ -90,9 +90,9 @@ mixed numbers is specified by #1201.
 
 | Value | JVM | AOT | Bootstrap |
 | --- | --- | --- | --- |
-| A Double with more than six significant digits | shortest round-trip digits, such as `0.30000000000000004` | `%g` text, such as `0.3` (#619) | as the JVM |
-| A Double outside `[1e-3, 1e7)` | `d.dddE±n`, such as `1.0E7` and `1.0E-4` | `%g` text, such as `1e+07` (#619) | plain decimal, such as `10000000.0` (#1254) |
-| `##Inf`, `##-Inf`, `##NaN` | `##Inf`, `##-Inf`, `##NaN` | as the JVM | `inf`, `-inf`, `NaN` (#1254) |
+| A Double with more than six significant digits | shortest round-trip digits, such as `0.30000000000000004` | as the JVM (#619) | as the JVM |
+| A Double outside `[1e-3, 1e7)` | `d.dddE±n`, such as `1.0E7` and `1.0E-4` | as the JVM (#619) | as the JVM (#619) |
+| `##Inf`, `##-Inf`, `##NaN` | `##Inf`, `##-Inf`, `##NaN`; `str` gives `Infinity`, `-Infinity`, `NaN` | as the JVM (#619) | as the JVM (#619) |
 
 ## Evidence
 

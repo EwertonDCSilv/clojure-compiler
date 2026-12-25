@@ -26,3 +26,26 @@ fn replacing_a_missing_slot_changes_nothing() {
     assert!(matches!(object.slot(0), Some(Value::Int(1))));
     assert!(object.slot(3).is_none());
 }
+
+#[test]
+fn a_uri_prints_its_text() {
+    let uri = HostObject::new("java.net.URI", vec![Value::str("http://a.com")]);
+    let mut text = String::new();
+    write_host(&mut text, &uri, false);
+    assert_eq!(text, "http://a.com");
+    let mut printed = String::new();
+    write_host(&mut printed, &uri, true);
+    assert_eq!(printed, "#object[java.net.URI \"http://a.com\"]");
+}
+
+#[test]
+fn another_host_object_prints_its_class() {
+    for object in [
+        HostObject::new("clojure.lang.Reduced", vec![Value::str("x")]),
+        HostObject::new("java.net.URI", vec![Value::Int(1)]),
+    ] {
+        let mut printed = String::new();
+        write_host(&mut printed, &object, false);
+        assert_eq!(printed, format!("#object[{}]", object.class));
+    }
+}

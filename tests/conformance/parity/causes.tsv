@@ -49,6 +49,8 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1250	case=c.clojure_cor
 # numeric contract (specs/NUMERIC_CONTRACT.md, #1200)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	operação requer inteiros
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
+# the interpreter has no java.lang.Byte value: a byte array item is a Long
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_array_indexed_access
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	##NaN
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-bigdec-literal
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-ratio-literal
@@ -178,6 +180,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe 
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.exceptions.arity_exception
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.wrong_receiver_errors
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.unchecked_int_num_keywordize
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	operação de bits não suportada para float
 
 # `binding` of a dynamic var another namespace defines (#1257)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 

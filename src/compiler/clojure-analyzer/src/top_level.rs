@@ -119,14 +119,19 @@ pub(crate) fn analyze_expanded(
             cur_ns = ns;
             continue;
         }
-        // A top-level `(alias 'a 'ns)` call names `ns` for the later forms,
-        // as the JVM evaluates it before reading them (#1255).
+        // A top-level `(alias 'a 'ns)` or `(require '[ns :as a :refer [x]])`
+        // call names `ns` and `x` for the later forms, as the JVM evaluates
+        // it before reading them (#1255, #1311).
         for (alias, target) in clojure_reader::top_level_aliases(f) {
             aliases
                 .entry(cur_ns.clone())
                 .or_default()
                 .insert(alias, target);
         }
+        refers
+            .entry(cur_ns.clone())
+            .or_default()
+            .add_top_level_requires(f);
         if let Some(decl) = match_def(f) {
             globals.register(&cur_ns, decl);
         } else if let Some((name, decls)) = match_defn(f) {

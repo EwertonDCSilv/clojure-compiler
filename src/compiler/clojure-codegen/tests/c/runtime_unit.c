@@ -3307,20 +3307,44 @@ static int test_namespace_maps_nest_but_skip_record_bodies(void) {
     return 0;
 }
 
-/* NaN and the infinities print as the JVM printer does (#471). */
+/* NaN and the infinities print as the JVM printer does (#471), and `str`
+ * gives their Double.toString text (#619). */
 static int test_special_doubles_print_like_the_jvm(void) {
     double inf = 1e308 * 10.0;
     const double cases[] = {inf - inf, inf, -inf, 2.5};
-    const char *expected[] = {"##NaN", "##Inf", "##-Inf", NULL};
+    const char *printed[] = {"##NaN", "##Inf", "##-Inf", NULL};
+    const char *text[] = {"NaN", "Infinity", "-Infinity", NULL};
     for (size_t i = 0; i < 4; i++) {
-        SB b;
-        sb_init(&b);
-        int special = write_special_double(&b, cases[i]);
-        CHECK(special == (expected[i] != NULL));
-        if (expected[i] != NULL) {
-            CHECK(b.len == strlen(expected[i]) && memcmp(b.p, expected[i], b.len) == 0);
+        const char *as_printed = double_special_text(cases[i], 0);
+        const char *as_text = double_special_text(cases[i], 1);
+        CHECK((as_printed == NULL) == (printed[i] == NULL));
+        CHECK((as_text == NULL) == (text[i] == NULL));
+        if (printed[i] != NULL) {
+            CHECK(strcmp(as_printed, printed[i]) == 0 && strcmp(as_text, text[i]) == 0);
         }
-        free(b.p);
+    }
+    return 0;
+}
+
+/* Finite doubles take the text of JDK 21's Double.toString (#619): shortest
+ * round-trip digits, at least two, plain in [1e-3, 1e7) and `E` outside. */
+static int test_doubles_take_the_jdk_text(void) {
+    const double cases[] = {0.0, -0.0, 1234567.0, 9007199254740993.0, 1e10, 4.9e-324,
+                            1e-4, 0.001, 9999999.0, 1e7, 1e308, 1.7976931348623157e308,
+                            2.2250738585072014e-308, 0.1, 100.0, 123456.789, 1e23, 2e22,
+                            0.30000000000000004, -1.5e-7, 7.120236347223045E-307};
+    const char *expected[] = {"0.0", "-0.0", "1234567.0", "9.007199254740992E15", "1.0E10",
+                              "4.9E-324", "1.0E-4", "0.001", "9999999.0", "1.0E7", "1.0E308",
+                              "1.7976931348623157E308", "2.2250738585072014E-308", "0.1",
+                              "100.0", "123456.789", "1.0E23", "2.0E22",
+                              "0.30000000000000004", "-1.5E-7",
+                              /* 2^-1017: the nearest 16 digits miss the narrow
+                               * lower half of its interval; the next up fits. */
+                              "7.120236347223045E-307"};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        char text[DOUBLE_TEXT_MAX];
+        size_t n = double_java_text(cases[i], text);
+        CHECK(n == strlen(expected[i]) && strcmp(text, expected[i]) == 0);
     }
     return 0;
 }
@@ -4184,6 +4208,7 @@ int main(void) {
     CHECK(test_persistent_queue_conj_and_seq() == 0);
     CHECK(test_var_prints_its_qualified_name() == 0);
     CHECK(test_special_doubles_print_like_the_jvm() == 0);
+    CHECK(test_doubles_take_the_jdk_text() == 0);
     CHECK(test_namespace_maps_lift_a_shared_namespace() == 0);
     CHECK(test_namespace_maps_nest_but_skip_record_bodies() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);

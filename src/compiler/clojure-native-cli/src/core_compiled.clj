@@ -1313,6 +1313,30 @@
   [x]
   (= 'java.util.UUID (__cljn-host-object-class x)))
 
+(defn uri?
+  "Returns true when `x` is a java.net.URI (#1309), as `URI/create` or
+  `(URI. s)` builds it; false for anything else, a string included."
+  [x]
+  (= 'java.net.URI (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-URI-1
+  "`(URI. text)`: the java.net.URI of string `text` (#1309), whose `str` and
+  `.toString` are `text`. Eager. The text is not parsed, so a malformed URI
+  is accepted where the JVM throws URISyntaxException, and two URIs are `=`
+  only when identical, where the JVM compares their components. A non-string
+  throws `ex-info` `{:kind :unsupported-host-call}`."
+  [text]
+  (if (string? text)
+    (__cljn-host-object 'java.net.URI [text])
+    (host-unsupported "URI." text)))
+
+(defn __cljn-host-URI-create-1
+  "`(URI/create text)`: the java.net.URI of string `text`, as `(URI. text)`
+  builds it (#1309); the JVM's IllegalArgumentException for a malformed URI
+  is not thrown."
+  [text]
+  (__cljn-host-new-URI-1 text))
+
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
   the current value of Var `r`, including a `binding` of a dynamic Var, the
@@ -2272,6 +2296,40 @@
   from the JVM's hash map."
   []
   compiler-char-map)
+
+(defn- demunge-names
+  "Each munged name of `compiler-char-map`, plus `$` for `/`, paired with the
+  text it stands for and ordered longest first (#1310). Built on each call, so
+  a program that never demunges initializes nothing (#1277)."
+  []
+  (sort-by (comp - count first)
+           (cons ["$" "/"] (map (fn [[c munged]] [munged (str c)]) compiler-char-map))))
+
+(defn- demunge-step
+  "The `[text-of-match length]` of the first of the `demunge-names` pairs
+  `names` whose munged name `s` holds at index `i`, or nil when none starts
+  there."
+  [names s i]
+  (some (fn [[munged plain]]
+          (when (= munged (subs s i (min (count s) (+ i (count munged)))))
+            [plain (count munged)]))
+        names))
+
+(defn __cljn-host-Compiler-demunge-1
+  "`(Compiler/demunge s)`: string `s` with each munged name of
+  `Compiler/CHAR_MAP` replaced by its character and each `$` by `/`, left to
+  right with the longest name first at each position, as Clojure 1.12.5's
+  `Compiler.demunge` replaces `DEMUNGE_PATTERN` matches (#1310): `_` becomes
+  `-` and `_QMARK_` becomes `?`. Eager; a non-string `s` throws as `subs`
+  does."
+  [s]
+  (let [names (demunge-names)]
+    (loop [i 0 out (transient [])]
+      (if (>= i (count s))
+        (apply str (persistent! out))
+        (if-let [[plain n] (demunge-step names s i)]
+          (recur (+ i n) (conj! out plain))
+          (recur (inc i) (conj! out (subs s i (inc i)))))))))
 
 (defn __cljn-host-Compiler-specials
   "`Compiler/specials`: the map from the 24 special form symbols of Clojure
@@ -6798,6 +6856,14 @@
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["get" array i])
     :else (host-unsupported "aget" array)))
 
+(defn- array-store!
+  "Stores `v` at index `i` of native Object[] or long[] `array` and writes its
+  storage back to slot 0 (#1312): a native transient changes in place, while
+  the interpreter's transients are persistent, so `assoc!` there returns the
+  new storage."
+  [array i v]
+  (__cljn-host-object-set! array 0 (assoc! (__cljn-host-object-slot array 0) i v)))
+
 (defn aset
   "Stores and returns v at index i of a native array or Java array handle.
   Native byte arrays require Bytes, and long arrays a Long or Byte, as on the
@@ -6810,14 +6876,14 @@
         (when-not (or (int? v) (__cljn-byte? v))
           (throw (host-throwable 'java.lang.IllegalArgumentException
                                  "No matching method aset found taking 3 args" nil nil)))
-        (assoc! (__cljn-host-object-slot array 0) i (long v))
+        (array-store! array i (long v))
         v)
     (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (array-index! array i)
                                                            (__cljn-bset! array i (byte-octet v))
                                                            v)
     (and (native-object-array? array) (integer? i))
     (do (array-index! array i)
-        (assoc! (__cljn-host-object-slot array 0) i v)
+        (array-store! array i v)
         v)
     (__cljn-jvm 5 array nil) (do (__cljn-jvm 2 "cljn.bridge.Invoke" ["arraySet" array i v])
                                  v)

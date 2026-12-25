@@ -5,7 +5,8 @@
 //! returns. A [`HostObject`] is that value in the interpreter: a class name
 //! and the slots it was built with, so the compiled definitions of
 //! `reduced`, `reduced?` and `unreduced` run there unchanged. A host object
-//! equals only itself and prints as `#object[class]`.
+//! equals only itself and prints as `#object[class]`, except a class with a
+//! text slot, which prints as the native runtime does.
 //!
 //! A slot can be replaced in place, as the compiled core's
 //! `__cljn-host-object-set!` does to a `core.async` channel's state (#1247);
@@ -48,6 +49,34 @@ impl HostObject {
             None => false,
         }
     }
+}
+
+/// Classes whose slot 0 holds their text, which `str` gives and `pr` frames
+/// as `#object[class "text"]`, as `write_object_form` in the native
+/// runtime's `90_print.c` prints them.
+const TEXT_CLASSES: [&str; 1] = ["java.net.URI"];
+
+/// Writes host `object` as `pr` (`readable`) or `str` prints it: the text
+/// of a [`TEXT_CLASSES`] object, framed by `pr`; `#object[class]` otherwise.
+pub(crate) fn write_host(out: &mut String, object: &HostObject, readable: bool) {
+    let text = match object.slot(0) {
+        Some(Value::Str(text)) if TEXT_CLASSES.contains(&object.class.as_str()) => text,
+        _ => {
+            out.push_str("#object[");
+            out.push_str(&object.class);
+            out.push(']');
+            return;
+        }
+    };
+    if !readable {
+        out.push_str(&text);
+        return;
+    }
+    out.push_str("#object[");
+    out.push_str(&object.class);
+    out.push_str(" \"");
+    out.push_str(&text);
+    out.push_str("\"]");
 }
 
 #[cfg(test)]

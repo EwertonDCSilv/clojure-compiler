@@ -37,14 +37,15 @@ fragments outside it refer to, which a module boundary must expose or root.
 | `41_hash_sets.c` | 13 | 6 | `02_internal.c` (1), `10_gc.c` (5), `40_hash_collections.c` (8), `80_core_operations.c` (2) | libc.so.6 (1) |
 | `42_hash_maps.c` | 24 | 9 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `40_hash_collections.c` (9), `50_sorted_collections.c` (4), `80_core_operations.c` (4) | libc.so.6 (1), libgcc (1) |
 | `50_sorted_collections.c` | 43 | 12 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (3), `30_vector.c` (3), `42_hash_maps.c` (3), `60_records_and_dispatch.c` (1), `80_core_operations.c` (4), `85_writers.c` (1) | libc.so.6 (1) |
-| `60_records_and_dispatch.c` | 50 | 23 | `100_exceptions.c` (3), `105_class_hierarchy.c` (1), `10_gc.c` (13), `20_values_and_functions.c` (4), `30_vector.c` (3), `40_hash_collections.c` (3), `41_hash_sets.c` (4), `42_hash_maps.c` (7), `50_sorted_collections.c` (7), `70_transients.c` (2), `80_core_operations.c` (5), `95_strings.c` (2), `98_host_objects.c` (10) | libc.so.6 (6) |
+| `60_records_and_dispatch.c` | 51 | 23 | `100_exceptions.c` (3), `105_class_hierarchy.c` (1), `10_gc.c` (13), `20_values_and_functions.c` (4), `30_vector.c` (3), `40_hash_collections.c` (3), `41_hash_sets.c` (4), `42_hash_maps.c` (7), `50_sorted_collections.c` (7), `70_transients.c` (2), `80_core_operations.c` (5), `95_strings.c` (2), `97_string_builder.c` (1), `98_host_objects.c` (10) | libc.so.6 (6) |
 | `70_transients.c` | 6 | 5 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (6), `30_vector.c` (7), `42_hash_maps.c` (1), `60_records_and_dispatch.c` (2) | libc.so.6 (3) |
-| `80_core_operations.c` | 75 | 54 | `00_types.c` (2), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (6), `26_bigint_division.c` (2), `29_bigdec.c` (7), `30_vector.c` (1), `40_hash_collections.c` (2), `42_hash_maps.c` (4), `50_sorted_collections.c` (4), `60_records_and_dispatch.c` (5), `81_long_bits.c` (1), `95_strings.c` (3), `98_host_objects.c` (16) | libc.so.6 (5) |
+| `80_core_operations.c` | 75 | 54 | `00_types.c` (2), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (6), `26_bigint_division.c` (2), `29_bigdec.c` (7), `30_vector.c` (1), `40_hash_collections.c` (2), `42_hash_maps.c` (4), `50_sorted_collections.c` (4), `60_records_and_dispatch.c` (5), `81_long_bits.c` (1), `95_strings.c` (3), `97_string_builder.c` (1), `98_host_objects.c` (16) | libc.so.6 (5) |
 | `81_long_bits.c` | 24 | 7 | `00_types.c` (1), `10_gc.c` (2), `20_values_and_functions.c` (4), `25_bigint.c` (2), `26_bigint_division.c` (1), `27_bigint_conversion.c` (2), `29_bigdec.c` (3), `80_core_operations.c` (3) | libc.so.6 (2) |
 | `82_math.c` | 10 | 1 | `10_gc.c` (1), `20_values_and_functions.c` (1), `80_core_operations.c` (2) | libc.so.6 (3), libm.so.6 (9) |
 | `85_writers.c` | 27 | 17 | `02_internal.c` (2), `10_gc.c` (10), `20_values_and_functions.c` (2), `30_vector.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (1) | libc.so.6 (12) |
 | `86_hasheq.c` | 25 | 1 | `00_types.c` (1), `10_gc.c` (2), `25_bigint.c` (1), `40_hash_collections.c` (1), `85_writers.c` (1) | libc.so.6 (2) |
-| `90_print.c` | 50 | 10 | `00_types.c` (2), `02_internal.c` (2), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (2), `30_vector.c` (2), `60_records_and_dispatch.c` (3), `80_core_operations.c` (2), `85_writers.c` (3), `95_strings.c` (1), `98_host_objects.c` (9) | libc.so.6 (6), libgcc (1) |
+| `89_double_text.c` | 11 | 0 | — | libc.so.6 (7) |
+| `90_print.c` | 49 | 10 | `00_types.c` (2), `02_internal.c` (2), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (2), `30_vector.c` (2), `60_records_and_dispatch.c` (3), `80_core_operations.c` (2), `85_writers.c` (3), `89_double_text.c` (2), `95_strings.c` (1), `98_host_objects.c` (9) | libc.so.6 (6), libgcc (1) |
 | `95_strings.c` | 41 | 10 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (7), `20_values_and_functions.c` (2), `29_bigdec.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `90_print.c` (2) | libc.so.6 (10) |
 | `97_string_builder.c` | 15 | 8 | `10_gc.c` (3), `20_values_and_functions.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `95_strings.c` (6) | libc.so.6 (5) |
 | `98_host_objects.c` | 52 | 8 | `00_types.c` (1), `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (3), `30_vector.c` (1), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (7), `90_print.c` (3), `99_lazy_filter.c` (2) | libc.so.6 (6) |
@@ -67,7 +68,7 @@ fragments outside it refer to, which a module boundary must expose or root.
 
 ## Platform symbols
 
-The fragments refer to 92 symbols of the C library. The other platform symbols are:
+The fragments refer to 93 symbols of the C library. The other platform symbols are:
 
 | Library | Symbol | Fragments |
 | --- | --- | --- |

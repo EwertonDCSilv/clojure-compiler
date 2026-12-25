@@ -1,0 +1,150 @@
+//! The byte-array primitives of the compiled core in the bootstrap
+//! interpreter (#1312).
+//!
+//! The compiled core builds `byte-array`, `aget`, `aset` and `aclone` of byte
+//! arrays on the native runtime's `T_BYTES` primitives: `bytes-of-vec` and
+//! `bytes->vec` convert from and to a vector of octets 0..255, `bget` reads
+//! an octet and `__cljn-bset!` stores one in place. Here a byte array is a
+//! `[B` host object whose slot 0 holds its bytes as signed Longs, so
+//! `count`, `seq` and `vec` read it as the other native arrays
+//! ([`super::host_objects::array_items`]) and give the JVM's signed bytes.
+//!
+//! The interpreter has no Byte values: `unchecked-byte` returns the Long of
+//! the truncated byte, and `__cljn-byte?` holds for every Long in
+//! `-128..=127`, so `(aset bytes i 9)` succeeds here where compiled code,
+//! like the JVM, requires a Byte.
+
+use super::install_fn;
+use crate::Interp;
+use clojure_value::{HostObject, PVec, Value};
+use std::rc::Rc;
+
+/// The class of a byte array.
+pub(crate) const BYTE_ARRAY_CLASS: &str = "[B";
+
+/// Installs the byte-array primitives into `it`.
+pub(crate) fn install(it: &mut Interp) {
+    install_fn(it, "bytes-of-vec", |a| match a {
+        [Value::Vector(octets)] => bytes_of_octets(octets),
+        _ => Err("bytes-of-vec requer um vetor de octetos".into()),
+    });
+    install_fn(it, "bytes->vec", |a| {
+        let bytes = byte_items(one(a, "bytes->vec")?)?;
+        Ok(Value::Vector(
+            bytes.iter().map(|b| Value::Int(octet(b))).collect(),
+        ))
+    });
+    install_fn(it, "bytes?", |a| {
+        Ok(Value::Bool(byte_items(one(a, "bytes?")?).is_ok()))
+    });
+    install_fn(it, "bget", |a| match a {
+        [bytes, Value::Int(index)] => byte_at(bytes, *index).map(|b| Value::Int(octet(&b))),
+        _ => Err("bget requer bytes e um índice".into()),
+    });
+    install_fn(it, "__cljn-bset!", |a| match a {
+        [bytes, Value::Int(index), Value::Int(value)] => store(bytes, *index, *value),
+        _ => Err("__cljn-bset! requer bytes, um índice e um octeto".into()),
+    });
+    install_fn(it, "unchecked-byte", |a| match one(a, "unchecked-byte")? {
+        Value::Int(n) => Ok(Value::Int(i64::from(*n as i8))),
+        Value::Float(x) => Ok(Value::Int(i64::from(*x as i64 as i8))),
+        other => Err(format!(
+            "unchecked-byte requer um número, não {}",
+            other.type_name()
+        )),
+    });
+    install_fn(it, "__cljn-byte?", |a| {
+        let value = one(a, "__cljn-byte?")?;
+        Ok(Value::Bool(
+            matches!(value, Value::Int(n) if i8::try_from(*n).is_ok()),
+        ))
+    });
+}
+
+/// The single argument of native `name`.
+fn one<'a>(args: &'a [Value], name: &str) -> Result<&'a Value, String> {
+    match args {
+        [value] => Ok(value),
+        _ => Err(format!("{name} requer 1 argumento")),
+    }
+}
+
+/// A byte array holding `octets`, each 0..255, as signed bytes.
+///
+/// # Errors
+///
+/// An item that is not an octet, as the runtime's `cljn_bytes_of_vec` rejects.
+fn bytes_of_octets(octets: &PVec) -> Result<Value, String> {
+    let signed = octets
+        .iter()
+        .map(|item| match item {
+            Value::Int(n @ 0..=255) => Ok(Value::Int(i64::from(*n as u8 as i8))),
+            _ => Err("bytes: byte fora de 0..255".to_string()),
+        })
+        .collect::<Result<PVec, String>>()?;
+    let object = HostObject::new(BYTE_ARRAY_CLASS, vec![Value::Vector(signed)]);
+    Ok(Value::Host(Rc::new(object)))
+}
+
+/// The signed bytes of byte array `value`.
+///
+/// # Errors
+///
+/// When `value` is not a byte array.
+fn byte_items(value: &Value) -> Result<PVec, String> {
+    match value.unmeta() {
+        Value::Host(object) if object.class == BYTE_ARRAY_CLASS => match object.slot(0) {
+            Some(Value::Vector(items)) => Ok(items),
+            _ => Err("bytes: campo inválido".into()),
+        },
+        _ => Err(format!("esperava bytes, não {}", value.type_name())),
+    }
+}
+
+/// The signed byte at `index` of byte array `bytes`.
+///
+/// # Errors
+///
+/// When `bytes` is not a byte array or `index` is out of range.
+fn byte_at(bytes: &Value, index: i64) -> Result<Value, String> {
+    let items = byte_items(bytes)?;
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| items.get(i).cloned())
+        .ok_or_else(|| format!("bytes: índice {index} fora do intervalo"))
+}
+
+/// Stores octet `value` at `index` of byte array `bytes`, in place, and
+/// returns nil, as the runtime's `cljn_bset` does.
+///
+/// # Errors
+///
+/// When `bytes` is not a byte array, `index` is out of range or `value` is
+/// not an octet.
+fn store(bytes: &Value, index: i64, value: i64) -> Result<Value, String> {
+    let items = byte_items(bytes)?;
+    let byte = u8::try_from(value).map_err(|_| format!("bytes: byte fora de 0..255: {value}"))?;
+    let updated = usize::try_from(index)
+        .ok()
+        .and_then(|i| items.set(i, Value::Int(i64::from(byte as i8))))
+        .ok_or_else(|| format!("bytes: índice {index} fora do intervalo"))?;
+    if let Value::Host(object) = bytes.unmeta() {
+        object.set_slot(0, Value::Vector(updated));
+    }
+    Ok(Value::Nil)
+}
+
+/// The octet 0..255 of signed byte `byte`.
+///
+/// INVARIANT: a byte array holds only Longs, as [`bytes_of_octets`] and
+/// [`store`] build it, so the other arm is never taken.
+fn octet(byte: &Value) -> i64 {
+    match byte {
+        Value::Int(n) => i64::from(*n as u8),
+        _ => 0,
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/byte_arrays/mod.rs"]
+mod tests;

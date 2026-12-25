@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 227 | 352 | 207 | 20 | 145 | 179 |
+| `fn` | 551 | 228 | 353 | 208 | 20 | 145 | 178 |
 | `macro` | 79 | 54 | 48 | 43 | 11 | 5 | 20 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 8 | 3 | 5 | 5 | 36 |
-| **all** | 702 | 303 | 430 | 267 | 36 | 163 | 236 |
+| **all** | 702 | 304 | 431 | 268 | 36 | 163 | 235 |
 
 ## Names
 
@@ -666,7 +666,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `type` | fn | value | core |
 | `unchecked-add` | fn | value | core |
 | `unchecked-add-int` | fn | - | core |
-| `unchecked-byte` | fn | - | primitive |
+| `unchecked-byte` | fn | value | primitive |
 | `unchecked-char` | fn | - | - |
 | `unchecked-dec` | fn | value | core |
 | `unchecked-dec-int` | fn | - | core |
@@ -695,7 +695,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `update-keys` | fn | - | - |
 | `update-proxy` | fn | - | - |
 | `update-vals` | fn | - | - |
-| `uri?` | fn | - | - |
+| `uri?` | fn | - | core |
 | `use` | fn | - | - |
 | `uuid?` | fn | - | core |
 | `val` | fn | value | core |

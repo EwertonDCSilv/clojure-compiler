@@ -24,6 +24,7 @@ mod hash;
 mod host;
 mod lazy;
 mod meta;
+mod number_text;
 mod pmap;
 mod pvec;
 mod record;
@@ -35,6 +36,7 @@ pub use hash::{hasheq, in_hash_order};
 pub use host::HostObject;
 pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
+pub use number_text::double_str_text;
 pub use pmap::{MapIter, PMap, PSet, ARRAY_MAP_MAX};
 pub use pvec::PVec;
 pub use record::RecordType;
@@ -405,8 +407,8 @@ pub fn print_str(v: &Value) -> String {
 }
 
 /// Appends the printed form of `v`; `readable` selects `pr` quoting of strings and
-/// characters. A double without a fraction prints with `.0`; NaN and the
-/// infinities print as Rust formats them, not as `##NaN`.
+/// characters. A double prints with the JVM's `Double.toString` digits, and
+/// NaN and the infinities as `##NaN`, `##Inf` and `##-Inf` (#619).
 fn write_value(out: &mut String, v: &Value, readable: bool) {
     use std::fmt::Write as _;
     match v {
@@ -420,13 +422,7 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         Value::BigInt(n) => {
             let _ = write!(out, "{n}N");
         }
-        Value::Float(x) => {
-            if x.fract() == 0.0 && x.is_finite() {
-                let _ = write!(out, "{x:.1}");
-            } else {
-                let _ = write!(out, "{x}");
-            }
-        }
+        Value::Float(x) => number_text::write_double(out, *x),
         Value::Char(c) => {
             if readable {
                 let _ = write!(out, "\\{}", char_name(*c));
@@ -543,9 +539,7 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         }
         Value::Namespace(namespace) => out.push_str(&namespace.name),
         Value::Writer(writer) => write_writer(out, writer, readable),
-        Value::Host(object) => {
-            let _ = write!(out, "#object[{}]", object.class);
-        }
+        Value::Host(object) => host::write_host(out, object, readable),
         Value::Delay(cell) => write_delay(out, cell, readable),
         Value::LazySeq(_) | Value::Cons(_) => lazy::write_lazy(out, v, readable),
     }
