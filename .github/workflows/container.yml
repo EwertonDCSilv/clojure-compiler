@@ -9,6 +9,7 @@ on:
       - Cargo.lock
       - Makefile
       - src/**
+      - config/runtime-inventory.tsv
       - scripts/*container.sh
       - tests/scripts/container_publish.py
       - .github/workflows/container.yml
@@ -23,6 +24,7 @@ on:
       - Cargo.lock
       - Makefile
       - src/**
+      - config/runtime-inventory.tsv
       - scripts/*container.sh
       - tests/scripts/container_publish.py
       - .github/workflows/container.yml

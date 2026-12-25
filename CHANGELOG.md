@@ -18,7 +18,9 @@ tags.
   `pre-release`. A newer push cancels the superseded pull-request run. The image
   workflow leaves `make pre-push` to CI on pull requests. Nine public rustdoc
   comments no longer link to private items, and `make docs-check` now denies
-  `rustdoc::private_intra_doc_links` (#1377).
+  `rustdoc::private_intra_doc_links`. The compiler image builds again: its build
+  context now includes `config/runtime-inventory.tsv`, which `clojure-codegen`
+  embeds since the modular runtime (#1377).
 
 - The bootstrap interpreter's `even?` and `odd?` accept a `java.lang.Byte` or
   `java.math.BigInteger` object as the integer it boxes, as compiled code does,

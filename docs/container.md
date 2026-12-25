@@ -49,7 +49,8 @@ an account/home in the image; programs that expect one must provide it explicitl
 Project dependencies and resources must be mounted and passed through the existing
 CLI paths; the image does not add a Maven resolver.
 
-Only manifests and `src/` enter the build context. Base digests and Cargo.lock are
+Only manifests, `src/` and `config/runtime-inventory.tsv` (embedded by
+`clojure-codegen`) enter the build context. Base digests and Cargo.lock are
 fixed, while Debian packages resolve from the distribution repositories at build
 time for security updates. This is a traceable build, not a bit-for-bit reproducible
 build claim. A rebuild with changed packages can have a different image ID.
