@@ -117,6 +117,7 @@ embed_runtime_modules!(
     ("abi", "../runtime/01_abi.c"),
     ("internal", "../runtime/02_internal.c"),
     ("gc", "../runtime/10_gc.c"),
+    ("gc-heap", "../runtime/11_gc_heap.c"),
     (
         "values-and-functions",
         "../runtime/20_values_and_functions.c"

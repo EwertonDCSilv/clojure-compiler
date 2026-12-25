@@ -445,7 +445,7 @@ static void kw_intern_insert(Str *k) {
 static void kw_intern_sweep(void) {
     for (size_t i = 0; i < kw_table.cap; i++) {
         Str *k = kw_table.slots[i];
-        if (k != NULL && k != KW_TOMBSTONE && !k->h.mark) {
+        if (k != NULL && k != KW_TOMBSTONE && !heap_is_marked(&k->h)) {
             kw_table.slots[i] = KW_TOMBSTONE;
             kw_table.live--;
         }

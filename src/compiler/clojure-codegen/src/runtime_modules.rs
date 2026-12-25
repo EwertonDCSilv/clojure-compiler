@@ -78,6 +78,7 @@ pub const MODULES: &[RuntimeModule] = &[
             "01_abi.c",
             "02_internal.c",
             "10_gc.c",
+            "11_gc_heap.c",
             "20_values_and_functions.c",
             "25_bigint.c",
             "26_bigint_division.c",

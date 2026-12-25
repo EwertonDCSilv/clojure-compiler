@@ -2442,6 +2442,21 @@ tags.
   survey is removed from the repository root.
 
 ### Performance
+- The native heap keeps objects of up to 512 bytes in 1 MiB slabs segregated by
+  size class, with an allocation and a mark bitmap per slab, mapped with `mmap`
+  (#1316). A collection marks, then frees every unmarked object by the bitmaps,
+  finalizing those that own a native resource, and empties the free lists; an
+  allocation whose list is empty sweeps the next slab of its class. The global
+  list of all objects is gone, so no phase but the mark walks the live heap.
+  The protocol lookup cache (#1106) is now two-way set-associative, so two type
+  keys of one set no longer evict each other: the new slab addresses had put two
+  of the reader's keys on one slot, which made `long-string-1m` take 3.0 s.
+  On the rewrite-clj extreme cases, with output unchanged:
+  `wide-vector-100k` 25.7 s → 10.9 s, `huge-map-20k` 8.8 s → 3.7 s,
+  `big-walk-60k` 6.5 s → 2.9 s, `long-line-positions` 6.1 s → 2.7 s,
+  `deep-vector-10000` 2.3 s → 0.95 s, `many-edits` 0.7 s → 0.44 s and
+  `deep-list-5000` 0.63 s → 0.33 s; `long-string-1m` stays at 1.3 s. Peak RSS
+  stays within 2%, except `huge-map-20k` (166 MB → 178 MB, +7%).
 
 - Give the bootstrap interpreter persistent vectors, maps and sets (#1279).
   `clojure-value` now holds a 32-way vector trie with a tail (`PVec`), an

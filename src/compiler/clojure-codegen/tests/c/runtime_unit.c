@@ -97,6 +97,92 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
+/* #1316: a collection marks in the slab's bitmap and frees exactly the
+ * unmarked objects; the slab's lazy sweep then returns their slots to the free
+ * list and clears the marks. */
+static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
+    cljn_gc_force();
+    long baseline = cljn_gc_live_objects();
+    Value base = cljn_gc_enter(2);
+    gc_disabled++; /* No collection between the three allocations. */
+    Value kept = cljn_cons(MK_FIX(1), EMPTY);
+    cljn_gc_set(base, kept);
+    Value dead = cljn_cons(MK_FIX(2), EMPTY);
+    Value other = cljn_cons(MK_FIX(3), EMPTY);
+    cljn_gc_set(base + 1, other);
+    gc_disabled--;
+    gc_collect();
+    CHECK(heap_is_marked((Obj *)kept) && heap_is_marked((Obj *)other));
+    CHECK(!heap_is_marked((Obj *)dead));
+    HeapSlab *slab = heap_slab_of((Obj *)dead);
+    CHECK(!slab->swept && !heap_bit(slab->alloc, heap_granule_of((Obj *)dead)));
+    CHECK(heap_bit(slab->alloc, heap_granule_of((Obj *)kept)));
+    CHECK(cljn_gc_live_objects() == baseline + 2);
+    heap_sweep_all();
+    CHECK(slab->swept && !heap_is_marked((Obj *)kept));
+    CHECK(heap_bit(slab->alloc, heap_granule_of((Obj *)kept)));
+    int listed = 0;
+    for (Obj *o = freelist[((Obj *)dead)->szc]; o; o = o->next_all) {
+        listed += o == (Obj *)dead;
+    }
+    CHECK(listed == 1);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    CHECK(cljn_gc_live_objects() == baseline);
+    return 0;
+}
+
+/* #1316: after a collection the free lists are empty, and an allocation
+ * sweeps only slabs of its own size class to refill its list. */
+static int test_lazy_sweep_refills_only_its_class(void) {
+    Value base = cljn_gc_enter(2);
+    gc_disabled++;
+    Value cell = cljn_cons(MK_FIX(0), EMPTY);
+    cljn_gc_set(base, cell);
+    Value text = cljn_str_from("garbage text, a longer one", 26);
+    cljn_gc_set(base + 1, text);
+    for (int i = 0; i < 64; i++) {
+        (void)cljn_cons(MK_FIX(i), EMPTY);
+        (void)cljn_str_from("garbage text, a longer one", 26);
+    }
+    gc_disabled--;
+    unsigned cell_class = ((Obj *)cell)->szc;
+    unsigned text_class = ((Obj *)text)->szc;
+    CHECK(cell_class != text_class);
+    gc_collect();
+    CHECK(freelist[cell_class] == NULL && freelist[text_class] == NULL);
+    CHECK(heap_classes[text_class].unswept != NULL);
+    (void)cljn_cons(MK_FIX(9), EMPTY);
+    CHECK(freelist[cell_class] != NULL);
+    CHECK(freelist[text_class] == NULL && heap_classes[text_class].unswept != NULL);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+static int counted_releases;
+/* jvm_hooks.release for #1316: counts the released references. */
+static void counting_release(void *ref) {
+    (void)ref;
+    counted_releases++;
+}
+
+/* #1316: a dead object that owns a native resource is finalized by the
+ * collection that finds it dead, before any allocation sweeps its slab. */
+static int test_dead_finalizable_object_is_finalized_by_next_collection(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.release = counting_release;
+    counted_releases = 0;
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    gc_collect();
+    CHECK(counted_releases == 1);
+    gc_collect();
+    CHECK(counted_releases == 1);
+    jvm_hooks = saved;
+    return 0;
+}
+
 /* Build a rooted {:status s :headers h :body b} response in frame slot `slot`. */
 static Value http_test_response(Value frame, int64_t slot, int64_t status, Value headers, Value body) {
     gc_disabled++; /* `headers`, `body` and the keys are unrooted until stored. */
@@ -2121,6 +2207,30 @@ static int test_flat_set_iterates_in_jvm_order(void) {
     cljn_gc_set(base, cljn_set_conj(gc_stack[base], NIL));
     CHECK(((Vec *)gc_stack[base])->items[0] == NIL);
     cljn_gc_leave(base);
+    return 0;
+}
+
+/* Two type keys whose lookups share a cache set both stay cached, so a loop
+ * that alternates them does not resolve each call again (#1316: the slab heap
+ * moved the keys of rewrite-clj's reader onto one slot). */
+static int test_protocol_cache_keeps_two_keys_of_one_set(void) {
+    Value mid = (Value)9102;
+    Value first = MK_FIX(5000);
+    Value second = 0;
+    for (int64_t k = 5001; k < 1000000 && second == 0; k++) {
+        if (protocol_cache_slot(mid, MK_FIX(k)) == protocol_cache_slot(mid, first)) {
+            second = MK_FIX(k);
+        }
+    }
+    CHECK(second != 0);
+    cljn_register_method(mid, first, MK_FIX(1));
+    cljn_register_method(mid, second, MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, first) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, second) == MK_FIX(2));
+    size_t slot = protocol_cache_slot(mid, first);
+    CHECK(protocol_cache[slot].key == second && protocol_cache[slot + 1].key == first);
+    CHECK(cljn_lookup_protocol(mid, first) == MK_FIX(1));
+    CHECK(protocol_cache[slot].key == second && protocol_cache[slot + 1].key == first);
     return 0;
 }
 
@@ -4237,6 +4347,9 @@ int main(void) {
     CHECK(test_java_relations_reach_the_bridge_only_for_handles() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
+    CHECK(test_heap_bitmaps_mark_and_free_the_right_objects() == 0);
+    CHECK(test_lazy_sweep_refills_only_its_class() == 0);
+    CHECK(test_dead_finalizable_object_is_finalized_by_next_collection() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
     CHECK(test_http_serialize_allocates_only_its_result() == 0);
     CHECK(test_http_response_render_has_exact_size() == 0);
@@ -4282,6 +4395,7 @@ int main(void) {
     CHECK(test_set_metadata() == 0);
     CHECK(test_sorted_comparator() == 0);
     CHECK(test_protocol_lookup_cache() == 0);
+    CHECK(test_protocol_cache_keeps_two_keys_of_one_set() == 0);
     CHECK(test_map_entry_is_a_marked_vector() == 0);
     CHECK(test_stack_guard_maps_scan() == 0);
     CHECK(test_stack_guard() == 0);

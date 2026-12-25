@@ -27,7 +27,8 @@ The order is dependency-sensitive:
 | `00_types.c` | headers, tagged values, object layouts and forward declarations |
 | `02_internal.c` | prototypes of the internal entry points one module uses from another, `static` in the single translation unit and hidden globals in the per-module build (#1210) |
 | `01_abi.c` | prototypes of the entry points and data objects generated code imports, generated from `abi.tsv` by `make runtime-abi` (#1209) |
-| `10_gc.c` | shadow stack, slab allocator, tracing and sweeping |
+| `10_gc.c` | shadow stack, allocation entry point, collection budgets, tracing and finalization |
+| `11_gc_heap.c` | heap of size-class slabs with mark and allocation bitmaps, lazy per-slab sweeping and the large-object list (#1316) |
 | `20_values_and_functions.c` | strings, boxed 64-bit Longs (ADR-0026), cons cells, functions, calls and the weak keyword intern table |
 | `25_bigint.c` | arbitrary-precision integers shared by `clojure.lang.BigInt` and `java.math.BigInteger` (ADR-0027): limb arithmetic, comparison, hashing, parsing and decimal text |
 | `26_bigint_division.c` | `quot` and `mod` over BigInts with Knuth's algorithm D, and the Long division contract of ADR-0026 |

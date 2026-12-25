@@ -440,6 +440,10 @@ vectors. `key`/`val` read positions 0 and 1. `first`/`rest` materialize the entr
 O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele não
 escaneia conservadoramente a pilha nativa: o codegen mantém referências vivas em uma
 shadow stack.
+The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
+segregated by size class, with allocation and mark bitmaps; a collection marks, frees
+the unmarked objects by the bitmaps, and leaves the free lists to be refilled lazily,
+one slab at a time, by the allocations of each size class.
 
 - Functions with local slots or a temporarily rooted heap result delimit the root
   frame; proven balanced zero-slot functions omit it according to

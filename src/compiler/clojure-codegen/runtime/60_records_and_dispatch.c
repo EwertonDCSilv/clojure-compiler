@@ -104,6 +104,8 @@ static MethodEntry *method_table = NULL;
 
 /* Entries of the protocol lookup cache; a power of two. */
 #define PROTOCOL_CACHE_SIZE 1024
+/* Entries of one cache set: two ways, the most recently filled first. */
+#define PROTOCOL_CACHE_WAYS 2
 /* One cached cljn_lookup_protocol result: `impl` for method `method_id` and
  * type key `key`, NIL when none applies. */
 typedef struct {
@@ -111,8 +113,10 @@ typedef struct {
     Value key;
     Value impl;
 } ProtocolCacheEntry;
-/* Direct-mapped cache in front of the method table (#1106), compared by key
- * identity: an equal key in another object only misses.
+/* Two-way set-associative cache in front of the method table (#1106, #1316),
+ * compared by key identity: an equal key in another object only misses. A
+ * set is two adjacent entries; a miss moves the first to the second and fills
+ * the first, so two hot keys of one set no longer evict each other.
  * INVARIANT: an entry whose key is not 0 holds the result of the full lookup
  * since the last cljn_register_method, which empties the cache; an empty entry
  * never matches, as no Value is 0. The class hierarchy that the lookup also
@@ -120,12 +124,14 @@ typedef struct {
  * GC: cached keys and implementations are roots, marked with the method table. */
 static ProtocolCacheEntry protocol_cache[PROTOCOL_CACHE_SIZE];
 
-/* The cache slot of (`method_id`, `key`): the top bits of both words, each
- * multiplied by its own odd constant and combined by xor, so the small consecutive
- * method IDs of one type key spread over different slots. Pure. */
+/* The first entry of the cache set of (`method_id`, `key`): the top bits of
+ * both words, each multiplied by its own odd constant and combined by xor, so
+ * the small consecutive method IDs of one type key spread over different sets.
+ * Pure. */
 static size_t protocol_cache_slot(Value method_id, Value key) {
     uint64_t mixed = (uint64_t)key * 0x9E3779B97F4A7C15ULL ^ (uint64_t)method_id * 0xC2B2AE3D27D4EB4FULL;
-    return (size_t)(mixed >> 54) & (PROTOCOL_CACHE_SIZE - 1);
+    size_t sets = PROTOCOL_CACHE_SIZE / PROTOCOL_CACHE_WAYS;
+    return ((size_t)(mixed >> 55) & (sets - 1)) * PROTOCOL_CACHE_WAYS;
 }
 
 /* Return the stable dispatch key for a Value.
@@ -298,18 +304,21 @@ static Value protocol_resolve(Value method_id, Value key) {
  * Returns NIL when none applies. Multimethods and core capabilities keep the
  * exact cljn_lookup_method. Does not allocate. O(1) when the result is in the
  * protocol cache (#1106); otherwise O(entries), or O(ancestors * entries) when
- * a host class falls back to an ancestor, and the result replaces its slot.
+ * a host class falls back to an ancestor, and the result fills the first
+ * entry of its set.
  * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_lookup_protocol(Value method_id, Value key) {
-    ProtocolCacheEntry *entry = &protocol_cache[protocol_cache_slot(method_id, key)];
-    if (entry->key == key && entry->method_id == method_id) {
-        return entry->impl;
+    ProtocolCacheEntry *set = &protocol_cache[protocol_cache_slot(method_id, key)];
+    if (set[0].key == key && set[0].method_id == method_id) {
+        return set[0].impl;
+    }
+    if (set[1].key == key && set[1].method_id == method_id) {
+        return set[1].impl;
     }
     Value impl = protocol_resolve(method_id, key);
-    entry->method_id = method_id;
-    entry->key = key;
-    entry->impl = impl;
+    set[1] = set[0];
+    set[0] = (ProtocolCacheEntry){method_id, key, impl};
     return impl;
 }
 
