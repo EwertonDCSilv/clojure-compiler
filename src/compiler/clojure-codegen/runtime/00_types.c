@@ -122,6 +122,29 @@ typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fie
  * cells keep hash 0, as obj_alloc clears it. */
 typedef struct { Cons c; Value meta; } MetaCons;
 #define CONS_META_FLAG 1u
+/* ABI: negative method IDs reserve the core capabilities; program method IDs
+ * are positive. They match clojure-analyzer/src/core_interfaces.rs. -1 to -4
+ * serve records and deftypes; the rest, the `clojure.lang` interfaces and
+ * `Object` methods of a `reify` (#1366). */
+#define CORE_ASSOC_ONE ((Value)(-1))
+#define CORE_NTH ((Value)(-2))
+#define CORE_NTH_OR ((Value)(-3))
+#define CORE_RECORD_TO_STRING ((Value)(-4))
+#define CORE_COUNT ((Value)(-5))
+#define CORE_LOOKUP ((Value)(-6))
+#define CORE_LOOKUP_OR ((Value)(-7))
+#define CORE_SEQ ((Value)(-8))
+#define CORE_INVOKE ((Value)(-9))
+#define CORE_APPLY_TO ((Value)(-10))
+#define CORE_DEREF ((Value)(-11))
+#define CORE_HASHEQ ((Value)(-12))
+#define CORE_EQUALS ((Value)(-13))
+#define CORE_HASH_CODE ((Value)(-14))
+#define CORE_META ((Value)(-15))
+#define CORE_WITH_META ((Value)(-16))
+/* The first interface capability: registering it or a later one turns on
+ * cljn_capability. */
+#define CORE_CAPABILITY_FIRST_INTERFACE (-5)
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
 /* Small immutable collections stored as flat arrays. */

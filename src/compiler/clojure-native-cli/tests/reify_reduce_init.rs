@@ -34,8 +34,7 @@ fn reify_of_another_interface_is_a_build_error_naming_it() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(
         stderr.contains(
-            "reify não suportado para java.lang.Runnable: só protocolos do programa ou \
-             clojure.lang.IReduceInit"
+            "reify não suportado para java.lang.Runnable: só protocolos do programa, Object e"
         ),
         "{stderr}"
     );

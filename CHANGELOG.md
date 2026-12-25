@@ -1208,6 +1208,16 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+- `reify` of the `clojure.lang` interfaces `Counted`, `ILookup`, `Indexed`,
+  `Seqable`, `IFn`, `Fn`, `IDeref` and `IHashEq` and of the `Object` methods
+  `toString`, `equals` and `hashCode` works in both engines (#1366): `count`,
+  `get`, `nth`, `seq`, calls, `deref`, `hash`, `=`, `str` and `instance?` use the
+  object's methods, and every reified object takes metadata with `with-meta`.
+  Compiled code dispatches them through core capabilities, reserved negative
+  method IDs that the runtime looks up only once a program registers one; the
+  new primitive `__cljn-capability` reads them from the compiled core. In the
+  interpreter, native collections still hash and compare reified items by
+  their map (#1367).
 - Compiled programs support `reify` of protocols the program or its libraries
   define (#1365). Each `reify` site becomes a type of its own, `ns$reify__N`,
   declared before its top-level form; its methods close over the enclosing

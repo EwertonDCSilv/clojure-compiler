@@ -8,6 +8,10 @@
  * results until the next registration (#1106). Generic collection functions select built-in tags before consulting
  * registered capabilities.
  */
+/* Whether a program registered an interface capability (#1366). */
+static int host_capabilities_registered = 0;
+static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
+
 /* Allocate a record from rooted type-name and backing-map Values. O(1). */
 Value cljn_make_record(Value type_name, Value map) {
     Record *r = (Record *)obj_alloc(sizeof(Record), T_RECORD);
@@ -174,6 +178,7 @@ Value cljn_type_key(Value v) {
  */
 void cljn_register_method(Value method_id, Value key, Value impl) {
     memset(protocol_cache, 0, sizeof protocol_cache);
+    if ((int64_t)method_id <= CORE_CAPABILITY_FIRST_INTERFACE) host_capabilities_registered = 1;
     for (MethodEntry *current = method_table; current; current = current->next) {
         if (current->method_id == (int64_t)method_id && cljn_equal_raw(current->key, key)) {
             current->key = key;
@@ -322,6 +327,27 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
     return impl;
 }
 
+/* The implementation of core capability `capability`, a raw CORE_* ID, that
+ * a `reify` of a `clojure.lang` interface or `Object` method registered for
+ * the class of host object `v` (#1366), or NIL for any other value. O(1), and
+ * no lookup at all until a program registers such a capability, so built-in
+ * host objects such as lazy seqs pay one branch. Does not allocate. */
+static Value host_capability(Value v, Value capability) {
+    if (!host_capabilities_registered || obj_type(v) != T_HOST) return NIL;
+    return cljn_lookup_protocol(capability, cljn_type_key(v));
+}
+
+/*
+ * `(__cljn-capability x id)`: host_capability of `x` for the capability whose
+ * ID is the fixnum `id`, as the compiled core's `deref`, `meta` and
+ * `with-meta` consult it. Does not allocate.
+ * ABI: counterpart `capability` in clojure-codegen/src/runtime_abi.rs; the
+ * IDs match clojure-analyzer/src/core_interfaces.rs.
+ */
+Value cljn_capability(Value v, Value id) {
+    return IS_FIX(id) ? host_capability(v, (Value)FIX(id)) : NIL;
+}
+
 /* The fallbacks of cljn_lookup_protocol after the exact key: the parent key,
  * the map entry interfaces for an entry, which the JVM tries after its
  * APersistentVector superclass (#1356), the nearest ancestor class and Object.
@@ -463,7 +489,11 @@ Value cljn_get(Value coll, Value key) {
             return b == MNOTFOUND ? NIL : b;
         }
         case T_JAVA: return java_collection(JAVA_GET, coll, key, NIL);
-        case T_HOST: return host_reader_get(coll, key, NIL);
+        case T_HOST: {
+            Value lookup = host_capability(coll, CORE_LOOKUP);
+            if (lookup != NIL) return call_fn2(lookup, coll, key); /* ILookup.valAt (#1366) */
+            return host_reader_get(coll, key, NIL);
+        }
         default: return NIL;
     }
 }
@@ -505,6 +535,8 @@ Value cljn_contains(Value coll, Value key) {
  */
 Value cljn_get_or(Value coll, Value key, Value nf) {
     if (obj_type(coll) == T_HOST) {
+        Value lookup = host_capability(coll, CORE_LOOKUP_OR);
+        if (lookup != NIL) return call_fn3(lookup, coll, key, nf); /* ILookup.valAt (#1366) */
         return host_reader_get(coll, key, nf);
     }
     Value present = contains_native(coll, key);
@@ -629,13 +661,6 @@ Value cljn_conj(Value coll, Value x) {
             return coll;
     }
 }
-/* ABI: negative IDs reserve core capabilities; program method IDs are positive. */
-#define CORE_ASSOC_ONE ((Value)(-1))
-#define CORE_NTH ((Value)(-2))
-#define CORE_NTH_OR ((Value)(-3))
-#define CORE_RECORD_TO_STRING ((Value)(-4)) /* ABI: analyzer core_capability_mid. */
-static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
-
 /* Associate one key/value pair through built-in or registered capability.
  * NIL creates a map. An unsupported receiver throws the JVM's
  * ClassCastException (#1063). */

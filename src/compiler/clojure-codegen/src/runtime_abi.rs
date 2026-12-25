@@ -354,6 +354,8 @@ pub(crate) struct Runtime {
     pub(crate) map_entry: FuncId, // ABI: 50_sorted_collections.c `cljn_map_entry` (#1116)
     // ABI: runtime/85_writers.c `cljn_reader_class` (#1085).
     pub(crate) reader_class: FuncId, // (reader,class symbol)->reader
+    // ABI: runtime/60_records_and_dispatch.c `cljn_capability` (#1366).
+    pub(crate) capability: FuncId, // (value,capability id)->impl|NIL
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
     // ABI: runtime/60_records_and_dispatch.c `cljn_no_method` (#1057).
@@ -666,6 +668,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         class_isa: f("cljn_class_isa"),
         map_entry: f("cljn_map_entry"),
         reader_class: f("cljn_reader_class"),
+        capability: f("cljn_capability"),
         register_method: f("cljn_register_method"),
         lookup_protocol: f("cljn_lookup_protocol"),
         no_method: f("cljn_no_method"),

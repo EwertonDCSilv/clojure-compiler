@@ -387,6 +387,7 @@ define	20_values_and_functions.c	num_is_int64	local
 define	20_values_and_functions.c	num_is_long	local
 define	20_values_and_functions.c	num_long	local
 define	20_values_and_functions.c	num_need_int64	local
+define	20_values_and_functions.c	reified_invoke	local
 define	20_values_and_functions.c	spread_seq_items	local
 define	20_values_and_functions.c	sym_from_parts	local
 define	25_bigint.c	big_add_mag	local
@@ -543,6 +544,7 @@ define	40_hash_collections.c	mnode_without	local
 define	40_hash_collections.c	node_assoc	local
 define	40_hash_collections.c	node_dissoc	local
 define	40_hash_collections.c	node_get	local
+define	40_hash_collections.c	reified_hash	local
 define	40_hash_collections.c	throw_duplicate_key	local
 define	41_hash_sets.c	cljn_set_add	export
 define	41_hash_sets.c	cljn_set_alloc	export
@@ -630,6 +632,7 @@ define	60_records_and_dispatch.c	NTH_UNSUPPORTED_PREFIX	local
 define	60_records_and_dispatch.c	bytes_at	local
 define	60_records_and_dispatch.c	class_symbol_p	local
 define	60_records_and_dispatch.c	cljn_assoc	export
+define	60_records_and_dispatch.c	cljn_capability	export
 define	60_records_and_dispatch.c	cljn_conj	export
 define	60_records_and_dispatch.c	cljn_contains	export
 define	60_records_and_dispatch.c	cljn_fnp	export
@@ -658,6 +661,8 @@ define	60_records_and_dispatch.c	coll_with_meta	local
 define	60_records_and_dispatch.c	contains_native	local
 define	60_records_and_dispatch.c	gc_mark_method_table	local
 define	60_records_and_dispatch.c	gensym_counter	local
+define	60_records_and_dispatch.c	host_capabilities_registered	local
+define	60_records_and_dispatch.c	host_capability	local
 define	60_records_and_dispatch.c	keyword_map_get	local
 define	60_records_and_dispatch.c	map_conj	local
 define	60_records_and_dispatch.c	map_conj_entry	local
@@ -1601,6 +1606,7 @@ require	170_process.c	60_records_and_dispatch.c	cljn_nth
 require	170_process.c	80_core_operations.c	cljn_count
 require	20_values_and_functions.c	00_types.c	num_unbyte
 require	20_values_and_functions.c	02_internal.c	gc_disabled
+require	20_values_and_functions.c	100_exceptions.c	call_fn2
 require	20_values_and_functions.c	100_exceptions.c	cljn_throw
 require	20_values_and_functions.c	100_exceptions.c	throw_arity
 require	20_values_and_functions.c	100_exceptions.c	throw_not_fn
@@ -1621,6 +1627,7 @@ require	20_values_and_functions.c	50_sorted_collections.c	tn_push_spread
 require	20_values_and_functions.c	60_records_and_dispatch.c	cljn_get
 require	20_values_and_functions.c	60_records_and_dispatch.c	cljn_get_or
 require	20_values_and_functions.c	60_records_and_dispatch.c	cljn_nth
+require	20_values_and_functions.c	60_records_and_dispatch.c	host_capability
 require	20_values_and_functions.c	80_core_operations.c	cljn_count
 require	20_values_and_functions.c	80_core_operations.c	cljn_first
 require	20_values_and_functions.c	80_core_operations.c	cljn_rest
@@ -1755,6 +1762,8 @@ require	30_vector.c	10_gc.c	obj_type
 require	30_vector.c	60_records_and_dispatch.c	coll_meta
 require	30_vector.c	60_records_and_dispatch.c	coll_with_meta
 require	40_hash_collections.c	00_types.c	jvm_hooks
+require	40_hash_collections.c	02_internal.c	gc_disabled
+require	40_hash_collections.c	100_exceptions.c	call_fn1
 require	40_hash_collections.c	10_gc.c	cljn_gc_popn
 require	40_hash_collections.c	10_gc.c	cljn_gc_push
 require	40_hash_collections.c	10_gc.c	die
@@ -1767,6 +1776,7 @@ require	40_hash_collections.c	20_values_and_functions.c	host_exception
 require	40_hash_collections.c	29_bigdec.c	dec_hash
 require	40_hash_collections.c	50_sorted_collections.c	cljn_vec_pair
 require	40_hash_collections.c	60_records_and_dispatch.c	cljn_contains
+require	40_hash_collections.c	60_records_and_dispatch.c	host_capability
 require	40_hash_collections.c	80_core_operations.c	cljn_equal_raw
 require	40_hash_collections.c	80_core_operations.c	cljn_truthy
 require	40_hash_collections.c	86_hasheq.c	jvm_scalar_hash
@@ -1929,6 +1939,8 @@ require	70_transients.c	60_records_and_dispatch.c	cljn_assoc
 require	70_transients.c	60_records_and_dispatch.c	cljn_conj
 require	80_core_operations.c	00_types.c	jvm_hooks
 require	80_core_operations.c	00_types.c	num_unbyte
+require	80_core_operations.c	100_exceptions.c	call_fn1
+require	80_core_operations.c	100_exceptions.c	call_fn2
 require	80_core_operations.c	100_exceptions.c	die_cast
 require	80_core_operations.c	100_exceptions.c	throw_not_number
 require	80_core_operations.c	10_gc.c	cljn_gc_popn
@@ -1969,6 +1981,7 @@ require	80_core_operations.c	60_records_and_dispatch.c	COUNT_UNSUPPORTED_PREFIX
 require	80_core_operations.c	60_records_and_dispatch.c	NOT_SEQABLE_PREFIX
 require	80_core_operations.c	60_records_and_dispatch.c	cljn_contains
 require	80_core_operations.c	60_records_and_dispatch.c	cljn_nth
+require	80_core_operations.c	60_records_and_dispatch.c	host_capability
 require	80_core_operations.c	60_records_and_dispatch.c	throw_type_error
 require	80_core_operations.c	81_long_bits.c	cljn_long
 require	80_core_operations.c	95_strings.c	str_unit_at
@@ -2057,6 +2070,7 @@ require	90_print.c	30_vector.c	pv_nth
 require	90_print.c	60_records_and_dispatch.c	cljn_conj
 require	90_print.c	60_records_and_dispatch.c	cljn_lookup_method
 require	90_print.c	60_records_and_dispatch.c	cljn_type_key
+require	90_print.c	60_records_and_dispatch.c	host_capability
 require	90_print.c	80_core_operations.c	is_named
 require	90_print.c	80_core_operations.c	named_slash
 require	90_print.c	85_writers.c	dynvar_get

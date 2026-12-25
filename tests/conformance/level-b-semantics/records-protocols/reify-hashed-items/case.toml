@@ -1,0 +1,11 @@
+id = "b.records_protocols.reify_hashed_items"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Native collections hash and compare reified items with their IHashEq.hasheq and Object.equals methods."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1366"

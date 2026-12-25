@@ -1184,7 +1184,7 @@
 (declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-hasheq __cljn-process-control __cljn-bits
          __cljn-uuid-parse __cljn-type-key
          __cljn-class-isa? __cljn-sorted-comparator
-         __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
+         __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind __cljn-capability
          __cljn-ref-meta __cljn-ref-set-meta! __cljn-ref-watches __cljn-ref-set-watches!
          __cljn-multi-id __cljn-multi-method __cljn-multi-dispatch-fn
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
@@ -1373,7 +1373,8 @@
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
   the current value of Var `r`, including a `binding` of a dynamic Var, the
   value of future `r` (#432), which throws ExecutionException over what its body
-  threw, or the value a `reduced` wraps (#877).
+  threw, the value a `reduced` wraps (#877), or what the `deref` method of a
+  `reify` of `clojure.lang.IDeref` returns (#1366).
 
   Other values are fatal; there is no blocking deref with a timeout."
   [r]
@@ -1382,7 +1383,8 @@
     (future-object? r) (future-value r)
     (reduced? r) (__cljn-host-object-slot r 0)
     (= 2 (__cljn-ref-kind r)) (__cljn-ref-put r 3 ((__cljn-ref-get r)))
-    :else (__cljn-ref-get r)))
+    :else (let [method (__cljn-capability r -11)]
+            (if method (method r) (__cljn-ref-get r)))))
 
 (defn force
   "Returns the value of delay `x`, forcing it once, or `x` when it is not a delay."
@@ -1848,7 +1850,8 @@
 (defn meta
   "Returns the metadata of a native persistent vector, of an array, hash or
   sorted map or record (#962), of a symbol (#987), of a non-empty list or cons
-  cell (#978), of an atom (#903), or of a named Var, or nil for other values.
+  cell (#978), of an atom (#903), of a named Var or of a reified object
+  (#1366), or nil for other values.
   A Var's metadata holds only `:name` and `:ns` (#1096): the JVM's `:doc`,
   `:arglists`, `:file`, `:line` and the Var's own keys are absent (#920).
   Unlike the JVM, the empty list, lazy seqs, sets and functions have no
@@ -1857,7 +1860,8 @@
   (cond
     (= 0 (__cljn-ref-kind x)) (__cljn-ref-meta x)
     (var? x) (var-meta x)
-    :else (__cljn-vec-meta x)))
+    :else (let [method (__cljn-capability x -15)]
+            (if method (method x) (__cljn-vec-meta x)))))
 
 (defn- metadata-reference
   "Returns atom `iref`, or throws as the JVM does for a value that is not a
@@ -1926,16 +1930,18 @@
   (#987), and so is a list or cons cell, whose rest is shared (#978). A set of
   at most eight items becomes a hash set (#1101). A lazy seq, iterate or
   repeat realizes its first item and becomes a cons cell over its unrealized
-  rest, where the JVM keeps a LazySeq. `m` must be a map or nil. Unlike the
-  JVM, the empty list, an empty lazy seq and other values return unchanged,
-  without metadata."
+  rest, where the JVM keeps a LazySeq. A reified object becomes a copy with
+  the same methods (#1366). `m` must be a map or nil. Unlike the JVM, the
+  empty list, an empty lazy seq and other values return unchanged, without
+  metadata."
   [x m]
   (cond
     (not (or (nil? m) (map? m)))
     (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m}))
     (metadata-holder? x) (__cljn-vec-with-meta x m)
     (seq? x) (seq-with-meta x m)
-    :else x))
+    :else (let [method (__cljn-capability x -16)]
+            (if method (method x m) x))))
 
 (defn vary-meta
   "Applies f to the metadata of persistent vector, map, set, record, symbol or
@@ -2084,6 +2090,27 @@
                'java.io.Serializable 'java.lang.Iterable 'java.util.Map}
              c))
 
+(def ^:private reified-interface-capabilities
+  "The core capability IDs whose presence makes a reified object an instance
+  of each `clojure.lang` interface (#1366), as
+  clojure-analyzer/src/core_interfaces.rs numbers them."
+  {'clojure.lang.Counted [-5]
+   'clojure.lang.ILookup [-6 -7]
+   'clojure.lang.Indexed [-2 -3]
+   'clojure.lang.Seqable [-8]
+   'clojure.lang.IFn [-9 -10]
+   'clojure.lang.IDeref [-11]
+   'clojure.lang.IHashEq [-12]
+   'clojure.lang.IMeta [-15]
+   'clojure.lang.IObj [-16]})
+
+(defn- reified-interface?
+  "Returns true when `x` is a reified object (#1366) that implements the
+  `clojure.lang` interface named by symbol `c`: one of its capabilities is
+  registered for the object's class. Every reified object is an `IObj`."
+  [c x]
+  (boolean (some (fn [id] (__cljn-capability x id)) (get reified-interface-capabilities c))))
+
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
   (a local or an expression) or a class of the native value hierarchy (#417):
@@ -2094,7 +2121,8 @@
   also matching java.util.List, and seqs `clojure.lang.IObj` and
   `clojure.lang.IMeta` (#978). A record is an instance of the interfaces every
   JVM record implements, such as `java.util.Map` and `clojure.lang.Associative`
-  (#1231). A class written literally with a predicate, as in
+  (#1231). A reified object is an instance of the `clojure.lang` interfaces it
+  implements (#1366). A class written literally with a predicate, as in
   `(instance? String x)`, is resolved by the compiler instead."
   [c x]
   (let [t (type x)]
@@ -2102,7 +2130,8 @@
         (seq-interface-instance? c x)
         (and (= c 'java.util.List) (linked-list? x))
         (and (record? x) (record-interface? c))
-        (__cljn-class-isa? t c))))
+        (__cljn-class-isa? t c)
+        (reified-interface? c x))))
 
 (defn __cljn-instance-map?
   "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or

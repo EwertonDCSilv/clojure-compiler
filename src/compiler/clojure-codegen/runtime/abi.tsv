@@ -287,3 +287,4 @@ fn	cljn_reader_class	Value	Value r, Value c
 fn	cljn_register_method	void	Value method_id, Value key, Value impl
 fn	cljn_lookup_protocol	Value	Value method_id, Value key
 fn	cljn_no_method	void	Value missing, Value receiver
+fn	cljn_capability	Value	Value v, Value capability

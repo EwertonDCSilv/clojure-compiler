@@ -198,6 +198,11 @@ int cljn_equal_raw(Value a, Value b) {
     /* A Byte equals the Long of the same value, as Clojure = compares integers. */
     if (IS_BYTE(a) || IS_BYTE(b)) return num_unbyte(a) == num_unbyte(b);
     int ta = obj_type(a), tb = obj_type(b);
+    if (ta == T_HOST) {
+        /* Object.equals of a reified object (#1366), as Util.equiv calls it. */
+        Value equals = host_capability(a, CORE_EQUALS);
+        if (equals != NIL) return cljn_truthy(call_fn2(equals, a, b));
+    }
     /* Keywords are interned (#478): a keyword equals only itself. */
     if (ta == T_KW || tb == T_KW) return 0;
     if ((ta == T_STR && tb == T_STR) || (ta == T_SYM && tb == T_SYM)) {
@@ -583,9 +588,12 @@ static Value seq_nonempty(Value v) {
  * other collections materialize first/rest. GC: roots the input across
  * realization; allocation and failures follow first/rest.
  * ABI: Runtime::seq in runtime_abi.rs. */
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
 Value cljn_seq(Value v) {
     if (v == NIL || v == EMPTY) return NIL;
     if (obj_type(v) == T_CONS) return v;
+    Value seq_method = host_capability(v, CORE_SEQ);
+    if (seq_method != NIL) return call_fn1(seq_method, v); /* Seqable.seq (#1366) */
     if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
     if (host_eduction_p(v)) v = host_eduction_seq(v); /* a fresh seq (#885) */
     /* A StringBuilder is a CharSequence: its units at this moment (#1293). GC:
@@ -636,6 +644,8 @@ static int64_t count_seq(Value v) {
  */
 Value cljn_count(Value v) {
     if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
+    Value count_method = host_capability(v, CORE_COUNT);
+    if (count_method != NIL) return call_fn1(count_method, v); /* Counted.count (#1366) */
     if (host_eduction_p(v)) { /* the JVM's Eduction is not Counted (#885) */
         throw_type_error(COUNT_UNSUPPORTED_PREFIX, v, "count: tipo sem contagem");
     }

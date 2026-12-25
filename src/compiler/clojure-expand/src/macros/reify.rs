@@ -68,8 +68,9 @@ pub fn unsupported_message(args: &[SForm]) -> String {
         .first()
         .map_or_else(|| "(nenhuma)".to_string(), |f| f.node.to_string());
     format!(
-        "reify não suportado para {interface}: só protocolos do programa ou \
-         clojure.lang.IReduceInit com (reduce [this f init] ...)"
+        "reify não suportado para {interface}: só protocolos do programa, Object e \
+         Counted, ILookup, Indexed, Seqable, IFn, Fn, IDeref, IHashEq ou IReduceInit \
+         de clojure.lang"
     )
 }
 

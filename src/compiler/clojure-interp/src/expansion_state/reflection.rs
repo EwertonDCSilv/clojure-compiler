@@ -454,7 +454,8 @@ impl Interp {
         }
         let value = self.eval(value, env)?;
         // A record or type a namespace declares is a class too (#1267).
-        classes::instance(&class, &value)
+        crate::reified::instance(&value, &class)
+            .or_else(|| classes::instance(&class, &value))
             .or_else(|| self.protocol_instance(&classes::class_name(&value), &class))
             .or_else(|| (class == "clojure.lang.IType").then(|| self.is_type_instance(&value)))
             .or_else(|| self.declares_class(&class).then_some(false))

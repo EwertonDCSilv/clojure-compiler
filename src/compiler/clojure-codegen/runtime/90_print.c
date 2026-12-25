@@ -759,6 +759,8 @@ Value cljn_to_str(Value v) {
         Value method = cljn_lookup_method(CORE_RECORD_TO_STRING, cljn_type_key(v));
         if (method != NIL) return call_fn1(method, v);
     }
+    Value to_string = host_capability(v, CORE_RECORD_TO_STRING); /* reify (#1366) */
+    if (to_string != NIL) return cljn_to_str(call_fn1(to_string, v));
     SB b; sb_init(&b); write_val(&b,v,1);
     Value r = cljn_str_from(b.p, (long)b.len);
     free(b.p); return r;

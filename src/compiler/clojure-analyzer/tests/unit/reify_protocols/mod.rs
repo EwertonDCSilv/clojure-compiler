@@ -23,15 +23,40 @@ fn a_reify_of_program_protocols_becomes_its_own_type_before_its_form() {
     assert_eq!(lines.len(), 5, "{out}");
     assert_eq!(
         lines[3],
-        "(deftype* my-app.core/reify__0 my_app.core$reify__0 [__cljn-reify-methods] :implements [P Q] \
+        "(deftype* my-app.core/reify__0 my_app.core$reify__0 \
+         [__cljn-reify-methods __cljn-reify-meta] :implements [P Q] \
          (m [p0] ((clojure.core/nth __cljn-reify-methods 0) p0)) \
          (n [p0 p1] ((clojure.core/nth __cljn-reify-methods 1) p0 p1)) \
          (n [p0 p1 p2] ((clojure.core/nth __cljn-reify-methods 1) p0 p1 p2)) \
-         (q [p0] ((clojure.core/nth __cljn-reify-methods 2) p0)))"
+         (q [p0] ((clojure.core/nth __cljn-reify-methods 2) p0)) \
+         (-meta [p0] __cljn-reify-meta) \
+         (-with-meta [p0 p1] (clojure.core/__cljn-host-object (quote my_app.core$reify__0) \
+         [[__cljn-reify-methods p1]])))"
     );
     assert_eq!(
         lines[4],
-        "(defn f [k] (reify__0. [(fn* ([_] k)) (fn* ([_ a] a) ([_ a b] b)) (fn* ([this] this))]))"
+        "(defn f [k] (reify__0. [(fn* ([_] k)) (fn* ([_ a] a) ([_ a b] b)) (fn* ([this] this))] nil))"
+    );
+}
+
+#[test]
+fn core_interface_methods_take_the_names_of_their_capabilities() {
+    let out = lowered(&format!(
+        "{PROTOCOLS} (def r (reify clojure.lang.Counted (count [_] 1) \
+           clojure.lang.IFn (invoke [_] 0) (invoke [_ a] a) Object (toString [_] \"r\") (equals [_ o] false)))"
+    ));
+    for stub in [
+        "(-count [p0] ((clojure.core/nth __cljn-reify-methods 0) p0))",
+        "(-invoke [p0] ((clojure.core/nth __cljn-reify-methods 1) p0))",
+        "(-invoke [p0 p1] ((clojure.core/nth __cljn-reify-methods 1) p0 p1))",
+        "(__cljn-record-to-string [p0] ((clojure.core/nth __cljn-reify-methods 2) p0))",
+        "(-equals [p0 p1] ((clojure.core/nth __cljn-reify-methods 3) p0 p1))",
+    ] {
+        assert!(out.contains(stub), "{stub} in {out}");
+    }
+    assert!(
+        out.contains(":implements [clojure.lang.Counted clojure.lang.IFn Object]"),
+        "{out}"
     );
 }
 
@@ -44,7 +69,7 @@ fn nested_and_successive_reify_sites_get_distinct_classes() {
     assert!(out.contains("user/reify__1 user$reify__1"), "{out}");
     assert!(out.contains("user/reify__2 user$reify__2"), "{out}");
     assert!(
-        out.contains("(def a (reify__1. [(fn* ([_] (reify__0. [(fn* ([_] 1))])))]))"),
+        out.contains("(def a (reify__1. [(fn* ([_] (reify__0. [(fn* ([_] 1))] nil)))] nil))"),
         "{out}"
     );
 }
@@ -52,8 +77,10 @@ fn nested_and_successive_reify_sites_get_distinct_classes() {
 #[test]
 fn unsupported_sections_methods_and_parameters_stay_unchanged() {
     for reify in [
-        "(reify Object (toString [_] \"x\"))",
-        "(reify P (m [_] 1) Object (toString [_] \"x\"))",
+        "(reify java.lang.Runnable (run [_] 1))",
+        "(reify P (m [_] 1) clojure.lang.IPersistentCollection (cons [_ x] x))",
+        "(reify clojure.lang.Counted (size [_] 1))",
+        "(reify Object (toString [_ extra] \"x\"))",
         "(reify P (missing [_] 1))",
         "(reify P (m [_ extra] 1))",
         "(reify P (m [[a b]] a))",

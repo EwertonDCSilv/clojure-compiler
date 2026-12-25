@@ -617,18 +617,13 @@ pub(crate) fn match_defmethod(f: &SForm) -> Option<(String, SForm, Vec<String>, 
     Some((name, dispatch_val, params, items[4..].to_vec()))
 }
 
-/// Maps core capability names to reserved negative method IDs.
+/// Maps core capability names to reserved negative method IDs
+/// ([`crate::core_interfaces`]).
 ///
-/// ABI: values must match `CORE_ASSOC_ONE`, `CORE_NTH`, `CORE_NTH_OR`, and
-/// `CORE_RECORD_TO_STRING` in the C runtime. Program protocols use separate IDs.
+/// ABI: values must match the `CORE_*` method IDs in the C runtime. Program
+/// protocols use separate IDs.
 pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
-    match mname {
-        "-assoc" => Some(-1),
-        "-nth" => Some(-2),
-        "-nth-not-found" => Some(-3),
-        crate::records::TO_STRING_METHOD => Some(-4),
-        _ => None,
-    }
+    crate::core_interfaces::capability_id(mname)
 }
 
 /// Builds the runtime dispatch key for a declared type name: a record (short or

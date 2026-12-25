@@ -178,16 +178,18 @@ impl Builder<'_> {
         Some(self.call("do", calls))
     }
 
-    /// `(__reify [P {"m" (fn ...)}] ...)`, skipping non-protocol sections.
+    /// `(__reify [P {"m" (fn ...)}] ...)`, with the class name string, such
+    /// as `"clojure.lang.Counted"`, in place of `P` for a section of a core
+    /// interface or of `Object` (#1366), which [`crate::reified`] dispatches.
     fn reify(&self, args: &[SForm]) -> Option<SForm> {
         let pairs = sections(args)
             .into_iter()
-            .filter(|(protocol, _)| !names_class(protocol))
-            .map(|(protocol, methods)| {
-                self.node(Form::Vector(vec![
-                    protocol.clone(),
-                    self.method_map(methods),
-                ]))
+            .map(|(head, methods)| {
+                let section = match core_interface(head) {
+                    Some(class) => self.text(class),
+                    None => head.clone(),
+                };
+                self.node(Form::Vector(vec![section, self.method_map(methods)]))
             })
             .collect();
         Some(self.call("__reify", pairs))
@@ -283,11 +285,39 @@ pub(crate) fn sections(forms: &[SForm]) -> Vec<(&SForm, &[SForm])> {
     sections
 }
 
-/// Whether a `reify` section head is `Object`, whose methods (`toString`,
-/// `equals`) build-time values never dispatch to, rather than a protocol.
-fn names_class(head: &SForm) -> bool {
-    matches!(head.node.strip_meta(), Form::Symbol(name)
-        if name.ns.is_none() && matches!(name.name.as_str(), "Object" | "java.lang.Object"))
+/// The `clojure.lang` interfaces whose `reify` methods the interpreter
+/// dispatches ([`crate::reified`]).
+const CORE_INTERFACES: [&str; 8] = [
+    "clojure.lang.Fn",
+    "clojure.lang.Counted",
+    "clojure.lang.ILookup",
+    "clojure.lang.Indexed",
+    "clojure.lang.Seqable",
+    "clojure.lang.IFn",
+    "clojure.lang.IDeref",
+    "clojure.lang.IHashEq",
+];
+
+/// The class name of the core interface or `Object` that a `reify` section
+/// head names, with or without its package, or `None` for a protocol.
+fn core_interface(head: &SForm) -> Option<&'static str> {
+    let Form::Symbol(name) = head.node.strip_meta() else {
+        return None;
+    };
+    if name.ns.is_some() {
+        return None;
+    }
+    if matches!(name.name.as_str(), "Object" | "java.lang.Object") {
+        return Some("java.lang.Object");
+    }
+    let short = name
+        .name
+        .strip_prefix("clojure.lang.")
+        .unwrap_or(&name.name);
+    CORE_INTERFACES
+        .iter()
+        .copied()
+        .find(|full| full.strip_prefix("clojure.lang.") == Some(short))
 }
 
 #[cfg(test)]

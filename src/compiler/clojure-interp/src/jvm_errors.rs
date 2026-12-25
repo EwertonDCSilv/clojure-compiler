@@ -31,6 +31,10 @@ impl Interp {
     /// a value that is not callable, or a call with a wrong argument count,
     /// fails with the interpreter's message.
     pub(crate) fn invoke_data(&mut self, f: &Value, args: Vec<Value>, span: Option<Span>) -> E {
+        let args = match self.reified_invoke(f, args, span) {
+            Ok(result) => return result,
+            Err(args) => args,
+        };
         let Some(result) = callable_data::invoke(f, &args) else {
             let msg = format!("{} não é chamável", f.type_name());
             return Err(EvalError { msg, span }.into());

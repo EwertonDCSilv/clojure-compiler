@@ -157,6 +157,10 @@ pub enum QueryOp {
     /// the JVM class of the native reader its first argument, and returns the
     /// reader (#1085).
     SetReaderClass,
+    /// `__cljn-capability`: the method that a `reify` registered for host
+    /// object `x` under the core capability ID `id` (`-count`, `-deref`,
+    /// `-meta`...), or nil (#1366).
+    Capability,
 }
 
 impl QueryOp {
@@ -203,7 +207,8 @@ impl QueryOp {
             | QueryOp::MultiRecord
             | QueryOp::RatioPart
             | QueryOp::SortedEmptyBy
-            | QueryOp::SetReaderClass => 2,
+            | QueryOp::SetReaderClass
+            | QueryOp::Capability => 2,
             QueryOp::BigIntParse
             | QueryOp::PromotingArith
             | QueryOp::Math

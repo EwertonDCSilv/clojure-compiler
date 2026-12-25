@@ -2415,6 +2415,26 @@ static int printed_as(Value v, int mode, const char *expected) {
     return same;
 }
 
+/* A reified object's core capability (#1366) is found for its class, under
+ * its own ID only, and never for another value; before any program registers
+ * an interface capability, the lookup is skipped. The registered "method" is
+ * a fixnum, as only its identity is checked. */
+static int test_capability_finds_the_method_of_a_reified_class(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"m"};
+    Value host = host_object_from(base, "user$reify__test", fields, 1);
+    cljn_gc_set(base + 3, host);
+    int off_before = cljn_capability(host, MK_FIX(-5)) == NIL;
+    cljn_register_method(CORE_COUNT, cljn_type_key(host), MK_FIX(7));
+    int found = cljn_capability(host, MK_FIX(-5)) == MK_FIX(7);
+    int other_id = cljn_capability(host, MK_FIX(-6)) == NIL;
+    int not_host = cljn_capability(MK_FIX(1), MK_FIX(-5)) == NIL;
+    int bad_id = cljn_capability(host, NIL) == NIL;
+    cljn_gc_leave(base);
+    CHECK(off_before && found && other_id && not_host && bad_id);
+    return 0;
+}
+
 /* str at the top level never reaches the print-method hook (#931): a record or
  * host object is formatted natively there, so a print-method calling str on its
  * own value cannot recurse; other modes and nested values still use the hook.
@@ -4396,6 +4416,7 @@ int main(void) {
     CHECK(test_sorted_comparator() == 0);
     CHECK(test_protocol_lookup_cache() == 0);
     CHECK(test_protocol_cache_keeps_two_keys_of_one_set() == 0);
+    CHECK(test_capability_finds_the_method_of_a_reified_class() == 0);
     CHECK(test_map_entry_is_a_marked_vector() == 0);
     CHECK(test_stack_guard_maps_scan() == 0);
     CHECK(test_stack_guard() == 0);

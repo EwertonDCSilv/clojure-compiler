@@ -500,12 +500,14 @@
     (__extend! protocol extended method-map)))
 
 (defn __reify
-  "A value implementing each `[protocol methods]` section. Bootstrap helper
-  of `reify`."
+  "A value implementing each `[protocol methods]` section, keyed by the
+  protocol's name or, for a core interface or `Object` (#1366), by the class
+  name string the section holds. Bootstrap helper of `reify`."
   [& sections]
   {:clojure.core/reify
    (into {} (map (fn [section]
-                   [(:name (first section)) (__method-names (second section))])
+                   (let [head (first section)]
+                     [(if (string? head) head (:name head)) (__method-names (second section))]))
                  sections))})
 
 (defn __protocol-impls

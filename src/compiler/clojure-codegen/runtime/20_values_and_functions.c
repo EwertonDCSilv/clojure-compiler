@@ -181,6 +181,39 @@ static Value lookup_invoke(Value self, int64_t argc, Value *argv) {
     return argc == 1 ? cljn_get(target, argv[0]) : cljn_get_or(target, argv[0], argv[1]);
 }
 
+static Value host_capability(Value v, Value capability); /* fwd: 60_records_and_dispatch.c */
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
+/*
+ * Entry of the callable wrapper of a reified IFn (#1366): calls its `invoke`
+ * method with the object and the `argc` arguments, or, when it has none, its
+ * `applyTo` with the arguments as a list. GC: the arguments are copied above
+ * the shadow-stack top, which roots them and the object during the call.
+ */
+static Value reified_invoke(Value self, int64_t argc, Value *argv) {
+    Value target = ((Fn *)self)->freev[0];
+    Value invoke = host_capability(target, CORE_INVOKE);
+    if (invoke == NIL) {
+        Value apply_to = host_capability(target, CORE_APPLY_TO);
+        cljn_gc_push(target);
+        Value args = EMPTY;
+        for (int64_t i = argc; i-- > 0;) {
+            cljn_gc_push(args);
+            args = cljn_cons(argv[i], args);
+            cljn_gc_popn(1);
+        }
+        cljn_gc_popn(1);
+        return call_fn2(apply_to, target, args);
+    }
+    Value *with_self = &gc_stack[gc_sp];
+    with_self[0] = target;
+    for (int64_t i = 0; i < argc; i++) with_self[i + 1] = argv[i];
+    gc_sp += argc + 1;
+    Value (*code)(Value, int64_t, Value *) = (Value (*)(Value, int64_t, Value *))((Fn *)invoke)->code;
+    Value result = code(invoke, argc + 1, with_self);
+    gc_sp -= argc + 1;
+    return result;
+}
+
 /* Whether `f` is a keyword, symbol, map, set or vector, the non-function values
  * the JVM can call (records are not callable there either). Pure. */
 static int lookup_callable(Value f) {
@@ -213,6 +246,11 @@ Value cljn_as_fn(Value f) {
     }
     if (host_var_p(f)) {
         return cljn_as_fn(host_var_value(f)); /* Var.invoke calls its value (#956) */
+    }
+    if (host_capability(f, CORE_INVOKE) != NIL || host_capability(f, CORE_APPLY_TO) != NIL) {
+        Value reified = cljn_make_fn((Value)(intptr_t)&reified_invoke, 1, 1);
+        ((Fn *)reified)->freev[0] = f;
+        return reified;
     }
     if (!lookup_callable(f)) {
         throw_not_fn(f);

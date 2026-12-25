@@ -168,6 +168,9 @@ impl Interp {
         args: Vec<Value>,
         span: Option<Span>,
     ) -> E {
+        if let Some(result) = self.reified_native(native, &args, span) {
+            return result;
+        }
         let name = native.name.as_str();
         if name == "count"
             && args

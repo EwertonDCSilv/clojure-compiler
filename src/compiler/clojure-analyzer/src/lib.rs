@@ -34,6 +34,7 @@ mod compiler_control;
 mod computed_extend;
 mod constructor_table;
 mod core_aliases;
+mod core_interfaces;
 mod definterfaces;
 mod defonce;
 mod deftypes;

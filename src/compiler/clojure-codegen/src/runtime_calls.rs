@@ -62,6 +62,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::MapEntry) => self.bin(self.rt.map_entry, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
             Prim::Query(QueryOp::SetReaderClass) => self.bin(self.rt.reader_class, args),
+            Prim::Query(QueryOp::Capability) => self.bin(self.rt.capability, args),
             Prim::Query(QueryOp::BitAnd) => self.bin(self.rt.bit_and, args),
             Prim::Query(QueryOp::Bits) => self.tern(self.rt.bits, args),
             Prim::Query(QueryOp::LongOf) => self.una(self.rt.long_of, args),

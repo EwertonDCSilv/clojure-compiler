@@ -171,6 +171,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "__cljn-map-entry" => Prim::Query(QueryOp::MapEntry),
         "__cljn-reader-class!" => Prim::Query(QueryOp::SetReaderClass),
+        "__cljn-capability" => Prim::Query(QueryOp::Capability),
         "identical?" => Prim::Query(QueryOp::Identical),
         "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
         "__cljn-bits" => Prim::Query(QueryOp::Bits),

@@ -291,3 +291,4 @@ Value cljn_reader_class(Value r, Value c);
 void cljn_register_method(Value method_id, Value key, Value impl);
 Value cljn_lookup_protocol(Value method_id, Value key);
 void cljn_no_method(Value missing, Value receiver);
+Value cljn_capability(Value v, Value capability);

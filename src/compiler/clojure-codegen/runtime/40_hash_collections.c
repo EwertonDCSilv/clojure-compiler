@@ -45,9 +45,36 @@ static int hamt_before(uint32_t kx, Value x, uint32_t ka) {
 #define COMPOSITE_HASH 7u
 
 static int jvm_scalar_hash(Value v, uint32_t *out); /* fwd (86_hasheq.c, #1112) */
+static Value host_capability(Value v, Value capability); /* fwd: 60_records_and_dispatch.c */
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
+/* Whether reified host object `v` implements IHashEq.hasheq or, without it,
+ * Object.hashCode (#1366), as Util.hasheq calls them: stores the method's
+ * result, as an int, in `out`. GC: the method runs in a no-GC region, which
+ * the exception handlers restore, so callers of cljn_hash may keep unrooted
+ * values across it; it may allocate but never collects. A non-integer result
+ * is fatal. */
+static int reified_hash(Value v, uint32_t *out) {
+    Value method = host_capability(v, CORE_HASHEQ);
+    if (method == NIL) {
+        method = host_capability(v, CORE_HASH_CODE);
+    }
+    if (method == NIL) {
+        return 0;
+    }
+    gc_disabled++;
+    Value h = call_fn1(method, v);
+    gc_disabled--;
+    if (!IS_FIX(h)) {
+        die("hash: hasheq/hashCode deve devolver um inteiro");
+    }
+    *out = (uint32_t)FIX(h);
+    return 1;
+}
+
 /*
  * Return the 32-bit structural hash used by HAMT navigation, consistent with
- * cljn_equal_raw; does not allocate.
+ * cljn_equal_raw; never collects. It allocates only through the hasheq or
+ * hashCode method of a reified object (#1366), which runs without GC.
  *
  * Numbers, characters, text, keywords, symbols, booleans, nil and functions
  * hash as the JVM's hasheq (#1112), so hash collections iterate in its order.
@@ -62,6 +89,8 @@ uint32_t cljn_hash(Value v) {
     }
     switch (obj_type(v)) {
         case T_HOST: {
+            uint32_t reified;
+            if (reified_hash(v, &reified)) return reified;
             /* Host value classes hash their first two slots. A nil slot 1
              * contributes nothing. */
             if (!host_value_class_p(v)) {
