@@ -1221,6 +1221,7 @@ tags.
   upstream commit. It groups the other 35 projects by the cause of their first
   build diagnostic, names the projects in each group, and ends with a call to
   open an issue for another library. Its menu and footer are the home page's.
+  The reference is named as Clojure 1.12.5 on the JVM, not as a JVM version.
   It notes that library functions depending on Java classes outside
   the supported interop may not compile. The page is translated into the
   site's seven languages.
