@@ -36,14 +36,17 @@ pub(super) fn install(it: &mut Interp) {
     it.define("identical?", Value::Native(native));
     install_fn(it, "peek", |a| peek(single("peek", a)?));
     // Primitive of the compiled core's tranche (#1197): a map entry is a
-    // `[key value]` vector here.
-    install_fn(it, "__cljn-map-entry", |a| match a {
+    // `[key value]` vector here. It keeps the metadata of the key and the
+    // value, so a record value stays one (#1267).
+    let entry = |a: &[Value]| match a {
         [key, value] => Ok(Value::Vector(clojure_value::PVec::from(vec![
             key.clone(),
             value.clone(),
         ]))),
         _ => Err("__cljn-map-entry requer chave e valor".to_string()),
-    });
+    };
+    let native = NativeFn::keeping_meta("__cljn-map-entry", entry);
+    it.define("__cljn-map-entry", Value::Native(native));
     install_fn(it, "namespace", |a| match single("namespace", a)? {
         Value::Keyword(n) | Value::Symbol(n) => Ok(n.ns.as_deref().map_or(Value::Nil, Value::str)),
         other => Err(format!(

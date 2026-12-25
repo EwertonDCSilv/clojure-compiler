@@ -9,6 +9,48 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- In a macro body, `(var and)`, `#'when` and `resolve` of a core macro give
+  its `clojure.core` Var, with `:macro true` in its metadata (#1268), as
+  midje's `chatty-checker` asks; they used to fail with `var não
+  encontrada: and`. The Var is unbound, where the JVM's root is the macro
+  function; compiled `#'and` stays E0100 (#1301). `clojure.core/mk-am`,
+  which core.rrb-vector calls, is not offered: the library needs the JVM's
+  vector internals (#1302).
+- A macro body can build and use instances of the project's `deftype` and
+  `defrecord` (#1267): `(T. args)`, `(new T args)`, `->T` and `map->T`,
+  field reads with `.-f`, `.f` and keywords, and the inline protocol
+  methods, whose bodies see the fields. A record is a map that prints as
+  `#ns.T{...}`, equals only a record of its class, and keeps its class
+  through `assoc`, `with-meta`, collections and `clojure.walk`; `type`,
+  `class` and `instance?` know the declared classes and the interfaces of
+  the protocols a type implements inline, and `(.m x args)` calls such a
+  protocol method. `extend-type` and `extend-protocol` accept the short
+  name of a declared type, a protocol interface, the abstract classes
+  `APersistentMap`, `APersistentVector` and `APersistentSet`, and the
+  native names `Vector`, `Map`, `List`… that compiled code accepts.
+  Interface sections are ignored and fields are immutable. With the rest
+  of this group, 26 parity baseline cases move from bootstrap-gap to
+  agree (393 → 424 agree, none lost). specter now stops at its Java class
+  `MutableCell` (#1299), schema at compiled-code gaps (#1300).
+- `record?` and the Var methods `.isBound`, `.hasRoot` and `.getRawRoot`
+  work in macro bodies, and the methods in compiled code too (#1266), as
+  meander, gloss and xforms ask; a macro body also sees the unbound Vars of
+  an earlier `declare`. Compiled `#'x` of a name that is only declared
+  stays E0100 (#1298); during a `binding`, compiled `.getRawRoot` gives the
+  bound value, where the JVM gives the root.
+- `macroexpand-1` and `macroexpand` in a macro body return the form itself,
+  `identical?` to it, when nothing expands (#1265), so the fixed-point loops
+  of tools.macro and algo.monads terminate; they used to return a copy and
+  loop until memory ran out. Run-time `macroexpand-1` in compiled code stays
+  E0101 (#1297).
+- A namespace that excludes `clojure.core/fn`, as `schema.core` does to
+  define its own `fn` macro, can define macros, functions, protocol methods
+  and multimethods (#1296): the forms the macro expander and the build-time
+  interpreter generate name `clojure.core/fn`, where a `defmacro` used to
+  fail with E0130 `símbolo não resolvido: fn`.
+- `resolve` with an environment, `(resolve &env sym)`, works in macro bodies
+  (#1264): a local of the map resolves to nil, as on the JVM, where it used
+  to fail with E0130 `resolve requer 1 argumento` (schema).
 - `extend-type`, `extend-protocol` and `extend` accept the JDK classes that
   clojure.data.json extends its `JSONWriter` over (#1260): `Double`,
   `clojure.lang.Ratio`, `clojure.lang.BigInt`, `java.math.BigInteger`,

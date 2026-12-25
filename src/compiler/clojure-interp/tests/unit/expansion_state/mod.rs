@@ -219,3 +219,23 @@ fn peek_and_pop_follow_the_collection_end() {
     assert!(eval("(pop [])").is_err());
     assert!(eval("(peek #{1})").is_err());
 }
+
+#[test]
+fn resolve_with_an_environment_skips_its_locals() {
+    // `(resolve env sym)` is nil for a local of `env`, as on the JVM (#1264).
+    assert_eq!(
+        printed("[(resolve {} 'inc) (resolve {'inc nil} 'inc) (resolve nil 'map) (resolve {'x 1} 'no-such)]"),
+        "[#'clojure.core/inc nil #'clojure.core/map nil]"
+    );
+}
+
+#[test]
+fn macroexpand_returns_the_form_itself_when_nothing_expands() {
+    // tools.macro and algo.monads stop at `(identical? f (macroexpand-1 f))` (#1265).
+    let source = "(defmacro m [x] x)
+                  (let [f '(inc 1) s 'a v [1 2] e '(m (inc 1))]
+                    [(identical? f (macroexpand-1 f)) (identical? s (macroexpand-1 s))
+                     (identical? v (macroexpand v)) (identical? f (macroexpand f))
+                     (identical? e (macroexpand-1 e)) (macroexpand e)])";
+    assert_eq!(printed(source), "[true true true true false (inc 1)]");
+}

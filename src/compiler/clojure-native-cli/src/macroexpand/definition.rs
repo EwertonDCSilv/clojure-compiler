@@ -3,7 +3,6 @@
 //!
 //! These helpers only inspect forms; evaluation lives in the parent module.
 
-use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};
 
 pub(super) use clojure_expand::defmacro::{macro_arity, marked_private, parse_defmacro};
@@ -58,8 +57,10 @@ pub(super) fn definition_name(form: &SForm) -> String {
 
 /// Heads of the top-level forms a macro namespace's interpreter evaluates, so
 /// later macro bodies and helpers can use them: definitions, the methods of a
-/// multimethod (#1090), and protocols with their extensions (#1224).
-pub(super) const DEFINITION_HEADS: [&str; 10] = [
+/// multimethod (#1090), protocols with their extensions (#1224), the
+/// unbound Vars of `declare`, which `.isBound` can inspect (#1266), and the
+/// types a macro may construct (#1267).
+pub(super) const DEFINITION_HEADS: [&str; 13] = [
     "def",
     "defn",
     "defn-",
@@ -70,6 +71,9 @@ pub(super) const DEFINITION_HEADS: [&str; 10] = [
     "extend-type",
     "extend-protocol",
     "extend",
+    "declare",
+    "deftype",
+    "defrecord",
 ];
 
 /// The public names a top-level `defprotocol` defines: the protocol and each
@@ -119,9 +123,4 @@ pub(super) fn defined_var(form: &SForm) -> Option<(String, bool)> {
     };
     let private = head_is(form, &["defn-"]) || marked_private(target);
     name.ns.is_none().then(|| (name.name.clone(), private))
-}
-
-/// Unqualified symbol at the span of `at`.
-pub(super) fn symbol(name: &str, at: &SForm) -> SForm {
-    Spanned::new(Form::sym(name), at.span)
 }

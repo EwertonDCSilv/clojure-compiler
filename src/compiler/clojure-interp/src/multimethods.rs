@@ -84,7 +84,8 @@ fn expand_defmethod(args: &[SForm], span: Span) -> Option<SForm> {
         return None;
     }
     let node = |form: Form| Spanned::new(form, span);
-    let mut method = vec![node(Form::sym("fn"))];
+    // Core-qualified: a namespace may exclude `fn` (#1296).
+    let mut method = vec![clojure_expand::core_symbol("fn", span)];
     method.extend(fn_tail.iter().cloned());
     Some(node(Form::List(vec![
         node(Form::sym("__add-method")),

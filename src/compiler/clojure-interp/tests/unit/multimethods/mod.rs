@@ -35,11 +35,11 @@ fn defmulti_skips_documentation_and_reads_the_default_option() {
 fn defmethod_wraps_its_tail_in_a_fn() {
     assert_eq!(
         expansion("(defmethod f :x [a] (inc a))").unwrap(),
-        "(__add-method f :x (fn [a] (inc a)))"
+        "(__add-method f :x (clojure.core/fn [a] (inc a)))"
     );
     assert_eq!(
         expansion("(defmethod f :x ([a] a) ([a b] b))").unwrap(),
-        "(__add-method f :x (fn ([a] a) ([a b] b)))"
+        "(__add-method f :x (clojure.core/fn ([a] a) ([a b] b)))"
     );
 }
 

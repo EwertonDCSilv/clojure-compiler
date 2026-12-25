@@ -5737,6 +5737,28 @@
     (some-> (__cljn-host-object-slot v 0) name symbol)
     (host-unsupported "sym" v)))
 
+(defn __cljn-host-isBound-0
+  "`(.isBound v)`: whether Var `v` has a root or an active binding, as
+  `bound?` (#1266). Other receivers throw `:unsupported-host-call`."
+  [v]
+  (if (var? v) (bound? v) (host-unsupported "isBound" v)))
+
+(defn __cljn-host-getRawRoot-0
+  "`(.getRawRoot v)`: the root of Var `v`, or its `clojure.lang.Var$Unbound`
+  marker when it has none (#1266). A native Var keeps one value cell, so
+  during an active `binding` this is the bound value, where the JVM returns
+  the root. Other receivers throw `:unsupported-host-call`."
+  [v]
+  (if (var? v) (deref v) (host-unsupported "getRawRoot" v)))
+
+(defn __cljn-host-hasRoot-0
+  "`(.hasRoot v)`: whether Var `v` has a root, one that `.getRawRoot` gives
+  (#1266). Other receivers throw `:unsupported-host-call`."
+  [v]
+  (if (var? v)
+    (not= 'clojure.lang.Var$Unbound (__cljn-host-object-class (__cljn-host-getRawRoot-0 v)))
+    (host-unsupported "hasRoot" v)))
+
 ;; Namespace mappings (#902). `table-fn` is the build's synthesized
 ;; `__cljn-ns-mapping-table`; see clojure-analyzer/src/ns_mappings.rs for its shape.
 ;; INVARIANT: namespaces are fixed at build time, so each computed mapping is

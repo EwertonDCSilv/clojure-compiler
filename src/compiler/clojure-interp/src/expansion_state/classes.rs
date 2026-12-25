@@ -16,7 +16,18 @@ pub(super) fn known(class: &str) -> bool {
 }
 
 /// Whether `value` is an instance of `class`, or `None` for an unknown class.
+/// A record is an instance of its own class and of `clojure.lang.IRecord`
+/// besides the map interfaces (#1267), but not of `APersistentMap`.
 pub(super) fn instance(class: &str, value: &Value) -> Option<bool> {
+    if let Some(record) = value.record_type() {
+        if *record.class == *class || class == "clojure.lang.IRecord" {
+            return Some(true);
+        }
+        if class == "clojure.lang.APersistentMap" {
+            return Some(false);
+        }
+    }
+    let value = value.unmeta();
     let qualified = match class.contains('.') {
         true => class.to_string(),
         false => format!("java.lang.{class}"),
@@ -70,9 +81,15 @@ fn is_seq(value: &Value) -> bool {
 fn collection_instance(class: &str, value: &Value) -> Option<bool> {
     use Value as V;
     Some(match class {
-        "clojure.lang.IPersistentVector" => matches!(value, V::Vector(_)),
-        "clojure.lang.IPersistentMap" | "java.util.Map" => matches!(value, V::Map(_)),
-        "clojure.lang.IPersistentSet" | "java.util.Set" => matches!(value, V::Set(_)),
+        "clojure.lang.IPersistentVector" | "clojure.lang.APersistentVector" => {
+            matches!(value, V::Vector(_))
+        }
+        "clojure.lang.IPersistentMap" | "clojure.lang.APersistentMap" | "java.util.Map" => {
+            matches!(value, V::Map(_))
+        }
+        "clojure.lang.IPersistentSet" | "clojure.lang.APersistentSet" | "java.util.Set" => {
+            matches!(value, V::Set(_))
+        }
         "clojure.lang.IPersistentList" => matches!(value, V::List(_)),
         "clojure.lang.ISeq" => is_seq(value),
         "clojure.lang.LazySeq" | "clojure.lang.IPending" => matches!(value, V::LazySeq(_)),
@@ -129,11 +146,34 @@ fn host_class_instance(class: &str, value: &Value) -> Option<bool> {
 /// name, as an `:import` of the class makes them, besides `java.lang`.
 const IMPORTED_PACKAGES: [&str; 3] = ["java.util.regex.", "java.util.", "clojure.lang."];
 
+/// The short type names that an extension in compiled code accepts besides
+/// the JVM's, with the class each stands for here, as the analyzer's
+/// `type_names::dispatch_code` maps them (#1267): `Vector` is the persistent
+/// vector, not `java.util.Vector`, and `List` a list or seq.
+const NATIVE_TYPE_NAMES: [(&str, &str); 11] = [
+    ("Int", "java.lang.Long"),
+    ("Integer", "java.lang.Long"),
+    ("List", "clojure.lang.ISeq"),
+    ("Seq", "clojure.lang.ISeq"),
+    ("Fn", "clojure.lang.Fn"),
+    ("Function", "clojure.lang.Fn"),
+    ("Vector", "clojure.lang.IPersistentVector"),
+    ("Map", "clojure.lang.IPersistentMap"),
+    ("Set", "clojure.lang.IPersistentSet"),
+    ("Nil", "nil"),
+    ("Bool", "java.lang.Boolean"),
+];
+
 /// Whether a protocol extension for the type named `type_name` applies to
 /// `value` (#1224): `nil` for nil, else a class by full name, by `java.lang`
 /// simple name or by the simple name of a class of [`IMPORTED_PACKAGES`].
-/// An unknown class applies to no value.
+/// A native type name of [`NATIVE_TYPE_NAMES`] stands for its class. An
+/// unknown class applies to no value.
 pub(super) fn extension_applies(type_name: &str, value: &Value) -> bool {
+    let type_name = NATIVE_TYPE_NAMES
+        .iter()
+        .find(|(native, _)| *native == type_name)
+        .map_or(type_name, |(_, class)| class);
     if type_name == "nil" {
         return matches!(value, Value::Nil);
     }
@@ -175,7 +215,7 @@ const CONCRETE_CLASSES: &[&str] = &[
 
 /// The JVM class name of `value`, as `(.getName (class x))` gives it, or
 /// `nil` for nil. Collections name the class the JVM uses for small ones.
-pub(super) fn class_name(value: &Value) -> String {
+pub(crate) fn class_name(value: &Value) -> String {
     use Value as V;
     let name = match value {
         V::Nil => "nil",
@@ -204,9 +244,32 @@ pub(super) fn class_name(value: &Value) -> String {
         V::Writer(writer) => writer.class_name(),
         V::Exception(thrown) => return thrown.class.to_string(),
         V::Host(object) => return object.class.clone(),
-        V::Meta(annotated) => return class_name(&annotated.value),
+        V::Meta(annotated) => match &annotated.record {
+            Some(record) => return record.class.to_string(),
+            None => return class_name(&annotated.value),
+        },
     };
     name.to_string()
+}
+
+/// The class value of `value`, its class name symbol, or nil for nil, as
+/// `class` returns it (#1267).
+pub(super) fn class_value(value: &Value) -> Value {
+    match value {
+        Value::Nil => Value::Nil,
+        other => Value::symbol(clojure_syntax::Name::simple(class_name(other))),
+    }
+}
+
+/// `(type x)`: the `:type` of the metadata of `value`, else its class value.
+pub(super) fn type_value(value: &Value) -> Value {
+    let tagged = match value.meta().unmeta() {
+        Value::Map(meta) => meta
+            .get(&Value::keyword(clojure_syntax::Name::simple("type")))
+            .cloned(),
+        _ => None,
+    };
+    tagged.unwrap_or_else(|| class_value(value))
 }
 
 #[cfg(test)]

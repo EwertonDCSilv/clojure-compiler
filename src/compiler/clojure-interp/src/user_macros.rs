@@ -29,7 +29,8 @@ impl Interp {
         let definition =
             parse_defmacro(&form).map_err(|error| EvalError::at(error.message, span))?;
         let name = Spanned::new(Form::sym(definition.name.as_str()), span);
-        let mut function = vec![Spanned::new(Form::sym("fn"), span), name.clone()];
+        // Core-qualified: a namespace may exclude `fn` (#1296).
+        let mut function = vec![clojure_expand::core_symbol("fn", span), name.clone()];
         for (params, body) in &definition.methods {
             function.push(macro_arity(params, body.to_vec(), &form));
         }

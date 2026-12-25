@@ -2,11 +2,13 @@
 ;; Loaded by walk::load_bootstrap, which stores each function of the map below
 ;; under its qualified name, `clojure.walk/<name>`. Walks are eager: a list or
 ;; seq is rebuilt as a list, a map or a set into an empty one of its kind, and
-;; map entries reach `inner` as `[k v]` vectors, as JVM map entries do. Records
-;; are walked as maps (the interpreter has no record values).
+;; map entries reach `inner` as `[k v]` vectors, as JVM map entries do. A
+;; record keeps its class: the walked entries are conjoined onto it, as on the
+;; JVM (#1267).
 
 (letfn [(walk [inner outer form]
           (cond
+            (record? form) (outer (reduce (fn [r x] (conj r (inner x))) form form))
             (map? form) (outer (into {} (map inner form)))
             (vector? form) (outer (vec (map inner form)))
             (set? form) (outer (into #{} (map inner form)))

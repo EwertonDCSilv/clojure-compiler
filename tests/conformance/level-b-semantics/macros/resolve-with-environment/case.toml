@@ -1,0 +1,11 @@
+id = "b.macros.resolve_with_environment"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "resolve with an environment map in a macro body: a local of &env, or a key of a literal map, resolves to nil, any other symbol as resolve does, as schema's macros ask (resolve env sym) (#1264)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1264"

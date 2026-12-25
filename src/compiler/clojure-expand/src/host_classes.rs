@@ -460,14 +460,21 @@ const PERSISTENT_QUEUE: HostClass = HostClass {
 };
 
 /// `clojure.lang.Var` (#366): the object `(var x)` interns for a top-level
-/// definition; `deref` reads its current value, and the `ns` and `sym` fields
-/// give its Namespace and simple name (#902).
+/// definition; `deref` reads its current value, the `ns` and `sym` fields
+/// give its Namespace and simple name (#902), and `isBound`, `hasRoot` and
+/// `getRawRoot` read its root, as gloss asks (#1266).
 const VAR: HostClass = HostClass {
     name: "clojure.lang.Var",
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("ns", 0), ("sym", 0)],
+    methods: &[
+        ("ns", 0),
+        ("sym", 0),
+        ("isBound", 0),
+        ("hasRoot", 0),
+        ("getRawRoot", 0),
+    ],
     superclass: None,
     constructor_family: None,
 };

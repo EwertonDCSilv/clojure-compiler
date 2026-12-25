@@ -107,3 +107,41 @@ fn bound_is_true_only_when_every_var_has_a_root() {
         .unwrap();
     assert_eq!(clojure_value::pr_str(&value), "[true false true]");
 }
+
+#[test]
+fn var_methods_read_the_root_and_the_bindings() {
+    let source = "(ns demo) (def v 1) (declare u) (def ^:dynamic d 2)
+                  [(.isBound #'v) (.isBound #'u) (.hasRoot #'v) (.hasRoot #'u)
+                   (.getRawRoot #'v) (binding [d 3] [(.getRawRoot #'d) (.isBound #'d)])]";
+    assert_eq!(
+        printed(source).unwrap(),
+        "[true false true false 1 [2 true]]"
+    );
+}
+
+#[test]
+fn var_methods_reject_other_receivers_and_an_absent_root() {
+    assert!(printed("(declare u) (.getRawRoot #'u)")
+        .unwrap_err()
+        .contains("não tem raiz"));
+    assert!(printed("(.hasRoot 1)")
+        .unwrap_err()
+        .contains("requer uma var"));
+}
+
+#[test]
+fn a_core_macro_resolves_to_its_var_marked_as_a_macro() {
+    let source = "(ns demo) [(= #'and (var and) (resolve 'and) (resolve 'clojure.core/and))
+                  (:macro (meta #'when)) (:macro (meta #'let)) (:macro (meta #'defn))
+                  (str #'cond) (resolve 'if) (:macro (meta #'inc))]";
+    assert_eq!(
+        printed(source).unwrap(),
+        "[true true true true \"#'clojure.core/cond\" nil nil]"
+    );
+}
+
+#[test]
+fn an_excluded_core_macro_does_not_resolve() {
+    let source = "(ns demo (:refer-clojure :exclude [when])) [(resolve 'when) (resolve 'and)]";
+    assert_eq!(printed(source).unwrap(), "[nil #'clojure.core/and]");
+}

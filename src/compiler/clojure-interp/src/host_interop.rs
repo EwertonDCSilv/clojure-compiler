@@ -29,7 +29,7 @@ use crate::{Control, EvalError, Interp};
 use clojure_expand::class_values::class_value;
 use clojure_expand::host_classes::{find_class, HostClass, JdkEmulation};
 use clojure_expand::interop_call::looks_like_class;
-use clojure_expand::interop_call::{classify, lower, static_field_read, Lowering, RegistryOnly};
+use clojure_expand::interop_call::{classify, lower, static_field_read, Lowering};
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{NativeFn, Scope, Value};
@@ -92,7 +92,8 @@ impl Interp {
         let lowering = Lowering {
             host: &host,
             emulation: JdkEmulation::Enabled,
-            unregistered: &RegistryOnly,
+            // Declared types construct and read their fields (#1267).
+            unregistered: &crate::types::TypeInterop(self),
         };
         lower(operator, args, span, &lowering)
             .map(Some)
@@ -108,12 +109,16 @@ impl Interp {
 
     /// The class name symbol unqualified symbol `n` evaluates to when it
     /// names a class, by its `:import` in the code namespace (see
-    /// [`class_value`]), or `None`.
+    /// [`class_value`]) or as a declared `deftype` or `defrecord`
+    /// (#1267), or `None`.
     pub(crate) fn class_symbol(&self, n: &Name) -> Option<Value> {
         if n.ns.is_some() || !looks_like_class(&n.name) {
             return None;
         }
         let full = self.imported_class(&n.name).unwrap_or(&n.name);
+        if self.types.declares(full) {
+            return Some(Value::symbol(Name::simple(full)));
+        }
         let host = |class: &str| self.host_class(class);
         let class = class_value(&n.name, full, &host)?;
         Some(Value::symbol(Name::simple(class)))

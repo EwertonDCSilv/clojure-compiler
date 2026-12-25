@@ -95,10 +95,11 @@ fn stream_var(it: &mut Interp, name: &str, root: Value) -> Rc<Var> {
 }
 
 /// Defines the native `name`, which writes the text `render` makes of its
-/// arguments to `sink` and returns nil.
+/// arguments to `sink` and returns nil. It sees their metadata, so a
+/// record prints as one (#1267).
 fn printer(it: &mut Interp, sink: &Sink, name: &'static str, render: fn(&[Value]) -> String) {
     let sink = sink.clone();
-    let native = NativeFn::new(name, move |args: &[Value]| {
+    let native = NativeFn::keeping_meta(name, move |args: &[Value]| {
         sink.write(&render(args));
         Ok(Value::Nil)
     });

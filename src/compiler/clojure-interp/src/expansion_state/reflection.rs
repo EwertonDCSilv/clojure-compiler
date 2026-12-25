@@ -40,6 +40,7 @@ use std::rc::Rc;
 
 #[path = "classes.rs"]
 mod classes;
+pub(crate) use classes::class_name;
 
 /// The names this module dispatches, unqualified or as `clojure.core/...`.
 const REFLECTIVE: [&str; 22] = [
@@ -83,7 +84,8 @@ pub(crate) fn reflective(name: &str) -> bool {
 
 /// Installs the type tests of the protocol helpers (#1224):
 /// `(__instance-of? type-name x)`, `(__class-name x)` and
-/// `(__class-depth type-name)`.
+/// `(__class-depth type-name)`, and `class` and `type` (#1267). They see
+/// the metadata of their argument, so a record is of its record class.
 pub(super) fn install_type_natives(it: &mut Interp) {
     let instance_of = |args: &[Value]| match args {
         [Value::Str(type_name), value] => {
@@ -97,12 +99,21 @@ pub(super) fn install_type_natives(it: &mut Interp) {
     };
     it.define(
         "__instance-of?",
-        Value::Native(NativeFn::new("__instance-of?", instance_of)),
+        Value::Native(NativeFn::keeping_meta("__instance-of?", instance_of)),
     );
     it.define(
         "__class-name",
-        Value::Native(NativeFn::new("__class-name", class_name)),
+        Value::Native(NativeFn::keeping_meta("__class-name", class_name)),
     );
+    let one = |name: &'static str, f: fn(&Value) -> Value| {
+        let call = move |args: &[Value]| match args {
+            [value] => Ok(f(value)),
+            _ => Err(format!("{name} requer 1 argumento")),
+        };
+        Value::Native(NativeFn::keeping_meta(name, call))
+    };
+    it.define("class", one("class", classes::class_value));
+    it.define("type", one("type", classes::type_value));
     let class_depth = |args: &[Value]| match args {
         [Value::Str(type_name)] => Ok(Value::Int(classes::extension_depth(type_name) as i64)),
         _ => Err("__class-depth requer o nome do tipo".to_string()),
@@ -167,21 +178,38 @@ impl Interp {
                 self.as_top_level(|it| it.eval(&form, &None))
             }
             "macroexpand-1" => {
-                let form = self.data_form(one_arg(name, args, span)?, env, span)?;
-                Ok(form_to_value(
-                    &self.expand_once(&form, span)?.unwrap_or(form),
-                ))
+                self.macroexpand(Expansion::Once, one_arg(name, args, span)?, env, span)
             }
             "macroexpand" => {
-                let mut form = self.data_form(one_arg(name, args, span)?, env, span)?;
-                while let Some(expanded) = self.expand_once(&form, span)? {
-                    form = expanded;
-                }
-                Ok(form_to_value(&form))
+                self.macroexpand(Expansion::Fully, one_arg(name, args, span)?, env, span)
             }
             "instance?" => self.instance(args, env, span),
             _ => self.class_p(one_arg(name, args, span)?, env),
         }
+    }
+
+    /// `(macroexpand-1 form)`, or `(macroexpand form)` for
+    /// [`Expansion::Fully`]: the expansion of the evaluated `arg`, or that
+    /// value itself, `identical?` to it, when its head names no macro, as
+    /// tools.macro and algo.monads detect the fixed point (#1265).
+    fn macroexpand(
+        &mut self,
+        steps: Expansion,
+        arg: &SForm,
+        env: &Option<Rc<Scope>>,
+        span: Span,
+    ) -> E {
+        let value = self.eval(arg, env)?;
+        let data = self.form_of(&value, span)?;
+        let Some(mut form) = self.expand_once(&data, span)? else {
+            return Ok(value);
+        };
+        if steps == Expansion::Fully {
+            while let Some(expanded) = self.expand_once(&form, span)? {
+                form = expanded;
+            }
+        }
+        Ok(form_to_value(&form))
     }
 
     /// `(ns-resolve ns sym)`: the Var `sym` names in namespace `ns`, a symbol
@@ -359,21 +387,22 @@ impl Interp {
         self.expand_macro(&name, &items[1..], span).map(Some)
     }
 
-    /// `(instance? Class x)`: whether `x` is an instance of the named class.
+    /// `(instance? Class x)`: whether `x` is an instance of the named class,
+    /// or of the class value of a local or an expression (#1267).
     fn instance(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let [class, value] = args else {
             return Err(EvalError::at("instance? requer classe e valor", span).into());
         };
-        let Form::Symbol(class) = class.node.strip_meta() else {
-            return Err(EvalError::at("instance? requer o nome de uma classe", span).into());
-        };
+        let class = self.class_operand(class, env, span)?;
         let value = self.eval(value, env)?;
-        let class = class.to_string();
         // A short name an `:import` names stands for its class (#1247).
         let class = self
             .imported_class(&class)
             .map_or(class.clone(), str::to_owned);
-        classes::instance(&class, value.unmeta())
+        // A record or type a namespace declares is a class too (#1267).
+        classes::instance(&class, &value)
+            .or_else(|| self.protocol_instance(&classes::class_name(&value), &class))
+            .or_else(|| self.declares_class(&class).then_some(false))
             .map(Value::Bool)
             .ok_or_else(|| {
                 EvalError::at(
@@ -382,6 +411,30 @@ impl Interp {
                 )
                 .into()
             })
+    }
+
+    /// The class name `instance?` tests for operand `class`: the symbol as
+    /// written, or the class value a local of that name or another form
+    /// evaluates to.
+    fn class_operand(
+        &mut self,
+        class: &SForm,
+        env: &Option<Rc<Scope>>,
+        span: Span,
+    ) -> Result<String, Control> {
+        if let Form::Symbol(name) = class.node.strip_meta() {
+            let local = name.ns.is_none()
+                && env
+                    .as_ref()
+                    .is_some_and(|scope| scope.lookup(&name.name).is_some());
+            if !local {
+                return Ok(name.to_string());
+            }
+        }
+        match self.eval(class, env)?.unmeta() {
+            Value::Symbol(name) => Ok(name.to_string()),
+            _ => Err(EvalError::at("instance? requer o nome de uma classe", span).into()),
+        }
     }
 
     /// `(class? x)`: true for a known class name written as a symbol, and
@@ -431,6 +484,15 @@ impl Interp {
         self.all_referrals()
             .any(|referrals| referrals.imports.values().any(|full| full == class))
     }
+}
+
+/// How far `macroexpand-1` and `macroexpand` expand a form.
+#[derive(Clone, Copy, PartialEq)]
+enum Expansion {
+    /// One step, as `macroexpand-1`.
+    Once,
+    /// Until the head names no macro, as `macroexpand`.
+    Fully,
 }
 
 /// The single argument of reflective form `name`.

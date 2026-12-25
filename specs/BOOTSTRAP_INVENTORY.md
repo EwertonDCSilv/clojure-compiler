@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 223 | 335 | 203 | 20 | 132 | 196 |
+| `fn` | 551 | 226 | 335 | 206 | 20 | 129 | 196 |
 | `macro` | 79 | 53 | 47 | 42 | 11 | 5 | 21 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 298 | 411 | 261 | 37 | 150 | 254 |
+| **all** | 702 | 301 | 411 | 264 | 37 | 147 | 254 |
 
 ## Names
 
@@ -208,7 +208,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `chunk-next` | fn | - | - |
 | `chunk-rest` | fn | - | - |
 | `chunked-seq?` | fn | - | - |
-| `class` | fn | - | core |
+| `class` | fn | value | core |
 | `class?` | fn | head | - |
 | `clear-agent-errors` | fn | - | - |
 | `clojure-version` | fn | - | core |
@@ -542,7 +542,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `reader-conditional` | fn | - | core |
 | `reader-conditional?` | fn | - | core |
 | `realized?` | fn | value | core |
-| `record?` | fn | - | core |
+| `record?` | fn | value | core |
 | `reduce` | fn | value | core |
 | `reduce-kv` | fn | - | core |
 | `reduced` | fn | - | core |
@@ -663,7 +663,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `transient` | fn | value | primitive |
 | `tree-seq` | fn | value | core |
 | `true?` | fn | value | core |
-| `type` | fn | - | core |
+| `type` | fn | value | core |
 | `unchecked-add` | fn | value | core |
 | `unchecked-add-int` | fn | - | - |
 | `unchecked-byte` | fn | - | primitive |

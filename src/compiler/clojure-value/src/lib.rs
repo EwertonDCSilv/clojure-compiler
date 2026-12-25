@@ -26,6 +26,7 @@ mod lazy;
 mod meta;
 mod pmap;
 mod pvec;
+mod record;
 mod var;
 mod writer;
 pub use closure::{Closure, FnMethod};
@@ -36,6 +37,7 @@ pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
 pub use pmap::{MapIter, PMap, PSet, ARRAY_MAP_MAX};
 pub use pvec::PVec;
+pub use record::RecordType;
 pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
 pub use writer::Writer;
 
@@ -333,13 +335,18 @@ impl Value {
 /// lists and vectors compare sequentially, and map or set iteration order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
-/// Metadata is ignored, and functions, atoms, exceptions, Vars, host
+/// Metadata is ignored, a record equals only a record of its class, and functions, atoms, exceptions, Vars, host
 /// objects and namespaces compare by identity, as on the JVM. A lazy seq or a cons cell
 /// compares its realized items sequentially; an unrealized lazy seq equals
 /// only itself, as this crate cannot realize it.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
+        // A record equals only a record of its type (#1267).
+        let class = |value: &Value| value.record_type().map(|record| record.class.clone());
+        if class(self) != class(other) {
+            return false;
+        }
         match (self.unmeta(), other.unmeta()) {
             (Nil, Nil) => true,
             (Bool(a), Bool(b)) => a == b,
@@ -502,7 +509,12 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         Value::Native(n) => {
             let _ = write!(out, "#<native {}>", n.name);
         }
-        Value::Meta(annotated) => write_value(out, &annotated.value, readable),
+        Value::Meta(annotated) => {
+            if let Some(record) = &annotated.record {
+                let _ = write!(out, "#{}", record.class);
+            }
+            write_value(out, &annotated.value, readable)
+        }
         Value::Atom(cell) if cell.kind == CellKind::Volatile => {
             out.push_str("#<volatile ");
             write_value(out, &cell.value.borrow(), readable);

@@ -73,6 +73,9 @@ specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
 specs/COMPATIBILITY_SPEC.md	case=b.macros.expansion_predicates
 specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
 specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
+# native records print without their namespace (an expected-diff case),
+# where the interpreter prints the JVM's `#ns.Name{...}` (#1267)
+specs/COMPATIBILITY_SPEC.md	case=b.records_protocols.record
 # the macro-body wrapper's own `&form` and `&env` are locals where the
 # program's macros expand, so their `&env` lists them, as the JVM's would
 specs/COMPATIBILITY_SPEC.md	case=b.macros.macro_env_visible_locals
@@ -177,6 +180,16 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não 
 
 # runtime primitives the interpreter does not provide yet (#1281)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	found for class java.util.regex.Pattern
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	não suportado em build-time para #object[java.util.UUID]
+
+# host objects and exceptions as interpreter values, protocol :impls by class (#1280)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class clojure.lang.ExceptionInfo
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=b.interop.object_identity
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=b.records_protocols.extend_map
+
+# deftype and defrecord implementing collection interfaces (#876)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
 
 # interpreter strings indexed by char, not by UTF-16 unit (#1283)

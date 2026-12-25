@@ -147,8 +147,13 @@ impl Interp {
     /// munged to underscores as on the JVM, for `resolve`, `class?` and
     /// `instance?` (#1258). The record itself is not built here.
     pub fn declare_type_class(&mut self, name: &str) {
-        let class = format!("{}.{name}", self.current_ns.replace('-', "_"));
+        let class = self.type_class_name(name);
         self.declare_class(name, class);
+    }
+
+    /// The class `<ns>.<name>` of type `name` of the current namespace.
+    pub(crate) fn type_class_name(&self, name: &str) -> String {
+        format!("{}.{name}", self.current_ns.replace('-', "_"))
     }
 
     /// Declares the fully qualified `class` an `:import` of the current

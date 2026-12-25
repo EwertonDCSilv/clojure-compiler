@@ -56,7 +56,7 @@ use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use definition::{
     declared_namespace, definition_name, head_is, head_is_unexpanded, macro_arity, parse_defmacro,
-    symbol, DEFINITION_HEADS,
+    DEFINITION_HEADS,
 };
 use helpers::Helpers;
 use namespace::NamespaceMacros;
@@ -339,7 +339,8 @@ impl GroupExpander<'_> {
     /// Evaluates one `defmacro` in this namespace's interpreter.
     fn define(&mut self, form: &SForm) -> Result<(), Diagnostic> {
         let definition = parse_defmacro(form)?;
-        let mut arities = vec![symbol("fn", form)];
+        // Core-qualified, so a namespace that excludes `fn` still works (#1296).
+        let mut arities = vec![clojure_expand::core_symbol("fn", form.span)];
         for (params, body) in definition.methods {
             let mut scope = LexicalScope::default();
             scope.bind_pattern(params);

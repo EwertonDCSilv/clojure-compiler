@@ -162,7 +162,8 @@ impl NamespaceMacros {
 
     /// Declares the class of a top-level `defrecord` or `deftype` form, so
     /// `resolve`, `class?` and `instance?` in later macro bodies see its name
-    /// (#1258). The type itself stays compiled code only.
+    /// (#1258), even when the interpreter cannot evaluate the definition,
+    /// which [`Self::remember`] does to build its instances (#1267).
     pub(super) fn declare_type(&mut self, form: &SForm) {
         let Form::List(items) = form.node.strip_meta() else {
             return;

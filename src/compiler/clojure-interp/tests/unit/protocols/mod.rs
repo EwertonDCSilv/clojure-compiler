@@ -92,9 +92,9 @@ fn method_names_and_sections_read_the_macro_forms() {
 fn malformed_protocol_forms_do_not_expand() {
     let span = clojure_span::Span::point(0, 0);
     let forms = clojure_reader::read_all(0, "1 (m [x])").unwrap();
-    assert!(expand("defprotocol", &forms, span).is_none());
-    assert!(expand("defprotocol", &[], span).is_none());
-    assert!(expand("extend-type", &[], span).is_none());
-    assert!(expand("other", &forms, span).is_none());
+    assert!(expand("defprotocol", &forms, span, &|_| None).is_none());
+    assert!(expand("defprotocol", &[], span, &|_| None).is_none());
+    assert!(expand("extend-type", &[], span, &|_| None).is_none());
+    assert!(expand("other", &forms, span, &|_| None).is_none());
     assert!(eval("(defprotocol)").is_err());
 }

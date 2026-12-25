@@ -18,13 +18,31 @@
 //! definitions, then its referrals and renames, then `clojure.core`; a
 //! qualified symbol goes through the current aliases, and the current
 //! namespace's `(:refer-clojure :exclude [..] :rename {..})` hides or renames
-//! core names.
+//! core names. A core macro the interpreter expands itself, such as `and`,
+//! resolves to an unbound `clojure.core` Var marked `:macro true` (#1268).
 //! A namespace is known when it is current, is `clojure.core`, or defines a
 //! name. A `def` without an init leaves a new Var unbound and keeps the
 //! root of a bound one, as on the JVM; thread bindings are in
 //! [`crate::dynamic`].
 
 use crate::{form_to_value, EvalError, Interp, E};
+
+/// The core macros the interpreter evaluates as special forms, besides
+/// [`clojure_expand::macros::CORE_MACROS`] and its bootstrap macros.
+const INTERPRETED_CORE_MACROS: [&str; 12] = [
+    "let",
+    "loop",
+    "fn",
+    "defmacro",
+    "defonce",
+    "binding",
+    "with-bindings",
+    "with-local-vars",
+    "with-out-str",
+    "ns",
+    "deftype",
+    "defrecord",
+];
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Namespace, NativeFn, Scope, Value, Var};
@@ -65,6 +83,44 @@ pub(crate) fn install(it: &mut Interp) {
             .map(Value::Bool)
     };
     it.define("bound?", Value::Native(NativeFn::new("bound?", bound)));
+    install_var_methods(it);
+}
+
+/// A method of a Var, such as `.isBound`, over the interpreter's Var.
+type VarMethod = fn(&Var) -> Result<Value, String>;
+
+/// Installs the compiled core's `.isBound`, `.hasRoot` and `.getRawRoot`
+/// over the interpreter's Vars (#1266), whose compiled versions read the
+/// slots of a runtime host object. `.getRawRoot` of a Var without a root
+/// fails, where the JVM returns a `Var$Unbound` object.
+fn install_var_methods(it: &mut Interp) {
+    let methods: [(&'static str, VarMethod); 3] = [
+        ("__cljn-host-isBound-0", |var| {
+            Ok(Value::Bool(var.is_bound()))
+        }),
+        ("__cljn-host-hasRoot-0", |var| {
+            Ok(Value::Bool(var.root.borrow().is_some()))
+        }),
+        ("__cljn-host-getRawRoot-0", |var| {
+            var.root
+                .borrow()
+                .clone()
+                .ok_or_else(|| format!("getRawRoot: a var {} não tem raiz", var.name))
+        }),
+    ];
+    for (name, method) in methods {
+        let call = move |args: &[Value]| match args {
+            [value] => match value.unmeta() {
+                Value::Var(var) => method(var),
+                other => Err(format!(
+                    "{name} requer uma var, recebeu {}",
+                    other.type_name()
+                )),
+            },
+            _ => Err(format!("{name} requer 1 argumento")),
+        };
+        it.define(name, Value::Native(NativeFn::new(name, call)));
+    }
 }
 
 /// The value the Var `value` holds now, its thread binding or its root, for
@@ -149,9 +205,12 @@ impl Interp {
                 .get(qualifier)
                 .map_or(qualifier, String::as_str);
             let target = target.to_string();
-            return self
-                .defines(&target, &symbol.name)
-                .then(|| self.intern_var(&target, &symbol.name));
+            if self.defines(&target, &symbol.name) {
+                return Some(self.intern_var(&target, &symbol.name));
+            }
+            return (target == CORE_NS)
+                .then(|| self.core_macro_var(&symbol.name))
+                .flatten();
         }
         if self.defines(ns, &symbol.name) {
             return Some(self.intern_var(ns, &symbol.name));
@@ -164,9 +223,34 @@ impl Interp {
         if let Some((target_ns, name)) = referred.as_deref().and_then(|t| t.split_once('/')) {
             return Some(self.intern_var(target_ns, name));
         }
-        let excluded = referrals.is_some_and(|r| r.core.shadows_core(&symbol.name));
-        (!excluded && self.defines(CORE_NS, &symbol.name))
-            .then(|| self.intern_var(CORE_NS, &symbol.name))
+        if referrals.is_some_and(|r| r.core.shadows_core(&symbol.name)) {
+            return None;
+        }
+        if self.defines(CORE_NS, &symbol.name) {
+            return Some(self.intern_var(CORE_NS, &symbol.name));
+        }
+        self.core_macro_var(&symbol.name)
+    }
+
+    /// The Var `clojure.core/name` of core macro `name`, with `:macro true`
+    /// in its metadata, or `None` when `name` is not a core macro (#1268).
+    /// The interpreter expands these macros itself, so the Var is unbound,
+    /// where the JVM's root is the macro function.
+    fn core_macro_var(&mut self, name: &str) -> Option<Rc<Var>> {
+        let macro_name = clojure_expand::macros::CORE_MACROS.contains(&name)
+            || INTERPRETED_CORE_MACROS.contains(&name)
+            || self.macros.contains(name);
+        if !macro_name {
+            return None;
+        }
+        let var = self.intern_var(CORE_NS, name);
+        let flag = (Value::keyword(Name::simple("macro")), Value::Bool(true));
+        let mut entries = map_entries(&var.meta.borrow());
+        if !entries.contains(&flag) {
+            entries.push(flag);
+            *var.meta.borrow_mut() = Value::Map(clojure_value::PMap::from_pairs(entries));
+        }
+        Some(var)
     }
 
     /// The qualified name of the unbound Var a `def` without an init

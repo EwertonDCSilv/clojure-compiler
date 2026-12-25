@@ -5,11 +5,11 @@
 
 (ns clojure.core)
 
-;; Rust natives of the interpreter that the definitions below call. The
-;; declaration names them for clj-kondo; it defines nothing, so each name
-;; keeps the native (protocol helpers #1224, references #1237, lazy seqs #1198,
-;; queues #1247).
-(declare __class-depth __class-name __instance-of? __compare-and-set!
+;; Rust natives and special forms of the interpreter that the definitions
+;; below call. The declaration names them for clj-kondo; it defines nothing,
+;; so each name keeps the native or form (protocol helpers #1224 and #1267,
+;; references #1237, lazy seqs #1198, queues #1247).
+(declare __class-depth __class-name __instance-of? __implements? __compare-and-set!
          __delay-thunk __deref __future __realize! __reset! __watches
          __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop)
 
@@ -408,14 +408,20 @@
 
 (defn __protocol-impls
   "The method maps of protocol state `state` that apply to `x`, most specific
-  first: its reified methods, then the types other than `Object`, a subclass
-  before its superclass and else the type extended last first, then `Object`.
+  first: its reified methods, then the types other than `Object`, a protocol
+  interface the type of `x` implements inline among them, its own
+  class first, such as a record's (#1267), then a subclass before its
+  superclass and else the type extended last first, then `Object`.
   Bootstrap helper."
   [state x]
   (let [reified (when (map? x) (get (get x :clojure.core/reify) (:name state)))
-        applicable (filter (fn [impl] (__instance-of? (first impl) x)) (:impls state))
+        applicable (filter (fn [impl] (or (__instance-of? (first impl) x)
+                                          (__implements? (first impl) x)))
+                           (:impls state))
         object? (fn [impl] (contains? #{"Object" "java.lang.Object"} (first impl)))
-        specific (sort-by (fn [impl] (- (__class-depth (first impl))))
+        own (__class-name x)
+        depth (fn [tname] (if (= tname own) Long/MAX_VALUE (__class-depth tname)))
+        specific (sort-by (fn [impl] (- (depth (first impl))))
                           (reverse (remove object? applicable)))]
     (concat (if reified (list reified) ())
             (map second specific)

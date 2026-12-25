@@ -33,10 +33,20 @@ pub(crate) const MACROS: [&str; 5] = [
     "reify",
 ];
 
+/// The fully qualified class a short type name stands for in the code
+/// namespace, such as a record it declares or a class it imports, or `None`.
+pub(crate) type ClassResolver<'r> = &'r dyn Fn(&str) -> Option<String>;
+
 /// Expands the protocol macro `name` with arguments `args`, or `None` for
-/// another name or a malformed form.
-pub(crate) fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
-    let build = Builder(span);
+/// another name or a malformed form. A short type name that `resolve`
+/// knows is extended by its full class name (#1267).
+pub(crate) fn expand(
+    name: &str,
+    args: &[SForm],
+    span: Span,
+    resolve: ClassResolver<'_>,
+) -> Option<SForm> {
+    let build = Builder { span, resolve };
     match name {
         "defprotocol" => build.defprotocol(args),
         "extend-type" => build.extend_type(args),
@@ -48,11 +58,14 @@ pub(crate) fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
 }
 
 /// Builds expansion forms at the span of the macro call.
-struct Builder(Span);
+struct Builder<'r> {
+    span: Span,
+    resolve: ClassResolver<'r>,
+}
 
-impl Builder {
+impl Builder<'_> {
     fn node(&self, form: Form) -> SForm {
-        Spanned::new(form, self.0)
+        Spanned::new(form, self.span)
     }
 
     fn list(&self, items: Vec<SForm>) -> SForm {
@@ -139,9 +152,14 @@ impl Builder {
         Some(self.call("__reify", pairs))
     }
 
-    /// `(__extend! P 'T methods)`.
+    /// `(__extend! P 'T methods)`, with `T` resolved to its full class.
     fn extension(&self, protocol: &SForm, class: &SForm, methods: SForm) -> SForm {
-        let quoted = self.call("quote", vec![class.clone()]);
+        let resolved = match class.node.strip_meta() {
+            Form::Symbol(name) if name.ns.is_none() => (self.resolve)(&name.name),
+            _ => None,
+        };
+        let class = resolved.map_or_else(|| class.clone(), |full| self.node(Form::sym(&full)));
+        let quoted = self.call("quote", vec![class]);
         self.call("__extend!", vec![protocol.clone(), quoted, methods])
     }
 
@@ -157,7 +175,9 @@ impl Builder {
                 let Form::Symbol(name) = name.node.strip_meta() else {
                     return None;
                 };
-                let mut function = vec![self.node(Form::sym("fn"))];
+                // Core-qualified: a namespace may exclude `fn` (#1296).
+                let mut function =
+                    vec![self.node(Form::Symbol(Name::qualified("clojure.core", "fn")))];
                 function.extend(tail.iter().cloned());
                 Some((self.text(&name.name), self.list(function)))
             })
@@ -182,7 +202,7 @@ fn method_names(rest: &[SForm]) -> Vec<String> {
 
 /// Splits `forms` into sections: each non-list form, a type or a protocol,
 /// followed by the method lists up to the next one.
-fn sections(forms: &[SForm]) -> Vec<(&SForm, &[SForm])> {
+pub(crate) fn sections(forms: &[SForm]) -> Vec<(&SForm, &[SForm])> {
     let mut sections = Vec::new();
     let mut start = 0;
     // INVARIANT: `start < forms.len()`, so `start + 1 + methods <= forms.len()`.

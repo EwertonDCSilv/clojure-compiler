@@ -49,6 +49,7 @@ mod stack_guard;
 mod strings;
 mod to_form;
 mod try_form;
+mod types;
 mod user_macros;
 mod vars;
 mod walk;
@@ -147,6 +148,8 @@ pub struct Interp {
     vars: vars::Registry,
     /// The namespace the evaluated code resolves names in (#1197).
     code_namespaces: code_ns::CodeNamespaces,
+    /// The types `deftype` and `defrecord` declared (#1267).
+    types: types::Types,
 }
 
 impl Default for Interp {
@@ -188,6 +191,7 @@ impl Interp {
             stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
             loader: loader::SourceLoader::default(),
             code_namespaces: code_ns::CodeNamespaces::default(),
+            types: types::Types::default(),
             vars: vars::Registry::default(),
         };
         primitives::install(&mut it);
@@ -206,6 +210,7 @@ impl Interp {
         dynamic::install(&mut it);
         output::install(&mut it);
         lazy::install(&mut it);
+        types::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -402,6 +407,7 @@ impl Interp {
                     "try" => return self.sf_try(args, env, span),
                     "throw" => return self.sf_throw(args, env, span),
                     n if expansion_state::reflective(n) => return self.reflect(n, args, env, span),
+                    n if types::FORMS.contains(&n) => return self.type_form(n, args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
                         let expanded = self.expand_macro(n, args, span)?;
@@ -736,7 +742,8 @@ impl Interp {
                     rest.remove(0);
                 }
                 // As on the JVM, the function reaches itself through its Var.
-                let mut fn_form = vec![sym("fn")];
+                // Core-qualified: a namespace may exclude `fn` (#1296).
+                let mut fn_form = vec![clojure_expand::core_symbol("fn", span)];
                 fn_form.extend(rest);
                 let mut def = vec![sym("def"), nm];
                 def.extend(doc);
@@ -745,7 +752,8 @@ impl Interp {
             }
             n if shared_macros::SHARED_MACROS.contains(&n) => self.expand_shared(n, args, span),
             n if protocols::MACROS.contains(&n) => {
-                protocols::expand(n, args, span).ok_or_else(|| {
+                let resolve = |short: &str| self.imported_class(short).map(str::to_owned);
+                protocols::expand(n, args, span, &resolve).ok_or_else(|| {
                     Control::Err(EvalError::at(format!("forma malformada: {name}"), span))
                 })
             }

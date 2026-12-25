@@ -5,15 +5,19 @@
 //! and the interpreter's primitives see it, so metadata never changes how a
 //! value behaves. An `atom` is a [`Value::Atom`] cell, equal only to itself.
 
-use crate::Value;
+use crate::{RecordType, Value};
 use std::rc::Rc;
 
-/// A symbol or collection together with its metadata map.
+/// A symbol or collection together with its metadata map, or a record.
 pub struct Annotated {
     /// The plain value. INVARIANT: never itself a [`Value::Meta`].
     pub value: Value,
-    /// The metadata map. INVARIANT: a map, never nil.
+    /// The metadata map. INVARIANT: a map, nil only for a record without
+    /// metadata.
     pub meta: Value,
+    /// The record type of a record, whose value is then the map of its
+    /// fields (#1267); `None` for any other value.
+    pub record: Option<Rc<RecordType>>,
 }
 
 impl Value {
@@ -67,10 +71,15 @@ impl Value {
     pub fn with_meta(&self, meta: Value) -> Result<Value, String> {
         let plain = self.unmeta();
         match meta.unmeta() {
+            Value::Nil | Value::Map(_) if self.record_type().is_some() => {
+                let record = self.record_type().cloned();
+                Ok(Value::record_with_meta(record, plain.clone(), meta))
+            }
             Value::Nil => Ok(plain.clone()),
             Value::Map(_) if plain.holds_meta() => Ok(Value::Meta(Rc::new(Annotated {
                 value: plain.clone(),
                 meta,
+                record: None,
             }))),
             Value::Map(_) => Ok(plain.clone()),
             other => Err(format!(

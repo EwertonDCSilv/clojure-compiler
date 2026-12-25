@@ -92,3 +92,15 @@ fn macroexpand_of_data_sees_the_namespace_macros_but_core_code_does_not() {
                    (clojure.core/and 1 2) (every? odd? [1 3])]";
     assert_eq!(printed(source).unwrap(), "[(+ 1 1) :mine 2 true]");
 }
+
+#[test]
+fn a_namespace_that_excludes_fn_still_defines_macros_functions_and_methods() {
+    // The generated functions name `clojure.core/fn` (#1296).
+    let source = "(ns a.b (:refer-clojure :exclude [fn]))
+                  (defmacro one [] 1)
+                  (defn f [] (one))
+                  (defmulti g identity) (defmethod g 1 [_] :one)
+                  (defprotocol P (p [x])) (extend-protocol P Long (p [x] :long))
+                  [(f) (g 1) (p 2)]";
+    assert_eq!(printed(source).unwrap(), "[1 :one :long]");
+}

@@ -78,8 +78,9 @@ pub(crate) fn install(it: &mut Interp) {
     ordering::install(it);
 
     // -- Comparison -------------------------------------------------------
-    install_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));
-    install_fn(it, "not=", |a| Ok(Value::Bool(!all_eq(a))));
+    // With metadata: a record equals only a record of its class (#1267).
+    install_element_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));
+    install_element_fn(it, "not=", |a| Ok(Value::Bool(!all_eq(a))));
 
     // -- Predicates -------------------------------------------------------
     install_fn(it, "not", |a| Ok(Value::Bool(!one(a)?.is_truthy())));
@@ -189,7 +190,8 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "empty?", |a| Ok(Value::Bool(is_empty(one(a)?))));
 
     // -- Printing ---------------------------------------------------------
-    install_fn(it, "str", |a| {
+    // With metadata, so a record prints as one (#1267).
+    install_element_fn(it, "str", |a| {
         let mut s = String::new();
         for v in a {
             match v {
@@ -200,12 +202,12 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(Value::str(s))
     });
-    install_fn(it, "pr-str", |a| {
+    install_element_fn(it, "pr-str", |a| {
         Ok(Value::str(
             a.iter().map(pr_str).collect::<Vec<_>>().join(" "),
         ))
     });
-    install_fn(it, "print-str", |a| {
+    install_element_fn(it, "print-str", |a| {
         Ok(Value::str(
             a.iter().map(print_str).collect::<Vec<_>>().join(" "),
         ))
@@ -244,18 +246,20 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(Value::List(List::from_vec(items)))
     });
-    install_fn(it, "hash-set", |a| {
+    // The map and set constructors and `assoc` keep the metadata of the
+    // items they store, so a record value stays one (#1267).
+    install_element_fn(it, "hash-set", |a| {
         Ok(Value::Set(a.iter().cloned().collect::<PSet>()))
     });
     // `hash-map` always builds a hash map and `array-map` an array map of any
     // size, as on the JVM (#1279).
-    install_fn(it, "hash-map", |a| {
+    install_element_fn(it, "hash-map", |a| {
         if a.len() % 2 != 0 {
             return Err("hash-map requer número par de argumentos".into());
         }
         Ok(Value::Map(PMap::hashed(pairs_of(a))))
     });
-    install_fn(it, "array-map", |a| {
+    install_element_fn(it, "array-map", |a| {
         if a.len() % 2 != 0 {
             return Err("array-map requer número par de argumentos".into());
         }
@@ -318,11 +322,13 @@ pub(crate) fn install(it: &mut Interp) {
             _ => Ok(found),
         }
     });
-    install_fn(it, "assoc", |a| {
+    install_element_fn(it, "assoc", |a| {
         if a.len() < 3 || a.len() % 2 == 0 {
             return Err("assoc requer coleção e pares chave/valor".into());
         }
-        assoc(a)
+        let mut args = a.to_vec();
+        args[0] = a[0].unmeta().clone();
+        assoc(&args)
     });
     install_fn(it, "contains?", |a| {
         two(a)?;

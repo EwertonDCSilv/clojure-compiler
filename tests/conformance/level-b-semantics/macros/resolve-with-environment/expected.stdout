@@ -1,0 +1,3 @@
+:var :unknown :local
+#'clojure.core/inc #'clojure.core/map 
+:local :var

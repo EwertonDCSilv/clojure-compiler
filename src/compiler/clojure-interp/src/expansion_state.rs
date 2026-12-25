@@ -15,7 +15,7 @@ use clojure_value::{unmeta_all, NativeFn, Scope, Value};
 use std::rc::Rc;
 
 mod reflection;
-pub(crate) use reflection::reflective;
+pub(crate) use reflection::{class_name, reflective};
 
 /// The natives whose result keeps the metadata of their collection
 /// argument, as on the JVM (#1196). `update` and `into` keep it through
@@ -24,7 +24,8 @@ const KEEPS_COLLECTION_META: [&str; 5] = ["conj", "assoc", "dissoc", "disj", "em
 
 /// Calls native `native` on `args`, without their metadata unless it keeps
 /// it. A native of [`KEEPS_COLLECTION_META`] gives its result the metadata of
-/// its first argument.
+/// its first argument, and its record type while the result holds every
+/// declared field (#1267).
 ///
 /// # Errors
 ///
@@ -36,7 +37,7 @@ pub(crate) fn call_native(native: &NativeFn, args: &[Value]) -> Result<Value, St
     }?;
     match args.first() {
         Some(Value::Meta(annotated)) if KEEPS_COLLECTION_META.contains(&native.name.as_str()) => {
-            result.with_meta(annotated.meta.clone())
+            annotated.annotate(result)
         }
         _ => Ok(result),
     }
@@ -157,13 +158,21 @@ impl Interp {
     /// the class value it names ([`Interp::class_named`], #1258), or nil
     /// (see [`crate::vars`]). A function only the compiled core defines
     /// resolves to an unbound Var (see [`Interp::declare_compiled_core`]).
+    /// `(resolve locals sym)` is nil when the map `locals`, such as `&env`,
+    /// has `sym` as a key, as on the JVM (#1264).
     pub(crate) fn sf_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
-        let [form] = args else {
-            return Err(EvalError::at("resolve requer 1 argumento", span).into());
+        let (locals, form) = match args {
+            [form] => (None, form),
+            [locals, form] => (Some(self.eval(locals, env)?), form),
+            _ => return Err(EvalError::at("resolve requer 1 ou 2 argumentos", span).into()),
         };
-        let Value::Symbol(name) = self.eval(form, env)?.unmeta().clone() else {
+        let symbol = self.eval(form, env)?;
+        let Value::Symbol(name) = symbol.unmeta().clone() else {
             return Err(EvalError::at("resolve requer um símbolo", span).into());
         };
+        if locals.is_some_and(|locals| crate::primitives::contains(&locals, &symbol)) {
+            return Ok(Value::Nil);
+        }
         let var = self.resolve_var(&name).map(Value::Var);
         Ok(var
             .or_else(|| self.class_named(&name))
