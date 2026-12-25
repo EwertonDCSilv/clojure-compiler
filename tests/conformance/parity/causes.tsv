@@ -39,7 +39,6 @@ ADR-0030 AD1	símbolo não resolvido: PipedInputStream.
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1234	símbolo não resolvido: defmacro
 
 # protocols, records, types, reify and proxy
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1367	case=b.records_protocols.reify_hashed_items
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defprotocol
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype

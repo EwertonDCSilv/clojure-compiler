@@ -30,6 +30,7 @@ mod pmap;
 mod print;
 mod pvec;
 mod record;
+mod reify_identity;
 mod text;
 pub mod utf16;
 mod var;
@@ -48,6 +49,7 @@ pub use print::{
 };
 pub use pvec::PVec;
 pub use record::RecordType;
+pub use reify_identity::{REIFY_IDENTITY_CLASS, REIFY_IDENTITY_KEY};
 pub use text::Text;
 pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
 pub use writer::Writer;
@@ -346,7 +348,8 @@ impl Value {
 /// lists and vectors compare sequentially, and map or set iteration order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
-/// Metadata is ignored, a record equals only a record of its class, and functions, atoms, exceptions, Vars, host
+/// Metadata is ignored, a record equals only a record of its class, a reified
+/// value with a hash identity equals only a value of that identity (#1367), and functions, atoms, exceptions, Vars, host
 /// objects and namespaces compare by identity, as on the JVM. A lazy seq or a cons cell
 /// compares its realized items sequentially; an unrealized lazy seq equals
 /// only itself, as this crate cannot realize it.
@@ -373,9 +376,7 @@ impl PartialEq for Value {
             (List(a), List(b)) => a.iter().eq(b.iter()),
             (Vector(a), Vector(b)) => a == b,
             (Set(a), Set(b)) => a.len() == b.len() && a.iter().all(|x| b.contains(x)),
-            (Map(a), Map(b)) => {
-                a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| v == w))
-            }
+            (Map(a), Map(b)) => map_eq(a, b),
             // Lists and vectors share sequential equality in the bootstrap.
             (List(a), Vector(b)) => a.iter().eq(b.iter()),
             (Vector(a), List(b)) => a.iter().eq(b.iter()),
@@ -394,6 +395,14 @@ impl PartialEq for Value {
             _ => false,
         }
     }
+}
+
+/// Whether maps `a` and `b` are equal: by identity when either is a reified
+/// value with a hash identity (#1367), else by their entries.
+fn map_eq(a: &PMap, b: &PMap) -> bool {
+    reify_identity::identity_eq(a, b).unwrap_or_else(|| {
+        a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| v == w))
+    })
 }
 
 impl fmt::Debug for Value {
