@@ -1,0 +1,6 @@
+[true false false]
+"a" \b x [1]
+[true "q"]
+false false
+:class-cast
+:null

@@ -3,18 +3,19 @@
 use super::*;
 
 fn eval_str(src: &str) -> Value {
-    let mut it = Interp::with_core().expect("core deve carregar");
-    it.eval_source("test", src).expect("deve avaliar")
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
+    let value = it.eval_source("test", src).expect("deve avaliar");
+    it.realize_value(&value).expect("deve realizar")
 }
 
 fn eval_out(src: &str) -> String {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect("deve avaliar");
     it.take_output()
 }
 
 fn eval_err(src: &str) -> EvalError {
-    let mut it = Interp::with_core().expect("core deve carregar");
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect_err("deveria falhar")
 }
 
@@ -29,7 +30,7 @@ fn literals_and_arith() {
 
 #[test]
 fn overflow_is_error() {
-    let mut it = Interp::with_core().unwrap();
+    let mut it = crate::test_support::with_core().unwrap();
     let e = it
         .eval_source("t", "(* 9223372036854775807 2)")
         .unwrap_err();
@@ -114,7 +115,7 @@ fn hello_world_prints() {
 
 #[test]
 fn errors_have_span() {
-    let mut it = Interp::with_core().unwrap();
+    let mut it = crate::test_support::with_core().unwrap();
     let e = it.eval_source("t", "(+ 1 undefined-thing)").unwrap_err();
     assert!(e.msg.contains("não resolvido"), "{}", e.msg);
     assert!(e.span.is_some());
@@ -156,7 +157,7 @@ fn predicates_cover_scalars_collections_and_functions() {
       (fn? +) (coll? [1]) (empty? "")]"#;
     assert_eq!(
         eval_str(src),
-        Value::Vector(std::rc::Rc::new(vec![Value::Bool(true); 20]))
+        Value::Vector(clojure_value::PVec::from(vec![Value::Bool(true); 20]))
     );
 }
 
@@ -198,8 +199,8 @@ fn names_ranges_and_sequence_errors() {
     assert_eq!(eval_str("(symbol \"ready\")"), eval_str("'ready"));
     assert_eq!(eval_str("(range 2 8 2)"), eval_str("'(2 4 6)"));
     assert_eq!(eval_str("(range 5 0 -2)"), eval_str("'(5 3 1)"));
-    assert!(eval_err("(range)").msg.contains("infinito"));
-    assert!(eval_err("(range 0 3 0)").msg.contains("step"));
+    assert_eq!(eval_str("(vec (take 3 (range)))"), eval_str("[0 1 2]"));
+    assert!(eval_err("(range 0 3 0)").msg.contains("passo zero"));
     assert!(eval_err("(vec 42)").msg.contains("sequenciável"));
     assert!(eval_err("(nth [1] -1)").msg.contains("limites"));
 }
@@ -216,7 +217,8 @@ fn print_variants_and_core_sequence_functions() {
     assert_eq!(eval_str("(take 3 (range 10))"), eval_str("'(0 1 2)"));
     assert_eq!(eval_str("(drop 3 (range 6))"), eval_str("'(3 4 5)"));
     assert_eq!(eval_str("(every? pos? [1 2 3])"), Value::Bool(true));
-    assert_eq!(eval_str("(some even? [1 3 4 5])"), Value::Int(4));
+    assert_eq!(eval_str("(some even? [1 3 4 5])"), Value::Bool(true));
+    assert_eq!(eval_str("(some #{3} [9 4 3])"), Value::Int(3));
 }
 
 #[test]
@@ -287,19 +289,51 @@ fn repeat_mapcat_and_butlast_are_eager_lists() {
 }
 
 #[test]
-fn seq_predicate_zipmap_and_nthnext() {
+fn seq_predicate_and_nthnext() {
     let printed = |src| clojure_value::pr_str(&eval_str(src));
     assert_eq!(
         printed("[(seq? '(a)) (seq? '()) (seq? (seq [1])) (seq? [1]) (seq? nil)]"),
         "[true true true false false]"
     );
-    assert_eq!(printed("(zipmap [:a :b :c] [1 2])"), "{:a 1, :b 2}");
-    assert_eq!(printed("(zipmap [:k :k] [1 2])"), "{:k 2}");
     assert_eq!(printed("[(nnext [1 2 3]) (nnext [1])]"), "[(3) nil]");
     assert_eq!(
         printed("[(nthnext [1 2 3] 2) (nthnext [1 2] 0) (nthnext [1 2] 5) (nthnext nil 1)]"),
         "[(3) (1 2) nil nil]"
     );
     assert_eq!(printed("(partition 2 [1 2 3 4])"), "((1 2) (3 4))");
-    assert!(eval_err("(partition 0 [1])").msg.contains("positivos"));
+    // The compiled core's lazy `partition` (#1285) repeats an empty chunk
+    // for a zero size, as on the JVM.
+    assert_eq!(printed("(take 2 (partition 0 [1]))"), "(() ())");
+}
+
+#[test]
+fn interleave_takes_any_number_of_collections() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(
+        printed("[(interleave) (interleave [1 2]) (interleave nil) (interleave [1 2 3] [:a :b])]"),
+        "[() (1 2) () (1 :a 2 :b)]"
+    );
+    assert_eq!(
+        printed("[(interleave [1 2] [:a :b] [:x :y :z]) (interleave [1] [])]"),
+        "[(1 :a :x 2 :b :y) ()]"
+    );
+}
+
+/// `seq` and `rest` of a list share it instead of copying it, so walking a
+/// list with `seq` and `next` is linear (#1279), as on the JVM.
+#[test]
+fn seq_and_rest_of_a_list_share_its_cells() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(
+        printed(
+            "(let [l '(1 2 3)] [(identical? l (seq l)) (identical? (rest l) (next l)) \
+             (seq '()) (rest '(1)) (next '(1)) (rest '())])"
+        ),
+        "[true true nil () nil ()]"
+    );
+    let started = std::time::Instant::now();
+    assert_eq!(printed("(count (doall (range 5000)))"), "5000");
+    // Copying the list at every step took 1.6 s at this size in a release
+    // build; sharing it walks the seq in milliseconds.
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
 }

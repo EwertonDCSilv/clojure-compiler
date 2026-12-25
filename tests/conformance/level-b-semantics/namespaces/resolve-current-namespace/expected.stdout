@@ -1,0 +1,10 @@
+#'app.core/helper #'app.core/data #'app.core/helper
+#'clojure.core/map true 1 {:a 1}
+#'app.lib/shout #'app.lib/whisper nil
+#'app.lib/whisper #'app.lib/hidden nil
+nil #'clojure.core/remove nil
+nil nil java.lang.String
+#'app.core/helper #'app.lib/shout #'app.lib/hidden
+nil #'app.lib/whisper
+#'app.lib/shout "hey!"
+true true

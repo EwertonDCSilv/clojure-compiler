@@ -23,7 +23,7 @@ fn readable_escapes_and_debug_formatting_cover_character_boundaries() {
 #[test]
 fn sequential_equality_is_symmetric_and_characters_compare_by_value() {
     let list = Value::List(List::from_vec(vec![Value::Char('x')]));
-    let vector = Value::Vector(Rc::new(vec![Value::Char('x')]));
+    let vector = Value::Vector(crate::PVec::from(vec![Value::Char('x')]));
     assert_eq!(list, vector);
     assert_eq!(vector, list);
     assert_eq!(Value::Char('x'), Value::Char('x'));
@@ -45,7 +45,7 @@ fn equality() {
     assert_ne!(Value::Int(1), Value::Float(1.0));
     assert_ne!(Value::Nil, Value::Bool(false));
     let l = Value::List(List::from_vec(vec![Value::Int(1), Value::Int(2)]));
-    let v = Value::Vector(Rc::new(vec![Value::Int(1), Value::Int(2)]));
+    let v = Value::Vector(crate::PVec::from(vec![Value::Int(1), Value::Int(2)]));
     assert_eq!(l, v); // Lists and vectors have sequential equality.
 }
 
@@ -86,8 +86,10 @@ fn function_methods_prefer_fixed_arity_then_variadic() {
     };
     let closure = Closure {
         name: Some("f".into()),
-        methods: vec![variadic, fixed],
+        local_name: None,
+        methods: vec![variadic, fixed].into(),
         env: None,
+        ns: None,
     };
     assert_eq!(closure.method_for(2).unwrap().rest, None);
     assert_eq!(closure.method_for(3).unwrap().rest.as_deref(), Some("more"));
@@ -119,8 +121,10 @@ fn type_names_and_callability_cover_runtime_values() {
     }));
     let closure = Value::Fn(Rc::new(Closure {
         name: None,
-        methods: vec![],
+        local_name: None,
+        methods: Rc::from([]),
         env: None,
+        ns: None,
     }));
     let values = vec![
         (Value::Nil, "nil"),
@@ -132,9 +136,9 @@ fn type_names_and_callability_cover_runtime_values() {
         (Value::symbol(Name::simple("x")), "symbol"),
         (Value::keyword(Name::simple("x")), "keyword"),
         (Value::List(List::empty()), "list"),
-        (Value::Vector(Rc::new(vec![])), "vector"),
-        (Value::Map(Rc::new(vec![])), "map"),
-        (Value::Set(Rc::new(vec![])), "set"),
+        (Value::Vector(crate::PVec::from(vec![])), "vector"),
+        (Value::Map(crate::PMap::from_pairs(vec![])), "map"),
+        (Value::Set(crate::PSet::from(vec![])), "set"),
         (closure, "function"),
         (native, "function"),
     ];
@@ -147,18 +151,18 @@ fn type_names_and_callability_cover_runtime_values() {
 
 #[test]
 fn maps_and_sets_compare_without_insertion_order() {
-    let a = Value::Map(Rc::new(vec![
+    let a = Value::Map(crate::PMap::from_pairs(vec![
         (Value::keyword(Name::simple("a")), Value::Int(1)),
         (Value::keyword(Name::simple("b")), Value::Int(2)),
     ]));
-    let b = Value::Map(Rc::new(vec![
+    let b = Value::Map(crate::PMap::from_pairs(vec![
         (Value::keyword(Name::simple("b")), Value::Int(2)),
         (Value::keyword(Name::simple("a")), Value::Int(1)),
     ]));
     assert_eq!(a, b);
 
-    let a = Value::Set(Rc::new(vec![Value::Int(1), Value::Int(2)]));
-    let b = Value::Set(Rc::new(vec![Value::Int(2), Value::Int(1)]));
+    let a = Value::Set(crate::PSet::from(vec![Value::Int(1), Value::Int(2)]));
+    let b = Value::Set(crate::PSet::from(vec![Value::Int(2), Value::Int(1)]));
     assert_eq!(a, b);
 }
 
@@ -166,13 +170,17 @@ fn maps_and_sets_compare_without_insertion_order() {
 fn printing_covers_collections_functions_and_escapes() {
     let named = Value::Fn(Rc::new(Closure {
         name: Some("sum".into()),
-        methods: vec![],
+        local_name: None,
+        methods: Rc::from([]),
         env: None,
+        ns: None,
     }));
     let anonymous = Value::Fn(Rc::new(Closure {
         name: None,
-        methods: vec![],
+        local_name: None,
+        methods: Rc::from([]),
         env: None,
+        ns: None,
     }));
     let native = Value::Native(NativeFn::new("id", |_| Ok(Value::Nil)));
     assert_eq!(pr_str(&named), "#<fn sum>");
@@ -183,18 +191,24 @@ fn printing_covers_collections_functions_and_escapes() {
     assert_eq!(pr_str(&Value::symbol(Name::qualified("a", "b"))), "a/b");
     assert_eq!(pr_str(&Value::keyword(Name::simple("k"))), ":k");
     assert_eq!(
-        pr_str(&Value::Vector(Rc::new(vec![
+        pr_str(&Value::Vector(crate::PVec::from(vec![
             Value::Int(1),
             Value::Bool(true)
         ]))),
         "[1 true]"
     );
     assert_eq!(
-        pr_str(&Value::Set(Rc::new(vec![Value::Int(1), Value::Int(2)]))),
+        pr_str(&Value::Set(crate::PSet::from(vec![
+            Value::Int(1),
+            Value::Int(2)
+        ]))),
         "#{1 2}"
     );
     assert_eq!(
-        pr_str(&Value::Map(Rc::new(vec![(Value::Int(1), Value::str("x"))]))),
+        pr_str(&Value::Map(crate::PMap::from_pairs(vec![(
+            Value::Int(1),
+            Value::str("x")
+        )]))),
         "{1 \"x\"}"
     );
 }
@@ -209,4 +223,16 @@ fn bigints_equal_longs_by_value_and_print_with_n() {
     let big = Value::BigInt(i128::from(u64::MAX));
     assert_eq!(pr_str(&big), "18446744073709551615N");
     assert_eq!(big.type_name(), "bigint");
+}
+
+#[test]
+fn str_of_a_collection_prints_its_items_readably_as_the_jvm_to_string() {
+    let a = Value::str("a");
+    let vector = Value::Vector([Value::Int(1), a.clone()].into_iter().collect());
+    assert_eq!(str_text(&vector), "[1 \"a\"]");
+    let list = Value::List(List::from_vec(vec![Value::Char('x')]));
+    assert_eq!(str_text(&list), "(\\x)");
+    assert_eq!(str_text(&a), "a");
+    assert_eq!(str_text(&Value::Char('x')), "x");
+    assert_eq!(print_str(&vector), "[1 a]");
 }

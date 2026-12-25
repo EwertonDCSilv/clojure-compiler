@@ -1,0 +1,12 @@
+id = "c.clojure_core.hash_collection_order"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Hash sets of any size and hash maps above 8 entries, or built by hash-map, iterate and print in the JVM's order: the PersistentHashMap trie of Clojure's hasheq for numbers, strings, keywords, symbols, characters and booleans, nil first, collisions in insertion order; dissoc keeps a hash map, and transients and conj/disj/assoc keep the order (#1112)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1112"
+namespace = "clojure.core"

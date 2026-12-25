@@ -1,0 +1,11 @@
+id = "b.macros.dynamic_binding_across_namespaces"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "binding, set! and var in a macro body resolve in the macro's namespace while another namespace expands it, with and without a root value."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1257"

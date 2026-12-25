@@ -1,0 +1,11 @@
+id = "c.clojure_core.into_transducer"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "into with zero, one, two and three arguments over vectors, lists, maps and sets, with a transducer completed once, keeps the metadata of its target as the JVM does (#882)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/882"

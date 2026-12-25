@@ -4,9 +4,9 @@
 //! first `defonce` becomes an ordinary rooted global, and a later `defonce` for
 //! an initialized name contributes no runtime work.
 
-use crate::core_names::builtin_name;
 use crate::top_level::{form_ns, mangle};
 use clojure_diagnostics::{Diagnostic, Diagnostics};
+use clojure_expand::builtin_name;
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;
 

@@ -1,0 +1,11 @@
+id = "b.macros.compiler_specials_set_macro"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro body reads the keys of clojure.lang.Compiler/specials, as tools.macro does, and a top-level (.setMacro #'f) makes a function of &form and &env a macro for the forms that follow, as potemkin and state-flow do (#1269)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1269"

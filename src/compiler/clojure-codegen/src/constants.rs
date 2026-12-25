@@ -1,8 +1,12 @@
 //! ABI tag constants shared with the C runtime, and collection of the
 //! literal string/keyword constants a program references (materialized as
-//! local object data by `compile_object_with_options_and_stats`).
+//! local object data by [`define_string_data`]).
 
+use crate::diagnostics::single;
 use clojure_analyzer::{Ast, Dispatch, HostObjectOp, Prim, Program, QueryOp};
+use clojure_diagnostics::Diagnostics;
+use cranelift_module::{DataDescription, DataId, Linkage, Module};
+use cranelift_object::ObjectModule;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
@@ -22,9 +26,9 @@ pub(crate) const T_VEC: i64 = 5;
 pub(crate) const T_TVEC: i64 = 17;
 /// Runtime tags that share the vector count, tail and trie layout.
 pub(crate) const VECTOR_LAYOUT_TYPES: [i64; 2] = [T_VEC, T_TVEC];
-/// ABI: map type tags `T_MAP`, `T_HMAP` and `T_SMAP` in runtime/00_types.c, the
-/// types `cljn_mapp` accepts.
-pub(crate) const MAP_TYPES: [i64; 3] = [6, 10, 15];
+/// ABI: map type tags `T_MAP`, `T_HMAP`, `T_SMAP` and `T_RECORD` in
+/// runtime/00_types.c, the types `cljn_mapp` accepts: records are maps (#1231).
+pub(crate) const MAP_TYPES: [i64; 4] = [6, 10, 15, 8];
 /// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
 pub(crate) const T_HOST: i64 = 28;
 
@@ -205,6 +209,44 @@ impl ConstSites {
         self.functions.borrow_mut().insert(name.to_string(), id);
         Some(id)
     }
+}
+
+/// Defines each distinct text of [`program_strings`] as local object data
+/// `str<i>`, `i` the index of its first occurrence, and returns its data id
+/// and byte length by text.
+///
+/// The bytes are length-delimited, not NUL-terminated; the empty text gets one
+/// zero byte, since an object data item cannot be empty.
+///
+/// # Errors
+///
+/// A diagnostic when Cranelift rejects a declaration or definition.
+pub(crate) fn define_string_data(
+    module: &mut ObjectModule,
+    program: &Program,
+) -> Result<HashMap<String, (DataId, usize)>, Diagnostics> {
+    let mut data = HashMap::new();
+    for (i, text) in program_strings(program).into_iter().enumerate() {
+        if data.contains_key(&text) {
+            continue;
+        }
+        let id = module
+            .declare_data(&format!("str{i}"), Linkage::Local, false, false)
+            .map_err(|e| single(format!("declare_data: {e}")))?;
+        let bytes = if text.is_empty() {
+            vec![0u8]
+        } else {
+            text.clone().into_bytes()
+        };
+        let mut description = DataDescription::new();
+        description.define(bytes.into_boxed_slice());
+        module
+            .define_data(id, &description)
+            .map_err(|e| single(format!("define_data: {e}")))?;
+        let len = text.len();
+        data.insert(text, (id, len));
+    }
+    Ok(data)
 }
 
 /// Every string, keyword and symbol text the program's code materializes, in

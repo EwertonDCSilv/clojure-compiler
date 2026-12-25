@@ -129,6 +129,15 @@
   [s]
   (__cljn-str-trim s 2))
 
+(defn trim-newline
+  "Returns `s` without its trailing newline and carriage-return characters
+  (#1229); other trailing whitespace is kept."
+  [s]
+  (loop [end (count s)]
+    (if (and (pos? end) (contains? #{\newline \return} (nth s (dec end))))
+      (recur (dec end))
+      (subs s 0 end))))
+
 (defn blank?
   "Returns true when `s` is nil, empty, or only ASCII whitespace."
   [s]
@@ -162,6 +171,13 @@
     (if (and (pos? n) (= "" (nth lines (dec n))))
       (recur (dec n))
       (subvec lines 0 n))))
+
+(defn escape
+  "Returns `s` with each character `c` for which `(cmap c)` is truthy replaced
+  by `(str (cmap c))`; other characters are kept. `cmap` is usually a map
+  from characters to strings, but any function works (#1128). Eager."
+  [s cmap]
+  (apply str (map (fn [c] (if-let [replacement (cmap c)] (str replacement) c)) s)))
 
 (defn split-lines
   "Returns a vector of the lines of `s`, split on `\\n` or `\\r\\n`.

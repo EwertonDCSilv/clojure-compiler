@@ -1,0 +1,16 @@
+;; java.util.Arrays/copyOfRange of native Object[] and long[] (#1259).
+(def items (to-array [1 2 3 4]))
+(println (vec (java.util.Arrays/copyOfRange items 1 3))
+         (vec (java.util.Arrays/copyOfRange items 0 4))
+         (vec (java.util.Arrays/copyOfRange items 4 4)))
+(println (vec (java.util.Arrays/copyOfRange (object-array [:a]) 0 3))
+         (vec (java.util.Arrays/copyOfRange (long-array [5 6 7]) 2 4)))
+(let [copy (java.util.Arrays/copyOfRange items 0 2)]
+  (aset copy 0 :x)
+  (println (vec copy) (vec items)))
+(println (try (java.util.Arrays/copyOfRange items 3 1)
+              (catch IllegalArgumentException e (.getMessage e))))
+(println (try (java.util.Arrays/copyOfRange items -1 2)
+              (catch ArrayIndexOutOfBoundsException e (.getMessage e))))
+(println (try (java.util.Arrays/copyOfRange items 5 6)
+              (catch ArrayIndexOutOfBoundsException e (.getMessage e))))

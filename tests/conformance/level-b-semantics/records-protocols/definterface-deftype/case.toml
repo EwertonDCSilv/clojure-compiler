@@ -1,0 +1,11 @@
+id = "b.records_protocols.definterface_deftype"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "definterface implemented by deftype in the shape of data.json's InternalPBR and data.int-map's IRadix: hinted and unhinted method calls, a mutable field, an interface of another namespace, method names that clojure.core also defines and instance? of the interface (#1273)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1273"

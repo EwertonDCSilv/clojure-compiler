@@ -280,8 +280,12 @@ static int exact_equal(Value a, Value b) {
     }
     return num_is_bigdec(a) && num_is_bigdec(b) && exact_compare(a, b) == 0;
 }
-/* The hash of BigDecimal `d`, equal for equal values: the limbs and scale of
- * the value with trailing zeros stripped; every zero hashes alike. */
+/* The hash of BigDecimal `d`, equal for equal values: the JVM
+ * `d.stripTrailingZeros().hashCode()` that clojure.lang.Numbers.hasheq uses,
+ * 31 * BigInteger.hashCode(unscaled) + scale, where BigInteger.hashCode folds
+ * the big-endian 32-bit magnitude words (`h = 31h + word`) and multiplies by
+ * the signum. Every zero hashes as BigDecimal.ZERO, 0. Allocates and frees one
+ * scratch magnitude. O(n + stripped zeros). */
 static uint32_t dec_hash(const BigDec *d) {
     BigView w;
     big_view(d->unscaled, &w);
@@ -291,12 +295,13 @@ static uint32_t dec_hash(const BigDec *d) {
     RatTemp t = dec_copy(&w);
     int64_t scale = d->scale;
     dec_strip_zeros(&t, &scale, INT64_MIN);
-    uint32_t h = (uint32_t)scale;
-    for (size_t i = 0; i < t.len; i++) {
-        h = h * 31u + t.mag[i];
+    uint32_t h = 0;
+    for (size_t i = t.len; i > 0; i--) {
+        h = h * 31u + t.mag[i - 1];
     }
     free(t.mag);
-    return h * 31u + (uint32_t)t.sign;
+    uint32_t signed_hash = t.sign < 0 ? 0u - h : h;
+    return signed_hash * 31u + (uint32_t)scale;
 }
 
 /* -- Exact dispatch for 80_core_operations.c -------------------------------- */

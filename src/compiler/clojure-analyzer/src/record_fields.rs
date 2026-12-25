@@ -6,7 +6,8 @@
 //! native record keeps its fields in its map, so [`Analyzer::analyze_interop`]
 //! asks this module first: `(.member target)` with no arguments, where `member`
 //! is not a registered host instance method but is a field of some record of the
-//! program, becomes `(clojure.core/__cljn-record-field target :member)`. That
+//! program, becomes `(clojure.core/__cljn-record-field target :member)`; so do
+//! `(.-member target)`, `(. target member)` and `(. target -member)` (#1300). That
 //! function returns the field of a record that has it and throws otherwise, so
 //! the read does not depend on a type hint. A registered host member of the same
 //! name keeps the registry lowering.
@@ -34,6 +35,24 @@ fn reads_record_field(
     emulation: JdkEmulation,
 ) -> bool {
     arity == 0 && !has_instance_method(member, 0, emulation) && fields.contains(member)
+}
+
+/// The field that member `member` names: `-field`, the field access form, and
+/// `field` both name `field` (#1300).
+fn field_name(member: &str) -> &str {
+    member.strip_prefix('-').unwrap_or(member)
+}
+
+/// The target and the unqualified member name of `(. target member)`, with
+/// `args` its operands, or `None` for another shape.
+fn dot_member(args: &[SForm]) -> Option<(&SForm, &str)> {
+    let [target, member] = args else {
+        return None;
+    };
+    match member.node.strip_meta() {
+        Form::Symbol(member) if member.ns.is_none() => Some((target, &member.name)),
+        _ => None,
+    }
 }
 
 /// `(clojure.core/__cljn-record-field target :field)` at `span`.
@@ -101,10 +120,27 @@ impl Analyzer<'_> {
         span: Span,
     ) -> Option<Result<Ast, Diagnostic>> {
         let (target, rest) = args.split_first()?;
+        let member = field_name(member);
         if !reads_record_field(member, rest.len(), self.record_fields, self.jdk_emulation) {
             return None;
         }
         Some(self.analyze(&field_read(target, member, span), false))
+    }
+
+    /// Analyzes `(. target field)` or `(. target -field)`, with `args` the
+    /// target and the member symbol, as a read of record field `field` (#1300),
+    /// or returns `None` for any other `.` form.
+    ///
+    /// # Errors
+    ///
+    /// Analysis errors of the target.
+    pub(crate) fn analyze_record_field_dot(
+        &mut self,
+        args: &[SForm],
+        span: Span,
+    ) -> Option<Result<Ast, Diagnostic>> {
+        let (target, member) = dot_member(args)?;
+        self.analyze_record_field_read(member, std::slice::from_ref(target), span)
     }
 }
 

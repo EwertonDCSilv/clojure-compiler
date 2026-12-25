@@ -4,11 +4,13 @@
 //! successful path wins, which gives Java's leftmost-first semantics (ADR-0022:
 //! `a|ab` on `ab` matches `a`). Matching works on code points.
 //!
-//! INVARIANT: a repetition whose body matched the empty string does not iterate
-//! again, so every recursion consumes input or ends; this bounds the search for
-//! nullable loops such as `(a*)*`. Backtracking is exponential in the worst case;
+//! INVARIANT: once a repetition has its minimum count, an iteration whose body
+//! matched the empty string ends the loop, keeping that iteration's captures,
+//! as Java does (`(a*)*b` on `aaab` captures `""`); so every recursion consumes
+//! input or ends, which bounds the search for nullable loops such as `(a*)*`. Backtracking is exponential in the worst case;
 //! build-time inputs are the short strings of macro helpers.
 
+use super::flags::{fold, is_line_terminator, Anchor};
 use super::parse::{ClassItem, Node};
 
 /// Capture spans in code-point offsets; index 0 is the whole match.
@@ -22,23 +24,23 @@ pub(super) struct Matcher<'t> {
     pub(super) text: &'t [char],
 }
 
-/// Java's line terminators, which `.` does not match and `$` may precede.
-fn is_line_terminator(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
-}
-
 impl Matcher<'_> {
     /// Tries `node` at `pos`, calling `next` on each way it can match.
     pub(super) fn node(&self, node: &Node, pos: usize, caps: &mut Captures, next: Next) -> bool {
         match node {
             Node::Char(c) => self.single(pos, |x| x == *c, caps, next),
+            Node::FoldedChar(c) => self.single(pos, |x| fold(x) == *c, caps, next),
             Node::Any => self.single(pos, |x| !is_line_terminator(x), caps, next),
-            Node::Class { negated, items } => {
-                self.single(pos, |x| class_contains(items, x) != *negated, caps, next)
+            Node::AnyChar => self.single(pos, |_| true, caps, next),
+            Node::Class {
+                negated,
+                items,
+                fold,
+            } => {
+                let member = |x| class_matches(items, *fold, x) != *negated;
+                self.single(pos, member, caps, next)
             }
-            Node::Start => pos == 0 && next(pos, caps),
-            Node::End => self.at_end(pos) && next(pos, caps),
-            Node::WordBoundary(expected) => self.at_boundary(pos) == *expected && next(pos, caps),
+            Node::Assert(anchor) => self.holds(*anchor, pos) && next(pos, caps),
             Node::Group(inner, index) => self.group(inner, *index, pos, caps, next),
             Node::Concat(items) => self.sequence(items, pos, caps, next),
             Node::Alt(branches) => branches.iter().any(|b| self.node(b, pos, caps, next)),
@@ -70,15 +72,28 @@ impl Matcher<'_> {
         self.text.get(pos).is_some_and(|&c| ok(c)) && next(pos + 1, caps)
     }
 
-    /// `$` without MULTILINE: the end, or before one final line terminator.
-    fn at_end(&self, pos: usize) -> bool {
-        let rest = &self.text[pos..];
-        match rest {
-            [] => true,
-            ['\r', '\n'] => true,
-            [c] => is_line_terminator(*c),
-            _ => false,
+    /// Whether `anchor` holds at `pos`, with the runtime engine's line rules
+    /// (`rxm_assert` in `99_regex_match.c`): no position inside `\r\n` starts
+    /// or ends a line.
+    fn holds(&self, anchor: Anchor, pos: usize) -> bool {
+        let len = self.text.len();
+        let terminator_at = |i: usize| self.text.get(i).copied().is_some_and(is_line_terminator);
+        let inside_crlf = pos > 0 && self.text.get(pos - 1..=pos) == Some(&['\r', '\n'][..]);
+        match anchor {
+            Anchor::Begin => pos == 0,
+            Anchor::End => pos == len,
+            Anchor::EndLine => pos == len || (!inside_crlf && self.final_terminator(pos)),
+            Anchor::LineStart => pos == 0 || (pos < len && terminator_at(pos - 1) && !inside_crlf),
+            Anchor::LineEnd => pos == len || (terminator_at(pos) && !inside_crlf),
+            Anchor::Word => self.at_boundary(pos),
+            Anchor::NotWord => !self.at_boundary(pos),
         }
+    }
+
+    /// Whether the input from `pos` is one final line terminator, `\r\n`
+    /// included.
+    fn final_terminator(&self, pos: usize) -> bool {
+        matches!(&self.text[pos..], ['\r', '\n'] | [_]) && is_line_terminator(self.text[pos])
     }
 
     /// Whether `pos` separates a word and a non-word character (ASCII word class).
@@ -138,9 +153,15 @@ impl Matcher<'_> {
         let may_continue = rule.max.is_none_or(|max| count < max);
         let again = |caps: &mut Captures, next: Next| {
             may_continue
-                && self.node(rule.node, pos, caps, &mut |p, c: &mut Captures| {
-                    (p != pos || count < rule.min) && self.repeat(rule, count + 1, p, c, next)
-                })
+                && self.node(
+                    rule.node,
+                    pos,
+                    caps,
+                    &mut |p, c: &mut Captures| match p == pos && count >= rule.min {
+                        true => next(p, c),
+                        false => self.repeat(rule, count + 1, p, c, next),
+                    },
+                )
         };
         // Greedy repetition tries another iteration before stopping; lazy
         // repetition tries stopping first. The first success wins.
@@ -169,6 +190,16 @@ struct Repeat<'n> {
     min: u32,
     max: Option<u32>,
     greedy: bool,
+}
+
+/// Whether `c` is in the class `items`; under `(?i)` its other ASCII case
+/// also counts, as the runtime's `rxm_class` folds.
+fn class_matches(items: &[ClassItem], fold_case: bool, c: char) -> bool {
+    let other = match c.is_ascii_lowercase() {
+        true => c.to_ascii_uppercase(),
+        false => fold(c),
+    };
+    class_contains(items, c) || (fold_case && class_contains(items, other))
 }
 
 /// Whether `c` is in any member of a bracketed class.

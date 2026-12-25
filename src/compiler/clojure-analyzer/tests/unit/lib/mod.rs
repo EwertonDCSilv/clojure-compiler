@@ -354,3 +354,45 @@ fn an_unsupported_deftype_star_is_e0100() {
         .message
         .starts_with("deftype* não suportado"));
 }
+
+#[test]
+fn jdk_emulation_is_on_by_default() {
+    assert_eq!(
+        AnalyzeOptions::default().jdk_emulation,
+        JdkEmulation::Enabled,
+        "emulation is on by default (#893)"
+    );
+}
+
+#[test]
+fn an_if_with_a_literal_test_keeps_only_the_branch_it_takes() {
+    let p = prog(concat!(
+        "(defn c [n] (cond (< n 0) -1 :else 1))",
+        "(defn k [] (if :a 1 2)) (defn s [] (if \"\" 1 2)) (defn z [] (if 0 1 2))",
+        "(defn t [] (if true 1 2)) (defn f [] (if false 1 2)) (defn n [] (if nil 1 2))",
+    ));
+    // `cond` expands as on the JVM, `(if :else 1 (cond))`; the test is folded.
+    let Ast::If(_, _, otherwise) = body_of(&p, "user__c") else {
+        panic!("cond keeps its first test");
+    };
+    assert!(matches!(**otherwise, Ast::Int(1)), "{otherwise:?}");
+    for (name, taken) in [("k", 1), ("s", 1), ("z", 1), ("t", 1), ("f", 2), ("n", 2)] {
+        assert!(
+            matches!(body_of(&p, &format!("user__{name}")), Ast::Int(v) if *v == taken),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_if_with_a_literal_test_still_analyzes_the_branch_it_drops() {
+    // The JVM compiles both branches: an unresolved name in the dead one is an error.
+    err("(defn f [] (if :else 1 nao-existe))");
+}
+
+#[test]
+fn an_if_whose_test_is_not_a_literal_keeps_both_branches() {
+    let p = prog("(defn f [x] (if x 1 2)) (defn g [] (if [] 1 2))");
+    assert!(matches!(body_of(&p, "user__f"), Ast::If(..)));
+    assert!(matches!(body_of(&p, "user__g"), Ast::If(..)));
+}

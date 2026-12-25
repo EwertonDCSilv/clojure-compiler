@@ -1,0 +1,11 @@
+id = "b.interop.data_json_members"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Members clojure.data.json uses: a class hint such as ^PushbackReader on a deftype field, .subSequence of a String and .isNaN of a Double (#1294)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1294"

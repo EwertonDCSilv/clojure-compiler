@@ -5,12 +5,21 @@ compilado, o runtime é C embutido em `clojure-codegen` e exposto ao objeto Cran
 ABI C. Os crates Rust `clojure-value` e `clojure-interp` mantêm a representação do
 interpretador de bootstrap; eles não são a representação ABI do executável nativo.
 
-Os subsistemas C ficam em arquivos separados sob `clojure-codegen/runtime/`, mas são
-concatenados na ordem declarada pelo codegen e compilados como uma única unidade de
-tradução. `clojure-codegen/runtime.c` permanece como entrada compatível para ferramentas
-C diretas.
+Os subsistemas C ficam em arquivos separados sob `clojure-codegen/runtime/`, concatenados
+na ordem declarada pelo codegen. O build padrão compila cada módulo do runtime como unidade
+de tradução própria e liga só os módulos do plano de link (#1210); `CC` explícito, a ponte
+JVM e o fallback compilam uma única unidade. O modelo de módulos e o gate de promoção estão
+em [ARCHITECTURE](ARCHITECTURE.md#módulos-do-runtime). `clojure-codegen/runtime.c`
+permanece como entrada compatível para ferramentas C diretas.
 
 ## Representação atual
+
+The entry points and data objects that generated code imports are rows of
+`runtime/abi.tsv` (#1209), with their C types, in declaration order. `make
+runtime-abi` generates their prototypes into `runtime/01_abi.c`, which the C compiler
+checks against each definition; `clojure-codegen` declares its Cranelift imports from
+the same table. A signature that changes on one side only fails to compile. GC effects
+are not part of the table yet (**Planned**, #1263).
 
 O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 
@@ -47,15 +56,20 @@ mista fixnum/float.
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's
 results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
 Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
-the clock and process id, not the JVM's. `System/nanoTime` (#999) and
-`System/currentTimeMillis` (#606) are `cljn_math` operations too, over the C11
-calendar clock (`timespec_get`), since strict C11 hides the monotonic `clock_gettime`.
-`System/exit` and `Thread/sleep` (#606) reach `cljn_process_control` (`170_process.c`)
+the clock and process id, not the JVM's.
+`System/exit`, `Thread/sleep` (#606), `System/nanoTime` (#999) and
+`System/currentTimeMillis` (#606) reach `cljn_process_control` (`170_process.c`)
 through `__cljn-process-control`: exit flushes stdout and stderr and calls `exit`
 without unwinding, so no `finally` runs; sleep waits with `poll(2)` in whole
-milliseconds. `cljn_math` is the runtime's only libm client,
-so the default Linux link adds `-lm` only when the program keeps it after
-`--gc-sections`; custom `CC`, JVM and non-Linux builds always add `-lm`.
+milliseconds; the clocks read the C11 calendar clock (`timespec_get`), since
+strict C11 hides the monotonic `clock_gettime`.
+
+`cljn_math` is the runtime's only libm client. Code generation records the
+runtime symbols each program imports, and `runtime_modules::link_plan` maps them
+to the runtime modules of `config/runtime-inventory.tsv` and their platform
+libraries (#1207). The default Linux link passes only those libraries, so it adds
+`-lm` only for a program that imports the math module; custom `CC`, JVM and
+non-Linux builds keep the whole runtime and always add `-lm`.
 
 **`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
 arbitrary-precision integers for both `clojure.lang.BigInt` and
@@ -219,8 +233,8 @@ de keyword e símbolo; depois dele o codegen volta a construir o valor a cada av
 | Lista/Cons | lista ligada imutável | ✅ |
 | Vetor | trie bitmap de 32 vias, tail e path-copying | ✅ |
 | Mapa pequeno | array-map em ordem de inserção, até 8 entradas | ✅ |
-| Mapa grande | HAMT bitmap de 32 vias com nós de colisão | ✅ |
-| Set pequeno | array-set compacto | ✅ |
+| Mapa grande | HAMT bitmap de 32 vias com nós de colisão; hash escalar = hasheq da JVM, iteração na ordem do trie da JVM, `dissoc` por path-copy (#1112) | ✅ |
+| Set pequeno | array-set compacto, membros na ordem de iteração da JVM (#1112) | ✅ |
 | Set grande | HAMT de 32 vias | ✅ |
 | Record | nome nominal + mapa persistente de campos | ✅ |
 | Queue | duas sequências | futuro |
@@ -412,14 +426,24 @@ and `bytes` still emit its WTF-8 bytes (a known difference). Indices convert by
 scanning in O(n); byte lengths remain available through `bytes`.
 
 Maps and records are sequences of `[k v]` entries (#316) in the order `keys` uses;
-entries are two-item vectors (there is no `MapEntry` type), so `key`/`val` read
-positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
+entries are two-item vectors that the runtime marks as map entries (#1116): the
+`VEC_ENTRY_FLAG` in the header hash field gives them type key 1027, class
+`clojure.lang.MapEntry`, and protocol dispatch on `MapEntry` and `AMapEntry`
+before the vector key and on `java.util.Map$Entry` and `IMapEntry` (key 1031)
+after it, as the JVM tries the `APersistentVector` superclass of an entry
+before its interfaces (#1356). They equal and hash
+as the vector `[k v]`; `conj`, `assoc`, `pop` and other updates return plain
+vectors. `key`/`val` read positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
 
 ## GC e roots
 
 O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele não
 escaneia conservadoramente a pilha nativa: o codegen mantém referências vivas em uma
 shadow stack.
+The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
+segregated by size class, with allocation and mark bitmaps; a collection marks, frees
+the unmarked objects by the bitmaps, and leaves the free lists to be refilled lazily,
+one slab at a time, by the allocations of each size class.
 
 - Functions with local slots or a temporarily rooted heap result delimit the root
   frame; proven balanced zero-slot functions omit it according to
@@ -447,8 +471,10 @@ Class-based `catch` follows the registered host-class hierarchy (ADR-0021 slice 
 the value is rethrown after `finally`. Throwables are `T_HOST` objects
 (`runtime/98_host_objects.c`) holding their class symbol, message, cause and, for
 `ExceptionInfo`, data; `type` returns the class, `str` the JVM `toString`, and print a
-one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` is empty because native
-frames are not reported. Values thrown directly (data maps, keywords) have no class:
+one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` returns a native Object[]
+of StackTraceElements (#1292): empty for a Throwable, because native frames are not
+reported, and for a Thread the two frames the JVM's starts with,
+`java.lang.Thread.getStackTrace` and an unknown caller `cljn.native.unknown`. Values thrown directly (data maps, keywords) have no class:
 `catch Exception` and `catch Throwable` select them, narrower classes do not. A class
 name outside the registry (for example `cljn.io/IOException`) still catches every value.
 
@@ -477,6 +503,15 @@ passes the called value. Both reach the hook that the compiled core installs wit
 collection or symbol by its class. Before the hook is installed the call exits with
 `erro: aridade errada (recebeu n argumentos)`. A call with a wrong arity that the
 analyzer sees statically is still E0103.
+
+A multimethod call whose dispatch value has neither an exact nor a class method asks
+the hook that the compiled core installs with `__cljn-multi-isa-hook!`
+(`cljn_set_multi_isa_hook`, a permanent GC root) before the `:default` method (#1272).
+The runtime passes the multimethod ID fixnum, the dispatch value and a fresh vector of
+the multimethod's dispatch values; the hook returns the one chosen by `isa?` of the
+multimethod's hierarchy and its `prefer-method` table, or nil. The core installs the
+hook with the first `derive` into the global hierarchy or the first `:hierarchy`
+option, so a program without hierarchies never pays for it.
 
 Erros de tipo, overflow, divisão por zero e índices inválidos continuam
 diagnósticos fatais e não são convertidos em valores capturáveis. Source stack traces
@@ -509,8 +544,8 @@ continua registrando os contratos ainda não promovidos.
   one `--jvm-classpath` recorded in the binary.
 - Starting the JVM sets the process locale from the environment. The fragment then
   restores `LC_NUMERIC` to `"C"`, so native doubles keep printing as `12.5` under
-  any locale (#607). The runtime's only locale-sensitive conversion is that `%g`
-  formatting of doubles.
+  any locale (#607). The runtime's only locale-sensitive conversion is the
+  `%.*e` formatting and `strtod` reading of doubles in `89_double_text.c` (#619).
 - It defines the JDK-only class `cljn.bridge.Invoke` from bytes embedded at build
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.

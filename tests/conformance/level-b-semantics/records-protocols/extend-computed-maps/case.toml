@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_computed_maps"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "extend with method maps computed at run time (merge, assoc, a Var) for a class and a record, as loom extends its graph records, an extend inside a function that registers when it runs, and the IllegalArgumentException of a method the map lacks (#1274)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1274"

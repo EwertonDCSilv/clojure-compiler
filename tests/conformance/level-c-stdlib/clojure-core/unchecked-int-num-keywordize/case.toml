@@ -1,0 +1,11 @@
+id = "c.clojure_core.unchecked_int_num_keywordize"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "unchecked-add-int, -subtract-int, -multiply-int, -negate-int, -dec-int, -divide-int and -remainder-int coerce their arguments with int and wrap around 32 bits, num casts to Number, and clojure.walk/keywordize-keys turns string keys into keywords, as on the JVM (#1271)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1271"

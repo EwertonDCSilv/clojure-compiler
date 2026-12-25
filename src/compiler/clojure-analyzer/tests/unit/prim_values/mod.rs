@@ -26,7 +26,7 @@ fn every_variadic_source_reads_as_one_fn_form() {
         let source = variadic_value_source(prim).expect("variadic source");
         let forms = clojure_reader::read_all(0, source).expect(source);
         assert_eq!(forms.len(), 1, "{source}");
-        assert!(source.starts_with("(fn "), "{source}");
+        assert!(source.starts_with("(clojure.core/fn "), "{source}");
     }
     assert_eq!(variadic_value_source(Prim::Inc), None);
     assert_eq!(variadic_value_source(Prim::Println), None);
@@ -73,6 +73,30 @@ fn variadic_sources_name_primitives_through_clojure_core() {
             .filter(|name| crate::primitives::prim_of(name).is_some())
             .collect();
         assert!(prims.is_empty(), "{source}: {prims:?}");
+    }
+}
+
+#[test]
+fn variadic_sources_name_core_macros_through_clojure_core() {
+    // A namespace may `(:refer-clojure :exclude [fn let loop])`, as
+    // schema.core does; the value function still expands (#1349).
+    for prim in [
+        Prim::Add,
+        Prim::Str,
+        Prim::Conj,
+        Prim::Eq,
+        Prim::Lt,
+        Prim::Ge,
+    ] {
+        let source = variadic_value_source(prim).expect("variadic source");
+        let form = clojure_reader::read_all(0, source).expect(source).remove(0);
+        let mut symbols = Vec::new();
+        unqualified_symbols(&form, &mut symbols);
+        let macros: Vec<_> = symbols
+            .iter()
+            .filter(|name| matches!(name.as_str(), "fn" | "let" | "loop"))
+            .collect();
+        assert!(macros.is_empty(), "{source}: {macros:?}");
     }
 }
 

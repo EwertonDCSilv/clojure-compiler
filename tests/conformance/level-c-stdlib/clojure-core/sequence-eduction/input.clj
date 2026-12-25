@@ -1,0 +1,10 @@
+;; sequence and eduction (#885).
+(prn (sequence [1 2]) (sequence nil) (sequence '(1)) (sequence {:a 1}) (seq? (sequence (map inc) [1])))
+(prn (sequence (map inc) [1 2 3]) (sequence (filter odd?) []) (take 3 (sequence (map inc) (range)))
+     (sequence (take 2) (range)) (sequence (map +) [1 2 3] [10 20]) (sequence (dedupe) [1 1 2 1]))
+(def calls (atom 0))
+(def e (eduction (map (fn [x] (swap! calls inc) (* 10 x))) (filter pos?) [1 -2 3]))
+(prn e (into [] e) (reduce + 100 e) (transduce (map inc) + e) @calls)
+(prn (sequential? e) (seq? e) (coll? e) (empty? (eduction (filter neg?) [1])) (eduction [1 2]))
+(prn (try (count e) (catch Exception x (.getMessage x))) (into [] (eduction (map inc) (take 3) (range))))
+(prn (reduce (fn [a x] (if (> x 20) (reduced a) (+ a x))) 0 e))

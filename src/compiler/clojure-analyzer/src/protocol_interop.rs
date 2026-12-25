@@ -18,34 +18,15 @@
 use crate::analysis::{arity_accepts, Analyzer};
 use crate::ast::{Ast, Callee};
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::interop_call::type_hint;
 use clojure_span::Span;
-use clojure_syntax::{Form, Name, SForm};
+use clojure_syntax::SForm;
 use std::collections::HashMap;
 
 /// The simple class name of the type hint on `form`: `^Name x` or
 /// `^{:tag Name} x`, reduced to its last dotted segment; `None` without a hint.
 fn hint_name(form: &SForm) -> Option<&str> {
-    let Form::Meta { meta, .. } = &form.node else {
-        return None;
-    };
-    let tag = match &meta.node {
-        Form::Symbol(name) => name,
-        Form::Map(pairs) => tag_symbol(pairs)?,
-        _ => return None,
-    };
-    tag.name.rsplit('.').next()
-}
-
-/// The symbol under `:tag` in a metadata map, if any.
-fn tag_symbol(pairs: &[(SForm, SForm)]) -> Option<&Name> {
-    pairs
-        .iter()
-        .find_map(|(key, value)| match (&key.node, &value.node) {
-            (Form::Keyword(k), Form::Symbol(name)) if k.ns.is_none() && k.name == "tag" => {
-                Some(name)
-            }
-            _ => None,
-        })
+    type_hint(form)?.name.rsplit('.').next()
 }
 
 /// Whether the protocol whose first method id is `first` declares method id `mid`.
@@ -53,7 +34,7 @@ fn tag_symbol(pairs: &[(SForm, SForm)]) -> Option<&Name> {
 /// INVARIANT: pass 1 of top-level analysis gives each protocol's methods
 /// consecutive ids in declaration order, so a method belongs to the protocol with
 /// the greatest first id not above its own.
-fn declares_method(protocols: &HashMap<String, i64>, first: i64, mid: i64) -> bool {
+pub(crate) fn declares_method(protocols: &HashMap<String, i64>, first: i64, mid: i64) -> bool {
     protocols.values().filter(|&&start| start <= mid).max() == Some(&first)
 }
 

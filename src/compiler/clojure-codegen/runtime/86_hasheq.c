@@ -2,15 +2,18 @@
  * JVM-compatible `hash` (Clojure's hasheq) and System/identityHashCode
  * (#1074, #1078).
  *
- * `cljn_hash` in 40_hash_collections.c navigates the native HAMTs and is not
- * the JVM's value. This fragment computes clojure.lang.Util/hasheq for
- * scalars with clojure.lang.Murmur3 (Murmur3_x86_32, seed 0), and provides
- * the integer steps from which the compiled core hashes collections
- * (hash-ordered-coll, hash-unordered-coll, mix-collection-hash). Every
- * operation is pure and allocation-free: it returns a fixnum.
+ * This fragment computes clojure.lang.Util/hasheq for scalars with
+ * clojure.lang.Murmur3 (Murmur3_x86_32, seed 0), and provides the integer
+ * steps from which the compiled core hashes collections (hash-ordered-coll,
+ * hash-unordered-coll, mix-collection-hash). Every operation is pure and
+ * allocation-free: it returns a fixnum. `cljn_hash` in 40_hash_collections.c
+ * navigates the native HAMTs with the same scalar values (#1112), so hash
+ * sets and maps iterate in the JVM's order; a keyword's value is computed
+ * once, at interning, by `keyword_text_hasheq`.
  *
  * Values without a JVM formula here (BigDecimal, UUID, instants, host
- * objects) fall back to `cljn_hash`, which keeps `=` values hashing equal.
+ * objects, collections) fall back to `cljn_hash`, which keeps `=` values
+ * hashing equal.
  * Functions and other identity objects hash by address, as the JVM's
  * Object.hashCode does; the GC never moves an object.
  */
@@ -88,8 +91,9 @@ static int32_t utf16_next(const char *p, size_t n, size_t *at, int32_t *pending)
     return (int32_t)(0xd800u + (cp >> 10));
 }
 
-/* java.lang.String.hashCode of UTF-8 text `p` of `n` bytes. */
-static uint32_t java_string_hash(const char *p, size_t n) {
+/* java.lang.String.hashCode of UTF-8 text `p` of `n` bytes, decoding every
+ * character to UTF-16 units. */
+static uint32_t utf16_string_hash(const char *p, size_t n) {
     uint32_t h = 0;
     size_t at = 0;
     int32_t pending = -1;
@@ -100,8 +104,51 @@ static uint32_t java_string_hash(const char *p, size_t n) {
     return h;
 }
 
-/* Murmur3.hashUnencodedChars: UTF-16 units taken in pairs, low unit first. */
+/* java.lang.String.hashCode of UTF-8 text `p` of `n` bytes. ASCII text, whose
+ * bytes are its UTF-16 units, needs no decoding. Pure. O(n). */
+static uint32_t java_string_hash(const char *p, size_t n) {
+    uint32_t h = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)p[i];
+        if (c >= 0x80) {
+            return utf16_string_hash(p, n);
+        }
+        h = 31u * h + c;
+    }
+    return h;
+}
+
+/* Whether the `n` bytes at `p` are ASCII, so each byte is one UTF-16 unit.
+ * Pure. O(n). */
+static int ascii_text(const char *p, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if ((unsigned char)p[i] >= 0x80) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Murmur3.hashUnencodedChars of ASCII text `p` of `n` bytes, its bytes taken
+ * in pairs as UTF-16 units without decoding. Pure. O(n). */
+static uint32_t murmur_hash_ascii(const unsigned char *p, size_t n) {
+    uint32_t h1 = 0;
+    size_t i = 0;
+    for (; i + 1 < n; i += 2) {
+        h1 = murmur_mix_h1(h1, murmur_mix_k1((uint32_t)p[i] | ((uint32_t)p[i + 1] << 16)));
+    }
+    if (i < n) {
+        h1 ^= murmur_mix_k1(p[i]);
+    }
+    return murmur_fmix(h1, (uint32_t)(2 * n));
+}
+
+/* Murmur3.hashUnencodedChars: UTF-16 units taken in pairs, low unit first.
+ * ASCII text, the usual keyword and symbol name, takes murmur_hash_ascii. */
 static uint32_t murmur_hash_chars(const char *p, size_t n) {
+    if (ascii_text(p, n)) {
+        return murmur_hash_ascii((const unsigned char *)p, n);
+    }
     uint32_t h1 = 0, units = 0;
     size_t at = 0;
     int32_t pending = -1;
@@ -119,16 +166,26 @@ static uint32_t murmur_hash_chars(const char *p, size_t n) {
     return murmur_fmix(h1, 2u * units);
 }
 
-/* Symbol.hasheq: Util.hashCombine of the name's Murmur3 hash and the
- * namespace's String.hashCode (0 without one). Keywords add 0x9e3779b9. */
-static uint32_t named_hasheq(const Str *s) {
-    size_t slash = named_slash(s);
-    size_t start = slash < s->len ? slash + 1 : 0;
-    uint32_t seed = murmur_hash_chars(s->data + start, s->len - start);
-    uint32_t ns = slash < s->len ? java_string_hash(s->data, slash) : 0;
+/* Symbol.hasheq of the `ns/name` text `p` of `n` bytes: Util.hashCombine of
+ * the name's Murmur3 hash and the namespace's String.hashCode (0 without
+ * one). The namespace ends at the first `/` before the last byte, as
+ * named_slash finds it. Pure. O(n). */
+static uint32_t named_text_hasheq(const char *p, size_t n) {
+    const char *at = n > 1 ? memchr(p, '/', n - 1) : NULL;
+    size_t slash = at ? (size_t)(at - p) : n;
+    size_t start = slash < n ? slash + 1 : 0;
+    uint32_t seed = murmur_hash_chars(p + start, n - start);
+    uint32_t ns = slash < n ? java_string_hash(p, slash) : 0;
     /* Java's `seed >> 2` on an int shifts the sign bit in. */
     uint32_t shifted = (seed >> 2) | ((seed & 0x80000000u) ? 0xc0000000u : 0u);
     return seed ^ (ns + 0x9e3779b9u + (seed << 6) + shifted);
+}
+
+/* Keyword.hasheq of the keyword whose text is `p` of `n` bytes: its symbol's
+ * hash plus 0x9e3779b9. cljn_kw caches it in the keyword's `h.hash`, which
+ * also probes the intern table. Pure. O(n). */
+static uint32_t keyword_text_hasheq(const char *p, size_t n) {
+    return named_text_hasheq(p, n) + 0x9e3779b9u;
 }
 
 /* java.math.BigInteger.hashCode of `b`: its 32-bit magnitude words from the
@@ -168,31 +225,59 @@ static uint32_t double_hasheq(double d) {
     return (uint32_t)(bits ^ (bits >> 32));
 }
 
-/* The JVM's hasheq of `v`, a value that is not a collection. Pure. */
-static uint32_t scalar_hasheq(Value v) {
-    v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
-    int64_t n;
-    if (int_as_int64(v, &n)) return murmur_hash_long(n);
-    if (v == NIL) return 0;
-    if (v == TRUEV) return 1231;
-    if (v == FALSEV) return 1237;
-    if (IS_CHAR(v)) return (uint32_t)(v >> 3);
+/* The JVM's hasheq of heap scalar `v` in `*out`, returning 1, or 0 when this
+ * fragment has no formula for its type. Pure. */
+static int heap_scalar_hasheq(Value v, uint32_t *out) {
     switch (obj_type(v)) {
-        case T_FLOAT: return double_hasheq(((Float *)v)->d);
-        case T_BIGINT: return biginteger_hash((const BigInt *)v);
+        case T_FLOAT: *out = double_hasheq(((Float *)v)->d); return 1;
+        case T_BIGINT: *out = biginteger_hash((const BigInt *)v); return 1;
         case T_RATIO: {
             const Ratio *r = (const Ratio *)v;
-            return integer_hash_code(r->num) ^ integer_hash_code(r->den);
+            *out = integer_hash_code(r->num) ^ integer_hash_code(r->den);
+            return 1;
         }
         case T_STR: {
             const Str *s = (const Str *)v;
-            return murmur_hash_int(java_string_hash(s->data, s->len));
+            *out = murmur_hash_int(java_string_hash(s->data, s->len));
+            return 1;
         }
-        case T_SYM: return named_hasheq((const Str *)v);
-        case T_KW: return named_hasheq((const Str *)v) + 0x9e3779b9u;
-        case T_FN: return (uint32_t)((uintptr_t)v >> 3);
-        default: return cljn_hash(v);
+        case T_SYM: {
+            const Str *s = (const Str *)v;
+            *out = named_text_hasheq(s->data, s->len);
+            return 1;
+        }
+        case T_KW: *out = ((const Obj *)v)->hash; return 1; /* cached at interning */
+        case T_FN: *out = (uint32_t)((uintptr_t)v >> 3); return 1;
+        default: return 0;
     }
+}
+
+/* The JVM's hasheq of `v` in `*out`, returning 1, or 0 when `v` has no scalar
+ * formula here: a collection, a BigDecimal, a host object or a reserved
+ * immediate. Pure. O(1), or O(len) for text. */
+static int jvm_scalar_hash(Value v, uint32_t *out) {
+    v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
+    int64_t n;
+    if (int_as_int64(v, &n)) {
+        *out = murmur_hash_long(n);
+        return 1;
+    }
+    if (IS_CHAR(v)) {
+        *out = CHAR_CP(v);
+        return 1;
+    }
+    if (v == NIL || v == TRUEV || v == FALSEV) {
+        *out = v == NIL ? 0 : (v == TRUEV ? 1231 : 1237);
+        return 1;
+    }
+    return IS_PTR(v) && v != 0 && heap_scalar_hasheq(v, out);
+}
+
+/* The JVM's hasheq of `v`, a value that is not a collection; values without
+ * a formula here take `cljn_hash`. Pure. */
+static uint32_t scalar_hasheq(Value v) {
+    uint32_t h;
+    return jvm_scalar_hash(v, &h) ? h : cljn_hash(v);
 }
 
 /* System/identityHashCode: 0 for nil, the value's own bits for an immediate,

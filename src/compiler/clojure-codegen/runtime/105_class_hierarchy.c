@@ -9,15 +9,22 @@
  *
  * The table lists the superclass and the directly implemented interfaces of each
  * class reachable from the classes `type` reports, including the java.io stream
- * views (#413), the emulated reader classes (#1056) and the integer classes of
- * ADR-0027, generated from Clojure
- * 1.12.5 on JDK 21 with
+ * views (#413), the map entry classes (#1116), the emulated reader classes
+ * (#1056) and the integer classes of ADR-0027 and the Throwable family of the
+ * host registry (#1131), generated
+ * from Clojure 1.12.5 on JDK 21 with
  * `Class.getSuperclass`/`getInterfaces`. Classes without
  * parents are omitted, and so is java.lang.Object: every class name descends from
  * it, as every JVM class and the native seq and function names do.
  *
  * Protocol dispatch also walks the table (#1056): a host class without its
  * own implementation uses the one of its nearest listed ancestor.
+ *
+ * The bootstrap interpreter reads this same array from this source text
+ * (clojure-expand's `class_hierarchy` module, #1305), so `isa?` and class
+ * dispatch agree in both engines. ABI: keep each row as
+ * `{"class", "parent parent ..."}` string literals, with comments only between
+ * rows, and update RUNTIME_ROWS in that module's unit test with the row count.
  *
  * Ownership: static constant data; nothing here allocates.
  * ABI: cljn_class_code and cljn_class_isa back the compiled-core primitives
@@ -65,6 +72,8 @@ typedef struct {
 static const ClassParents class_parents[] = {
     {"clojure.lang.AFn",
      "clojure.lang.IFn"},
+    {"clojure.lang.AMapEntry",
+     "clojure.lang.APersistentVector clojure.lang.IMapEntry"},
     {"clojure.lang.APersistentMap",
      "clojure.lang.AFn clojure.lang.IPersistentMap java.util.Map "
      "java.lang.Iterable java.io.Serializable clojure.lang.MapEquivalence "
@@ -82,6 +91,8 @@ static const ClassParents class_parents[] = {
      "java.lang.Number clojure.lang.IHashEq"},
     {"clojure.lang.IFn",
      "java.util.concurrent.Callable java.lang.Runnable"},
+    {"clojure.lang.IMapEntry",
+     "java.util.Map$Entry"},
     {"clojure.lang.IObj",
      "clojure.lang.IMeta"},
     {"clojure.lang.IPersistentCollection",
@@ -107,6 +118,8 @@ static const ClassParents class_parents[] = {
      "java.io.Serializable clojure.lang.IHashEq"},
     {"clojure.lang.LineNumberingPushbackReader",
      "java.io.PushbackReader"},
+    {"clojure.lang.MapEntry",
+     "clojure.lang.AMapEntry"},
     {"clojure.lang.PersistentArrayMap",
      "clojure.lang.APersistentMap clojure.lang.IObj "
      "clojure.lang.IEditableCollection clojure.lang.IMapIterable "
@@ -196,6 +209,85 @@ static const ClassParents class_parents[] = {
      "java.util.Collection"},
     {"java.util.Set",
      "java.util.Collection"},
+    /* The Throwable family of the host registry (#1131): exceptions are host
+     * objects whose dispatch key is their class name, so an extension of an
+     * exception class reaches its subclasses through these rows. */
+    {"clojure.lang.ArityException",
+     "java.lang.IllegalArgumentException"},
+    {"clojure.lang.ExceptionInfo",
+     "java.lang.RuntimeException clojure.lang.IExceptionInfo"},
+    {"java.io.EOFException",
+     "java.io.IOException"},
+    {"java.io.FileNotFoundException",
+     "java.io.IOException"},
+    {"java.io.IOException",
+     "java.lang.Exception"},
+    {"java.io.UnsupportedEncodingException",
+     "java.io.IOException"},
+    {"java.lang.ArithmeticException",
+     "java.lang.RuntimeException"},
+    {"java.lang.ArrayIndexOutOfBoundsException",
+     "java.lang.IndexOutOfBoundsException"},
+    {"java.lang.ArrayStoreException",
+     "java.lang.RuntimeException"},
+    {"java.lang.ClassCastException",
+     "java.lang.RuntimeException"},
+    {"java.lang.ClassNotFoundException",
+     "java.lang.ReflectiveOperationException"},
+    {"java.lang.Error",
+     "java.lang.Throwable"},
+    {"java.lang.Exception",
+     "java.lang.Throwable"},
+    {"java.lang.ExceptionInInitializerError",
+     "java.lang.LinkageError"},
+    {"java.lang.IllegalAccessError",
+     "java.lang.IncompatibleClassChangeError"},
+    {"java.lang.IllegalArgumentException",
+     "java.lang.RuntimeException"},
+    {"java.lang.IllegalStateException",
+     "java.lang.RuntimeException"},
+    {"java.lang.IncompatibleClassChangeError",
+     "java.lang.LinkageError"},
+    {"java.lang.IndexOutOfBoundsException",
+     "java.lang.RuntimeException"},
+    {"java.lang.InterruptedException",
+     "java.lang.Exception"},
+    {"java.lang.LinkageError",
+     "java.lang.Error"},
+    {"java.lang.NegativeArraySizeException",
+     "java.lang.RuntimeException"},
+    {"java.lang.NullPointerException",
+     "java.lang.RuntimeException"},
+    {"java.lang.NumberFormatException",
+     "java.lang.IllegalArgumentException"},
+    {"java.lang.ReflectiveOperationException",
+     "java.lang.Exception"},
+    {"java.lang.RuntimeException",
+     "java.lang.Exception"},
+    {"java.lang.StackOverflowError",
+     "java.lang.VirtualMachineError"},
+    {"java.lang.StringIndexOutOfBoundsException",
+     "java.lang.IndexOutOfBoundsException"},
+    {"java.lang.ThreadDeath",
+     "java.lang.Error"},
+    {"java.lang.Throwable",
+     "java.io.Serializable"},
+    {"java.lang.UnsupportedOperationException",
+     "java.lang.RuntimeException"},
+    {"java.lang.VirtualMachineError",
+     "java.lang.Error"},
+    {"java.nio.charset.UnsupportedCharsetException",
+     "java.lang.IllegalArgumentException"},
+    {"java.nio.file.FileSystemException",
+     "java.io.IOException"},
+    {"java.nio.file.NoSuchFileException",
+     "java.nio.file.FileSystemException"},
+    {"java.util.NoSuchElementException",
+     "java.lang.RuntimeException"},
+    {"java.util.concurrent.ExecutionException",
+     "java.lang.Exception"},
+    {"java.util.regex.PatternSyntaxException",
+     "java.lang.IllegalArgumentException"},
 };
 
 /* The parent list of the class named by the `len` bytes at `name`, or NULL for

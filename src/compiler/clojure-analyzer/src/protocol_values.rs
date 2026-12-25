@@ -18,10 +18,10 @@
 //! `extend-type`: records, deftypes, `nil`, registered classes by short name and
 //! other names as written. Quoted forms are not rewritten.
 
-use crate::core_names::names_form;
 use crate::host_classes::find_class;
 use crate::top_level::form_ns;
 use crate::JdkEmulation;
+use clojure_expand::names_form;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use std::collections::{BTreeMap, BTreeSet, HashMap};

@@ -1,0 +1,11 @@
+id = "b.collections.native_array_mutation"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "aset changes an object-array, long-array or byte-array in place, aclone copies it, amap and areduce walk it, and byte arrays hold signed bytes, in both engines (#1312)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1312"

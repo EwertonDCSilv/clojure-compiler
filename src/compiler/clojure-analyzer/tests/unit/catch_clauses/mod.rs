@@ -180,15 +180,17 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
         handler("(try a (catch Exception e 1))").as_deref(),
         Some(
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
-             java.lang.RuntimeException java.lang.IllegalArgumentException clojure.lang.ArityException \
+             java.lang.RuntimeException java.lang.InterruptedException \
+             java.lang.IllegalArgumentException clojure.lang.ArityException \
              java.lang.IllegalStateException java.lang.UnsupportedOperationException \
              java.lang.ClassCastException \
-             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArrayStoreException java.lang.NullPointerException java.lang.ArithmeticException \
+             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArrayStoreException \
+             java.lang.NegativeArraySizeException java.lang.NullPointerException java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.concurrent.ExecutionException \
              java.util.regex.PatternSyntaxException java.io.IOException \
-             java.io.EOFException java.io.UnsupportedEncodingException \
+             java.io.EOFException java.io.FileNotFoundException java.io.UnsupportedEncodingException \
              java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException \
              java.nio.file.FileSystemException java.nio.file.NoSuchFileException nil}) \
              (clojure.core/__cljn-host-object-class __cljn-caught)) \

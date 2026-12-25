@@ -33,12 +33,12 @@ static int num_is_long(Value v) {
     return obj_type(v) == T_LONG;
 }
 /* Whether `v` is a Long in either representation, a fixnum or a box. Pure. */
-static int num_is_int64(Value v) {
+CLJN_INTERNAL int num_is_int64(Value v) {
     return IS_FIX(v) || num_is_long(v);
 }
 /* The 64-bit value of fixnum or boxed Long `v`; the caller checks
  * `num_is_int64` first. Pure. */
-static int64_t num_int64(Value v) {
+CLJN_INTERNAL int64_t num_int64(Value v) {
     if (IS_FIX(v)) {
         return FIX(v);
     }
@@ -46,7 +46,7 @@ static int64_t num_int64(Value v) {
 }
 /* The Long `n`: a fixnum when it fits, otherwise a new box. GC: allocates
  * only outside the fixnum range. */
-static Value num_long(int64_t n) {
+CLJN_INTERNAL Value num_long(int64_t n) {
     if (n >= FIXNUM_MIN && n <= FIXNUM_MAX) {
         return MK_FIX(n);
     }
@@ -181,6 +181,39 @@ static Value lookup_invoke(Value self, int64_t argc, Value *argv) {
     return argc == 1 ? cljn_get(target, argv[0]) : cljn_get_or(target, argv[0], argv[1]);
 }
 
+static Value host_capability(Value v, Value capability); /* fwd: 60_records_and_dispatch.c */
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
+/*
+ * Entry of the callable wrapper of a reified IFn (#1366): calls its `invoke`
+ * method with the object and the `argc` arguments, or, when it has none, its
+ * `applyTo` with the arguments as a list. GC: the arguments are copied above
+ * the shadow-stack top, which roots them and the object during the call.
+ */
+static Value reified_invoke(Value self, int64_t argc, Value *argv) {
+    Value target = ((Fn *)self)->freev[0];
+    Value invoke = host_capability(target, CORE_INVOKE);
+    if (invoke == NIL) {
+        Value apply_to = host_capability(target, CORE_APPLY_TO);
+        cljn_gc_push(target);
+        Value args = EMPTY;
+        for (int64_t i = argc; i-- > 0;) {
+            cljn_gc_push(args);
+            args = cljn_cons(argv[i], args);
+            cljn_gc_popn(1);
+        }
+        cljn_gc_popn(1);
+        return call_fn2(apply_to, target, args);
+    }
+    Value *with_self = &gc_stack[gc_sp];
+    with_self[0] = target;
+    for (int64_t i = 0; i < argc; i++) with_self[i + 1] = argv[i];
+    gc_sp += argc + 1;
+    Value (*code)(Value, int64_t, Value *) = (Value (*)(Value, int64_t, Value *))((Fn *)invoke)->code;
+    Value result = code(invoke, argc + 1, with_self);
+    gc_sp -= argc + 1;
+    return result;
+}
+
 /* Whether `f` is a keyword, symbol, map, set or vector, the non-function values
  * the JVM can call (records are not callable there either). Pure. */
 static int lookup_callable(Value f) {
@@ -213,6 +246,11 @@ Value cljn_as_fn(Value f) {
     }
     if (host_var_p(f)) {
         return cljn_as_fn(host_var_value(f)); /* Var.invoke calls its value (#956) */
+    }
+    if (host_capability(f, CORE_INVOKE) != NIL || host_capability(f, CORE_APPLY_TO) != NIL) {
+        Value reified = cljn_make_fn((Value)(intptr_t)&reified_invoke, 1, 1);
+        ((Fn *)reified)->freev[0] = f;
+        return reified;
     }
     if (!lookup_callable(f)) {
         throw_not_fn(f);
@@ -321,7 +359,7 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
     return (Value)((int64_t)fixed_argc + extra);
 }
 
-static Value b2v(int b); /* fwd */
+CLJN_INTERNAL Value b2v(int b); /* fwd */
 int cljn_equal_raw(Value a, Value b); /* fwd */
 int cljn_truthy(Value v); /* fwd */
 static MNode *mnode_alloc(int slots); /* fwd (HAMT) */
@@ -391,13 +429,13 @@ typedef struct {
     size_t used; /* keyword entries plus tombstones */
 } KwTable;
 static KwTable kw_table;
-static uint32_t hash_bytes(const char *p, size_t n); /* fwd (40_hash_collections.c) */
+static uint32_t keyword_text_hasheq(const char *p, size_t n); /* fwd (86_hasheq.c, #1112) */
 
 /* The live keyword whose text is `p[0..len)`, or 0 when none exists. Does not
  * allocate, so it serves lookups that must not create keywords. O(len) expected. */
-static Value kw_intern_find(const char *p, size_t len) {
+CLJN_INTERNAL Value kw_intern_find(const char *p, size_t len) {
     if (kw_table.cap == 0) return 0;
-    uint32_t h = hash_bytes(p, len);
+    uint32_t h = keyword_text_hasheq(p, len);
     size_t mask = kw_table.cap - 1;
     for (size_t i = h & mask;; i = (i + 1) & mask) {
         Str *k = kw_table.slots[i];
@@ -445,7 +483,7 @@ static void kw_intern_insert(Str *k) {
 static void kw_intern_sweep(void) {
     for (size_t i = 0; i < kw_table.cap; i++) {
         Str *k = kw_table.slots[i];
-        if (k != NULL && k != KW_TOMBSTONE && !k->h.mark) {
+        if (k != NULL && k != KW_TOMBSTONE && !heap_is_marked(&k->h)) {
             kw_table.slots[i] = KW_TOMBSTONE;
             kw_table.live--;
         }
@@ -466,7 +504,7 @@ Value cljn_kw(const char *p, long len) {
     if (found) return found;
     Str *s = str_obj_alloc(T_KW, n);
     if (n > 0) memcpy(s->data, p, n);
-    s->h.hash = hash_bytes(s->data, n);
+    s->h.hash = keyword_text_hasheq(s->data, n);
     kw_intern_insert(s);
     return (Value)s;
 }

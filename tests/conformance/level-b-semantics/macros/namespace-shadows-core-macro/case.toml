@@ -1,0 +1,11 @@
+id = "b.macros.namespace_shadows_core_macro"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A namespace that excludes (:refer-clojure :exclude), renames (:refer-clojure :rename) or redefines a core macro calls its own definition or the renamed macro; a redefinition takes effect from its position on, and clojure.core/when keeps naming the macro (#1147)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1147"

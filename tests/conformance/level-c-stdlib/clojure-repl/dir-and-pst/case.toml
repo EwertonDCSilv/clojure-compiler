@@ -1,0 +1,11 @@
+id = "c.clojure_repl.dir_and_pst"
+level = "C"
+area = "stdlib/clojure-repl"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "clojure.repl demunge, root-cause, dir-fn, dir and pst print the JVM's lines apart from stack frames (#1219)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1219"

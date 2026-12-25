@@ -1,0 +1,7 @@
+-2147483648 3 [:arithmetic "integer overflow"] 2
+2147483647 -2 0 -2147479015 -12
+-2147483648 -5 2147483647 -1 -2147483648
+3 -3 -2147483648 [:arithmetic "/ by zero"]
+1 -1 0 [:arithmetic "/ by zero"]
+1 1.5 nil 2N :class-cast :class-cast true
+{:a 1, :b {:c [{:d 2}]}, :e 3, 1 "x"} [{:k {:n nil}}] nil

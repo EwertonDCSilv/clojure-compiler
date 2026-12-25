@@ -1,0 +1,12 @@
+id = "c.clojure_core.sorted_comparator_members"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = ".comparator of sorted maps and sets answers .compare as a java.util.Comparator, for natural order, a -by function and compare, and .entryKey gives an entry's key, as data.priority-map needs (#1132)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1132"
+namespace = "clojure.core"

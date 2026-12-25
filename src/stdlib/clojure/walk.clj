@@ -10,7 +10,7 @@
 ;; - a walked record keeps its type, as on the JVM; a walked map is rebuilt as a new
 ;;   hash map (the JVM keeps sorted maps); map and record entries reach `inner` as
 ;;   `[k v]` vectors, as JVM map entries do;
-;; - walking is eager; `keywordize-keys` waits for a native `keyword` (#229).
+;; - walking is eager.
 ;; Errors raised by `inner`/`outer` propagate unchanged.
 (ns clojure.walk)
 
@@ -75,6 +75,17 @@
   "Returns map `m` with keyword keys replaced by their names."
   [m]
   (reduce-kv (fn [acc k v] (assoc acc (if (keyword? k) (name k) k) v)) {} m))
+
+(defn- keywordize-map
+  "Returns map `m` with string keys replaced by keywords of that name."
+  [m]
+  (reduce-kv (fn [acc k v] (assoc acc (if (string? k) (keyword k) k) v)) {} m))
+
+(defn keywordize-keys
+  "Returns `m` with every string key, at any depth of nested maps, replaced by the
+  keyword of that name; other keys are unchanged (#1271). Eager."
+  [m]
+  (postwalk (fn [x] (if (map? x) (keywordize-map x) x)) m))
 
 (defn stringify-keys
   "Returns `m` with every keyword key, at any depth of nested maps, replaced by its

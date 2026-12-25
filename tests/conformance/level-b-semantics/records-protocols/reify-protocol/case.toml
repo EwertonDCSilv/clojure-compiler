@@ -1,0 +1,11 @@
+id = "b.records_protocols.reify_protocol"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "reify of program protocols: methods close over the enclosing locals, take several arities and receive the reified object as this; satisfies? sees only the protocols it implements."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1365"

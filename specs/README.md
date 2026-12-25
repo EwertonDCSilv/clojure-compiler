@@ -94,11 +94,17 @@ Ordem sugerida:
 
 1. [VISION.md](VISION.md) — problema, proposta de valor e métricas de sucesso.
 2. [LANGUAGE_SCOPE.md](LANGUAGE_SCOPE.md) — matriz do subconjunto da linguagem.
-3. [COMPATIBILITY_SPEC.md](COMPATIBILITY_SPEC.md) — níveis A–E e incompatibilidades.
+3. [COMPATIBILITY_SPEC.md](COMPATIBILITY_SPEC.md) — níveis A–E e incompatibilidades;
+   [NUMERIC_CONTRACT.md](NUMERIC_CONTRACT.md) — promoção, overflow e igualdade numérica
+   nos dois motores.
+   [UPSTREAM_PARITY_REPORT.md](UPSTREAM_PARITY_REPORT.md) — suítes de quatro bibliotecas
+   upstream nos motores Bootstrap e AOT, com cada bloqueio ligado a uma issue.
 4. [ARCHITECTURE.md](ARCHITECTURE.md) — fronteiras e fluxo de dados planejados.
 5. [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md) — reader, expansão, análise e codegen.
 6. [RUNTIME_SPEC.md](RUNTIME_SPEC.md) — implementação atual e modelo futuro do runtime.
-7. [MEMORY_MODEL.md](MEMORY_MODEL.md) — GC, roots e ownership.
+7. [MEMORY_MODEL.md](MEMORY_MODEL.md) — GC, roots e ownership;
+   [RUNTIME_MODULE_INVENTORY.md](RUNTIME_MODULE_INVENTORY.md) — símbolos, dependências e
+   módulos candidatos dos fragmentos do runtime C (gerado por `make runtime-inventory`).
 8. [STANDARD_LIBRARY_SCOPE.md](STANDARD_LIBRARY_SCOPE.md) — biblioteca entregue e alvo.
 9. [IO_SPEC.md](IO_SPEC.md) — gate proposto de streams, arquivos, processo e readers.
 10. [PEDESTAL_NATIVE_CONNECTOR_SPEC.md](PEDESTAL_NATIVE_CONNECTOR_SPEC.md) — **Planejado**:
@@ -230,6 +236,30 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
     iterative sequence functions;
   - then metadata on symbols and lists, run-time `read-string` parity,
     interpreter parity, and host members registered by kind (#979–#1005).
+- [0029](adr/0029-unified-form-resolution-and-macro-expansion.md) — **Proposed**:
+  one form vocabulary for both engines, in the `clojure-expand` crate:
+  - `classify_head` recognizes special forms first, then lets locals and the
+    namespace's exclusions, renames and definitions shadow core macros, as on
+    the JVM (#1147);
+  - one macro-expansion engine, destructuring and `macroexpand` for the
+    analyzer and the bootstrap interpreter (#1148–#1154); the interpreter
+    keeps its own `for` and `doseq` until #1198 and #1199.
+- [0030](adr/0030-bootstrap-aot-semantic-parity.md) — **Proposed**: the
+  semantic parity contract between the bootstrap interpreter and the AOT
+  pipeline:
+  - engines (`jvm`, `aot`, `bootstrap`), contexts (`direct`, `macro-body`,
+    `build-time`) and the observables two runs must share;
+  - eight allowed differences, each with its reason; every other difference
+    is a gap with an issue (#1184–#1190).
+- [0031](adr/0031-bootstrap-on-the-c-runtime-values.md) — **Proposed**: the
+  bootstrap interpreter keeps its own value model and does not compute with the
+  C runtime's values (#1204):
+  - a measured PoC found the value layer to be 70% of the interpreter's time,
+    with quadratic `conj` and `assoc`, against persistent structures 240×
+    faster in the runtime;
+  - adoption would need an unsafe boundary, non-LIFO roots, trampolines for
+    `longjmp` and `die()`, and a C compiler for `cargo build`, so persistent
+    collections in safe Rust (#1279) are adopted instead.
 
 ## Resumo das decisões
 

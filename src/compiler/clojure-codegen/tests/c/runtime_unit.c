@@ -97,6 +97,104 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
+/* Whether the allocation bit of granule `g` of `s` is set. Pure. */
+static int heap_alloc_bit(HeapSlab *s, size_t g) {
+    return (int)((*heap_alloc_word(s, g / 64) >> (g % 64)) & 1u);
+}
+/* Count the entries of class `c`'s free list equal to `o`. O(list length). */
+static int freelist_count(unsigned c, const Obj *o) {
+    int listed = 0;
+    for (Obj *e = freelist[c]; e; e = e->next_all) {
+        listed += e == o;
+    }
+    return listed;
+}
+
+/* #1316, #1372: a collection marks in the slab's bitmap, frees exactly the
+ * unmarked objects, puts each freed slot on its class's free list once and
+ * leaves no mark set. */
+static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
+    cljn_gc_force();
+    long baseline = cljn_gc_live_objects();
+    Value base = cljn_gc_enter(2);
+    gc_disabled++; /* No collection between the three allocations. */
+    Value kept = cljn_cons(MK_FIX(1), EMPTY);
+    cljn_gc_set(base, kept);
+    Value dead = cljn_cons(MK_FIX(2), EMPTY);
+    Value other = cljn_cons(MK_FIX(3), EMPTY);
+    cljn_gc_set(base + 1, other);
+    gc_disabled--;
+    gc_collect();
+    CHECK(!heap_is_marked((Obj *)kept) && !heap_is_marked((Obj *)other));
+    HeapSlab *slab = heap_slab_of((Obj *)dead);
+    CHECK(!heap_alloc_bit(slab, heap_granule_of((Obj *)dead)));
+    CHECK(heap_alloc_bit(slab, heap_granule_of((Obj *)kept)));
+    CHECK(heap_alloc_bit(slab, heap_granule_of((Obj *)other)));
+    CHECK(cljn_gc_live_objects() == baseline + 2);
+    unsigned c = ((Obj *)kept)->szc;
+    CHECK(freelist_count(c, (Obj *)dead) == 1);
+    CHECK(freelist_count(c, (Obj *)kept) == 0 && freelist_count(c, (Obj *)other) == 0);
+    gc_collect(); /* A slot freed earlier stays listed once. */
+    CHECK(freelist_count(c, (Obj *)dead) == 1);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    CHECK(cljn_gc_live_objects() == baseline);
+    return 0;
+}
+
+/* #1372: a collection returns each dead slot to the free list of its own size
+ * class, and the next allocation of that class reuses the list's head. */
+static int test_collection_frees_dead_slots_into_their_class(void) {
+    Value base = cljn_gc_enter(2);
+    gc_disabled++;
+    Value cell = cljn_cons(MK_FIX(0), EMPTY);
+    cljn_gc_set(base, cell);
+    Value text = cljn_str_from("garbage text, a longer one", 26);
+    cljn_gc_set(base + 1, text);
+    Value dead_cell = cljn_cons(MK_FIX(1), EMPTY);
+    Value dead_text = cljn_str_from("garbage text, a longer one", 26);
+    gc_disabled--;
+    unsigned cell_class = ((Obj *)cell)->szc;
+    unsigned text_class = ((Obj *)text)->szc;
+    CHECK(cell_class != text_class);
+    gc_collect();
+    CHECK(freelist_count(cell_class, (Obj *)dead_cell) == 1);
+    CHECK(freelist_count(text_class, (Obj *)dead_text) == 1);
+    CHECK(freelist_count(text_class, (Obj *)dead_cell) == 0);
+    CHECK(freelist_count(cell_class, (Obj *)dead_text) == 0);
+    Obj *head = freelist[cell_class];
+    gc_disabled++;
+    Value again = cljn_cons(MK_FIX(9), EMPTY);
+    gc_disabled--;
+    CHECK((Obj *)again == head);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+static int counted_releases;
+/* jvm_hooks.release for #1316: counts the released references. */
+static void counting_release(void *ref) {
+    (void)ref;
+    counted_releases++;
+}
+
+/* #1316: a dead object that owns a native resource is finalized by the
+ * collection that finds it dead, and only once. */
+static int test_dead_finalizable_object_is_finalized_by_next_collection(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.release = counting_release;
+    counted_releases = 0;
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    gc_collect();
+    CHECK(counted_releases == 1);
+    gc_collect();
+    CHECK(counted_releases == 1);
+    jvm_hooks = saved;
+    return 0;
+}
+
 /* Build a rooted {:status s :headers h :body b} response in frame slot `slot`. */
 static Value http_test_response(Value frame, int64_t slot, int64_t status, Value headers, Value body) {
     gc_disabled++; /* `headers`, `body` and the keys are unrooted until stored. */
@@ -412,7 +510,7 @@ static int test_vec_of_fills_one_tail(void) {
     return 0;
 }
 
-static int test_hamt_promotion_update_and_demotion(void) {
+static int test_hamt_promotion_update_and_removal(void) {
     Value base = cljn_gc_enter(4);
     Value map = cljn_map_alloc(0);
     cljn_gc_set(base, map);
@@ -438,11 +536,19 @@ static int test_hamt_promotion_update_and_demotion(void) {
     CHECK(FIX(cljn_map_get(map_at_eight, MK_FIX(0))) == 0);
     CHECK(FIX(cljn_map_get(changed, MK_FIX(0))) == 999);
 
-    Value demoted = cljn_map_dissoc(map, MK_FIX(4));
-    cljn_gc_set(base + 3, demoted);
-    CHECK(obj_type(demoted) == T_MAP);
-    CHECK(((Map *)demoted)->n == 8);
-    CHECK(cljn_map_contains(demoted, MK_FIX(4)) == FALSEV);
+    /* A hash map stays one after a removal, as on the JVM (#1112). */
+    Value removed = cljn_map_dissoc(map, MK_FIX(4));
+    cljn_gc_set(base + 3, removed);
+    CHECK(obj_type(removed) == T_HMAP);
+    CHECK(((HMap *)removed)->count == 8);
+    CHECK(cljn_map_contains(removed, MK_FIX(4)) == FALSEV);
+    CHECK(FIX(cljn_map_get(removed, MK_FIX(5))) == 50);
+    CHECK(cljn_map_dissoc(removed, MK_FIX(4)) == removed);
+    for (int64_t i = 0; i < 9; i++) {
+        cljn_gc_set(base + 3, cljn_map_dissoc(gc_stack[base + 3], MK_FIX(i)));
+    }
+    CHECK(obj_type(gc_stack[base + 3]) == T_HMAP && ((HMap *)gc_stack[base + 3])->count == 0);
+    CHECK(cljn_equal_raw(gc_stack[base + 3], cljn_map_alloc(0)));
 
     cljn_gc_force();
     CHECK(FIX(cljn_map_get(map, MK_FIX(8))) == 80);
@@ -935,6 +1041,7 @@ static int test_server_open_collects_startup_garbage(void) {
     Str *kept = (Str *)gc_stack[base];
     CHECK(kept->len == 4 && memcmp(kept->data, "kept", 4) == 0);
     CHECK(obj_type(server) == T_HTTP_SERVER);
+    CHECK(gc_module_finalizers[T_HTTP_SERVER] == http_server_finalize); /* #1208 */
     cljn_http_server_close(server);
     cljn_gc_leave(base);
     gc_stress = saved_stress;
@@ -1420,6 +1527,11 @@ static int test_sorted_comparator(void) {
     CHECK(((Sorted *)gc_stack[base + 4])->cmp == gc_stack[base + 1]);
     CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(7)) == NIL);
     CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(4)) == MK_FIX(40));
+    /* `.comparator` reads the comparator back (#1132); natural order is NIL. */
+    CHECK(cljn_sorted_comparator(gc_stack[base + 4]) == gc_stack[base + 1]);
+    CHECK(cljn_sorted_comparator(gc_stack[base + 3]) == gc_stack[base]);
+    CHECK(cljn_sorted_comparator(cljn_sorted_map_empty()) == NIL);
+    CHECK(cljn_sorted_comparator(MK_FIX(3)) == NIL);
     cljn_gc_leave(base);
     return 0;
 }
@@ -1480,13 +1592,110 @@ static int test_list_metadata_copies_the_first_cell(void) {
     return 0;
 }
 
-/* The sweep runs a finalizer only for types that own an external resource (#479). */
+/* The sweep runs a finalizer only for types that own an external resource (#479):
+ * the core's own, and those a module registered (the HTTP server, #1208). */
 static int test_sweep_finalizes_only_owning_types(void) {
     static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
-                                 T_SBUILDER, T_JAVA, T_HTTP_SERVER};
+                                 T_SBUILDER, T_JAVA};
     static const int leaves[] = {T_CONS, T_FN, T_VEC, T_MAP, T_VNODE, T_FLOAT, T_HMAP, T_REF};
     for (size_t i = 0; i < sizeof owning / sizeof owning[0]; i++) CHECK(gc_type_needs_finalizer(owning[i]));
     for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) CHECK(!gc_type_needs_finalizer(leaves[i]));
+    return 0;
+}
+
+/* #1372: a dead string whose text is in line owns nothing outside the heap,
+ * so the sweep skips gc_finalize; one with an owned buffer, and any other
+ * finalizer type, still needs it, and a leaf type never does. */
+static int test_sweep_skips_finalize_for_inline_text(void) {
+    static char longtext[STR_INLINE_MAX + 8];
+    memset(longtext, 'x', sizeof longtext);
+    Value base = cljn_gc_enter(3);
+    Value inline_text = cljn_str_from("short", 5);
+    cljn_gc_set(base, inline_text);
+    Value owned_text = cljn_str_from(longtext, sizeof longtext);
+    cljn_gc_set(base + 1, owned_text);
+    Value cell = cljn_cons(MK_FIX(1), EMPTY);
+    cljn_gc_set(base + 2, cell);
+    CHECK(!gc_needs_finalize((Obj *)inline_text));
+    CHECK(gc_needs_finalize((Obj *)owned_text));
+    CHECK(!gc_needs_finalize((Obj *)cell));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Before any optional module runs, the collector holds no module roots or
+ * finalizers (#1208): a program without servers or multimethods registers
+ * nothing. Run first. */
+static int test_runtime_starts_without_module_registrations(void) {
+    CHECK(gc_root_marker_count == 0);
+    for (int type = 0; type < T_TYPE_END; type++) CHECK(gc_module_finalizers[type] == NULL);
+    CHECK(!gc_type_needs_finalizer(T_HTTP_SERVER));
+    return 0;
+}
+
+static int counted_root_marks = 0;
+/* Root marker of the registry test: counts its calls. */
+static void count_root_marks(void) { counted_root_marks++; }
+
+/* A root marker registers once, however often its module asks, and runs on
+ * every following collection (#1208). */
+static int test_gc_root_markers_register_once_and_run_each_collection(void) {
+    int before = gc_root_marker_count;
+    gc_register_roots(count_root_marks);
+    gc_register_roots(count_root_marks);
+    CHECK(gc_root_marker_count == before + 1);
+    counted_root_marks = 0;
+    cljn_gc_force();
+    cljn_gc_force();
+    CHECK(counted_root_marks == 2);
+    return 0;
+}
+
+/* The first multimethod registers the dispatch-table marker, and its dispatch
+ * function survives collections as a root (#1208). */
+static int test_multimethods_register_their_roots(void) {
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, cljn_kw("shape", 5));
+    cljn_multi_register((Value)9001, gc_stack[base]); /* raw method id */
+    cljn_gc_leave(base);
+    int registered = 0;
+    for (int i = 0; i < gc_root_marker_count; i++) registered |= gc_root_markers[i] == gc_mark_multi;
+    CHECK(registered);
+    cljn_gc_force();
+    Value fn = multi_dispatch_fn(9001);
+    CHECK(fn != NIL && obj_type(fn) == T_FN);
+    return 0;
+}
+
+/* An isa hook that checks its multimethod ID and dispatch value and chooses
+ * the oldest dispatch value, the last of the newest-first vector. */
+static Value last_key_isa_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 3);
+    CHECK(argv[0] == MK_FIX(9002));
+    CHECK(obj_type(argv[1]) == T_KW);
+    PVec *keys = (PVec *)argv[2];
+    CHECK(obj_type(argv[2]) == T_VEC && keys->count == 2);
+    return pv_nth(keys, 1);
+}
+
+/* Without an exact or class method, a multimethod call takes the method of
+ * the dispatch value the installed isa hook chooses, and none without a hook
+ * (#1272). */
+static int test_multimethods_without_an_exact_method_ask_the_isa_hook(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_kw("a", 1));
+    cljn_gc_set(base + 1, cljn_kw("b", 1));
+    cljn_gc_set(base + 2, cljn_kw("zzz", 3));
+    Value a_impl = cljn_make_fn((Value)(intptr_t)&last_key_isa_hook, 3, 0);
+    cljn_register_method((Value)9002, gc_stack[base], a_impl);
+    cljn_register_method((Value)9002, gc_stack[base + 1], cljn_make_fn((Value)(intptr_t)&last_key_isa_hook, 3, 0));
+    CHECK(multi_isa_method(9002, gc_stack[base + 2]) == NIL);
+    CHECK(cljn_set_multi_isa_hook(cljn_make_fn((Value)(intptr_t)&last_key_isa_hook, 3, 0)) == NIL);
+    cljn_gc_force();
+    CHECK(multi_isa_method(9002, gc_stack[base + 2]) == cljn_lookup_method((Value)9002, gc_stack[base]));
+    multi_isa_hook = 0;
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -1607,7 +1816,8 @@ static int test_throwing_catch_runs_finally(void) {
 }
 
 /* Map metadata (#962) survives collections, assoc past the array-map limit,
- * dissoc back below it and sorted updates, and never affects equality. */
+ * dissoc back below it, where the map stays a hash map as on the JVM (#1112),
+ * and sorted updates, and never affects equality. */
 static int test_map_metadata_follows_updates(void) {
     Value base = cljn_gc_enter(3);
     cljn_gc_set(base, cljn_map_alloc(0));
@@ -1625,7 +1835,7 @@ static int test_map_metadata_follows_updates(void) {
         cljn_gc_set(base, cljn_map_dissoc(gc_stack[base], MK_FIX(i)));
     }
     cljn_gc_force();
-    CHECK(obj_type(gc_stack[base]) == T_MAP);
+    CHECK(obj_type(gc_stack[base]) == T_HMAP && ((HMap *)gc_stack[base])->count == 2);
     CHECK(cljn_vec_meta(gc_stack[base]) == gc_stack[base + 1]);
     cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base], NIL));
     CHECK(cljn_vec_meta(gc_stack[base + 2]) == NIL);
@@ -1954,12 +2164,105 @@ static int test_hasheq_matches_the_jvm(void) {
     CHECK(cljn_hasheq(scalar, cljn_kw("a", 1), NIL) == MK_FIX(-2123407586));
     CHECK(cljn_hasheq(scalar, cljn_kw("b/c", 3), NIL) == MK_FIX(-1763191981));
     CHECK(cljn_hasheq(scalar, cljn_sym("b/c", 3), NIL) == MK_FIX(-122660454));
+    CHECK(cljn_hasheq(scalar, cljn_kw("ab", 2), NIL) == MK_FIX(-839573926));
+    CHECK(cljn_hasheq(scalar, cljn_kw("abc", 3), NIL) == MK_FIX(-1232035677));
+    CHECK(cljn_hasheq(scalar, cljn_kw("n/5", 3), NIL) == MK_FIX(538910858));
+    CHECK(cljn_hasheq(scalar, cljn_sym("xy/zw", 5), NIL) == MK_FIX(1873819605));
     CHECK(cljn_hasheq(MK_FIX(1), MK_FIX(2147483647), MK_FIX(1)) == MK_FIX(2147483618));
     CHECK(cljn_hasheq(MK_FIX(2), MK_FIX(2147483647), MK_FIX(1)) == MK_FIX(-2147483647 - 1));
     CHECK(cljn_hasheq(MK_FIX(3), MK_FIX(1), MK_FIX(2)) == MK_FIX(1734656966));
     CHECK(cljn_hasheq(MK_FIX(4), NIL, NIL) == MK_FIX(0));
     Value kw = cljn_kw("x", 1);
     CHECK(cljn_hasheq(MK_FIX(4), kw, NIL) == cljn_hasheq(MK_FIX(4), kw, NIL));
+    return 0;
+}
+
+/* The HAMT hash of every scalar is the JVM's hasheq (#1112), ASCII and
+ * non-ASCII text, cached keyword hashes and floats included, so hash sets and
+ * maps iterate in the JVM's order. */
+static int test_collection_hash_is_the_jvm_hasheq(void) {
+    Value base = cljn_gc_enter(1);
+    Value scalar = MK_FIX(0);
+    Value fixed[] = {MK_FIX(1), MK_FIX(-7), MK_FIX(0), TRUEV, FALSEV, NIL, MK_CHAR('d'), MK_BYTE(3)};
+    for (size_t i = 0; i < sizeof fixed / sizeof fixed[0]; i++) {
+        CHECK((int32_t)cljn_hash(fixed[i]) == FIX(cljn_hasheq(scalar, fixed[i], NIL)));
+    }
+    cljn_gc_set(base, cljn_str_from("Aa", 2));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == -506449132);
+    cljn_gc_set(base, cljn_str_from("\xc3\xa9t\xc3\xa9", 5));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    cljn_gc_set(base, cljn_kw("n/5", 3));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    CHECK(cljn_kw("n/5", 3) == gc_stack[base]);
+    cljn_gc_set(base, cljn_sym("c", 1));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    cljn_gc_set(base, cljn_double(MK_FIX(2)));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The iteration rank of a hash reads its 5-bit chunks from the lowest, as the
+ * JVM's trie does: the first chunk decides, the two top bits come last. */
+static int test_hamt_order_key_follows_the_trie(void) {
+    CHECK(hamt_order_key(0) == 0);
+    CHECK(hamt_order_key(1) == 1u << 27);
+    CHECK(hamt_order_key(32) == 1u << 22);
+    CHECK(hamt_order_key(0x40000000u) == 1);
+    CHECK(hamt_order_key(31) > hamt_order_key(31u << 5));
+    CHECK(hamt_order_key(2) > hamt_order_key(0xffffffe1u));
+    return 0;
+}
+
+/* A flat set keeps its members in the JVM's hash order (#1112): conj of 0..7
+ * gives #{0 7 1 4 6 3 2 5}, nil precedes "" of the same hash, and a
+ * construction-time set is sorted the same way by cljn_set_unique. */
+static int test_flat_set_iterates_in_jvm_order(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_set_alloc((Value)0));
+    for (int64_t i = 0; i < 8; i++) {
+        cljn_gc_set(base, cljn_set_conj(gc_stack[base], MK_FIX(i)));
+    }
+    static const int64_t order[] = {0, 7, 1, 4, 6, 3, 2, 5};
+    Vec *flat = (Vec *)gc_stack[base];
+    CHECK(obj_type(gc_stack[base]) == T_SET && flat->len == 8);
+    for (int64_t i = 0; i < 8; i++) {
+        CHECK(flat->items[i] == MK_FIX(order[i]));
+    }
+    cljn_gc_set(base, cljn_set_alloc((Value)2));
+    cljn_gc_set(base + 1, cljn_str_from("", 0));
+    cljn_set_push(gc_stack[base], gc_stack[base + 1]);
+    cljn_set_push(gc_stack[base], NIL);
+    cljn_gc_set(base, cljn_set_unique(gc_stack[base], (Value)0));
+    CHECK(((Vec *)gc_stack[base])->items[0] == NIL);
+    cljn_gc_set(base, cljn_set_conj(cljn_set_alloc((Value)0), gc_stack[base + 1]));
+    cljn_gc_set(base, cljn_set_conj(gc_stack[base], NIL));
+    CHECK(((Vec *)gc_stack[base])->items[0] == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Two type keys whose lookups share a cache set both stay cached, so a loop
+ * that alternates them does not resolve each call again (#1316: the slab heap
+ * moved the keys of rewrite-clj's reader onto one slot). */
+static int test_protocol_cache_keeps_two_keys_of_one_set(void) {
+    Value mid = (Value)9102;
+    Value first = MK_FIX(5000);
+    Value second = 0;
+    for (int64_t k = 5001; k < 1000000 && second == 0; k++) {
+        if (protocol_cache_slot(mid, MK_FIX(k)) == protocol_cache_slot(mid, first)) {
+            second = MK_FIX(k);
+        }
+    }
+    CHECK(second != 0);
+    cljn_register_method(mid, first, MK_FIX(1));
+    cljn_register_method(mid, second, MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, first) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, second) == MK_FIX(2));
+    size_t slot = protocol_cache_slot(mid, first);
+    CHECK(protocol_cache[slot].key == second && protocol_cache[slot + 1].key == first);
+    CHECK(cljn_lookup_protocol(mid, first) == MK_FIX(1));
+    CHECK(protocol_cache[slot].key == second && protocol_cache[slot + 1].key == first);
     return 0;
 }
 
@@ -1981,6 +2284,37 @@ static int test_protocol_lookup_cache(void) {
     CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(2));
     cljn_gc_force();
     CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(2));
+    return 0;
+}
+
+/* A map entry (#1116) is a two-item vector with type key 1027 that equals
+ * the plain vector [k v]; conj returns a plain vector, and protocol lookup for
+ * the entry falls back to the vector implementation, then to the entry
+ * interfaces' key 1031 (#1356). */
+static int test_map_entry_is_a_marked_vector(void) {
+    size_t base = gc_sp;
+    Value entry = cljn_map_entry(cljn_kw("a", 1), MK_FIX(1));
+    cljn_gc_push(entry);
+    Value plain = vec_two(cljn_kw("a", 1), MK_FIX(1));
+    cljn_gc_push(plain);
+    CHECK(cljn_type_key(entry) == MK_FIX(1027) && cljn_type_key(plain) == MK_FIX(1005));
+    CHECK(cljn_equal_raw(entry, plain) && cljn_hash(entry) == cljn_hash(plain));
+    Value longer = cljn_vec_conj(entry, MK_FIX(2));
+    CHECK(cljn_type_key(longer) == MK_FIX(1005));
+    Value mid = (Value)9103;
+    cljn_register_method(mid, MK_FIX(1005), MK_FIX(7));
+    CHECK(cljn_lookup_protocol(mid, cljn_type_key(entry)) == MK_FIX(7));
+    cljn_register_method(mid, MK_FIX(1027), MK_FIX(8));
+    CHECK(cljn_lookup_protocol(mid, cljn_type_key(entry)) == MK_FIX(8));
+    CHECK(cljn_lookup_protocol(mid, cljn_type_key(plain)) == MK_FIX(7));
+    /* The entry interfaces come after the vector classes, as on the JVM (#1356). */
+    Value ifaces = (Value)9104;
+    cljn_register_method(ifaces, MK_FIX(1031), MK_FIX(9));
+    CHECK(cljn_lookup_protocol(ifaces, cljn_type_key(entry)) == MK_FIX(9));
+    CHECK(cljn_lookup_protocol(ifaces, cljn_type_key(plain)) == NIL);
+    cljn_register_method(ifaces, MK_FIX(1005), MK_FIX(10));
+    CHECK(cljn_lookup_protocol(ifaces, cljn_type_key(entry)) == MK_FIX(10));
+    cljn_gc_popn((int64_t)(gc_sp - base));
     return 0;
 }
 
@@ -2113,6 +2447,26 @@ static int printed_as(Value v, int mode, const char *expected) {
     return same;
 }
 
+/* A reified object's core capability (#1366) is found for its class, under
+ * its own ID only, and never for another value; before any program registers
+ * an interface capability, the lookup is skipped. The registered "method" is
+ * a fixnum, as only its identity is checked. */
+static int test_capability_finds_the_method_of_a_reified_class(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"m"};
+    Value host = host_object_from(base, "user$reify__test", fields, 1);
+    cljn_gc_set(base + 3, host);
+    int off_before = cljn_capability(host, MK_FIX(-5)) == NIL;
+    cljn_register_method(CORE_COUNT, cljn_type_key(host), MK_FIX(7));
+    int found = cljn_capability(host, MK_FIX(-5)) == MK_FIX(7);
+    int other_id = cljn_capability(host, MK_FIX(-6)) == NIL;
+    int not_host = cljn_capability(MK_FIX(1), MK_FIX(-5)) == NIL;
+    int bad_id = cljn_capability(host, NIL) == NIL;
+    cljn_gc_leave(base);
+    CHECK(off_before && found && other_id && not_host && bad_id);
+    return 0;
+}
+
 /* str at the top level never reaches the print-method hook (#931): a record or
  * host object is formatted natively there, so a print-method calling str on its
  * own value cannot recurse; other modes and nested values still use the hook.
@@ -2138,6 +2492,42 @@ static int test_top_level_str_skips_the_print_hook(void) {
  * the caller's frame. */
 static int str_text_is(Value v, const char *want) {
     return cljn_equal_raw(cljn_to_str(v), cljn_str_from(want, strlen(want)));
+}
+
+/* `compare` of text returns `compareTo`'s value (#1243): the first unequal
+ * UTF-16 units, else the length difference; names by namespace, then name;
+ * chars by code point. */
+static int test_compare_of_text_returns_the_compare_to_value(void) {
+    CHECK(cmp_text("a", 1, "c", 1) == -2);
+    CHECK(cmp_text("abc", 3, "ab", 2) == 1);
+    CHECK(cmp_text("ab", 2, "abcd", 4) == -2);
+    CHECK(cmp_text("\xC3\xA9", 2, "e", 1) == 132);
+    CHECK(cmp_text("", 0, "xyz", 3) == -3);
+    CHECK(cmp_text("same", 4, "same", 4) == 0);
+    /* U+FFFF follows U+1F600 in UTF-16 units, though not in UTF-8 bytes. */
+    CHECK(cmp_text("\xEF\xBF\xBF", 3, "\xF0\x9F\x98\x80", 4) == 0xFFFF - 0xD83D);
+    CHECK(cmp_text("\xF0\x9F\x98\x80", 4, "\xF0\x9F\x98\x81", 4) == -1);
+    CHECK(cmp_text("a\xF0\x9F\x98\x80", 5, "a", 1) == 2);
+    /* `Str.data` is mutable, so the texts live in arrays, not literals. */
+    char plain_text[] = "a", x_text[] = "x/a", z_text[] = "z/a";
+    char n_text[] = "n/a", dotted_text[] = "x.y/a";
+    Str plain = {.len = 1, .data = plain_text};
+    Str ns_x = {.len = 3, .data = x_text};
+    Str ns_z = {.len = 3, .data = z_text};
+    Str ns_n = {.len = 3, .data = n_text};
+    Str dotted = {.len = 5, .data = dotted_text};
+    CHECK(cmp_named(&ns_x, &ns_z) == -2);
+    CHECK(cmp_named(&ns_n, &plain) == 1);
+    CHECK(cmp_named(&plain, &ns_n) == -1);
+    CHECK(cmp_named(&ns_x, &dotted) == -2); /* namespace "x" before "x.y" */
+    CHECK(FIX(cljn_compare(MK_CHAR('a'), MK_CHAR('c'))) == -2);
+    CHECK(FIX(cljn_compare(MK_CHAR('z'), MK_CHAR('a'))) == 25);
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_kw("a", 1));
+    cljn_gc_set(base + 1, cljn_kw("c", 1));
+    CHECK(FIX(cljn_compare(gc_stack[base], gc_stack[base + 1])) == -2);
+    cljn_gc_leave(base);
+    return 0;
 }
 
 /* Boxed Longs (ADR-0026, #887): normalization at the fixnum edges, equality,
@@ -2437,9 +2827,10 @@ static int test_math_statics_follow_java_special_cases(void) {
     }
     int64_t before = java_nano_time();
     CHECK(before > 0 && java_nano_time() >= before);
-    CHECK(IS_FIX(cljn_math(MK_FIX(MATH_NANO_TIME), NIL, NIL)));
+    CHECK(IS_FIX(cljn_process_control(MK_FIX(PROC_NANO_TIME), MK_FIX(0), NIL)));
     /* 2026-01-01T00:00:00Z: a calendar clock reads later than this. */
-    CHECK(FIX(cljn_math(MK_FIX(MATH_CURRENT_TIME_MILLIS), NIL, NIL)) > INT64_C(1767225600000));
+    CHECK(FIX(cljn_process_control(MK_FIX(PROC_CURRENT_TIME_MILLIS), MK_FIX(0), NIL)) >
+          INT64_C(1767225600000));
     return 0;
 }
 
@@ -2671,6 +3062,51 @@ static int test_bigdec_scales_compares_and_prints_like_the_jvm(void) {
     return 0;
 }
 
+/* #1201: BigDecimal hashes are the JVM `(hash x)`, the hashCode of the value
+ * with trailing zeros stripped, so `=` decimals hash alike and maps agree. */
+static int test_bigdec_hash_is_the_jvm_hasheq(void) {
+    static const struct {
+        const char *text;
+        int32_t hash;
+    } cases[] = {
+        {"1.5", 466}, {"2.50", 776}, {"100", 29}, {"-2.5E+3", -777}, {"0.000", 0},
+        {"-1.5", -464}, {"12345678901234567890.5", 1337890915},
+        {"-98765432109876543210987654321", 1957984474}, {"1E-1000", 1031},
+    };
+    Value base = cljn_gc_enter(4);
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        CHECK((int32_t)cljn_hash(rooted_bigdec(base + 3, cases[i].text)) == cases[i].hash);
+    }
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* #1231: a record is a map; conj of an entry or a map keeps its type. */
+static int test_records_are_maps_for_map_p_and_conj(void) {
+    Value base = cljn_gc_enter(8);
+    cljn_gc_set(base + 3, cljn_kw("x", 1));
+    cljn_gc_set(base + 4, cljn_map_alloc(0));
+    cljn_gc_set(base + 4, cljn_map_assoc(gc_stack[base + 4], gc_stack[base + 3], MK_FIX(1)));
+    cljn_gc_set(base + 5, cljn_kw("P", 1));
+    Value record = cljn_make_record(gc_stack[base + 5], gc_stack[base + 4]);
+    cljn_gc_set(base + 5, record);
+    CHECK(cljn_mapp(record) == TRUEV && cljn_mapp(gc_stack[base + 4]) == TRUEV);
+    CHECK(cljn_mapp(MK_FIX(1)) == FALSEV);
+    cljn_gc_set(base + 3, cljn_kw("z", 1));
+    cljn_gc_set(base + 6, cljn_vec_empty());
+    cljn_gc_set(base + 6, cljn_vec_conj(gc_stack[base + 6], gc_stack[base + 3]));
+    cljn_gc_set(base + 6, cljn_vec_conj(gc_stack[base + 6], MK_FIX(3)));
+    cljn_gc_set(base + 7, cljn_conj(gc_stack[base + 5], gc_stack[base + 6]));
+    cljn_gc_force();
+    Value added = gc_stack[base + 7];
+    CHECK(obj_type(added) == T_RECORD && FIX(cljn_count(added)) == 2);
+    CHECK(FIX(cljn_get(added, gc_stack[base + 3])) == 3 && FIX(cljn_count(gc_stack[base + 5])) == 1);
+    Value merged = cljn_conj(gc_stack[base + 5], added);
+    CHECK(obj_type(merged) == T_RECORD && FIX(cljn_count(merged)) == 2);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2827,6 +3263,76 @@ static int test_protocol_dispatch_reaches_the_nearest_ancestor(void) {
     return 0;
 }
 
+/* Native char[] and short[] (#1313) are host-object arrays, as Object[] and
+ * long[] are, so `count`, `seq` and `nth` read their slot 0; other classes are
+ * not. */
+static int test_char_and_short_arrays_are_native_arrays(void) {
+    Value base = cljn_gc_enter(4);
+    const char *names[] = {"[C", "[S", "[J", "[I", "java.net.URI"};
+    for (int i = 0; i < 5; i++) {
+        Value array = host_object_from(base, names[i], NULL, 0);
+        CHECK(host_object_array_p(array) == (i < 3));
+    }
+    CHECK(!host_object_array_p(MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Atoms, volatiles and delays share the Ref type key 1029 (#1346), which an
+ * `extend` of clojure.lang.IDeref registers; their `class` is still Object. */
+static int test_refs_have_the_ideref_type_key(void) {
+    Value base = cljn_gc_enter(1);
+    for (int kind = 0; kind < 3; kind++) {
+        Value ref = cljn_ref_new(MK_FIX(kind), MK_FIX(7));
+        cljn_gc_set(base, ref);
+        CHECK(cljn_type_key(ref) == MK_FIX(1029));
+    }
+    CHECK(cljn_type_key(MK_FIX(1)) != MK_FIX(1029));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A class value, an unqualified symbol whose last dotted segment is
+ * capitalized, has the java.lang.Class protocol key, which falls back to the
+ * Symbol key; other symbols keep the Symbol key (#1349). */
+static int test_class_symbols_have_the_class_protocol_key(void) {
+    static const char *classes[] = {"java.lang.String", "a.b.C$D"};
+    static const char *symbols[] = {"string", "java.lang.string", "a/b.C", "/", "a.", "."};
+    for (size_t i = 0; i < sizeof classes / sizeof *classes; i++) {
+        Value v = cljn_sym(classes[i], (long)strlen(classes[i]));
+        CHECK(cljn_protocol_key(v) == MK_FIX(TYPE_KEY_CLASS));
+        CHECK(cljn_type_key(v) == MK_FIX(TYPE_KEY_SYMBOL));
+    }
+    for (size_t i = 0; i < sizeof symbols / sizeof *symbols; i++) {
+        Value v = cljn_sym(symbols[i], (long)strlen(symbols[i]));
+        CHECK(cljn_protocol_key(v) == MK_FIX(TYPE_KEY_SYMBOL));
+    }
+    CHECK(protocol_parent_key(MK_FIX(TYPE_KEY_CLASS)) == MK_FIX(TYPE_KEY_SYMBOL));
+    CHECK(cljn_protocol_key(MK_FIX(3)) == cljn_type_key(MK_FIX(3)));
+    return 0;
+}
+
+/* A recorded multimethod function finds its number and dispatch function
+ * (#1347); another value finds none, and the record survives a collection. */
+static int test_multi_record_finds_the_number_of_its_function(void) {
+    Value base = cljn_gc_enter(2);
+    Value dispatch = cljn_str_from("dispatch", 8);
+    cljn_gc_set(base, dispatch);
+    cljn_multi_register((Value)9001, dispatch); /* raw ID, as generated code passes it */
+    Value stub = cljn_str_from("stub", 4);
+    cljn_gc_set(base + 1, stub);
+    CHECK(cljn_multi_id(stub) == NIL);
+    CHECK(cljn_multi_record(MK_FIX(9001), stub) == NIL);
+    CHECK(cljn_multi_id(stub) == MK_FIX(9001));
+    CHECK(cljn_multi_dispatch_fn(MK_FIX(9001)) == dispatch);
+    CHECK(cljn_multi_id(NIL) == NIL && cljn_multi_id(dispatch) == NIL);
+    CHECK(cljn_multi_record(MK_FIX(9002), dispatch) == NIL && cljn_multi_id(dispatch) == NIL);
+    cljn_gc_force();
+    CHECK(cljn_multi_id(stub) == MK_FIX(9001));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Embedded resources (#409): only a java.net.URL host object is a resource, and
  * `slurp` returns its content slot, the same string, without I/O. */
 static int test_embedded_resource_slurps_its_content(void) {
@@ -2840,6 +3346,20 @@ static int test_embedded_resource_slurps_its_content(void) {
     CHECK(host_class_p(other, "java.net.URI") && !host_class_p(other, "java.net.UR"));
     cljn_gc_force();
     CHECK(cljn_slurp(url) == cljn_host_object_slot(url, MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A direct `(print-method x w)` outside any printer writes `x` readably, as
+ * the JVM's default `*print-readably*` does (#1349). */
+static int test_direct_print_method_is_readable(void) {
+    Value base = cljn_gc_enter(2);
+    Value w = cljn_string_writer();
+    cljn_gc_set(base, w);
+    Value v = cljn_str_from("a", 1);
+    cljn_gc_set(base + 1, v);
+    cljn_print_native(w, v);
+    CHECK(str_is(cljn_writer_to_string(w), "\"a\""));
     cljn_gc_leave(base);
     return 0;
 }
@@ -3041,20 +3561,44 @@ static int test_namespace_maps_nest_but_skip_record_bodies(void) {
     return 0;
 }
 
-/* NaN and the infinities print as the JVM printer does (#471). */
+/* NaN and the infinities print as the JVM printer does (#471), and `str`
+ * gives their Double.toString text (#619). */
 static int test_special_doubles_print_like_the_jvm(void) {
     double inf = 1e308 * 10.0;
     const double cases[] = {inf - inf, inf, -inf, 2.5};
-    const char *expected[] = {"##NaN", "##Inf", "##-Inf", NULL};
+    const char *printed[] = {"##NaN", "##Inf", "##-Inf", NULL};
+    const char *text[] = {"NaN", "Infinity", "-Infinity", NULL};
     for (size_t i = 0; i < 4; i++) {
-        SB b;
-        sb_init(&b);
-        int special = write_special_double(&b, cases[i]);
-        CHECK(special == (expected[i] != NULL));
-        if (expected[i] != NULL) {
-            CHECK(b.len == strlen(expected[i]) && memcmp(b.p, expected[i], b.len) == 0);
+        const char *as_printed = double_special_text(cases[i], 0);
+        const char *as_text = double_special_text(cases[i], 1);
+        CHECK((as_printed == NULL) == (printed[i] == NULL));
+        CHECK((as_text == NULL) == (text[i] == NULL));
+        if (printed[i] != NULL) {
+            CHECK(strcmp(as_printed, printed[i]) == 0 && strcmp(as_text, text[i]) == 0);
         }
-        free(b.p);
+    }
+    return 0;
+}
+
+/* Finite doubles take the text of JDK 21's Double.toString (#619): shortest
+ * round-trip digits, at least two, plain in [1e-3, 1e7) and `E` outside. */
+static int test_doubles_take_the_jdk_text(void) {
+    const double cases[] = {0.0, -0.0, 1234567.0, 9007199254740993.0, 1e10, 4.9e-324,
+                            1e-4, 0.001, 9999999.0, 1e7, 1e308, 1.7976931348623157e308,
+                            2.2250738585072014e-308, 0.1, 100.0, 123456.789, 1e23, 2e22,
+                            0.30000000000000004, -1.5e-7, 7.120236347223045E-307};
+    const char *expected[] = {"0.0", "-0.0", "1234567.0", "9.007199254740992E15", "1.0E10",
+                              "4.9E-324", "1.0E-4", "0.001", "9999999.0", "1.0E7", "1.0E308",
+                              "1.7976931348623157E308", "2.2250738585072014E-308", "0.1",
+                              "100.0", "123456.789", "1.0E23", "2.0E22",
+                              "0.30000000000000004", "-1.5E-7",
+                              /* 2^-1017: the nearest 16 digits miss the narrow
+                               * lower half of its interval; the next up fits. */
+                              "7.120236347223045E-307"};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        char text[DOUBLE_TEXT_MAX];
+        size_t n = double_java_text(cases[i], text);
+        CHECK(n == strlen(expected[i]) && strcmp(text, expected[i]) == 0);
     }
     return 0;
 }
@@ -3282,6 +3826,22 @@ static Value tagged_literal_from(const char *tag, Value form) {
     Value literal = cljn_host_object_new(gc_stack[base], gc_stack[base + 2]);
     cljn_gc_leave(base);
     return literal;
+}
+
+/* #1289: `(symbol v)` of a clojure.lang.Var host object is its qualified name
+ * symbol, slot 0, as Clojure 1.10+ converts a Var; a string still converts.
+ * Another value throws, as test_wrong_receivers_throw_through_the_hooks checks. */
+static int test_symbol_of_a_var_is_its_qualified_name(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_sym("clojure.lang.Var", 16));
+    cljn_gc_set(base + 1, cljn_sym("user/x", 6));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), gc_stack[base + 1]));
+    cljn_gc_set(base + 2, cljn_host_object_new(gc_stack[base], gc_stack[base + 2]));
+    Value converted = cljn_symbol(gc_stack[base + 2]);
+    CHECK(converted == gc_stack[base + 1]);
+    CHECK(obj_type(cljn_symbol(cljn_str_from("a/b", 3))) == T_SYM);
+    cljn_gc_leave(base);
+    return 0;
 }
 
 /* #752: tagged literals compare and hash by tag and form, print as `#tag form`
@@ -3825,9 +4385,11 @@ static int test_process_sleep_waits_the_requested_time(void) {
 }
 
 int main(void) {
+    CHECK(test_runtime_starts_without_module_registrations() == 0);
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_process_sleep_waits_the_requested_time() == 0);
     CHECK(test_bit_and_on_tagged_fixnums() == 0);
+    CHECK(test_symbol_of_a_var_is_its_qualified_name() == 0);
     CHECK(test_long_bits_cover_the_64_bit_range() == 0);
     CHECK(test_wrapping_arithmetic_wraps_around_64_bits() == 0);
     CHECK(test_long_coercions_follow_clojure_rt() == 0);
@@ -3837,6 +4399,9 @@ int main(void) {
     CHECK(test_java_relations_reach_the_bridge_only_for_handles() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
+    CHECK(test_heap_bitmaps_mark_and_free_the_right_objects() == 0);
+    CHECK(test_collection_frees_dead_slots_into_their_class() == 0);
+    CHECK(test_dead_finalizable_object_is_finalized_by_next_collection() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
     CHECK(test_http_serialize_allocates_only_its_result() == 0);
     CHECK(test_http_response_render_has_exact_size() == 0);
@@ -3846,10 +4411,13 @@ int main(void) {
     CHECK(test_gc_marked_bytes_scale_the_byte_budget() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
+    CHECK(test_gc_root_markers_register_once_and_run_each_collection() == 0);
+    CHECK(test_multimethods_register_their_roots() == 0);
+    CHECK(test_multimethods_without_an_exact_method_ask_the_isa_hook() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
     CHECK(test_persistent_vector_metadata() == 0);
-    CHECK(test_hamt_promotion_update_and_demotion() == 0);
+    CHECK(test_hamt_promotion_update_and_removal() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
@@ -3879,10 +4447,14 @@ int main(void) {
     CHECK(test_set_metadata() == 0);
     CHECK(test_sorted_comparator() == 0);
     CHECK(test_protocol_lookup_cache() == 0);
+    CHECK(test_protocol_cache_keeps_two_keys_of_one_set() == 0);
+    CHECK(test_capability_finds_the_method_of_a_reified_class() == 0);
+    CHECK(test_map_entry_is_a_marked_vector() == 0);
     CHECK(test_stack_guard_maps_scan() == 0);
     CHECK(test_stack_guard() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
+    CHECK(test_sweep_skips_finalize_for_inline_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
@@ -3895,11 +4467,19 @@ int main(void) {
     CHECK(test_construction_makes_keys_unique() == 0);
     CHECK(test_readers_report_their_jvm_class() == 0);
     CHECK(test_hasheq_matches_the_jvm() == 0);
+    CHECK(test_collection_hash_is_the_jvm_hasheq() == 0);
+    CHECK(test_hamt_order_key_follows_the_trie() == 0);
+    CHECK(test_flat_set_iterates_in_jvm_order() == 0);
     CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
+    CHECK(test_char_and_short_arrays_are_native_arrays() == 0);
+    CHECK(test_refs_have_the_ideref_type_key() == 0);
+    CHECK(test_class_symbols_have_the_class_protocol_key() == 0);
+    CHECK(test_multi_record_finds_the_number_of_its_function() == 0);
     CHECK(test_string_writer_and_file_values() == 0);
+    CHECK(test_direct_print_method_is_readable() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);
     CHECK(test_protocol_dispatch_reaches_the_nearest_ancestor() == 0);
@@ -3910,6 +4490,7 @@ int main(void) {
     CHECK(test_persistent_queue_conj_and_seq() == 0);
     CHECK(test_var_prints_its_qualified_name() == 0);
     CHECK(test_special_doubles_print_like_the_jvm() == 0);
+    CHECK(test_doubles_take_the_jdk_text() == 0);
     CHECK(test_namespace_maps_lift_a_shared_namespace() == 0);
     CHECK(test_namespace_maps_nest_but_skip_record_bodies() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);
@@ -3930,6 +4511,7 @@ int main(void) {
     CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
     CHECK(test_top_level_str_skips_the_print_hook() == 0);
     CHECK(test_boxed_longs_normalize_compare_and_print() == 0);
+    CHECK(test_compare_of_text_returns_the_compare_to_value() == 0);
     CHECK(test_boxed_long_arithmetic_crosses_the_fixnum_edge() == 0);
     CHECK(test_bigint_limb_algorithms_carry_borrow_and_multiply() == 0);
     CHECK(test_bigint_values_compare_hash_print_and_survive_gc() == 0);
@@ -3940,6 +4522,8 @@ int main(void) {
     CHECK(test_math_statics_follow_java_special_cases() == 0);
     CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
     CHECK(test_bigdec_scales_compares_and_prints_like_the_jvm() == 0);
+    CHECK(test_bigdec_hash_is_the_jvm_hasheq() == 0);
+    CHECK(test_records_are_maps_for_map_p_and_conj() == 0);
     CHECK(test_numeric_zero_predicate() == 0);
     CHECK(test_seq_conversion() == 0);
     CHECK(test_lazy_constructor() == 0);

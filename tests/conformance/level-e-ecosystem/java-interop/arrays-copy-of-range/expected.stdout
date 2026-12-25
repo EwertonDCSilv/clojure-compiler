@@ -1,0 +1,6 @@
+[2 3] [1 2 3 4] []
+[:a nil nil] [7 0]
+[:x 2] [1 2 3 4]
+3 > 1
+arraycopy: source index -1 out of bounds for object array[4]
+arraycopy: length -1 is negative

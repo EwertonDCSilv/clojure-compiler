@@ -1,0 +1,5 @@
+[java.lang.ExceptionInInitializerError init] true
+:loaded
+true true false false
+[:deref 1] [:deref 2] [:deref 3] [:deref 42] [:deref 5] [:object 6] nil
+[:deref 7]

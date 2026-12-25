@@ -15,8 +15,8 @@ fn call(readers: &str, value: &str) -> Result<String, String> {
     registry
         .add_file(9, "{app/tag app.readers/read-tag}")
         .unwrap();
-    let gensym = GensymCounter::default();
-    let mut runner = Runner::new(&registry, &gensym);
+    let session = BuildSession::default();
+    let mut runner = Runner::new(&registry, &session);
     runner.set_loaded(&read(0, readers));
     let value = read(1, value).remove(0);
     let span = value.span;

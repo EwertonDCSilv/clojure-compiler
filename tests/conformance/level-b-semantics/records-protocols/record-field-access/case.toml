@@ -1,0 +1,11 @@
+id = "b.records_protocols.record_field_access"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A defrecord field read with the field access form .-field, with and without a type hint, and with (. r -field), (. r field) and (.field r), as schema.utils' error-val does (#1300)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1300"

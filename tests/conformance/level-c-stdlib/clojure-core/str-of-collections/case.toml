@@ -1,0 +1,12 @@
+id = "c.clojure_core.str_of_collections"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "str of a vector, list, map, set or seq gives its toString, the readable pr-str form of its items, in compiled code and in the interpreter (#1291)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1291"
+namespace = "clojure.core"

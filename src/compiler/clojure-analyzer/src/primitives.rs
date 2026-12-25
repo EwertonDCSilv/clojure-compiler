@@ -14,6 +14,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "quot" => Prim::Quot,
         "mod" => Prim::Mod,
         "inc" => Prim::Inc,
+        "unchecked-inc" => Prim::UncheckedInc,
         "dec" => Prim::Dec,
         "=" => Prim::Eq,
         "<" => Prim::Lt,
@@ -168,7 +169,9 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-lazy-new" => Prim::Query(QueryOp::LazySeq),
         "__cljn-lazy-filter" => Prim::Query(QueryOp::LazyFilter),
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
+        "__cljn-map-entry" => Prim::Query(QueryOp::MapEntry),
         "__cljn-reader-class!" => Prim::Query(QueryOp::SetReaderClass),
+        "__cljn-capability" => Prim::Query(QueryOp::Capability),
         "identical?" => Prim::Query(QueryOp::Identical),
         "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
         "__cljn-bits" => Prim::Query(QueryOp::Bits),
@@ -181,14 +184,19 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-hasheq" => Prim::Query(QueryOp::HashEq),
         "__cljn-process-control" => Prim::Query(QueryOp::ProcessControl),
         "__cljn-multi-method" => Prim::Query(QueryOp::MultiMethod),
+        "__cljn-multi-dispatch-fn" => Prim::Query(QueryOp::MultiDispatchFn),
+        "__cljn-multi-record!" => Prim::Query(QueryOp::MultiRecord),
+        "__cljn-multi-id" => Prim::Query(QueryOp::MultiId),
         "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),
         "__cljn-sorted-empty-by" => Prim::Query(QueryOp::SortedEmptyBy),
+        "__cljn-sorted-comparator" => Prim::Query(QueryOp::SortedComparator),
         "__cljn-to-bigdec" => Prim::Query(QueryOp::ToBigDec),
         "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
         "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),
         "__cljn-no-method-hook!" => Prim::Query(QueryOp::SetNoMethodHook),
         "__cljn-cast-hook!" => Prim::Query(QueryOp::SetCastHook),
         "__cljn-arity-hook!" => Prim::Query(QueryOp::SetArityHook),
+        "__cljn-multi-isa-hook!" => Prim::Query(QueryOp::SetMultiIsaHook),
         "__cljn-stack-overflow-hook!" => Prim::Query(QueryOp::SetStackOverflowHook),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),
@@ -199,6 +207,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-ref-kind" => Prim::Ref(RefOp::Kind),
         "__cljn-ref-meta" => Prim::Ref(RefOp::Meta),
         "__cljn-ref-set-meta!" => Prim::Ref(RefOp::SetMeta),
+        "__cljn-ref-watches" => Prim::Ref(RefOp::Watches),
+        "__cljn-ref-set-watches!" => Prim::Ref(RefOp::SetWatches),
         // Native java.lang.StringBuilder behind host interop (#324).
         "__cljn-sb-new" => Prim::Builder(BuilderOp::New),
         "__cljn-sb-append" => Prim::Builder(BuilderOp::Append),
@@ -261,6 +271,7 @@ pub(crate) fn core_intrinsic(name: &str, argc: usize) -> Option<Prim> {
 pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
     Some(match prim {
         Prim::Inc
+        | Prim::UncheckedInc
         | Prim::Dec
         | Prim::Not
         | Prim::NilP
@@ -429,6 +440,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::AssocBang => n == 3,
         Prim::Assoc => n >= 3 && n % 2 == 1, // coll + um ou mais pares
         Prim::Inc
+        | Prim::UncheckedInc
         | Prim::Dec
         | Prim::Not
         | Prim::NilP
@@ -544,13 +556,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
     }
 }
 
-/// E0100 for a construct outside the compilable subset, with a help line that
-/// points to the scope specifications.
-pub(crate) fn unsupported(msg: impl Into<String>, span: Span) -> Diagnostic {
-    Diagnostic::error("E0100", msg)
-        .with_span(span)
-        .with_help("fora do subconjunto compilável atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md")
-}
+pub(crate) use clojure_expand::subset::unsupported;
 
 /// Rejects a structural literal without a native representation or engine.
 pub(crate) fn unsupported_literal(form: &clojure_syntax::Form, span: Span) -> Diagnostic {

@@ -1,0 +1,11 @@
+id = "b.macros.expansion_resolve_compiled_core"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A build-time resolve of a clojure.core function that only the compiled core defines, such as hash-unordered-coll, finds it, as clojure.data.priority-map's compile-if needs (#874)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/874"

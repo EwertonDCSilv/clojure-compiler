@@ -1,11 +1,11 @@
 id = "e.dynamic_loading.runtime_require"
 level = "E"
 area = "ecosystem/dynamic-loading"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "Runtime require and namespace loading are not implemented."
-tracking = "specs/COMPATIBILITY_SPEC.md"
+reason = "A require of clojure.set inside -main returns nil, and the qualified clojure.set/union reference loads the embedded namespace at build time (#1288). The JVM compiles the whole -main before the require runs and throws ClassNotFoundException clojure.set, so there is no oracle."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1288"

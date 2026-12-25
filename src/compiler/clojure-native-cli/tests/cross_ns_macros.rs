@@ -62,6 +62,22 @@ fn aliased_qualified_and_referred_macros_expand_in_their_own_namespace() {
 }
 
 #[test]
+fn an_unqualified_special_form_is_never_a_same_name_macro() {
+    let main = "(ns app.sf (:refer-clojure :exclude [def]))\n(def x 1)\n\
+                (defmacro def [k] [:macro k])\n(def y 2)\n(println x y (app.sf/def 3))\n";
+    let dir = project("special-form", main);
+    let built = build(&dir);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert_eq!(String::from_utf8(run.stdout).unwrap(), "1 2 [:macro 3]\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn private_macros_and_calls_before_definition_are_rejected() {
     let cases = [
         (

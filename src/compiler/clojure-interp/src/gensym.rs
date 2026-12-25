@@ -44,6 +44,7 @@ impl Interp {
         let mut it = Interp::with_gensym(counter);
         it.eval_source("core.clj", CORE_CLJ).map_err(|e| e.msg)?;
         crate::strings::load_bootstrap(&mut it)?;
+        crate::walk::load_bootstrap(&mut it)?;
         it.record_core_globals();
         // The core declares `clojure.core`; user code starts in `user`.
         it.set_namespace("user");
@@ -74,6 +75,21 @@ pub(crate) fn gensym(counter: &GensymCounter, args: &[Value]) -> Result<Value, S
         "{prefix}{}",
         counter.next()
     ))))
+}
+
+/// `(__cljn-gensym-next)`: the next number of the `gensym` sequence, as
+/// the runtime's `cljn_gensym_next` gives the compiled core (#1281).
+///
+/// # Errors
+///
+/// Returns a Portuguese message when called with arguments.
+pub(crate) fn gensym_next(counter: &GensymCounter, args: &[Value]) -> Result<Value, String> {
+    if !args.is_empty() {
+        return Err("__cljn-gensym-next não recebe argumentos".to_string());
+    }
+    Ok(Value::Int(
+        i64::try_from(counter.next()).unwrap_or(i64::MAX),
+    ))
 }
 
 #[cfg(test)]

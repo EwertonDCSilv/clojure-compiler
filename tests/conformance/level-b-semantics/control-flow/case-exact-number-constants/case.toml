@@ -1,0 +1,17 @@
+id = "b.control_flow.case_exact_number_constants"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "case dispatches on ratio, BigInt and BigDecimal constants normalized as the JVM reads them, and areduce steps with unchecked-inc-int, which wraps at the int range (#1251)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1251"
+
+[expectations.bootstrap]
+status = "xfail"
+reason = "The bootstrap interpreter stops at `símbolo não resolvido: clojure.core/__cljn-ratio-literal`."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1253"

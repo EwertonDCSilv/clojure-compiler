@@ -9,18 +9,7 @@
  * GC: initialized dynamic Var values are permanent roots.
  */
 
-/* ABI: built-in dynamic Var IDs shared with the analyzer. VAR_PRINT_NS_MAPS is
- * *print-namespace-maps* (#642). */
-enum {
-    VAR_OUT = 0,
-    VAR_ERR = 1,
-    VAR_FLUSH = 2,
-    VAR_IN = 3,
-    VAR_ARGS = 4,
-    VAR_PRINT_NS_MAPS = 5,
-    NDYNVAR = 6
-};
-static Value dyn_vars[NDYNVAR];
+CLJN_INTERNAL Value dyn_vars[NDYNVAR];
 /* Mark the values of the built-in dynamic Vars. */
 static void gc_mark_dynvars(void) {
     for (int i = 0; i < NDYNVAR; i++) gc_mark(dyn_vars[i]);
@@ -28,7 +17,7 @@ static void gc_mark_dynvars(void) {
 
 /* Allocate an open Writer of kind `kind` with no buffer and no FILE*, as used
  * for the standard streams. GC: a safepoint. */
-static Value mk_std_writer(int kind) {
+CLJN_INTERNAL Value mk_std_writer(int kind) {
     Writer *w = (Writer *)obj_alloc(sizeof(Writer), T_WRITER);
     w->kind = kind;
     w->buf = NULL;
@@ -59,7 +48,7 @@ static int utf8_encode(uint32_t cp, char *out) {
     return 4;
 }
 /* Length of the UTF-8 sequence announced by lead byte `c`. */
-static int utf8_len(unsigned char c) {
+CLJN_INTERNAL int utf8_len(unsigned char c) {
     if (c < 0x80) return 1;
     if ((c >> 5) == 0x6) return 2;
     if ((c >> 4) == 0xE) return 3;
@@ -69,7 +58,7 @@ static int utf8_len(unsigned char c) {
 /* Decode the code point at `p` and store its byte length in `*nout`. A sequence
  * longer than `avail` bytes, or a stray byte, decodes as that single byte.
  * Continuation bytes and overlong forms are not validated. */
-static uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
+CLJN_INTERNAL uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
     unsigned char c0 = (unsigned char)p[0];
     int n = utf8_len(c0);
     if (n > avail) n = 1;
@@ -85,7 +74,7 @@ static uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
 /* Allocate an open Reader of kind `kind` over `src`, with no FILE*, no
  * pushback and the class java.lang.Object. GC: a safepoint; the caller roots
  * `src`. */
-static Value mk_reader(int kind, Value src) {
+CLJN_INTERNAL Value mk_reader(int kind, Value src) {
     Reader *r = (Reader *)obj_alloc(sizeof(Reader), T_READER);
     r->kind = kind;
     r->src = src;
@@ -100,7 +89,7 @@ static Value mk_reader(int kind, Value src) {
 /* Set the JVM class of reader `r`, which the caller roots, to the class named
  * by NUL-terminated `name` (#1085) and return `r`. GC: allocates the
  * symbol. */
-static Value reader_with_class(Value r, const char *name) {
+CLJN_INTERNAL Value reader_with_class(Value r, const char *name) {
     cljn_gc_push(r);
     Value cls = cljn_sym(name, (long)strlen(name));
     ((Reader *)gc_stack[gc_sp - 1])->jclass = cls;
@@ -122,7 +111,7 @@ Value cljn_reader_class(Value r, Value c) {
     return r;
 }
 /* Read a dynamic Var, lazily constructing standard stream wrappers. */
-static Value dynvar_get(int id) {
+CLJN_INTERNAL Value dynvar_get(int id) {
     if (dyn_vars[id] == 0) {
         if (id == VAR_OUT) dyn_vars[VAR_OUT] = mk_std_writer(WR_STDOUT);
         else if (id == VAR_ERR) dyn_vars[VAR_ERR] = mk_std_writer(WR_STDERR);
@@ -164,7 +153,7 @@ static void writer_emit(FILE *fp, const char *p, size_t n) {
 
 /* Write bytes to a standard stream or file (as UTF-8), or to a growable string
  * buffer (kept as WTF-8). */
-static void writer_write(Value w, const char *p, size_t n) {
+CLJN_INTERNAL void writer_write(Value w, const char *p, size_t n) {
     Writer *wr = (Writer *)w;
     if (wr->kind == WR_STDOUT) { writer_emit(stdout, p, n); return; }
     if (wr->kind == WR_STDERR) { writer_emit(stderr, p, n); return; }

@@ -26,7 +26,7 @@ struct Decimal {
 /// Returns the `Double.toString` text of the finite value `x`.
 ///
 /// The sign of negative zero is kept: `-0.0` renders as `"-0.0"`.
-pub(crate) fn java_double_text(x: f64) -> String {
+pub fn java_double_text(x: f64) -> String {
     let sign = if x.is_sign_negative() { "-" } else { "" };
     let decimal = shortest_decimal(x.abs());
     let body = if (-3..7).contains(&decimal.exponent) {

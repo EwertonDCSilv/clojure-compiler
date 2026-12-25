@@ -11,7 +11,6 @@ use clojure_interp::Origins;
 use clojure_span::SourceMap;
 use clojure_syntax::{Name, SForm};
 use clojure_value::Value;
-use std::rc::Rc;
 
 /// A macro call as its macro sees it.
 pub(super) struct CallSite {
@@ -28,7 +27,7 @@ pub(super) struct CallSite {
 /// in `sources`, as `build` reads each file into it before expanding.
 pub(super) fn of(sources: &SourceMap, call: &SForm, origins: &mut Origins) -> CallSite {
     let position = sources.line_col(call.span.source, call.span.start);
-    let meta = Value::Map(Rc::new(vec![
+    let meta = Value::Map(clojure_value::PMap::from_pairs(vec![
         (keyword("line"), Value::Int(i64::from(position.line))),
         (keyword("column"), Value::Int(i64::from(position.col))),
     ]));

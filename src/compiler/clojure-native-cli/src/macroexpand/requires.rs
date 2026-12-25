@@ -1,13 +1,17 @@
 //! Namespace references that let one namespace call another's macros.
 //!
 //! [`Refs::from_forms`] reads the literal `(ns name (:require ...) (:use ...))`
-//! declaration of a namespace group. A require spec is a bare namespace symbol
-//! or a vector `[target & options]` with `:as`/`:as-alias` aliases and `:refer`
-//! (a vector of names or `:all`); `(:use target)` refers every name. Prefix
-//! lists and dynamic `require` calls are not recognized, so their macros are
-//! reachable only through the full namespace name.
+//! declaration of a namespace group with the libspec grammar the analyzer and
+//! the interpreter share ([`clojure_expand::namespace_decl`]): `:as` and
+//! `:as-alias` aliases, `:refer` names or `:all`, and `:use`, which refers
+//! every name unless `:only` lists them. Prefix lists arrive
+//! flattened by [`clojure_expand::prefix_lists`]; dynamic `require` calls are not
+//! recognized, so their macros are reachable only through the full namespace
+//! name. A top-level `(alias 'a 'ns)` call of the group adds its alias, as
+//! the JVM evaluates it before the forms after it (#1255).
 
 use super::definition::head_is;
+use clojure_expand::namespace_decl::{libspecs, Libspec};
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;
 
@@ -21,32 +25,23 @@ pub(super) struct Refs {
 }
 
 impl Refs {
-    /// Reads the first `ns` declaration among `forms`; an absent one has no refs.
+    /// Reads the first `ns` declaration among `forms` and the aliases of
+    /// their top-level `(alias 'a 'ns)` calls (#1255); without either there
+    /// are no refs.
     pub(super) fn from_forms(forms: &[SForm]) -> Self {
         let mut refs = Self::default();
-        let Some(Form::List(items)) = forms
+        let declaration = forms
             .iter()
             .find(|form| head_is(form, &["ns"]))
-            .map(|form| form.node.strip_meta())
-        else {
-            return refs;
-        };
-        for clause in items.iter().skip(2) {
-            let Form::List(parts) = clause.node.strip_meta() else {
-                continue;
-            };
-            match parts.first().map(|head| head.node.strip_meta()) {
-                Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "require" => {
-                    parts[1..]
-                        .iter()
-                        .for_each(|spec| refs.add_spec(spec, false));
-                }
-                Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "use" => {
-                    parts[1..].iter().for_each(|spec| refs.add_spec(spec, true));
-                }
-                _ => {}
-            }
+            .map(|form| form.node.strip_meta());
+        if let Some(Form::List(items)) = declaration {
+            let clauses = items.get(2..).unwrap_or_default();
+            libspecs(clauses)
+                .into_iter()
+                .for_each(|spec| refs.add(spec));
         }
+        let top_level = forms.iter().flat_map(clojure_reader::top_level_aliases);
+        refs.aliases.extend(top_level);
         refs
     }
 
@@ -76,45 +71,22 @@ impl Refs {
         self.required.iter().map(String::as_str)
     }
 
-    /// Records one require spec; `use` specs refer every name.
-    fn add_spec(&mut self, spec: &SForm, use_all: bool) {
-        let (target, options) = match spec.node.strip_meta() {
-            Form::Symbol(name) => (name.to_string(), &[][..]),
-            Form::Vector(items) => match items.first().map(|head| head.node.strip_meta()) {
-                Some(Form::Symbol(name)) => (name.to_string(), &items[1..]),
-                _ => return,
-            },
-            _ => return,
-        };
-        if use_all {
-            self.refer_all.push(target.clone());
+    /// Records one libspec: every alias, the names it refers and the
+    /// required namespace.
+    fn add(&mut self, spec: Libspec) {
+        for alias in spec.aliases {
+            self.aliases.insert(alias.name, spec.lib.clone());
         }
-        for pair in options.chunks_exact(2) {
-            self.add_option(&target, &pair[0], &pair[1]);
+        for name in spec.refers.names {
+            self.referred.insert(name, spec.lib.clone());
         }
-        self.required.push(target);
-    }
-
-    /// Applies one `:as`, `:as-alias` or `:refer` option of a require spec.
-    fn add_option(&mut self, target: &str, key: &SForm, value: &SForm) {
-        let Form::Keyword(key) = key.node.strip_meta() else {
-            return;
-        };
-        match (key.name.as_str(), value.node.strip_meta()) {
-            ("as" | "as-alias", Form::Symbol(alias)) => {
-                self.aliases.insert(alias.name.clone(), target.to_owned());
-            }
-            ("refer", Form::Keyword(all)) if all.name == "all" => {
-                self.refer_all.push(target.to_owned())
-            }
-            ("refer", Form::Vector(names)) => {
-                for name in names {
-                    if let Form::Symbol(name) = name.node.strip_meta() {
-                        self.referred.insert(name.name.clone(), target.to_owned());
-                    }
-                }
-            }
-            _ => {}
+        if spec.refers.all {
+            self.refer_all.push(spec.lib.clone());
         }
+        self.required.push(spec.lib);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/macroexpand/requires/mod.rs"]
+mod tests;

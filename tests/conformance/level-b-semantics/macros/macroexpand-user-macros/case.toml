@@ -1,0 +1,11 @@
+id = "b.macros.macroexpand_user_macros"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "macroexpand-1 and macroexpand in a macro body expand user macros of the same namespace, of a required namespace by alias and referred from it, as core.match and meander inspect expansions (#1114)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1114"

@@ -19,7 +19,7 @@ static intptr_t need_fix(Value v, const char *op) {
     return FIX(v);
 }
 /* Box an IEEE-754 double. GC: allocates; heap operands stay rooted by the caller. */
-static Value mk_float(double d) {
+CLJN_INTERNAL Value mk_float(double d) {
     Float *f = (Float *)obj_alloc(sizeof(Float), T_FLOAT);
     f->d = d;
     return (Value)f;
@@ -33,7 +33,7 @@ Value cljn_float_from_bits(Value bits) {
 }
 /* Coerce a numeric Value to double, a BigInt correctly rounded (#911); a
  * non-number throws through throw_not_number (#1062, #602). */
-static double num_to_double(Value v, const char *op) {
+CLJN_INTERNAL double num_to_double(Value v, const char *op) {
     if (num_is_exact(v)) return exact_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
@@ -89,7 +89,7 @@ Value cljn_dec(Value a) {
 }
 
 /* TRUEV or FALSEV for the C truth value `b`. */
-static Value b2v(int b) { return b ? TRUEV : FALSEV; }
+CLJN_INTERNAL Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`: exact for rationals and BigDecimals (#912, #914), else as doubles. */
 Value cljn_lt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
 /* Return tagged boolean `a <= b`. */
@@ -198,6 +198,11 @@ int cljn_equal_raw(Value a, Value b) {
     /* A Byte equals the Long of the same value, as Clojure = compares integers. */
     if (IS_BYTE(a) || IS_BYTE(b)) return num_unbyte(a) == num_unbyte(b);
     int ta = obj_type(a), tb = obj_type(b);
+    if (ta == T_HOST) {
+        /* Object.equals of a reified object (#1366), as Util.equiv calls it. */
+        Value equals = host_capability(a, CORE_EQUALS);
+        if (equals != NIL) return cljn_truthy(call_fn2(equals, a, b));
+    }
     /* Keywords are interned (#478): a keyword equals only itself. */
     if (ta == T_KW || tb == T_KW) return 0;
     if ((ta == T_STR && tb == T_STR) || (ta == T_SYM && tb == T_SYM)) {
@@ -334,8 +339,13 @@ Value cljn_seqp(Value x) {
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */
 Value cljn_vectorp(Value x) { int t = obj_type(x); return b2v(t == T_VEC || t == T_TVEC); }
-/* Return tagged boolean indicating whether `x` uses any native map representation. */
-Value cljn_mapp(Value x) { int t = obj_type(x); return b2v(t == T_MAP || t == T_HMAP || t == T_SMAP); }
+/* Return tagged boolean indicating whether `x` is a map: an array, hash or sorted
+ * map, or a record, which implements IPersistentMap (#1231). ABI: the tags of
+ * MAP_TYPES in clojure-codegen/src/constants.rs. Pure. */
+Value cljn_mapp(Value x) {
+    int t = obj_type(x);
+    return b2v(t == T_MAP || t == T_HMAP || t == T_SMAP || t == T_RECORD);
+}
 /* Return tagged boolean indicating whether `x` is an immutable byte sequence. */
 Value cljn_bytesp(Value x) { return b2v(obj_type(x) == T_BYTES); }
 /*
@@ -380,6 +390,7 @@ Value cljn_emptyp(Value v) {
     if (obj_type(v) == T_CONS) {
         return FALSEV;
     }
+    if (host_eduction_p(v)) v = host_eduction_seq(v);
     v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
@@ -388,6 +399,7 @@ Value cljn_emptyp(Value v) {
     }
     switch (obj_type(v)) {
         case T_STR: return b2v(((Str *)v)->len == 0);
+        case T_SBUILDER: return b2v(((StrBuilder *)v)->len == 0); /* a CharSequence (#1293) */
         case T_SET: return b2v(((Vec *)v)->len == 0);
         case T_HSET: return b2v(((HMap *)v)->count == 0);
         case T_VEC: return b2v(((PVec *)v)->count == 0);
@@ -441,6 +453,7 @@ static Value object_array_rest(Value v) {
     return acc;
 }
 
+static Value first_general(Value v); /* fwd */
 /*
  * Return the first item of a supported sequence or NIL when empty.
  *
@@ -456,6 +469,12 @@ Value cljn_first(Value v) {
     if (obj_type(v) == T_CONS) {
         return ((Cons *)v)->head;
     }
+    return first_general(v);
+}
+/* cljn_first of a value that is not a cons cell. Out of line so the cons path
+ * of cljn_first saves no registers and sets no stack guard (#1375). */
+static __attribute__((noinline)) Value first_general(Value v) {
+    if (obj_type(v) == T_SBUILDER) return cljn_first(cljn_seq(v)); /* #1293 */
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_first(v);
     if (v == EMPTY || v == NIL) return NIL;
@@ -494,6 +513,7 @@ Value cljn_first(Value v) {
     throw_type_error(NOT_SEQABLE_PREFIX, v, "first: não é uma sequência");
     return NIL;
 }
+static Value rest_general(Value v); /* fwd */
 /*
  * Return the remaining items as a sequence, or EMPTY when no items remain.
  *
@@ -508,6 +528,12 @@ Value cljn_rest(Value v) {
     if (obj_type(v) == T_CONS) {
         return ((Cons *)v)->tail;
     }
+    return rest_general(v);
+}
+/* cljn_rest of a value that is not a cons cell. Out of line so the cons path
+ * of cljn_rest saves no registers and sets no stack guard (#1375). */
+static __attribute__((noinline)) Value rest_general(Value v) {
+    if (obj_type(v) == T_SBUILDER) return cljn_rest(cljn_seq(v)); /* #1293 */
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_rest(v);
     if (v == EMPTY || v == NIL) return EMPTY;
@@ -574,10 +600,17 @@ static Value seq_nonempty(Value v) {
  * other collections materialize first/rest. GC: roots the input across
  * realization; allocation and failures follow first/rest.
  * ABI: Runtime::seq in runtime_abi.rs. */
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
 Value cljn_seq(Value v) {
     if (v == NIL || v == EMPTY) return NIL;
     if (obj_type(v) == T_CONS) return v;
+    Value seq_method = host_capability(v, CORE_SEQ);
+    if (seq_method != NIL) return call_fn1(seq_method, v); /* Seqable.seq (#1366) */
     if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
+    if (host_eduction_p(v)) v = host_eduction_seq(v); /* a fresh seq (#885) */
+    /* A StringBuilder is a CharSequence: its units at this moment (#1293). GC:
+     * the caller roots the builder; the snapshot is rooted below. */
+    if (obj_type(v) == T_SBUILDER) v = cljn_sb_to_string(v);
     cljn_gc_push(v);
     Value result = cljn_truthy(cljn_emptyp(v)) ? NIL : seq_nonempty(v);
     cljn_gc_popn(1);
@@ -615,18 +648,25 @@ static int64_t count_seq(Value v) {
  *
  * Flat and tree collections are O(1); cons lists are O(n). A string counts its
  * UTF-16 units, as on the JVM (#216, #322): O(n) on the first call, which
- * caches the count in the string header, and O(1) afterwards (#1099). An
+ * caches the count in the string header, and O(1) afterwards (#1099); a
+ * StringBuilder its UTF-16 units in O(1) (#1293). An
  * infinite repeat (#415) throws the catchable :infinite-sequence error, where
  * the JVM never returns. A number, boolean, keyword or symbol throws the JVM's
  * UnsupportedOperationException (#1063).
  */
 Value cljn_count(Value v) {
     if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
+    Value count_method = host_capability(v, CORE_COUNT);
+    if (count_method != NIL) return call_fn1(count_method, v); /* Counted.count (#1366) */
+    if (host_eduction_p(v)) { /* the JVM's Eduction is not Counted (#885) */
+        throw_type_error(COUNT_UNSUPPORTED_PREFIX, v, "count: tipo sem contagem");
+    }
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
     switch (obj_type(v)) {
         case T_STR: return MK_FIX(str_units_before((Str *)v, ((Str *)v)->len));
+        case T_SBUILDER: return MK_FIX(((StrBuilder *)v)->units); /* #1293 */
         case T_BYTES: return MK_FIX(((Bytes *)v)->len);
         case T_SET: return MK_FIX(((Vec *)v)->len);
         case T_HSET: return MK_FIX(((HMap *)v)->count);
@@ -650,7 +690,7 @@ Value cljn_count(Value v) {
  * The first `/` separates; a lone "/" has no namespace, and "ns//" names "/".
  * Pure; does not allocate. O(len).
  */
-static size_t named_slash(const Str *s) {
+CLJN_INTERNAL size_t named_slash(const Str *s) {
     if (s->len <= 1) {
         return s->len;
     }
@@ -715,16 +755,21 @@ static void require_name_parts(Value ns, Value name, const char *fatal) {
     }
 }
 /*
- * `(symbol x)`: a symbol with the text of a string or keyword; a symbol unchanged.
+ * `(symbol x)`: a symbol with the text of a string or keyword; a symbol unchanged;
+ * a clojure.lang.Var host object's qualified name symbol, its slot 0, as Clojure
+ * 1.10+ converts a Var (#1289).
  *
  * Another Value throws the JVM's IllegalArgumentException "no conversion to
- * symbol" (#1063); unlike the JVM, a Var is not converted. Allocates; `x` must
- * be rooted by the caller. ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
+ * symbol" (#1063). Allocates only for a string or keyword; `x` must be rooted by
+ * the caller. ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_symbol(Value x) {
     int t = obj_type(x);
     if (t == T_SYM) {
         return x;
+    }
+    if (host_class_p(x, "clojure.lang.Var")) {
+        return ((HostObject *)x)->slots[0];
     }
     if (t != T_STR && t != T_KW) {
         throw_type_error(NO_SYMBOL_CONVERSION, x, "symbol: esperava string, keyword ou símbolo");
@@ -800,7 +845,9 @@ Value cljn_keyword2(Value ns, Value name) {
  *
  * One `Ref` type carries a kind tag and one value. The runtime is single-threaded,
  * so atom updates need no synchronization; the compiled core builds `swap!`,
- * `deref`, `force` and `memoize` on these four entries. No validators or watches.
+ * `deref`, `force` and `memoize` on these four entries. An atom also holds its
+ * metadata (#903) and its watch map (#1129); the compiled core calls the
+ * watches. No validators.
  */
 
 /* Return the Ref behind `ref`, or terminate with the Portuguese `message`. */
@@ -818,6 +865,7 @@ Value cljn_ref_new(Value kind, Value value) {
     r->kind = FIX(kind);
     r->value = value;
     r->meta = NIL;
+    r->watches = NIL;
     return (Value)r;
 }
 
@@ -848,4 +896,18 @@ Value cljn_ref_meta(Value ref) { return ref_require(ref, "meta: esperava uma ref
 Value cljn_ref_set_meta(Value ref, Value meta) {
     ref_require(ref, "reset-meta!: esperava uma referência")->meta = meta;
     return meta;
+}
+
+/* The watch map of a reference (#1129): the map of watch keys to functions
+ * stored by `cljn_ref_set_watches`, or nil, also for any other value, so the
+ * caller's own check reports a non-reference. Pure. ABI: counterpart
+ * `ref_watches`. */
+Value cljn_ref_watches(Value x) { return obj_type(x) == T_REF ? ((Ref *)x)->watches : NIL; }
+
+/* Store `watches`, a map or nil, as the watch map of a reference and return it
+ * (#1129). Does not allocate; non-references are fatal. GC: `watches` stays
+ * reachable through the reference. ABI: counterpart `ref_set_watches`. */
+Value cljn_ref_set_watches(Value ref, Value watches) {
+    ref_require(ref, "add-watch: esperava um atom")->watches = watches;
+    return watches;
 }

@@ -1,7 +1,7 @@
 //! Unit tests for macroexpand.rs.
 
 use super::*;
-use clojure_interp::GensymCounter;
+use crate::session::BuildSession;
 
 fn read(source: &str) -> Vec<SForm> {
     let resolver = clojure_reader::Resolver::new("user").with_clojure_core();
@@ -18,7 +18,7 @@ fn sources(texts: &[&str]) -> SourceMap {
 }
 
 fn expanded(source: &str) -> String {
-    expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source]))
+    expand_user_macros(read(source), &BuildSession::default(), &sources(&[source]))
         .expect("expansion")
         .iter()
         .map(|form| form.node.to_string())
@@ -36,7 +36,7 @@ fn namespaces_without_macros_pass_through_unchanged() {
 fn defmacro_is_removed_and_calls_expand_with_the_call_span() {
     let source = "(defmacro twice [x] `(+ ~x ~x)) (println (twice 2))";
     let forms =
-        expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source])).unwrap();
+        expand_user_macros(read(source), &BuildSession::default(), &sources(&[source])).unwrap();
     assert_eq!(forms.len(), 1);
     assert_eq!(forms[0].node.to_string(), "(println (clojure.core/+ 2 2))");
     let Form::List(items) = &forms[0].node else {
@@ -80,7 +80,7 @@ fn form_env_helpers_and_nested_expansion_are_available() {
 #[test]
 fn failures_name_skipped_helpers() {
     let source = "(defn broken [] (no-such-fn)) (def bad (no-such-fn)) (defmacro m [] (bad)) (m)";
-    let error = expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source]))
+    let error = expand_user_macros(read(source), &BuildSession::default(), &sources(&[source]))
         .unwrap_err();
     assert_eq!(error.code, "E0130");
     assert!(
@@ -125,12 +125,11 @@ fn each_source_file_starts_in_user_even_after_another_namespace() {
     ];
     let mut forms = clojure_reader::read_source(0, texts[0], &resolver).unwrap();
     forms.extend(clojure_reader::read_source(1, texts[1], &resolver).unwrap());
-    let output: Vec<String> =
-        expand_user_macros(forms, &GensymCounter::default(), &sources(&texts))
-            .unwrap()
-            .iter()
-            .map(|f| f.node.to_string())
-            .collect();
+    let output: Vec<String> = expand_user_macros(forms, &BuildSession::default(), &sources(&texts))
+        .unwrap()
+        .iter()
+        .map(|f| f.node.to_string())
+        .collect();
     assert_eq!(
         output,
         ["(ns lib)", "(defn concat [a b] a)", "(clojure.core/+ 1)"]
@@ -174,7 +173,7 @@ fn a_definition_returned_in_a_do_serves_the_next_macro_of_that_do() {
 fn defined_var_reports_simple_names_and_privacy() {
     let forms = read(
         "(defn f [] 1) (defn- g [] 2) (def ^:private h 3) (def ^{:private true} i 4) \
-         (def j 5) (def x/k 6) (defmacro m [] 7)",
+         (def j 5) (def x/k 6) (defmacro m [] 7) (defonce ^:private o (atom 8))",
     );
     let vars: Vec<_> = forms.iter().map(definition::defined_var).collect();
     assert_eq!(vars[0], Some(("f".into(), false)));
@@ -184,6 +183,7 @@ fn defined_var_reports_simple_names_and_privacy() {
     assert_eq!(vars[4], Some(("j".into(), false)));
     assert_eq!(vars[5], None);
     assert_eq!(vars[6], None);
+    assert_eq!(vars[7], Some(("o".into(), true)));
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn macros_call_public_functions_of_required_namespaces() {
 fn a_private_function_of_another_namespace_is_not_public() {
     let source = "(ns lib.s) (defn- hidden [] 1) \
                   (ns lib.m (:require [lib.s :as s])) (defmacro peek [] (s/hidden)) (peek)";
-    let error = expand_user_macros(read(source), &GensymCounter::default(), &sources(&[source]))
+    let error = expand_user_macros(read(source), &BuildSession::default(), &sources(&[source]))
         .unwrap_err();
     assert_eq!(error.code, "E0130");
     assert!(
@@ -255,5 +255,61 @@ fn a_macro_definition_with_test_metadata_registers_its_test() {
     assert!(
         out.contains("(clojure.core/__cljn-register-var-test! {:ns (quote demo), :name (quote mc), :var (var mc), :test (clojure.core/fn [] (= 1 1))})"),
         "{out}"
+    );
+}
+
+#[test]
+fn a_defmacro_returned_by_another_macro_defines_a_macro_here() {
+    let source = "(ns p) (defmacro deftime [& body] `(do ~@body)) \
+                  (ns app (:require [p :as p])) (defn k [] 3) \
+                  (p/deftime (defmacro scaled [x] `(* ~(k) ~x))) (scaled 2)";
+    assert_eq!(
+        expanded(source),
+        "(ns p)\n(ns app (:require [p :as p]))\n(defn k [] 3)\n(clojure.core/* 3 2)"
+    );
+}
+
+#[test]
+fn a_namespace_whose_expansions_define_no_macro_keeps_no_macro_table() {
+    let source = "(ns p) (defmacro id [x] x) (ns app (:require [p :as p])) (p/id (defn f [] 1))";
+    assert_eq!(
+        expanded(source),
+        "(ns p)\n(ns app (:require [p :as p]))\n(defn f [] 1)"
+    );
+}
+
+#[test]
+fn locals_and_parameters_shadow_user_macros_in_operator_position() {
+    let source = "(defmacro twice [x] `(do ~x ~x)) \
+                  [(let [twice inc] (twice 1)) ((fn [twice] (twice 2)) inc) \
+                  (letfn [(twice [x] x)] (twice 3)) (twice 4)]";
+    assert_eq!(
+        expanded(source),
+        "[(let [twice inc] (twice 1)) ((fn [twice] (twice 2)) inc) \
+         (letfn [(twice [x] x)] (twice 3)) (do 4 4)]"
+    );
+    let binding = "(defmacro twice [x] `(do ~x ~x)) (let [a (twice 1) twice inc] [a (twice 2)])";
+    assert_eq!(
+        expanded(binding),
+        "(let [a (do 1 1) twice inc] [a (twice 2)])",
+        "a binding's own init still sees the macro"
+    );
+}
+
+#[test]
+fn macro_parameters_and_locals_shadow_threading_and_user_macros() {
+    let source = "(defmacro twice [x] `(do ~x ~x)) \
+                  (defmacro apply-twice [twice] (list twice 1)) (apply-twice inc) \
+                  (let [-> list] (-> 1 2))";
+    assert_eq!(expanded(source), "(inc 1)\n(let [-> list] (-> 1 2))");
+}
+
+#[test]
+fn env_maps_the_visible_locals_and_is_nil_at_the_top_level() {
+    let source = "(defmacro env [] (if &env [(count &env) (contains? &env 'a)] :none)) \
+                  [(env) (let [a 1 {:keys [b]} {} a 2] (env)) ((fn f [x] (env)) 1)]";
+    assert_eq!(
+        expanded(source),
+        "[:none (let [a 1 {:keys [b]} {} a 2] [2 true]) ((fn f [x] [2 false]) 1)]"
     );
 }

@@ -16,18 +16,18 @@ fn expansion(source: &str) -> Option<String> {
 }
 
 #[test]
-fn defmulti_skips_documentation_and_reads_the_default_option() {
+fn defmulti_skips_documentation_and_reads_the_default_and_hierarchy_options() {
     assert_eq!(
         expansion("(defmulti f \"doc\" {:a 1} :kind :hierarchy h :default :none)").unwrap(),
-        "(def f (__multi-fn \"f\" :kind :none))"
+        "(def f (__multi-fn \"f\" :kind :none h))"
     );
     assert_eq!(
         expansion("(defmulti f identity)").unwrap(),
-        "(def f (__multi-fn \"f\" identity :default))"
+        "(def f (__multi-fn \"f\" identity :default nil))"
     );
     assert_eq!(
         expansion("(defmulti f \"only-a-dispatch-string\")").unwrap(),
-        "(def f (__multi-fn \"f\" \"only-a-dispatch-string\" :default))"
+        "(def f (__multi-fn \"f\" \"only-a-dispatch-string\" :default nil))"
     );
 }
 
@@ -35,11 +35,11 @@ fn defmulti_skips_documentation_and_reads_the_default_option() {
 fn defmethod_wraps_its_tail_in_a_fn() {
     assert_eq!(
         expansion("(defmethod f :x [a] (inc a))").unwrap(),
-        "(__add-method f :x (fn [a] (inc a)))"
+        "(__add-method f :x (clojure.core/fn [a] (inc a)))"
     );
     assert_eq!(
         expansion("(defmethod f :x ([a] a) ([a b] b))").unwrap(),
-        "(__add-method f :x (fn ([a] a) ([a b] b)))"
+        "(__add-method f :x (clojure.core/fn ([a] a) ([a b] b)))"
     );
 }
 

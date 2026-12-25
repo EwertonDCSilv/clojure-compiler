@@ -66,7 +66,7 @@ mais a **política** aplicada (ver seção seguinte).
 | Inteiros: overflow de `long` | promove p/ exceção; `'`+ p/ BigInt | `i64` checado; sem BigInt no MVP | **feature flag futura** (`bigint`) |
 | `(/ 1 2)` | `1/2` (Ratio) | erro "ratio não suportado" | erro (evita divergência silenciosa) |
 | `(= 1 1.0)` | `false` | `false` (igual) | compatível |
-| Ordem de iteração de `hash-map` | não especificada | pode diferir | compatível (não garantido dos dois lados) |
+| Ordem de iteração de `hash-map`/`hash-set` | trie do hasheq | a mesma para chaves escalares (#1112); coleções, BigDecimal e objetos host como chave usam hash substituto e podem diferir | compatível |
 | Hash de valores (`hash`) | algoritmo específico `[JVM]` | algoritmo próprio | **divergente por design**; `=` preservado, `hash` numérico pode diferir |
 | `eval` / REPL em runtime | presente | ausente (AOT) | erro / recurso `[FUTURO]` |
 | `clojure.java.io` | objetos/classes Java | `cljn.io` com `Path`, `Bytes` e handles nativos | substituição documentada em [IO_SPEC](IO_SPEC.md) |

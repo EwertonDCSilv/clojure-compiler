@@ -21,3 +21,11 @@ fn gensym_names_follow_the_jvm_shapes() {
     let error = gensym(&counter, &[Value::Nil, Value::Nil]).unwrap_err();
     assert!(error.contains("gensym"), "{error}");
 }
+
+#[test]
+fn gensym_next_draws_from_the_gensym_sequence() {
+    let counter = GensymCounter::default();
+    assert_eq!(pr_str(&gensym_next(&counter, &[]).unwrap()), "1");
+    assert_eq!(pr_str(&gensym(&counter, &[]).unwrap()), "G__2");
+    assert!(gensym_next(&counter, &[Value::Nil]).is_err());
+}

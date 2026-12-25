@@ -1,0 +1,6 @@
+HELLO!
+6 n=1 NUM! 9
+11 10
+[:app.text/kind 7]
+:app.main/local true
+ONCE!

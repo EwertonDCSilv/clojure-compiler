@@ -51,7 +51,7 @@ fn the_probe_keeps_registered_values_and_reports_their_use() {
 fn tagged_files_are_read_again_with_the_namespaces_loaded_before_them() {
     let registry = registry("{app/id app.readers/read-id}");
     let (sm, _, forms, tagged) = load(&[READERS, "(ns app.main) (def x #app/id [1 2])"], &registry);
-    let output = resolve_tags(forms, &tagged, &registry, &sm, &GensymCounter::default()).unwrap();
+    let output = resolve_tags(forms, &tagged, &registry, &sm, &BuildSession::default()).unwrap();
     let printed: Vec<String> = output.iter().map(|form| form.node.to_string()).collect();
     assert_eq!(printed.len(), 4);
     assert_eq!(printed[3], "(def x (quote [2 1]))");
@@ -62,7 +62,7 @@ fn a_data_reader_namespace_loaded_after_its_use_is_e0137() {
     let registry = registry("{app/id app.readers/read-id}");
     let (sm, _, forms, tagged) = load(&["(ns app.main) (def x #app/id [1 2])", READERS], &registry);
     let errors =
-        resolve_tags(forms, &tagged, &registry, &sm, &GensymCounter::default()).unwrap_err();
+        resolve_tags(forms, &tagged, &registry, &sm, &BuildSession::default()).unwrap_err();
     assert_eq!(errors.items[0].code, "E0047");
 }
 

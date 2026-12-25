@@ -11,7 +11,9 @@
 //!
 //! Data readers are consulted only for custom tags: record constructors,
 //! `#uuid` and `#inst` keep their built-in readers, and an unselected
-//! reader-conditional branch never calls them.
+//! reader-conditional branch never calls them. Data readers that read every
+//! tag ([`DataReaders::reads_every_tag`]) also receive those, as
+//! `clojure.edn` passes every tag to its `:readers` (#1358).
 
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
@@ -28,6 +30,12 @@ pub trait DataReaders {
         value: SForm,
         span: Span,
     ) -> Option<Result<SForm, Diagnostic>>;
+
+    /// Whether every tag, `#inst`, `#uuid` and record constructors
+    /// included, goes to [`Self::read_tag`], as in EDN; false by default.
+    fn reads_every_tag(&self) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]

@@ -5,13 +5,16 @@
 
 use crate::ast::*;
 use crate::catch_clauses::{catch_handler, split_try};
-use crate::core_names::is_core;
-use crate::destructure;
 use crate::int_literal::int_literal;
 use crate::primitives::*;
 use crate::regex_dialect;
 use crate::top_level::*;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::destructure;
+use clojure_expand::{
+    is_core,
+    macros::{case, case_star, letfn, reify},
+};
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;
@@ -271,6 +274,9 @@ impl<'a> Analyzer<'a> {
         if op.ns.is_some() && !is_core(op.ns.as_deref()) {
             return self.resolve_call(op.ns.as_deref(), &op.name, args, span);
         }
+        if self.shadows_core_operator(op) {
+            return self.call_named(None, &op.name, args, span);
+        }
         match op.name.as_str() {
             "if" => {
                 if args.len() < 2 || args.len() > 3 {
@@ -286,7 +292,7 @@ impl<'a> Analyzer<'a> {
                     Some(e) => self.analyze(e, tail)?,
                     None => Ast::Nil,
                 };
-                Ok(Ast::If(Box::new(test), Box::new(then), Box::new(els)))
+                Ok(crate::if_folding::fold_if(test, then, els))
             }
             "do" => self.analyze_body(args, span, tail),
             "let" | "let*" => self.analyze_let(args, span, tail),
@@ -294,15 +300,14 @@ impl<'a> Analyzer<'a> {
             "recur" => self.analyze_recur(args, span, tail),
             "fn" | "fn*" => self.analyze_fn(args, span),
             // INVARIANT: the expander rewrites every well-formed `letfn*`.
-            "letfn*" => Err(crate::letfn::star_error(args, span)),
+            "letfn*" => Err(letfn::star_error(args, span)),
             // INVARIANT: the expander rewrites every well-formed `case*`.
-            "case*" => Err(crate::case_star::error(args, span)),
+            "case*" => Err(case_star::error(args, span)),
+            // INVARIANT: the expander rewrites every well-formed `case` (#1202).
+            "case" => Err(case::error(args, span)),
             // A supported `reify` was already expanded (#462).
-            "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
-            "reify*" => Err(unsupported(
-                crate::reify::star_unsupported_message(args),
-                span,
-            )),
+            "reify" => Err(unsupported(reify::unsupported_message(args), span)),
+            "reify*" => Err(unsupported(reify::star_unsupported_message(args), span)),
             "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
             "set!" if crate::compiler_control::is_flag_assignment(args) => {
@@ -321,7 +326,7 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "binding" => self.analyze_binding(args, span),
-            "defmethod" => self.analyze_lexical_defmethod(args, span),
+            n if crate::lexical_extend::is_registration(n) => self.register(n, args, span),
             "set!" => self.analyze_set_field(args, span),
             "with-open" => self.analyze_with_open(args, span),
             "with-in-str" => {
@@ -365,9 +370,9 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
-            "get-method" => match self.analyze_get_method(args) {
+            "get-method" | "prefer-method" => match self.analyze_multi_query(&op.name, args) {
                 Some(lowered) => lowered,
-                None => self.resolve_call(op.ns.as_deref(), "get-method", args, span),
+                None => self.resolve_call(op.ns.as_deref(), &op.name, args, span),
             },
             "instance?" => match self
                 .analyze_multi_fn_instance(args)
@@ -407,8 +412,8 @@ impl<'a> Analyzer<'a> {
             if self.globals.contains_key(&sym) || self.sigs.contains_key(&sym) {
                 return Some(sym);
             }
-            // Fall back to a project-global name referenced through a namespace.
-            if self.sigs.contains_key(name) {
+            // A project-global name through a namespace; `Math/floor` is static (#1304).
+            if self.sigs.contains_key(name) && !crate::interop::looks_like_class(q) {
                 return Some(name.to_string());
             }
             return None;
@@ -786,7 +791,8 @@ impl<'a> Analyzer<'a> {
         })
     }
 
-    /// Lowers `with-open` to nested bindings and `try/finally` cleanup.
+    /// Lowers `with-open` to nested bindings and `try/finally` cleanup with
+    /// the shared [`clojure_expand::with_open::lower`] (#1358).
     ///
     /// Resources close in reverse acquisition order, including exceptional exit.
     pub(crate) fn analyze_with_open(
@@ -794,46 +800,14 @@ impl<'a> Analyzer<'a> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        let first = args
-            .first()
-            .ok_or_else(|| unsupported("with-open requer vetor de bindings", span))?;
-        let Form::Vector(binds) = first.node.strip_meta() else {
-            return Err(unsupported("with-open requer vetor de bindings", span));
-        };
-        if binds.len() % 2 != 0 {
-            return Err(unsupported("with-open: bindings em pares", span));
-        }
-        let mut pairs: Vec<(SForm, SForm)> = Vec::new();
-        let mut i = 0;
-        while i < binds.len() {
-            let nf = &binds[i];
-            if !matches!(nf.node.strip_meta(), Form::Symbol(_)) {
-                return Err(unsupported("with-open: alvo deve ser um símbolo", nf.span));
-            }
-            pairs.push((nf.clone(), binds[i + 1].clone()));
-            i += 2;
-        }
-        let sf = |f: Form| SForm::new(f, span);
         let cleanup = "__cljn-with-open-close";
         let closer = if self.sigs.contains_key(&mangle("clojure.core", cleanup)) {
             Form::Symbol(clojure_syntax::Name::qualified("clojure.core", cleanup))
         } else {
             Form::sym("close")
         };
-        let mut acc: Vec<SForm> = args[1..].to_vec();
-        for (name, res) in pairs.into_iter().rev() {
-            let close_call = sf(Form::List(vec![sf(closer.clone()), name.clone()]));
-            let finally = sf(Form::List(vec![sf(Form::sym("finally")), close_call]));
-            let mut try_items = vec![sf(Form::sym("try"))];
-            try_items.extend(acc);
-            try_items.push(finally);
-            let let_form = sf(Form::List(vec![
-                sf(Form::sym("let*")),
-                sf(Form::Vector(vec![name, res])),
-                sf(Form::List(try_items)),
-            ]));
-            acc = vec![let_form];
-        }
+        let acc = clojure_expand::with_open::lower(args, span, &closer)
+            .map_err(|(message, at)| unsupported(message, at))?;
         match acc.len() {
             0 => Ok(Ast::Nil),
             1 => self.analyze(&acc[0], false),

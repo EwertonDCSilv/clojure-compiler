@@ -27,8 +27,8 @@
 mod registry;
 mod runner;
 
+use crate::session::BuildSession;
 use clojure_diagnostics::{Diagnostic, Diagnostics};
-use clojure_interp::GensymCounter;
 use clojure_reader::{DataReaders, Resolver};
 use clojure_span::{SourceId, SourceMap, Span};
 use clojure_syntax::{Name, SForm};
@@ -59,7 +59,7 @@ impl DataReaders for Probe<'_> {
 /// Reads source `src` of `text` in namespace `user` with the core identity
 /// profile, as every project file is read, and reports whether it uses a tag
 /// of `registry`, so that [`resolve_tags`] must read it again. Prefix lists of
-/// its `ns` form are flattened ([`crate::libspecs`]).
+/// its `ns` form are flattened ([`clojure_expand::prefix_lists`]).
 ///
 /// # Errors
 ///
@@ -73,14 +73,14 @@ pub(crate) fn read_project_source(
     let initial = Resolver::new("user").with_clojure_core();
     if registry.is_empty() {
         let forms = clojure_reader::read_source(src, text, &initial)?;
-        return Ok((crate::libspecs::flatten(forms)?, false));
+        return Ok((clojure_expand::prefix_lists::flatten(forms)?, false));
     }
     let mut probe = Probe {
         registry,
         used: false,
     };
     let forms = clojure_reader::read_source_with(src, text, &initial, &mut probe)?;
-    Ok((crate::libspecs::flatten(forms)?, probe.used))
+    Ok((clojure_expand::prefix_lists::flatten(forms)?, probe.used))
 }
 
 /// Re-reads the files of `forms` listed in `tagged` with the data readers of
@@ -99,12 +99,12 @@ pub(crate) fn resolve_tags(
     tagged: &[SourceId],
     registry: &Registry,
     sm: &SourceMap,
-    gensym: &GensymCounter,
+    session: &BuildSession,
 ) -> Result<Vec<SForm>, Diagnostics> {
     if tagged.is_empty() {
         return Ok(forms);
     }
-    let mut runner = Runner::new(registry, gensym);
+    let mut runner = Runner::new(registry, session);
     let mut output = Vec::with_capacity(forms.len());
     for (source, file) in split_by_source(forms) {
         if !tagged.contains(&source) {
@@ -115,7 +115,7 @@ pub(crate) fn resolve_tags(
         let initial = Resolver::new("user").with_clojure_core();
         let file =
             clojure_reader::read_source_with(source, sm.text(source), &initial, &mut runner)?;
-        output.extend(crate::libspecs::flatten(file)?);
+        output.extend(clojure_expand::prefix_lists::flatten(file)?);
     }
     Ok(output)
 }

@@ -1,0 +1,15 @@
+id = "b.interop.fipp_instant_members"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The members fipp.ednize and fipp.ednize.instant use: extend-protocol of java.sql.Timestamp and java.lang.Class (never reached, class values are symbols), instance? clojure.lang.IPending with .isRealized, and Instant .atZone in a UTC ZoneId/of zone formatted by DateTimeFormatter/ofPattern, ISO_LOCAL_DATE_TIME and ISO_INSTANT, with the JVM's output under TZ=UTC, in both engines (#1351)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1351"
+
+[run]
+# The JVM reads its default zone from TZ; the native default is always UTC.
+env = { TZ = "UTC" }

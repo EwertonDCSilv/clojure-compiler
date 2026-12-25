@@ -11,20 +11,22 @@
 //!   name symbol;
 //! - every `deftype` class to its class symbol, the munged namespace and name;
 //! - every record of namespace `a.b-c` named `R`, JVM class `a.b_c.R`, to its
-//!   name keyword `:R`, as `class` returns it.
+//!   name keyword `:R`, as `class` returns it;
+//! - the primitive and Object array classes, such as `[J`, to their binary
+//!   name symbol (#1355).
 //!
-//! [`static_extra_args`] passes the table to the compiled-core `forName`
-//! functions as their last argument. It passes the constructor table of
-//! [`crate::constructor_table`] to `Reflector/invokeConstructor` and
-//! `Reflector/invokeStaticMethod`, and [`instance_extra_args`] passes it to
+//! The interop lowering passes the table to the compiled-core `forName`
+//! functions as their last argument (see
+//! `clojure_expand::interop_call::static_extra_args`). It passes the
+//! constructor table of [`crate::constructor_table`] to
+//! `Reflector/invokeConstructor` and `Reflector/invokeStaticMethod`, and to
 //! `.getConstructors`.
 
 use crate::host_classes::{find_class, registry, HostClass};
 use crate::top_level::{form_ns, match_defrecord};
 use crate::type_names::HIERARCHY_CLASSES;
 use crate::JdkEmulation;
-use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, Name, SForm};
+use clojure_syntax::{Name, SForm};
 use std::collections::{BTreeMap, HashMap};
 
 /// The build facts that decide which classes exist.
@@ -50,6 +52,20 @@ pub(crate) fn uses_class_tables(name: &Name) -> bool {
     }
 }
 
+/// The JVM binary names of the primitive and Object array classes, which
+/// `Class/forName` finds; `class` of a native array gives the same symbol.
+const ARRAY_CLASSES: [&str; 9] = [
+    "[B",
+    "[C",
+    "[D",
+    "[F",
+    "[I",
+    "[J",
+    "[S",
+    "[Z",
+    "[Ljava.lang.Object;",
+];
+
 /// The JVM class name of record `name` defined in namespace `ns`.
 fn record_class_name(ns: &str, name: &str) -> String {
     format!("{}.{name}", ns.replace('-', "_"))
@@ -64,6 +80,14 @@ fn class_entries(forms: &[SForm], classes: &BuildClasses<'_>) -> BTreeMap<String
         .chain(HIERARCHY_CLASSES.iter().map(|name| quoted(name)))
         .chain(classes.deftypes.values().map(|class| quoted(class)))
         .collect();
+    // Array classes, whose binary names the reader cannot write as symbols
+    // (#1355); only some have native instances.
+    for array in ARRAY_CLASSES {
+        entries.insert(
+            format!("{array:?}"),
+            format!("(clojure.core/symbol {array:?})"),
+        );
+    }
     let mut ns = String::from("user");
     for form in forms {
         if let Some(name) = form_ns(form) {
@@ -90,37 +114,6 @@ pub(crate) fn table_source(forms: &[SForm], classes: &BuildClasses<'_>) -> Strin
         entries.join(" "),
         crate::constructor_table::table_source(forms, classes.deftypes)
     )
-}
-
-/// The call `(clojure.core/<table>)` of synthesized table function `table`.
-fn table_call(table: &str, span: Span) -> Vec<SForm> {
-    let function = Form::Symbol(Name::qualified("clojure.core", table));
-    vec![Spanned::new(
-        Form::List(vec![Spanned::new(function, span)]),
-        span,
-    )]
-}
-
-/// The arguments appended to the compiled-core call of static `member` of
-/// `host`: the class table for `Class/forName`, the constructor table for the
-/// `Reflector` invocations, none otherwise.
-pub(crate) fn static_extra_args(host: &HostClass, member: &str, span: Span) -> Vec<SForm> {
-    match (host.name, member) {
-        ("java.lang.Class", "forName") => table_call("__cljn-class-names", span),
-        ("clojure.lang.Reflector", _) => table_call("__cljn-constructor-table", span),
-        _ => Vec::new(),
-    }
-}
-
-/// The arguments appended to the compiled-core call of instance method `method`
-/// with `argc` arguments: the constructor table for `.getConstructors`, none
-/// otherwise.
-pub(crate) fn instance_extra_args(method: &str, argc: usize, span: Span) -> Vec<SForm> {
-    if method == "getConstructors" && argc == 0 {
-        table_call("__cljn-constructor-table", span)
-    } else {
-        Vec::new()
-    }
 }
 
 #[cfg(test)]

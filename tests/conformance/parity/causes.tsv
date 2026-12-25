@@ -1,0 +1,204 @@
+# Cause rules of the Bootstrap × AOT × JVM baseline (#1186, ADR-0030).
+# One rule per line: <tracking><TAB><text>. The first rule whose text occurs
+# in the first failing run's message names the issue or allowed difference
+# that owns the divergence. Order matters: specific rules come first, and the
+# last group catches the remaining unresolved clojure.core names.
+# A rule whose text is `case=<id>` names one case, for an output mismatch
+# that no message text identifies. A line that starts with `# ` is a comment.
+
+# I/O, environment and process effects (ADR-0030 AD1)
+ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
+ADR-0030 AD1	case=c.clojure_java_browse.open_url_script
+ADR-0030 AD1	classe desconhecida no bootstrap: java.io.File
+ADR-0030 AD1	cljn.io/
+ADR-0030 AD1	bytes: esperava string
+ADR-0030 AD1	cljn.process/
+ADR-0030 AD1	símbolo não resolvido: __cljn-process-
+ADR-0030 AD1	classe desconhecida em catch: cljn.io/IOException
+ADR-0030 AD1	símbolo não resolvido: spit
+ADR-0030 AD1	símbolo não resolvido: slurp
+ADR-0030 AD1	símbolo não resolvido: with-open
+# file writers (`open-out`): the bootstrap engine writes no files
+ADR-0030 AD1	case=c.clojure_java_io.portable
+ADR-0030 AD1	case=c.clojure_java_io.portable_gc_stress
+ADR-0030 AD1	símbolo não resolvido: io/
+ADR-0030 AD1	símbolo não resolvido: clojure.java.io/
+ADR-0030 AD1	símbolo não resolvido: with-in-str
+ADR-0030 AD1	var não encontrada: *in*
+ADR-0030 AD1	símbolo não resolvido: read-line
+ADR-0030 AD1	símbolo não resolvido: shell/sh
+ADR-0030 AD1	símbolo não resolvido: clojure.java.shell/
+ADR-0030 AD1	símbolo não resolvido: System/exit
+ADR-0030 AD1	símbolo não resolvido: *command-line-args*
+ADR-0030 AD1	símbolo não resolvido: browse/
+ADR-0030 AD1	símbolo não resolvido: clojure.java.browse/
+ADR-0030 AD1	símbolo não resolvido: File.
+ADR-0030 AD1	símbolo não resolvido: PipedInputStream.
+
+# defmacro in interpreted code
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1234	símbolo não resolvido: defmacro
+
+# protocols, records, types, reify and proxy
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1367	case=b.records_protocols.reify_hashed_items
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defprotocol
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: proxy
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: extend
+
+# embedded namespaces that `run` does not load
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1250	case=c.clojure_core_reducers.views_and_fold
+
+# numeric contract (specs/NUMERIC_CONTRACT.md, #1200)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	operação requer inteiros
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
+# the interpreter has no java.lang.Byte value: a byte array item is a Long
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_array_indexed_access
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	case=c.clojure_core.byte_values
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	##NaN
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-bigdec-literal
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	__cljn-ratio-literal
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	BigInt
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	símbolo não resolvido: __cljn-to-bigdec
+# BigIntegers past 128 bits: the interpreter's BigInt is an i128 (#1253, after #1359)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	case=c.clojure_core.test_check_host_members
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	overflow em
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	esperava número, recebeu string
+
+# hash order of small sets, and equality of function references
+
+# macro-body wrapper effects (specs/COMPATIBILITY_SPEC.md)
+specs/COMPATIBILITY_SPEC.md	case=b.macro_body.top_level_require
+# an auto-resolved keyword of an alias that the macro-body wrapper's
+# inner ns declares, which no reader can resolve while it reads the wrapper
+specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
+# a data reader of a namespace that the macro-body wrapper's inner ns
+# requires: the reader calls it while it reads the wrapper, before that ns
+# runs, where the JVM fails too ("Attempting to call unbound fn", #1246)
+specs/COMPATIBILITY_SPEC.md	precisa ser carregado (require) antes do uso da tag
+# syntax-quote and `::k` in a program whose inner ns form the macro-body
+# wrapper reads in `user`: the reader resolves them before that ns runs
+specs/COMPATIBILITY_SPEC.md	case=b.macros.macroexpand_user_macros
+specs/COMPATIBILITY_SPEC.md	case=b.macros.expansion_predicates
+specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
+specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
+specs/COMPATIBILITY_SPEC.md	case=b.namespaces.use_only_list
+specs/COMPATIBILITY_SPEC.md	case=c.clojure_core.hierarchies_multimethod_dispatch
+specs/COMPATIBILITY_SPEC.md	case=c.clojure_core.print_method_records
+# native records print without their namespace (an expected-diff case),
+# where the interpreter prints the JVM's `#ns.Name{...}` (#1267)
+specs/COMPATIBILITY_SPEC.md	case=b.records_protocols.record
+# the macro-body wrapper's own `&form` and `&env` are locals where the
+# program's macros expand, so their `&env` lists them, as the JVM's would
+specs/COMPATIBILITY_SPEC.md	case=b.macros.macro_env_visible_locals
+
+# special forms case*, letfn* and deftype*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: case*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: letfn*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1232	símbolo não resolvido: deftype*
+
+# stdlib namespaces
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: deftest
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: use-fixtures
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.test/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: t/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: pp/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.set/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.string/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: str/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: s/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.edn/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: z/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: data/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: main/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: repl/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: codec/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.pprint/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.zip/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.data/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.main/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: clojure.repl/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	símbolo não resolvido: cljn.pedestal.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1} #{2} #{}
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{2} #{3} #{}
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1236	#{1 2} #{1} #{}
+
+# host interop and exceptions
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=b.namespaces.resolve_current_namespace
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida no bootstrap: Var
+# reset-meta! of a non-reference must throw ClassCastException, read with `class`
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	case=c.clojure_core.reset_meta
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-inst-literal
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	__cljn-uuid-literal
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	classe desconhecida em catch
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	erro: divisão por zero
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: .
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: StringBuilder.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: GregorianCalendar.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: AtomicReference.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: AtomicLong.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: LinkedList.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Object.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: ByteArrayInputStream.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: java.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: LineNumberingPushbackReader.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: StringTokenizer.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: class
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: String
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: bean
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: enumeration-seq
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Math/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Integer/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Long/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Float/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Double/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: UUID/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: URLEncoder/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Charset/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: ByteBuffer/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: PersistentQueue/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: clojure.lang.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	símbolo não resolvido: Throwable->map
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	esperava número, recebeu exception
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeException
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	caught:value!
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	:validated
+
+# host interop the registry lacks, in both engines (#1235)
+specs/adr/0021-native-host-class-registry.md	classe do host não suportada: 
+specs/adr/0021-native-host-class-registry.md	membro do host não suportado: Character/
+https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não suportado: .isNaN
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
+
+# `binding` of a dynamic var another namespace defines (#1257)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 
+
+# runtime primitives the interpreter does not provide yet (#1281)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
+
+
+# deftype and defrecord implementing collection interfaces (#876)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
+
+# missing or divergent clojure.core functions
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=c.clojure_core.format_floating_point
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword como fn requer
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	symbol requer string ou símbolo
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword requer string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	apply: último argumento deve ser
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	format: conversão
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	read-string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciável
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	fn: método deve ser
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	true nil 3
+# cases the bootstrap now runs further since #1292 (host throwables, arrays)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.string_double_value_of
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_interop.arrays_copy_of_range
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=c.clojure_core.native_object_arrays
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1311	case=e.dynamic_loading.top_level_require
+

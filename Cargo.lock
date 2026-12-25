@@ -55,6 +55,7 @@ name = "clojure-analyzer"
 version = "0.0.1"
 dependencies = [
  "clojure-diagnostics",
+ "clojure-expand",
  "clojure-reader",
  "clojure-span",
  "clojure-syntax",
@@ -82,10 +83,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "clojure-expand"
+version = "0.0.1"
+dependencies = [
+ "clojure-diagnostics",
+ "clojure-reader",
+ "clojure-span",
+ "clojure-syntax",
+]
+
+[[package]]
 name = "clojure-interp"
 version = "0.0.1"
 dependencies = [
  "clojure-diagnostics",
+ "clojure-expand",
  "clojure-reader",
  "clojure-span",
  "clojure-syntax",
@@ -106,6 +118,7 @@ dependencies = [
  "clojure-analyzer",
  "clojure-codegen",
  "clojure-diagnostics",
+ "clojure-expand",
  "clojure-interp",
  "clojure-reader",
  "clojure-span",

@@ -1,0 +1,11 @@
+id = "c.clojure_zip.navigation_and_editing"
+level = "C"
+area = "stdlib/clojure-zip"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "clojure.zip vector, seq and xml zippers navigate, edit, rebuild the root, walk depth-first with next/prev/end? and throw the JVM's messages at the root and at a leaf (#1216)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1216"

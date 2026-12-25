@@ -5,19 +5,81 @@
  * then other Values; nil precedes everything, as clojure.lang.Util.compare
  * (#1059). Rationals and BigDecimals compare exactly (#914) and a pair
  * with a double as doubles,
- * NaN equal to every number, as clojure.lang.Numbers.compare (#911); strings,
- * keywords and symbols
- * bytewise; vectors by length and then element by element; unequal remaining
+ * NaN equal to every number, as clojure.lang.Numbers.compare (#911); strings
+ * as `String.compareTo` over UTF-16 units, keywords and symbols by namespace
+ * and then name, and chars by code point, each returning the JVM's magnitude
+ * (#1243); vectors by length and then element by element; unequal remaining
  * values use stable identity order. A collection built by `sorted-map-by` or
  * `sorted-set-by` (#1103) orders, finds and removes keys through its own
  * comparator instead, and every copy keeps it. Updates path-copy and
  * rebalance O(log n) nodes.
  */
-static int cmp_bytes(const char *a, size_t la, const char *b, size_t lb) {
+/* UTF-16 units of the UTF-8 bytes `s[0..n)`: one per code point and one more
+ * for each supplementary code point (a 4-byte sequence). Pure; O(n). */
+static size_t cmp_utf16_units(const char *s, size_t n) {
+    size_t units = 0;
+    for (size_t i = 0; i < n; i++) {
+        uint8_t c = (uint8_t)s[i];
+        units += (size_t)((c & 0xC0) != 0x80) + (size_t)((c & 0xF8) == 0xF0);
+    }
+    return units;
+}
+/* The UTF-16 units of the code point that starts at `s` (`avail` bytes):
+ * `*first`, and `*second` for a surrogate pair, else 0. Pure. */
+static void cmp_utf16_pair(const char *s, size_t avail, int32_t *first, int32_t *second) {
+    int n;
+    uint32_t cp = utf8_decode(s, (int64_t)avail, &n);
+    *second = 0;
+    if (cp < 0x10000) {
+        *first = (int32_t)cp;
+        return;
+    }
+    cp -= 0x10000;
+    *first = (int32_t)(0xD800 + (cp >> 10));
+    *second = (int32_t)(0xDC00 + (cp & 0x3FF));
+}
+/*
+ * `String.compareTo` of UTF-8 texts `a` and `b` (#1243): the difference of
+ * the first unequal UTF-16 units, else the difference of the lengths in units.
+ *
+ * Equal leading bytes are equal leading units, so only the code points at the
+ * first unequal byte are decoded; the order is the JVM's also where UTF-8
+ * byte order differs (U+FFFF sorts after U+1F600). Pure; O(la + lb).
+ */
+static int cmp_text(const char *a, size_t la, const char *b, size_t lb) {
     size_t n = la < lb ? la : lb;
-    int c = memcmp(a, b, n);
-    if (c != 0) return c < 0 ? -1 : 1;
-    return la == lb ? 0 : (la < lb ? -1 : 1);
+    size_t p = 0;
+    while (p < n && a[p] == b[p]) {
+        p++;
+    }
+    if (p == n) {
+        return (int)cmp_utf16_units(a + p, la - p) - (int)cmp_utf16_units(b + p, lb - p);
+    }
+    while (p > 0 && ((uint8_t)a[p] & 0xC0) == 0x80) {
+        p--; /* back to the lead byte of the code point both texts differ in */
+    }
+    int32_t a1, a2, b1, b2;
+    cmp_utf16_pair(a + p, la - p, &a1, &a2);
+    cmp_utf16_pair(b + p, lb - p, &b1, &b2);
+    return a1 != b1 ? a1 - b1 : a2 - b2;
+}
+/* `Symbol.compareTo`, which `Keyword.compareTo` uses (#1243): a name without
+ * a namespace first, then the namespaces and the names as texts. Pure. */
+static int cmp_named(const Str *a, const Str *b) {
+    size_t sa = named_slash(a);
+    size_t sb = named_slash(b);
+    int has_a = sa < a->len;
+    int has_b = sb < b->len;
+    if (has_a != has_b) {
+        return has_a ? 1 : -1;
+    }
+    int c = has_a ? cmp_text(a->data, sa, b->data, sb) : 0;
+    if (c != 0) {
+        return c;
+    }
+    size_t na = has_a ? sa + 1 : 0;
+    size_t nb = has_b ? sb + 1 : 0;
+    return cmp_text(a->data + na, a->len - na, b->data + nb, b->len - nb);
 }
 /* Ordering class: number 0, string 1, keyword 2, symbol 3, vector 4, other 5. */
 static int compare_class(Value v) {
@@ -63,12 +125,16 @@ static int compare_vectors(PVec *a, PVec *b) {
     }
     return 0;
 }
-/* Three-way comparison (-1, 0 or 1) behind `compare` and the sorted collections,
- * in the order described in the file header. Bytes compare as the equal Longs.
+/* Three-way comparison behind `compare` and the sorted collections, in the
+ * order described in the file header: negative, zero or positive, with the
+ * JVM's magnitude for text and chars. Bytes compare as the equal Longs.
  * Does not allocate. */
 static int compare_raw(Value a, Value b) {
     if (a == NIL || b == NIL) {
         return (b == NIL) - (a == NIL); /* nil sorts first (#1059) */
+    }
+    if (IS_CHAR(a) && IS_CHAR(b)) {
+        return (int)CHAR_CP(a) - (int)CHAR_CP(b); /* Character.compareTo (#1243) */
     }
     a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
     b = num_unbyte(b);
@@ -83,7 +149,12 @@ static int compare_raw(Value a, Value b) {
         return (int)jvm_hooks.relate(JAVA_COMPARE, a, b); /* Comparable (#601) */
     }
     if (ca != cb) return ca < cb ? -1 : 1;
-    if (ca >= 1 && ca <= 3) { Str *x = (Str *)a, *y = (Str *)b; return cmp_bytes(x->data, x->len, y->data, y->len); }
+    if (ca == 1) {
+        return cmp_text(((Str *)a)->data, ((Str *)a)->len, ((Str *)b)->data, ((Str *)b)->len);
+    }
+    if (ca == 2 || ca == 3) {
+        return cmp_named((Str *)a, (Str *)b);
+    }
     if (ca == 4) {
         return compare_vectors((PVec *)a, (PVec *)b);
     }
@@ -91,17 +162,46 @@ static int compare_raw(Value a, Value b) {
     if (cljn_equal_raw(a, b)) return 0;
     return a < b ? -1 : 1;
 }
-/* Compare two Values and return tagged fixnum -1, 0, or 1; does not allocate. */
+/* Compare two Values as `clojure.core/compare`: a tagged fixnum, negative, zero
+ * or positive, with `compareTo`'s magnitude for text and chars (#1243); does
+ * not allocate. */
 Value cljn_compare(Value a, Value b) { return MK_FIX(compare_raw(a, b)); }
 
-/* Build a two-element map-entry vector inside an existing no-GC context. */
-static Value cljn_vec_pair(Value k, Value v) {
+/* The plain vector `[a b]`, built in a no-GC region so `a` and `b` need no
+ * roots while it is allocated. */
+static Value vec_two(Value a, Value b) {
     gc_disabled++;
     Value e = cljn_vec_empty();
-    e = cljn_vec_conj(e, k);
-    e = cljn_vec_conj(e, v);
+    e = cljn_vec_conj(e, a);
+    e = cljn_vec_conj(e, b);
     gc_disabled--;
     return e;
+}
+/* The map entry `[k v]` that maps produce, a vector marked with
+ * VEC_ENTRY_FLAG (#1116). GC: as vec_two; `k` and `v` need no roots. */
+static Value map_entry_new(Value k, Value v) {
+    Value e = vec_two(k, v);
+    ((Obj *)e)->hash = VEC_ENTRY_FLAG;
+    return e;
+}
+/* Build a two-element map-entry vector inside an existing no-GC context. */
+static Value cljn_vec_pair(Value k, Value v) {
+    return map_entry_new(k, v);
+}
+/*
+ * `(__cljn-map-entry k v)`: the map entry `[k v]`, a clojure.lang.MapEntry
+ * for `class`, `map-entry?`, `instance?` and protocol dispatch (#1116), as
+ * `find` and `(MapEntry. k v)` return. Allocates the vector; may collect
+ * first. GC: the caller roots `k` and `v`.
+ * ABI: counterpart `map_entry` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_map_entry(Value k, Value v) {
+    maybe_gc();
+    return map_entry_new(k, v);
+}
+/* Whether `v` is a map entry, a vector marked by map_entry_new. Pure. */
+static int map_entry_p(Value v) {
+    return obj_type(v) == T_VEC && ((const Obj *)v)->hash == VEC_ENTRY_FLAG;
 }
 
 /* Whether `n` is a red node; NIL leaves are black. */
@@ -146,7 +246,7 @@ static Value tn_fixup(Value hv) {
     if (tn_red(h->left) && tn_red(h->right)) { hv = tn_flip(h); }
     return hv;
 }
-static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
+CLJN_INTERNAL Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
 /*
  * Order of `a` and `b` under comparator `cmp` (#1103): compare_raw when `cmp` is
  * NIL; otherwise its result, as clojure.lang.AFunction.compare reads it. A true
@@ -252,6 +352,20 @@ Value cljn_sorted_empty_by(Value kind, Value cmp) {
     Sorted *s = (Sorted *)sorted_alloc(type);
     s->cmp = cmp;
     return (Value)s;
+}
+
+/*
+ * `__cljn-sorted-comparator` (#1132): the comparator function of sorted map or
+ * set `coll`, or NIL for one in natural order and for any other Value, which
+ * `.comparator` reports as an unsupported receiver. Accepts any Value; does
+ * not allocate or throw. O(1). ABI: sorted_comparator.
+ */
+Value cljn_sorted_comparator(Value coll) {
+    int type = obj_type(coll);
+    if (type != T_SMAP && type != T_SSET) {
+        return NIL;
+    }
+    return ((Sorted *)coll)->cmp;
 }
 
 /* Associate a key/value pair and return a persistent sorted collection. O(log n). */

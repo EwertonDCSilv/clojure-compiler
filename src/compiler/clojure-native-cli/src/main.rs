@@ -14,15 +14,16 @@ use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod build_reports;
 mod command_thread;
 mod data_readers;
 mod jdk_emulation;
 mod jvm_link;
-mod libspecs;
 mod macroexpand;
 mod project;
 mod resources;
 mod runtime_cache;
+mod session;
 
 /// Compilable `clojure.core` subset prepended to every native build.
 const CORE_COMPILED: &str = include_str!("core_compiled.clj");
@@ -60,7 +61,8 @@ fn print_usage() {
          \x20 clojure-native read  <arquivo.clj>           Lê e imprime as forms (dump determinístico)\n\
          \x20 clojure-native eval  <expr>                  Avalia uma expressão (interpretador)\n\
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
-         \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo]\n\
+         \x20                                              [--source-path dir]...\n\
+         \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo] [--link-report arquivo]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
          \x20                                              [--emulated-jdk-classes | --no-emulated-jdk-classes]\n\
@@ -74,7 +76,8 @@ fn print_usage() {
          \x20 none | safe\n\
          \x20 Padrão: none; safe executa passes verificados e especialização de fixnum\n\
          \x20 --ir-experiment adr15 ativa o bundle isolado de valores/roots/ABI\n\
-         \x20 --ir-stats ARQUIVO grava métricas estruturais determinísticas\n",
+         \x20 --ir-stats ARQUIVO grava métricas estruturais determinísticas\n\
+         \x20 --link-report ARQUIVO grava os módulos do runtime ligados e o motivo\n",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -125,14 +128,19 @@ fn cmd_eval(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let src = args.join(" ");
-    let mut it = match Interp::with_core() {
+    let interpreter = session::script_session().and_then(|session| session.interpreter());
+    let mut it = match interpreter {
         Ok(it) => it,
         Err(e) => {
             eprintln!("erro ao carregar core: {e}");
             return ExitCode::FAILURE;
         }
     };
-    match it.eval_source("<eval>", &src) {
+    // Printing the result realizes its lazy seqs first, as the JVM's printer does.
+    match it
+        .eval_source("<eval>", &src)
+        .and_then(|v| it.realize_value(&v))
+    {
         Ok(v) => {
             let out = it.take_output();
             if !out.is_empty() {
@@ -148,7 +156,9 @@ fn cmd_eval(args: &[String]) -> ExitCode {
     }
 }
 
-/// `run <file> [--main]`: interprets the file, then calls `-main` with `--main`.
+/// `run <file> [--main] [--source-path dir]...`: interprets the file, loading
+/// the namespaces it requires from the source roots, then calls `-main` with
+/// `--main`, and finally runs the `core.async` work still queued.
 fn cmd_run(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!("uso: clojure-native run <arquivo.clj>");
@@ -158,7 +168,8 @@ fn cmd_run(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let mut it = match Interp::with_core() {
+    let roots = session::script_source_roots(path, &args[1..]);
+    let mut it = match session::script_interpreter(roots) {
         Ok(it) => it,
         Err(e) => {
             eprintln!("erro ao carregar core: {e}");
@@ -167,20 +178,34 @@ fn cmd_run(args: &[String]) -> ExitCode {
     };
     // Script forms execute from top to bottom. `--main` adds an explicit
     // zero-argument call to `-main` after all top-level forms have run.
-    if let Err(e) = it.eval_source(path, &text) {
-        print!("{}", it.take_output());
+    if let Err(e) = it.eval_file(path, &text) {
+        flush_streams(&it);
         report(&e);
         return ExitCode::FAILURE;
     }
     if args.iter().any(|a| a == "--main") {
         if let Err(e) = it.call_main() {
-            print!("{}", it.take_output());
+            flush_streams(&it);
             report(&e);
             return ExitCode::FAILURE;
         }
     }
-    print!("{}", it.take_output());
+    // As the compiled program does after its last form, the core.async
+    // dispatch queue runs to empty (ADR-0023, #1247).
+    if let Err(e) = it.run_pending_async() {
+        flush_streams(&it);
+        report(&e);
+        return ExitCode::FAILURE;
+    }
+    flush_streams(&it);
     ExitCode::SUCCESS
+}
+
+/// Writes the text the interpreted program printed to `*out*` and `*err*`
+/// to the process's standard output and standard error.
+fn flush_streams(it: &Interp) {
+    print!("{}", it.take_output());
+    eprint!("{}", it.take_errors());
 }
 
 /// The executable name `build` writes without `-o`: the stem of `path`, or `a`.
@@ -199,7 +224,7 @@ fn default_output(path: &str) -> String {
 ///
 /// The rendered message of an internal core reader error or of a resource
 /// root that cannot be embedded.
-fn core_forms(
+pub(crate) fn core_forms(
     sm: &mut SourceMap,
     resource_roots: &[std::path::PathBuf],
 ) -> Result<Vec<clojure_syntax::SForm>, String> {
@@ -230,6 +255,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut ir_optimization = None;
     let mut ir_experiment = None;
     let mut ir_stats_path = None;
+    let mut link_report_path = None;
     let mut source_paths: Vec<std::path::PathBuf> = Vec::new();
     let mut resource_roots: Vec<std::path::PathBuf> = Vec::new();
     let mut i = 0;
@@ -293,12 +319,16 @@ fn cmd_build(args: &[String]) -> ExitCode {
                 }
                 i += 2;
             }
-            "--ir-stats" => {
+            flag @ ("--ir-stats" | "--link-report") => {
                 let Some(value) = args.get(i + 1) else {
-                    eprintln!("--ir-stats requer um caminho de saída");
+                    eprintln!("{flag} requer um caminho de saída");
                     return ExitCode::FAILURE;
                 };
-                ir_stats_path = Some(std::path::PathBuf::from(value));
+                let report = match flag {
+                    "--ir-stats" => &mut ir_stats_path,
+                    _ => &mut link_report_path,
+                };
+                *report = Some(std::path::PathBuf::from(value));
                 i += 2;
             }
             option if option.starts_with('-') => {
@@ -344,8 +374,8 @@ fn cmd_build(args: &[String]) -> ExitCode {
     // Stage 1b: the entry, its `:require`d namespaces in dependency order
     // (ADR-0013 Gate 1) and their data reader tags (#753).
     let id = sm.add(path.clone(), text.clone());
-    let gensym = clojure_interp::GensymCounter::default();
-    let entry = match project::load_entry(id, source_paths, &mut sm, &mut forms, &gensym) {
+    let session = session::BuildSession::new(&forms, resource_roots.clone());
+    let entry = match project::load_entry(id, source_paths, &mut sm, &mut forms, &session) {
         Ok(entry) => entry,
         Err(msg) => {
             eprintln!("{msg}");
@@ -356,7 +386,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         forms.extend(project::exit_forms(&entry.loaded, span));
     }
     // Stage 1c: expand same-namespace user macros at build time (ADR-0004).
-    let forms = match macroexpand::expand_user_macros(forms, &gensym, &sm) {
+    let forms = match macroexpand::expand_user_macros(forms, &session, &sm) {
         Ok(forms) => forms,
         Err(d) => {
             eprintln!("{}", d.render(&sm));
@@ -368,45 +398,40 @@ fn cmd_build(args: &[String]) -> ExitCode {
         jvm_interop: jvm.enabled,
         jdk_emulation,
     };
-    let program = match clojure_analyzer::analyze_with(&forms, &options) {
+    let mut program = match clojure_analyzer::analyze_with(&forms, &options) {
         Ok(p) => p,
         Err(d) => {
             eprintln!("{}", d.render(&sm));
             return ExitCode::FAILURE;
         }
     };
+    // Stage 2b: drop the functions no program path reaches, most of the
+    // compiled core, so code generation lowers only the rest (#662).
+    clojure_analyzer::prune_unreachable_functions(&mut program);
     // Stage 3: lower the analyzed program to a host object.
     let codegen_options = clojure_codegen::CodegenOptions {
         optimization_level: optimization_level.unwrap_or(clojure_codegen::OptimizationLevel::None),
         ir_optimization: ir_optimization.unwrap_or(clojure_codegen::IrOptimizationMode::None),
         ir_experiment: ir_experiment.unwrap_or(clojure_codegen::IrExperiment::None),
     };
-    let (obj, optimization_stats) =
-        match clojure_codegen::compile_object_with_options_and_stats(&program, codegen_options) {
-            Ok(result) => result,
-            Err(d) => {
-                eprintln!("{}", d.render(&sm));
-                return ExitCode::FAILURE;
-            }
-        };
-    if let Some(path) = ir_stats_path {
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            if let Err(error) = std::fs::create_dir_all(parent) {
-                eprintln!(
-                    "erro ao criar diretório do relatório de otimização {}: {error}",
-                    parent.display()
-                );
-                return ExitCode::FAILURE;
-            }
+    let compiled = match clojure_codegen::compile_program(&program, codegen_options) {
+        Ok(compiled) => compiled,
+        Err(d) => {
+            eprintln!("{}", d.render(&sm));
+            return ExitCode::FAILURE;
         }
-        if let Err(error) = std::fs::write(&path, optimization_stats.to_json()) {
-            eprintln!(
-                "erro ao escrever relatório de otimização {}: {error}",
-                path.display()
-            );
+    };
+    let (obj, optimization_stats) = (&compiled.object, &compiled.stats);
+    if let Some(path) = ir_stats_path {
+        let stats = optimization_stats.to_json();
+        if build_reports::write(&path, &stats, "otimização").is_err() {
+            return ExitCode::FAILURE;
+        }
+    }
+    if let Some(path) = link_report_path {
+        let report = clojure_codegen::runtime_modules::link_report(&compiled.runtime_symbols)
+            .unwrap_or_else(|error| format!("# {error}\n"));
+        if build_reports::write(&path, &report, "link").is_err() {
             return ExitCode::FAILURE;
         }
     }
@@ -416,7 +441,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let tmp = std::env::temp_dir();
     let obj_path = tmp.join(format!("{out_name}.o"));
     let rt_path = tmp.join(format!("{out_name}.cljn_runtime.c"));
-    if let Err(e) = std::fs::write(&obj_path, &obj) {
+    if let Err(e) = std::fs::write(&obj_path, obj) {
         eprintln!("erro ao escrever objeto: {e}");
         return ExitCode::FAILURE;
     }
@@ -432,7 +457,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let cc = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
-    let status = runtime_cache::link(&cc, &obj_path, &rt_path, &out_name, &runtime.cc_args);
+    let job = runtime_cache::LinkJob {
+        object: &obj_path,
+        runtime: &rt_path,
+        output: &out_name,
+        extra_args: &runtime.cc_args,
+        runtime_symbols: &compiled.runtime_symbols,
+    };
+    let status = runtime_cache::link(&cc, &job);
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&rt_path);
     match status {

@@ -11,10 +11,13 @@
 //!
 //! Only required namespaces that a symbol of the namespace names, through an
 //! alias, the full name or `:refer`, are imported, so a build evaluates no
-//! namespace its macros cannot reach. The `clojure.*` namespaces are never
-//! imported: the interpreter provides their build-time functions itself
-//! (`clojure.string/join`, `clojure.java.io/resource`), which the compiled
-//! sources of those namespaces cannot replace. A definition the interpreter cannot
+//! namespace its macros cannot reach. The `clojure.*` namespaces the
+//! compiler embeds are never imported: the interpreter provides their
+//! build-time functions itself (`clojure.string/join`,
+//! `clojure.java.io/resource`), which the compiled sources of those
+//! namespaces cannot replace. Any other `clojure.*` namespace, a library on
+//! the source path such as `clojure.tools.macro`, is imported like any
+//! namespace (#1124). A definition the interpreter cannot
 //! evaluate is skipped, as for the macro namespace's own helpers; calling it
 //! fails with E0130.
 
@@ -22,12 +25,22 @@ use super::definition::{definition_name, head_is, DEFINITION_HEADS};
 use super::namespace::NamespaceMacros;
 use super::requires::Refs;
 use super::Registry;
-use clojure_interp::GensymCounter;
+use crate::session::BuildSession;
 use clojure_syntax::{Form, SForm};
 use std::collections::{HashMap, HashSet};
 
-/// Prefix of the namespaces whose build-time functions the interpreter owns.
+/// Prefix of the namespaces whose build-time functions the interpreter may own.
 const CLOJURE: &str = "clojure.";
+
+/// Whether the interpreter provides the build-time functions of `namespace`:
+/// `clojure.core` and the `clojure.*` namespaces the compiler embeds.
+fn interpreter_owned(namespace: &str) -> bool {
+    namespace.starts_with(CLOJURE)
+        && (namespace == "clojure.core"
+            || crate::project::BUILTIN_MODULES
+                .iter()
+                .any(|(name, _)| *name == namespace))
+}
 
 /// Recorded definitions and lazily built interpreters of the namespaces that
 /// define no macros.
@@ -68,12 +81,12 @@ impl Helpers {
         forms: &[SForm],
         refs: &Refs,
         registry: &Registry,
-        gensym: &GensymCounter,
+        session: &BuildSession,
     ) -> Result<(), String> {
         let named = named_namespaces(forms, refs);
-        let imported = |target: &&str| named.contains(*target) && !target.starts_with(CLOJURE);
+        let imported = |target: &&str| named.contains(*target) && !interpreter_owned(target);
         for target in refs.required().filter(imported) {
-            self.build(target, registry, gensym)?;
+            self.build(target, registry, session)?;
             let source = registry.get(target).or_else(|| self.built.get(target));
             if let Some(source) = source {
                 source.export_to(target, into, |name| refs.refers(target, name));
@@ -88,7 +101,7 @@ impl Helpers {
         &mut self,
         target: &str,
         registry: &Registry,
-        gensym: &GensymCounter,
+        session: &BuildSession,
     ) -> Result<(), String> {
         if registry.contains_key(target)
             || self.built.contains_key(target)
@@ -99,9 +112,9 @@ impl Helpers {
         let Some(forms) = self.sources.get(target).cloned() else {
             return Ok(());
         };
-        let mut helper = NamespaceMacros::new(gensym)?;
+        let mut helper = NamespaceMacros::new(session)?;
         let refs = Refs::from_forms(&forms);
-        self.import(&mut helper, &forms, &refs, registry, gensym)?;
+        self.import(&mut helper, &forms, &refs, registry, session)?;
         for form in &forms {
             match head_is(form, &["ns"]) {
                 true => helper.enter_namespace(form),
@@ -116,7 +129,9 @@ impl Helpers {
 /// The required namespaces that some symbol of `forms`, outside the `ns`
 /// form, names: qualified by an alias or the namespace's name, or unqualified
 /// and referred from it. With `:refer :all` or `:use`, any unqualified symbol
-/// may come from the target, so it is named.
+/// may come from the target, so every such target is named, not only the
+/// first: a `:use` of `clojure.set` must not hide a later `:use` of a helper
+/// namespace.
 fn named_namespaces(forms: &[SForm], refs: &Refs) -> HashSet<String> {
     let required: Vec<&str> = refs.required().collect();
     let mut named = HashSet::new();
@@ -124,13 +139,16 @@ fn named_namespaces(forms: &[SForm], refs: &Refs) -> HashSet<String> {
     while let Some(form) = pending.pop() {
         match &form.node {
             Form::Symbol(symbol) => {
-                let target = match symbol.ns.as_deref() {
-                    Some(qualifier) => required
-                        .iter()
-                        .find(|ns| refs.alias(qualifier).unwrap_or(qualifier) == **ns),
-                    None => required.iter().find(|ns| refs.refers(ns, &symbol.name)),
+                let names_target = |ns: &&&str| match symbol.ns.as_deref() {
+                    Some(qualifier) => refs.alias(qualifier).unwrap_or(qualifier) == **ns,
+                    None => refs.refers(ns, &symbol.name),
                 };
-                named.extend(target.map(|ns| ns.to_string()));
+                named.extend(
+                    required
+                        .iter()
+                        .filter(names_target)
+                        .map(|ns| ns.to_string()),
+                );
             }
             Form::List(items) | Form::Vector(items) | Form::Set(items) => pending.extend(items),
             Form::Map(pairs) => pending.extend(pairs.iter().flat_map(|(k, v)| [k, v])),

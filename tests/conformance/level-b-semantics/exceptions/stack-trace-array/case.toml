@@ -1,0 +1,11 @@
+id = "b.exceptions.stack_trace_array"
+level = "B"
+area = "semantics/exceptions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "getStackTrace returns an Object[] of StackTraceElements that alength, aget, seq and Arrays/copyOfRange take, as slingshot's stack-trace drops its first two frames, and ex-info keeps the metadata and record type of its data, as throw+ needs (#1292)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1292"

@@ -4,12 +4,12 @@
 //! during bootstrap. It is not the tagged 64-bit `Value` ABI used by generated
 //! native code and the C runtime. Sharing uses [`Rc`]; opaque regex literals retain
 //! the syntax layer's [`Arc`] identity without an engine. Lists are immutable cons
-//! cells, while vectors, maps, and sets use copy-on-write vectors suitable for
-//! the bootstrap path. Native persistent data structures and garbage collection
-//! belong to `clojure-codegen` and its C runtime.
+//! cells; vectors ([`PVec`]), maps ([`PMap`]) and sets ([`PSet`]) are the
+//! persistent tries of the JVM and the C runtime, hashed with [`hasheq`], so
+//! they iterate in the compiled program's order (#1279). The C runtime's own
+//! values and its garbage collection belong to `clojure-codegen`.
 
-use clojure_syntax::{Name, SForm};
-use std::cell::RefCell;
+use clojure_syntax::Name;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -17,10 +17,40 @@ use std::sync::Arc;
 /// Backwards-compatible exported name for syntax-level names.
 pub use clojure_syntax::Name as SymName;
 
+mod closure;
 mod exception;
+mod hamt;
+mod hash;
+mod host;
+mod instant_text;
+mod lazy;
 mod meta;
+mod number_text;
+mod pmap;
+mod print;
+mod pvec;
+mod record;
+mod text;
+pub mod utf16;
+mod var;
+mod writer;
+pub use closure::{Closure, FnMethod};
 pub use exception::Thrown;
+pub use hash::{hasheq, identity_hash, in_hash_order, mix_coll_hash};
+pub use host::HostObject;
+pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
+pub use number_text::double_str_text;
+pub use pmap::{MapIter, PMap, PSet, ARRAY_MAP_MAX};
+pub(crate) use print::write_value;
+pub use print::{
+    pr_str, pr_str_with, print_str, print_str_with, str_text, str_text_with, PrintHook,
+};
+pub use pvec::PVec;
+pub use record::RecordType;
+pub use text::Text;
+pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
+pub use writer::Writer;
 
 /// Runtime value understood by the bootstrap interpreter.
 #[derive(Clone)]
@@ -40,8 +70,8 @@ pub enum Value {
     Float(f64),
     /// A Unicode scalar value.
     Char(char),
-    /// An immutable UTF-8 string.
-    Str(Rc<str>),
+    /// An immutable UTF-8 string with its UTF-16 facts ([`Text`]).
+    Str(Text),
     /// Opaque regex text shared with its source literal; matching is not implemented.
     ///
     /// Equality uses allocation identity. Cloning/evaluating the same literal
@@ -53,12 +83,12 @@ pub enum Value {
     Keyword(Rc<Name>),
     /// An immutable singly linked list.
     List(Rc<List>),
-    /// A copy-on-write vector.
-    Vector(Rc<Vec<Value>>),
-    /// Bootstrap array map whose pairs preserve insertion order.
-    Map(Rc<Vec<(Value, Value)>>),
-    /// Bootstrap set whose elements preserve insertion order.
-    Set(Rc<Vec<Value>>),
+    /// A persistent vector (#1279).
+    Vector(PVec),
+    /// A persistent array or hash map, in the JVM's iteration order (#1279).
+    Map(PMap),
+    /// A persistent hash set, in the JVM's iteration order (#1279).
+    Set(PSet),
     /// An interpreted closure with one or more arities.
     Fn(Rc<Closure>),
     /// A primitive implemented in Rust.
@@ -66,9 +96,23 @@ pub enum Value {
     /// A symbol or collection carrying metadata (ADR-0028 G14, #994).
     Meta(Rc<Annotated>),
     /// A mutable reference cell created by `atom`, equal only to itself (#994).
-    Atom(Rc<RefCell<Value>>),
+    Atom(Rc<AtomCell>),
     /// An exception built by a constructor or `ex-info`, equal only to itself (#921).
     Exception(Rc<Thrown>),
+    /// A first-class Var, equal only to itself (#1194).
+    Var(Rc<Var>),
+    /// An output target, equal only to itself (#1195).
+    Writer(Rc<Writer>),
+    /// A delay or future, equal only to itself (#1237).
+    Delay(Rc<DelayCell>),
+    /// A namespace object, equal only to itself (#1194).
+    Namespace(Rc<Namespace>),
+    /// A lazy seq, realized by the interpreter (#1198).
+    LazySeq(Rc<LazySeq>),
+    /// An item followed by any seqable tail (#1198).
+    Cons(Rc<ConsCell>),
+    /// A host object of the compiled core, equal only to itself (#1199).
+    Host(Rc<HostObject>),
 }
 
 /// Persistent list built from immutable cons cells.
@@ -151,51 +195,6 @@ impl<'a> Iterator for ListIter<'a> {
     }
 }
 
-/// One arity implementation of an interpreted function.
-pub struct FnMethod {
-    /// Fixed parameter names in binding order.
-    pub params: Vec<String>,
-    /// Optional rest parameter bound to arguments after the fixed parameters.
-    pub rest: Option<String>,
-    /// Function body evaluated in order.
-    pub body: Vec<SForm>,
-}
-
-impl FnMethod {
-    /// Returns whether this method accepts `n` arguments.
-    pub fn arity_matches(&self, n: usize) -> bool {
-        if self.rest.is_some() {
-            n >= self.params.len()
-        } else {
-            n == self.params.len()
-        }
-    }
-}
-
-/// Interpreted function methods and their captured lexical environment.
-pub struct Closure {
-    /// Optional name used for self-reference and printed representations.
-    pub name: Option<String>,
-    /// Fixed and variadic arity implementations.
-    pub methods: Vec<FnMethod>,
-    /// Lexical environment captured when the function was created.
-    pub env: Option<Rc<Scope>>,
-}
-
-impl Closure {
-    /// Selects the implementation for `n` arguments.
-    ///
-    /// Exact fixed arity takes precedence over a matching variadic method,
-    /// independent of declaration order.
-    pub fn method_for(&self, n: usize) -> Option<&FnMethod> {
-        // Prefer exact fixed arity before a compatible variadic method.
-        self.methods
-            .iter()
-            .find(|m| m.rest.is_none() && m.params.len() == n)
-            .or_else(|| self.methods.iter().find(|m| m.arity_matches(n)))
-    }
-}
-
 /// Callable signature used by Rust bootstrap primitives.
 ///
 /// Primitive failures use user-facing strings; `clojure-interp` attaches the
@@ -261,11 +260,27 @@ impl Scope {
         }
         self.parent.as_ref().and_then(|p| p.lookup(name))
     }
+
+    /// Every distinct name visible from this frame, innermost first: the
+    /// locals a macro's `&env` maps (#1234).
+    pub fn names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = Vec::new();
+        let mut frame = Some(self);
+        while let Some(scope) = frame {
+            for (name, _) in scope.bindings.iter().rev() {
+                if !names.contains(&name.as_str()) {
+                    names.push(name);
+                }
+            }
+            frame = scope.parent.as_deref();
+        }
+        names
+    }
 }
 
 impl Value {
     /// Creates an immutable string value.
-    pub fn str(s: impl Into<Rc<str>>) -> Value {
+    pub fn str(s: impl Into<Text>) -> Value {
         Value::Str(s.into())
     }
 
@@ -306,6 +321,13 @@ impl Value {
             Value::Meta(annotated) => annotated.value.type_name(),
             Value::Atom(_) => "atom",
             Value::Exception(_) => "exception",
+            Value::Var(_) => "var",
+            Value::Namespace(_) => "namespace",
+            Value::Writer(_) => "writer",
+            Value::Delay(_) => "delay",
+            Value::LazySeq(_) => "lazy-seq",
+            Value::Cons(_) => "cons",
+            Value::Host(_) => "host-object",
         }
     }
 
@@ -321,13 +343,21 @@ impl Value {
 ///
 /// `nil` and `false` remain distinct, integers and floats do not widen
 /// (`1 != 1.0`) while a long equals the BigInt of the same value (`5 = 5N`),
-/// lists and vectors compare sequentially, and map or set insertion order is
+/// lists and vectors compare sequentially, and map or set iteration order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
-/// Metadata is ignored, and atoms and exceptions compare by identity.
+/// Metadata is ignored, a record equals only a record of its class, and functions, atoms, exceptions, Vars, host
+/// objects and namespaces compare by identity, as on the JVM. A lazy seq or a cons cell
+/// compares its realized items sequentially; an unrealized lazy seq equals
+/// only itself, as this crate cannot realize it.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
+        // A record equals only a record of its type (#1267).
+        let class = |value: &Value| value.record_type().map(|record| record.class.clone());
+        if class(self) != class(other) {
+            return false;
+        }
         match (self.unmeta(), other.unmeta()) {
             (Nil, Nil) => true,
             (Bool(a), Bool(b)) => a == b,
@@ -344,167 +374,25 @@ impl PartialEq for Value {
             (Vector(a), Vector(b)) => a == b,
             (Set(a), Set(b)) => a.len() == b.len() && a.iter().all(|x| b.contains(x)),
             (Map(a), Map(b)) => {
-                a.len() == b.len()
-                    && a.iter()
-                        .all(|(k, v)| b.iter().any(|(k2, v2)| k == k2 && v == v2))
+                a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| v == w))
             }
             // Lists and vectors share sequential equality in the bootstrap.
             (List(a), Vector(b)) => a.iter().eq(b.iter()),
             (Vector(a), List(b)) => a.iter().eq(b.iter()),
+            (Fn(a), Fn(b)) => Rc::ptr_eq(a, b),
+            (Native(a), Native(b)) => Rc::ptr_eq(a, b),
             (Atom(a), Atom(b)) => Rc::ptr_eq(a, b),
             (Exception(a), Exception(b)) => Rc::ptr_eq(a, b),
+            (Var(a), Var(b)) => Rc::ptr_eq(a, b),
+            (Namespace(a), Namespace(b)) => Rc::ptr_eq(a, b),
+            (Writer(a), Writer(b)) => Rc::ptr_eq(a, b),
+            (Host(a), b) | (b, Host(a)) => host::host_equals(a, b),
+            (Delay(a), Delay(b)) => Rc::ptr_eq(a, b),
+            (a @ (LazySeq(_) | Cons(_)), b) | (a, b @ (LazySeq(_) | Cons(_))) => {
+                lazy::lazy_eq(a, b)
+            }
             _ => false,
         }
-    }
-}
-
-/// Returns deterministic, readable `pr-str`-style text.
-///
-/// Strings and characters include delimiters or names and escape control
-/// characters.
-pub fn pr_str(v: &Value) -> String {
-    let mut s = String::new();
-    write_value(&mut s, v, true);
-    s
-}
-
-/// Returns deterministic `print`/`str`-style text.
-///
-/// Strings and characters are emitted without reader delimiters.
-pub fn print_str(v: &Value) -> String {
-    let mut s = String::new();
-    write_value(&mut s, v, false);
-    s
-}
-
-/// Appends the printed form of `v`; `readable` selects `pr` quoting of strings and
-/// characters. A double without a fraction prints with `.0`; NaN and the
-/// infinities print as Rust formats them, not as `##NaN`.
-fn write_value(out: &mut String, v: &Value, readable: bool) {
-    use std::fmt::Write as _;
-    match v {
-        Value::Nil => out.push_str("nil"),
-        Value::Bool(b) => {
-            let _ = write!(out, "{b}");
-        }
-        Value::Int(n) => {
-            let _ = write!(out, "{n}");
-        }
-        Value::BigInt(n) => {
-            let _ = write!(out, "{n}N");
-        }
-        Value::Float(x) => {
-            if x.fract() == 0.0 && x.is_finite() {
-                let _ = write!(out, "{x:.1}");
-            } else {
-                let _ = write!(out, "{x}");
-            }
-        }
-        Value::Char(c) => {
-            if readable {
-                let _ = write!(out, "\\{}", char_name(*c));
-            } else {
-                out.push(*c);
-            }
-        }
-        Value::Str(s) => {
-            if readable {
-                out.push('"');
-                for c in s.chars() {
-                    match c {
-                        '"' => out.push_str("\\\""),
-                        '\\' => out.push_str("\\\\"),
-                        '\n' => out.push_str("\\n"),
-                        '\t' => out.push_str("\\t"),
-                        '\r' => out.push_str("\\r"),
-                        c => out.push(c),
-                    }
-                }
-                out.push('"');
-            } else {
-                out.push_str(s);
-            }
-        }
-        Value::Regex(pattern) => {
-            let _ = write!(out, "#\"{pattern}\"");
-        }
-        Value::Symbol(n) => {
-            let _ = write!(out, "{n}");
-        }
-        Value::Keyword(n) => {
-            let _ = write!(out, ":{n}");
-        }
-        Value::List(l) => {
-            out.push('(');
-            for (i, it) in l.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                write_value(out, it, readable);
-            }
-            out.push(')');
-        }
-        Value::Vector(v) => {
-            out.push('[');
-            for (i, it) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                write_value(out, it, readable);
-            }
-            out.push(']');
-        }
-        Value::Set(v) => {
-            out.push_str("#{");
-            for (i, it) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                write_value(out, it, readable);
-            }
-            out.push('}');
-        }
-        Value::Map(pairs) => {
-            out.push('{');
-            for (i, (k, val)) in pairs.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(", ");
-                }
-                write_value(out, k, readable);
-                out.push(' ');
-                write_value(out, val, readable);
-            }
-            out.push('}');
-        }
-        Value::Fn(c) => {
-            let _ = write!(out, "#<fn {}>", c.name.as_deref().unwrap_or("anonymous"));
-        }
-        Value::Native(n) => {
-            let _ = write!(out, "#<native {}>", n.name);
-        }
-        Value::Meta(annotated) => write_value(out, &annotated.value, readable),
-        Value::Atom(cell) => {
-            out.push_str("#<atom ");
-            write_value(out, &cell.borrow(), readable);
-            out.push('>');
-        }
-        Value::Exception(thrown) if readable => {
-            out.push_str("#error ");
-            write_value(out, &Value::str(thrown.describe().as_str()), true);
-        }
-        Value::Exception(thrown) => out.push_str(&thrown.describe()),
-    }
-}
-
-/// Reader name of a character for `pr`: newline, tab, space, return, or the
-/// character itself.
-fn char_name(c: char) -> String {
-    match c {
-        '\n' => "newline".into(),
-        '\t' => "tab".into(),
-        ' ' => "space".into(),
-        '\r' => "return".into(),
-        c => c.to_string(),
     }
 }
 

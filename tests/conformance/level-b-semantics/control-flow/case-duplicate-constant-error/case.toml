@@ -1,0 +1,11 @@
+id = "b.control_flow.case_duplicate_constant_error"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A case constant that two clauses test, here 2 inside a list test and alone, is rejected while compiling: E0117 at the repeated constant, as the JVM fails expanding case with Duplicate case test constant (#1202)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1202"

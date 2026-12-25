@@ -2,13 +2,16 @@
 //! fields (#1082).
 //!
 //! Generated code evaluates and roots every item, allocates flat storage and
-//! fills it. Unless the keys are distinct compile-time constants, it then
-//! calls `cljn_set_unique` or `cljn_map_unique`, which compact repeats: a
+//! fills it. It then calls `cljn_set_unique` or `cljn_map_unique`, which
+//! compact repeats unless the keys are distinct compile-time constants: a
 //! literal throws the JVM's IllegalArgumentException `Duplicate key: k`, and
 //! `hash-set`/`hash-map` keep one entry per key, the last value winning.
+//! Sets always take the call, which sorts them into the JVM's iteration
+//! order; maps take it to become hash maps, as `hash-map` and literals past
+//! [`MAP_ARRAY_MAX`] pairs are on the JVM (#1112).
 //!
-//! ABI: the construction functions are defined in
-//! runtime/40_hash_collections.c and declared in [`crate::runtime_abi`].
+//! ABI: the construction functions are defined in runtime/41_hash_sets.c
+//! and runtime/42_hash_maps.c and declared in [`crate::runtime_abi`].
 //! GC: the filled collection holds every item before the check runs, and the
 //! check roots it, so equality may realize lazy keys.
 
@@ -28,8 +31,56 @@ pub(crate) enum DuplicateKeys {
     LastWins,
 }
 
+/// ABI: `UNIQUE_DISTINCT` of runtime/40_hash_collections.c: the keys are
+/// known distinct, so the runtime skips the repeat scan.
+const UNIQUE_DISTINCT: i64 = 2;
+/// ABI: `UNIQUE_HASH` of runtime/40_hash_collections.c: the result is a hash
+/// map whatever its size.
+const UNIQUE_HASH: i64 = 4;
+/// ABI: `MAP_ARRAY_MAX` of runtime/00_types.c, the most pairs an array map
+/// holds before it becomes a hash map.
+const MAP_ARRAY_MAX: usize = 8;
+
+/// The representation that construction gives a map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MapLayout {
+    /// A map literal: an array map in insertion order up to
+    /// [`MAP_ARRAY_MAX`] pairs, a hash map past it, as the JVM's reader builds.
+    Literal,
+    /// `hash-map`: a hash map whatever its size (#1112).
+    Hash,
+    /// Record fields: an array map in field order whatever its size.
+    Fields,
+}
+
+/// The raw flags of the `cljn_map_unique` call that finishes a map of `len`
+/// pairs, or `None` when the flat storage is already the result: distinct
+/// constant keys (`distinct`) in an array map.
+pub(crate) fn map_unique_flags(
+    layout: MapLayout,
+    duplicates: DuplicateKeys,
+    distinct: bool,
+    len: usize,
+) -> Option<i64> {
+    let hash = match layout {
+        MapLayout::Literal => len > MAP_ARRAY_MAX,
+        MapLayout::Hash => true,
+        MapLayout::Fields => false,
+    };
+    if distinct && !hash {
+        return None;
+    }
+    Some(set_unique_flags(duplicates, distinct) | if hash { UNIQUE_HASH } else { 0 })
+}
+
+/// The raw flags of the `cljn_set_unique` call that finishes every set, which
+/// orders its members as the JVM iterates them (#1112).
+pub(crate) fn set_unique_flags(duplicates: DuplicateKeys, distinct: bool) -> i64 {
+    duplicates.raw() | if distinct { UNIQUE_DISTINCT } else { 0 }
+}
+
 impl DuplicateKeys {
-    /// The raw `literal` argument of the runtime's unique functions.
+    /// The `UNIQUE_THROW` bit of the runtime's unique functions.
     fn raw(self) -> i64 {
         match self {
             DuplicateKeys::Throw => 1,
@@ -77,19 +128,19 @@ impl FnGen<'_> {
         for iv in &vals {
             self.call_void(self.rt.set_push, &[s, *iv]);
         }
-        if keys_statically_distinct(items) {
-            return Ok(s);
-        }
-        let literal = self.builder.ins().iconst(types::I64, duplicates.raw());
-        Ok(self.call2(self.rt.set_unique, s, literal))
+        let raw = set_unique_flags(duplicates, keys_statically_distinct(items));
+        let flags = self.builder.ins().iconst(types::I64, raw);
+        Ok(self.call2(self.rt.set_unique, s, flags))
     }
 
     /// Builds a map of `pairs` with net-zero shadow-stack depth, handling
-    /// repeated keys by `duplicates`.
+    /// repeated keys by `duplicates` and choosing its representation by
+    /// `layout`.
     pub(crate) fn gen_map(
         &mut self,
         pairs: &[(Ast, Ast)],
         duplicates: DuplicateKeys,
+        layout: MapLayout,
     ) -> Result<CValue, Diagnostic> {
         let mut kvs = Vec::with_capacity(pairs.len() * 2);
         for (k, v) in pairs {
@@ -105,11 +156,12 @@ impl FnGen<'_> {
             let idx = self.builder.ins().iconst(types::I64, i as i64);
             self.call_void4(self.rt.map_set, m, idx, *kv, *vv);
         }
-        if keys_statically_distinct(pairs.iter().map(|(k, _)| k)) {
+        let distinct = keys_statically_distinct(pairs.iter().map(|(k, _)| k));
+        let Some(raw) = map_unique_flags(layout, duplicates, distinct, pairs.len()) else {
             return Ok(m);
-        }
-        let literal = self.builder.ins().iconst(types::I64, duplicates.raw());
-        Ok(self.call2(self.rt.map_unique, m, literal))
+        };
+        let flags = self.builder.ins().iconst(types::I64, raw);
+        Ok(self.call2(self.rt.map_unique, m, flags))
     }
 }
 

@@ -2,23 +2,25 @@
 //!
 //! meander and xforms write `(:require [clojure.core :as c])` and then call
 //! `c/inc` or `c/when-not`. The pipeline recognizes core forms, macros and
-//! primitives only by the `clojure.core` qualifier ([`crate::core_names`]), so
+//! primitives only by the `clojure.core` qualifier ([`clojure_expand::core_names`]), so
 //! [`canonicalize`] rewrites every `c/x` in code to `clojure.core/x` before
-//! core-macro expansion. Each namespace's aliases come from its `ns` form.
+//! core-macro expansion. Each namespace's aliases come from its `ns` form and
+//! from its top-level `(alias 'c 'clojure.core)` calls (#1255).
 //!
 //! Quoted data is left alone: `'c/x` stays `c/x`, as the JVM reads it. The
 //! JVM's syntax-quote resolves `` `c/x `` to `clojure.core/x` while reading;
 //! here a syntax-quote template that is evaluated as data at run time keeps
 //! `c/x`, while one expanded by a build-time macro reaches this pass as code.
 
-use crate::core_names::{names_form, CORE_NS};
 use crate::top_level::{form_aliases, form_ns};
+use clojure_expand::{names_form, CORE_NS};
 use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;
 
 /// `forms` with every alias of `clojure.core` in code replaced by
-/// `clojure.core`, each namespace using the aliases of its `ns` form.
+/// `clojure.core`, each namespace using the aliases of its `ns` form and of
+/// the top-level `alias` calls before the form.
 pub(crate) fn canonicalize(forms: &[SForm]) -> Vec<SForm> {
     let mut aliases = HashSet::new();
     forms
@@ -28,6 +30,7 @@ pub(crate) fn canonicalize(forms: &[SForm]) -> Vec<SForm> {
                 aliases = core_aliases(form);
                 return form.clone();
             }
+            aliases.extend(top_level_core_aliases(form));
             if aliases.is_empty() {
                 form.clone()
             } else {
@@ -44,6 +47,15 @@ fn core_aliases(ns_form: &SForm) -> HashSet<String> {
         .filter(|(alias, target)| target == CORE_NS && alias != CORE_NS)
         .map(|(alias, _)| alias)
         .collect()
+}
+
+/// The aliases of `clojure.core` that a top-level `(alias 'c 'clojure.core)`
+/// call `form` declares for the forms after it (#1255).
+fn top_level_core_aliases(form: &SForm) -> impl Iterator<Item = String> {
+    clojure_reader::top_level_aliases(form)
+        .into_iter()
+        .filter(|(alias, target)| target == CORE_NS && alias != CORE_NS)
+        .map(|(alias, _)| alias)
 }
 
 /// `form` with each alias qualifier in `aliases` replaced, outside `quote`.

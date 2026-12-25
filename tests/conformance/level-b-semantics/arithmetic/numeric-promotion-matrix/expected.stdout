@@ -1,0 +1,55 @@
++ long long 12:long
++ long double 7.5:double
++ long bigint 12N:bigint
++ double long 7.5:double
++ double double 3.0:double
++ double bigint 7.5:double
++ bigint long 12N:bigint
++ bigint double 7.5:double
++ bigint bigint 12N:bigint
+- long long 0:long
+- long double 4.5:double
+- long bigint 0N:bigint
+- double long -4.5:double
+- double double 0.0:double
+- double bigint -4.5:double
+- bigint long 0N:bigint
+- bigint double 4.5:double
+- bigint bigint 0N:bigint
+* long long 36:long
+* long double 9.0:double
+* long bigint 36N:bigint
+* double long 9.0:double
+* double double 2.25:double
+* double bigint 9.0:double
+* bigint long 36N:bigint
+* bigint double 9.0:double
+* bigint bigint 36N:bigint
+- max 2 9223372036854775805:long
++' max 2 9223372036854775809N:bigint
+*' max 2 18446744073709551614N:bigint
+unchecked-add max 2 -9223372036854775807:long
+unchecked-subtract max 2 9223372036854775805:long
+unchecked-multiply max 2 -2:long
+inc' 9223372036854775808N:bigint
+unchecked-inc -9223372036854775808:long
+dec' -9223372036854775809N:bigint
+unchecked-dec 9223372036854775807:long
+unchecked-negate -9223372036854775808:long
+quot 7 2 3:long
+quot -7 2 -3:long
+quot 7 -2 -3:long
+quot 7N 2 3N:bigint
+rem 7 2 1:long
+rem -7 2 -1:long
+rem 7 -2 1:long
+rem 7N 2 1N:bigint
+mod 7 2 1:long
+mod -7 2 1:long
+mod 7 -2 -1:long
+mod 7N 2 1N:bigint
+/ 2:long 4.0:double 2N:bigint
+= 1 1.0 false true 0
+= 1 1N true true 0
+= 1.0 1N false true 0
+= 2 2 true true 0

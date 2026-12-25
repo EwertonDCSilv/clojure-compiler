@@ -1,7 +1,7 @@
 //! Unit tests for methods added to another namespace's build-time multimethod.
 
 use crate::macroexpand::expand_user_macros;
-use clojure_interp::GensymCounter;
+use crate::session::BuildSession;
 use clojure_span::SourceMap;
 
 /// The expanded top-level forms of `source`, one per line, or the error.
@@ -10,7 +10,7 @@ fn expanded(source: &str) -> Result<String, String> {
     let forms = clojure_reader::read_source(0, source, &resolver).expect("reader");
     let mut sources = SourceMap::new();
     sources.add("src0.clj", source);
-    expand_user_macros(forms, &GensymCounter::default(), &sources)
+    expand_user_macros(forms, &BuildSession::default(), &sources)
         .map(|forms| {
             let lines: Vec<String> = forms.iter().map(|form| form.node.to_string()).collect();
             lines.join("\n")

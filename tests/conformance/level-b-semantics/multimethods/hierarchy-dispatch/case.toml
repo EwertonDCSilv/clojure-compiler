@@ -1,11 +1,11 @@
 id = "b.multimethods.hierarchy_dispatch"
 level = "B"
 area = "semantics/multimethods"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "JVM oracle cannot evaluate derive with unqualified keywords; verified natively and excluded from the JVM oracle (ADR-0016)."
-tracking = "specs/LANGUAGE_SCOPE.md#abstrações"
+reason = "A multimethod without an exact method dispatches by isa? of the global hierarchy that derive extends; derive of namespaced keywords, as the JVM requires (#1272)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1272"

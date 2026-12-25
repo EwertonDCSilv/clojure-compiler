@@ -1,0 +1,13 @@
+id = "b.macro_body.destructure_vector_nested"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Destructuring agree on JVM, AOT and the bootstrap engine, run directly and inside a macro body (ADR-0030)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1191"

@@ -7,6 +7,6 @@ target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "The active function group includes an invalid-arity scenario with a stable compiler diagnostic."
+reason = "The active function group includes an invalid-arity scenario with a stable compiler diagnostic: `(interpose)`, since `(interpose sep)` is the transducer arity on the JVM (#1350)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/225"
 namespace = "clojure.core"

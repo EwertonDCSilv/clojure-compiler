@@ -1,0 +1,3 @@
+[:digit :lower :other]
+:foo :bar-or-baz :string :nil :none
+"No matching clause: 2"

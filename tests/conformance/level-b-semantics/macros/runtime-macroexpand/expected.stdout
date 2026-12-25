@@ -1,0 +1,4 @@
+(inc 1) (if a (do b)) (g (f a b))
+(if x nil (do y)) (if x nil (do y)) (do (f 1) (f 1))
+(if a nil (do (unless b c))) [:not :a :list]
+true true

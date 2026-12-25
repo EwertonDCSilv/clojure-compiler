@@ -20,6 +20,8 @@ use crate::host_classes::subclasses_of;
 use crate::interop::{looks_like_class, unsupported_class, ClassResolver};
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
+pub(crate) use clojure_expand::class_values::{class_value, HIERARCHY_CLASSES};
+use clojure_expand::class_values::{qualified_class, run_time_class, type_predicate};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;
@@ -37,10 +39,22 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `IPersistentList`/`ISeq` share the key of lists and seqs. `java.util.Map`
 /// shares the map key and `Object` has the default key 1020; the protocol
 /// lookup (`cljn_lookup_protocol`) falls back from a record to the map key and
-/// from any non-nil value to the `Object` key (#462).
+/// from any non-nil value to the `Object` key (#462). `MapEntry` and
+/// `AMapEntry` share the key 1027 of the entries that maps produce, which fall
+/// back to the vector key (#1116) and then to the key 1031 of the entry
+/// interfaces `IMapEntry` and `java.util.Map$Entry`, as the JVM tries the
+/// `APersistentVector` superclass of an entry before its interfaces (#1356). `Double`,
+/// `Ratio`, `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal` have
+/// the keys of their native numbers (ADR-0027, #1260). `Class` has the key
+/// 1030 that `cljn_protocol_key` gives class value symbols, which falls back
+/// to the Symbol key (#1349).
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
-    if typename == "java.util.Map" {
-        return Some(1006); // every native map; a record falls back to it (#462)
+    match typename {
+        "java.util.Map" => return Some(1006), // every native map; a record falls back to it (#462)
+        "java.util.Map$Entry" => return Some(1031), // map entries, after the vector key (#1116, #1356)
+        "java.math.BigInteger" | "BigInteger" => return Some(1022),
+        "java.math.BigDecimal" | "BigDecimal" => return Some(1024),
+        _ => {}
     }
     let short = NATIVE_PACKAGES
         .iter()
@@ -53,6 +67,8 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Fn" | "IFn" | "Function" => 1003,
         "Keyword" => 1004,
         "Vector" | "PersistentVector" | "APersistentVector" | "IPersistentVector" => 1005,
+        "MapEntry" | "AMapEntry" => 1027,
+        "IMapEntry" => 1031,
         "Map" | "PersistentArrayMap" | "PersistentHashMap" | "APersistentMap"
         | "IPersistentMap" => 1006,
         "Set" | "PersistentHashSet" | "APersistentSet" | "IPersistentSet" => 1007,
@@ -60,11 +76,70 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Boolean" | "Bool" => 1011,
         "Symbol" => 1012,
         "Byte" => 1019,
+        "BigInt" => 1021,
+        "Ratio" => 1023,
+        "Double" => 1028,
+        // Class values, symbols such as `java.lang.String`, which fall back to
+        // the Symbol key (#1349).
+        "Class" => 1030,
         // The default of every non-nil value without a more specific key (#462).
         "Object" => 1020,
         _ => return None,
     };
     Some(code)
+}
+
+/// The dispatch keys of the native types that implement JVM interface
+/// `typename` (#1260): keywords and symbols for `clojure.lang.Named`, strings
+/// and StringBuilders for `java.lang.CharSequence`, lists and seqs, vectors
+/// (with their map entries) and sets for `java.util.Collection`, and the
+/// atoms, volatiles and delays of the runtime's Ref type for
+/// `clojure.lang.IDeref` (#1346); `None` for any other name. Maps are not
+/// Collections, as on the JVM.
+///
+/// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
+pub(crate) fn interface_codes(typename: &str) -> Option<&'static [i64]> {
+    match typename {
+        "clojure.lang.Named" | "Named" => Some(&[1004, 1012]),
+        "java.lang.CharSequence" | "CharSequence" => Some(&[1001, 1013]),
+        "java.util.Collection" | "Collection" => Some(&[1002, 1005, 1007]),
+        "clojure.lang.IDeref" | "IDeref" => Some(&[1029]),
+        _ => None,
+    }
+}
+
+/// The host-object classes that implement JVM interface `typename` beside
+/// the native types of [`interface_codes`]: for `clojure.lang.IDeref`, Vars,
+/// `reduced` values and the futures of `future-call` (#1346).
+///
+/// ABI: `cljn_type_key` returns these class name symbols for their instances.
+pub(crate) fn interface_host_classes(typename: &str) -> &'static [&'static str] {
+    match typename {
+        "clojure.lang.IDeref" | "IDeref" => &[
+            "clojure.lang.Var",
+            "clojure.lang.Reduced",
+            "clojure.core$future_call$reify",
+        ],
+        _ => &[],
+    }
+}
+
+/// JDK classes that no native value is an instance of, so an `extend-type`
+/// of them can never dispatch and compiles to nothing (#1260): the boxed
+/// `Short` and `Float`, which native numbers never produce, and the
+/// `AtomicInteger` that the runtime does not emulate.
+const CLASSES_WITHOUT_NATIVE_VALUES: [&str; 3] = [
+    "java.lang.Short",
+    "java.lang.Float",
+    "java.util.concurrent.atomic.AtomicInteger",
+];
+
+/// Whether `typename`, by fully qualified name or a `java.lang` short name,
+/// is one of [`CLASSES_WITHOUT_NATIVE_VALUES`].
+pub(crate) fn without_native_values(typename: &str) -> bool {
+    CLASSES_WITHOUT_NATIVE_VALUES
+        .iter()
+        .any(|class| *class == typename || class.strip_prefix("java.lang.") == Some(typename))
 }
 
 /// Registered classes whose instances are host objects of that class or of a
@@ -77,8 +152,15 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
 /// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
 /// falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 19] = [
+const HOST_OBJECT_CLASSES: [&str; 24] = [
     "clojure.lang.Var",
+    // The emulated UUID, Dates, Timestamp and Instant of the compiled core
+    // (#896, #1260, #1314, #1348, #1351).
+    "java.util.UUID",
+    "java.util.Date",
+    "java.sql.Date",
+    "java.sql.Timestamp",
+    "java.time.Instant",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
     "org.slf4j.Logger",
@@ -128,173 +210,19 @@ pub(crate) enum InstanceTest {
     Record(String),
     /// `x` has this exact compiled deftype class.
     Deftype(String),
+    /// `x` has one of these compiled deftype classes: the program's deftypes,
+    /// for `clojure.lang.IType` (#1130).
+    Deftypes(Vec<String>),
     /// `(type x)` is one of these fully qualified class names (a registered host
     /// class and its registered subclasses).
     Classes(Vec<&'static str>),
 }
 
-/// The compiled-core predicate for the JVM type `full` (fully qualified, or a
-/// short `java.lang` name), when native values of that type have one.
-fn type_predicate(full: &str) -> Option<&'static str> {
-    let full = if full.contains('.') {
-        full.to_string()
-    } else {
-        format!("java.lang.{full}")
-    };
-    let predicate = match full.as_str() {
-        "java.lang.String" => "string?",
-        "java.lang.Long" => "__cljn-long?",
-        "clojure.lang.BigInt" => "__cljn-bigint?",
-        "clojure.lang.Ratio" => "ratio?",
-        "java.math.BigDecimal" => "decimal?",
-        "java.lang.Byte" => "__cljn-byte?",
-        "java.lang.Double" => "float?",
-        "java.lang.Boolean" => "boolean?",
-        "java.lang.Character" => "char?",
-        "java.lang.Object" => "some?",
-        "clojure.lang.Keyword" => "keyword?",
-        "clojure.lang.Symbol" => "symbol?",
-        "clojure.lang.Named" => "ident?",
-        "clojure.lang.IPersistentMap" => "__cljn-instance-map?",
-        "clojure.lang.IRecord" => "record?",
-        "clojure.lang.IPersistentVector" => "vector?",
-        "clojure.lang.IPersistentSet" => "set?",
-        "clojure.lang.ISeq" => "seq?",
-        "clojure.lang.Fn" => "fn?",
-        // Native map entries are `[k v]` vectors (#1079).
-        "java.util.Map$Entry" => "__cljn-map-entry-instance?",
-        "java.io.Closeable" => "__cljn-closeable-instance?",
-        _ => return None,
-    };
-    Some(predicate)
-}
-
-/// Class names of the JVM hierarchy that native values report through `type`
-/// (#417): the concrete map, set and vector classes, the `java.lang` value classes
-/// and every superclass and interface above them. Each is a class value, the
-/// fully qualified name symbol, usable as a multimethod dispatch value or a
-/// run-time `instance?` class.
-///
-/// ABI: the same names as the parent table `class_parents` in
-/// `runtime/105_class_hierarchy.c` (which omits parentless classes and also
-/// lists `java.math.BigInteger`, whose class name the emulated-class slice
-/// #917 registers), generated
-/// from Clojure 1.12.5 on JDK 21.
-pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
-    "clojure.lang.AFn",
-    "clojure.lang.APersistentMap",
-    "clojure.lang.APersistentSet",
-    "clojure.lang.APersistentVector",
-    "clojure.lang.Associative",
-    "clojure.lang.BigInt",
-    "clojure.lang.Counted",
-    "clojure.lang.IDrop",
-    "clojure.lang.IEditableCollection",
-    "clojure.lang.IFn",
-    "clojure.lang.IHashEq",
-    "clojure.lang.IKVReduce",
-    "clojure.lang.ILookup",
-    "clojure.lang.IMapIterable",
-    "clojure.lang.IMeta",
-    "clojure.lang.Indexed",
-    "clojure.lang.IObj",
-    "clojure.lang.IPersistentCollection",
-    "clojure.lang.IPersistentMap",
-    "clojure.lang.IPersistentSet",
-    "clojure.lang.IPersistentStack",
-    "clojure.lang.IPersistentVector",
-    "clojure.lang.IReduce",
-    "clojure.lang.IReduceInit",
-    "clojure.lang.ISeq",
-    "clojure.lang.Keyword",
-    "clojure.lang.MapEquivalence",
-    "clojure.lang.Named",
-    "clojure.lang.PersistentArrayMap",
-    "clojure.lang.PersistentHashMap",
-    "clojure.lang.PersistentHashSet",
-    "clojure.lang.PersistentTreeMap",
-    "clojure.lang.PersistentTreeSet",
-    "clojure.lang.PersistentVector",
-    "clojure.lang.Ratio",
-    "clojure.lang.Reversible",
-    "clojure.lang.Seqable",
-    "clojure.lang.Sequential",
-    "clojure.lang.Sorted",
-    "clojure.lang.Symbol",
-    "java.io.Serializable",
-    "java.lang.AbstractStringBuilder",
-    "java.lang.Appendable",
-    "java.lang.Boolean",
-    "java.lang.Byte",
-    "java.lang.CharSequence",
-    "java.lang.Comparable",
-    "java.lang.constant.Constable",
-    "java.lang.constant.ConstantDesc",
-    "java.lang.Double",
-    "java.lang.Iterable",
-    "java.lang.Long",
-    "java.lang.Number",
-    "java.lang.Object",
-    "java.lang.Runnable",
-    "java.lang.String",
-    "java.lang.StringBuilder",
-    "java.math.BigDecimal",
-    "java.util.Collection",
-    "java.util.concurrent.Callable",
-    "java.util.List",
-    "java.util.Map",
-    "java.util.RandomAccess",
-    "java.util.SequencedCollection",
-    "java.util.Set",
-];
-
-/// Concrete JVM seq classes tested at run time (#866). Each is a class value,
-/// usable as a multimethod dispatch value as tools.reader's `inspect*` does.
-/// Only `clojure.lang.LazySeq` has native instances, the lazy seqs whose `type`
-/// it is; `class`/`type` of any other native seq is `clojure.lang.ISeq`, so a
-/// method registered for another of them is never selected and `instance?` on
-/// it is false, where the JVM would match its own seqs.
-const JVM_ONLY_SEQ_CLASSES: [&str; 5] = [
-    "clojure.lang.Cons",
-    "clojure.lang.LazySeq",
-    "clojure.lang.PersistentArrayMap$Seq",
-    "clojure.lang.PersistentHashMap$NodeSeq",
-    "clojure.lang.PersistentVector$ChunkedSeq",
-];
-
-/// Whether fully qualified class `qualified` is a class value tested only at
-/// run time by the compiled-core `instance?`: a class of the native value
-/// hierarchy (#417) or a JVM-only seq class (#866).
-fn run_time_class(qualified: &str) -> bool {
-    HIERARCHY_CLASSES.contains(&qualified) || JVM_ONLY_SEQ_CLASSES.contains(&qualified)
-}
-
-/// `full` qualified as a `java.lang` class when written by its short name.
-fn qualified_class(full: &str) -> String {
-    if full.contains('.') {
-        full.to_string()
-    } else {
-        format!("java.lang.{full}")
-    }
-}
-
-/// The class name symbol that class name `name` (with `full` its `:import`
-/// resolution) evaluates to as a value (#358): the fully qualified name of a
-/// built-in `java.lang`/`clojure.lang` type, of a class in the hierarchy of
-/// native values (#417), of a JVM-only seq class (#866) or of a registered host
-/// class, the value `class` returns for its instances. `None` for other names.
-pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) -> Option<String> {
-    let qualified = qualified_class(full);
-    if type_predicate(full).is_some() || run_time_class(&qualified) {
-        return Some(qualified);
-    }
-    resolve(name).map(|class| class.name.to_string())
-}
-
 /// The test for `(instance? name x)`, where `full` is `name` after `:import`
 /// resolution: a record first, then a built-in type, then a registered host
-/// class (by `resolve`, which applies the same imports). `None` for a class the
-/// native subset does not know.
+/// class (by `resolve`, which applies the same imports) outside the run-time
+/// class hierarchy. `None` for a class the native subset does not know and
+/// for a hierarchy class, which `instance?` tests at run time.
 pub(crate) fn instance_test(
     name: &str,
     full: &str,
@@ -306,6 +234,11 @@ pub(crate) fn instance_test(
     }
     if let Some(predicate) = type_predicate(full) {
         return Some(InstanceTest::Predicate(predicate));
+    }
+    // A class of the native value hierarchy is tested at run time even when the
+    // registry also lists its members, as `clojure.lang.Sorted` (#1132).
+    if run_time_class(&qualified_class(full)) {
+        return None;
     }
     resolve(name).map(|class| InstanceTest::Classes(subclasses_of(class)))
 }
@@ -319,6 +252,7 @@ fn test_form(test: InstanceTest, x: &SForm, span: Span) -> SForm {
         InstanceTest::Predicate(predicate) => return list(vec![core(predicate), x.clone()]),
         InstanceTest::Record(name) => vec![form(Form::Keyword(Name::simple(&name)))],
         InstanceTest::Deftype(name) => vec![form(Form::sym(&name))],
+        InstanceTest::Deftypes(names) => names.iter().map(|n| form(Form::sym(n))).collect(),
         InstanceTest::Classes(classes) => classes.iter().map(|c| form(Form::sym(c))).collect(),
     };
     list(vec![
@@ -347,8 +281,19 @@ impl Analyzer<'_> {
         }
         let full = self.imported_name(name);
         class_value(name, &full, &|c| self.host_class(c))
+            .or_else(|| self.protocol_interface(&full))
             .or_else(|| self.jvm_class_value(name, &full))
             .map(Ast::Symbol)
+    }
+
+    /// The interface `defprotocol` generates on the JVM, written by its
+    /// package-qualified name `ns.Proto`, as schema.core names `Schema` to
+    /// define and prefer `print-method` methods on it (#1349): the class name
+    /// symbol itself, when `Proto` is a protocol of the program. Protocol names
+    /// are project-global, so the package is not checked.
+    fn protocol_interface(&self, full: &str) -> Option<String> {
+        let (package, short) = full.rsplit_once('.')?;
+        (!package.is_empty() && self.protocols.contains_key(short)).then(|| full.to_string())
     }
 
     /// With `--jvm-interop` (#604), the Java name of a class the registry does
@@ -374,6 +319,16 @@ impl Analyzer<'_> {
             .then_some(InstanceTest::Deftype(class))
     }
 
+    /// `clojure.lang.IType`, the marker interface of every `deftype` class
+    /// (#1130): a test against all the program's deftype classes, sorted and
+    /// without duplicates, so records and other values fail it.
+    fn itype_instance(&self, full: &str) -> Option<InstanceTest> {
+        (full == "clojure.lang.IType").then(|| {
+            let classes: std::collections::BTreeSet<&String> = self.deftypes.values().collect();
+            InstanceTest::Deftypes(classes.into_iter().cloned().collect())
+        })
+    }
+
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a
     /// record, a compiled deftype, a built-in type or a registered host
     /// class. Returns `None` when `Class` is an expression, a local or another
@@ -396,7 +351,9 @@ impl Analyzer<'_> {
             return None;
         };
         let full = self.imported_name(name);
-        let deftype = self.deftype_instance(name, &full);
+        let deftype = self
+            .deftype_instance(name, &full)
+            .or_else(|| self.itype_instance(&full));
         let literal = deftype.is_some()
             || looks_like_class(&full)
             || record_name(&full, self.records).is_some();

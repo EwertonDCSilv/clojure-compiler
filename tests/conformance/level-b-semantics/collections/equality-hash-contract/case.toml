@@ -1,0 +1,13 @@
+id = "b.collections.equality_hash_contract"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Values that are = hash alike, and hash returns the JVM hasheq for nil, booleans, longs, BigInts, doubles, characters, strings, symbols, keywords, lists, vectors, maps, sets and lazy seqs, in both engines (#1201)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1201"

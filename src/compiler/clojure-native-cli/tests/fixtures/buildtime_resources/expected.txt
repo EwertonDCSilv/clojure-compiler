@@ -1,0 +1,5 @@
+{:indent 2, :rules [:a :b], :name fmt}
+2 fmt
+linha um
+linha dois
+true false

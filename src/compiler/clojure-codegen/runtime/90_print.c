@@ -6,16 +6,15 @@
  * the current *out* Writer; string conversion copies the bytes into a GC object.
  * Ownership: every temporary SB buffer is freed by its caller.
  */
-typedef struct { char *p; size_t len, cap; } SB;
 /* Start an empty buffer with a 32-byte owned allocation. */
-static void sb_init(SB *b) { b->cap = 32; b->len = 0; b->p = xalloc(b->cap); }
+CLJN_INTERNAL void sb_init(SB *b) { b->cap = 32; b->len = 0; b->p = xalloc(b->cap); }
 /*
  * Ensure room for `extra` more bytes, growing the buffer at most once (#475).
  *
  * Capacity doubles until it fits, so repeated appends stay amortized O(1).
  * Ownership: the caller keeps owning `b->p`. Fatal on size overflow or OOM.
  */
-static void sb_reserve(SB *b, size_t extra) {
+CLJN_INTERNAL void sb_reserve(SB *b, size_t extra) {
     if (extra > SIZE_MAX - b->len) {
         die("sem memória");
     }
@@ -30,15 +29,8 @@ static void sb_reserve(SB *b, size_t extra) {
     b->p = xrealloc(b->p, cap);
     b->cap = cap;
 }
-/* Append one byte. */
-static inline void sb_putc(SB *b, char c) {
-    if (b->len == b->cap) {
-        sb_reserve(b, 1);
-    }
-    b->p[b->len++] = c;
-}
 /* Append `n` bytes from `s` with one capacity check and one memcpy. */
-static void sb_write(SB *b, const char *s, size_t n) {
+CLJN_INTERNAL void sb_write(SB *b, const char *s, size_t n) {
     if (n == 0) {
         return;
     }
@@ -47,7 +39,7 @@ static void sb_write(SB *b, const char *s, size_t n) {
     b->len += n;
 }
 /* Append the NUL-terminated string `s`. */
-static void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
+CLJN_INTERNAL void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
 
 /* Formatting styles of the printer (#350). A nested value is printed in
  * PRINT_READABLE under PRINT_STR, as the JVM prints collection elements for str. */
@@ -339,12 +331,12 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
     sb_str(b, "], :trace []}");
 }
 
-/* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
- * and AtomicReference (#1079) (slot 0: its value), Thread (slot 0: its toString text), java.io.File
- * (#431, slot 0: its path), its Path sun.nio.fs.UnixPath (#970, slot 0: the
- * same path) and clojure.lang.Namespace (#901, slot 0: its name). `str` gives the
- * slot alone; print adds the JVM-like frame without the identity hash. Appends to
- * `b` only. */
+/* Render a host object shown as `#object[cls "text"]` (#326, #358), slot 0
+ * holding the value of AtomicLong and AtomicReference (#1079), the text of Thread,
+ * java.net.URI (#1309) and java.time.Instant (#1314), the path of java.io.File
+ * (#431) and sun.nio.fs.UnixPath (#970), or the name of clojure.lang.Namespace
+ * (#901). `str` gives the slot alone; print adds the JVM-like frame without the
+ * identity hash. Appends to `b` only. */
 static void write_object_form(SB *b, const HostObject *x, int mode) {
     if (mode != PRINT_STR) {
         sb_str(b, "#object[");
@@ -471,6 +463,8 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         || print_class_is(x->cls, "java.io.File")
         || print_class_is(x->cls, "sun.nio.fs.UnixPath")
         || print_class_is(x->cls, "clojure.lang.Namespace")
+        || print_class_is(x->cls, "java.net.URI")
+        || print_class_is(x->cls, "java.time.Instant")
         || print_class_is(x->cls, "sun.nio.cs.UTF_8")) {
         write_object_form(b, x, mode);
         return;
@@ -563,10 +557,10 @@ static void write_char(SB *b, uint32_t cp, int mode) {
  * leaks its malloc'd text buffer; GC roots are restored by the handler.
  */
 static Value print_hook = 0;
-/* INVARIANT: the print mode (enum print_mode) of the value whose
- * hook call started last; cljn_print_native consumes it and resets it to 0, so
- * a direct (print-method x w) call uses the print style. */
-static int print_hook_mode = 0;
+/* INVARIANT: the print mode of the innermost hook call in progress, restored
+ * when it returns (not when a print-method throws), else PRINT_READABLE, so a
+ * direct (print-method x w) writes readably, as on the JVM (#1349). */
+static int print_hook_mode = PRINT_READABLE;
 static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
 static void write_native(SB *b, Value v, int mode);
 
@@ -588,8 +582,10 @@ static int print_hooked(Value v, int mode) {
 
 /* Append the hook's text for `v`; a non-string result is a runtime error. */
 static void write_hooked(SB *b, Value v, int mode) {
+    int outer = print_hook_mode;
     print_hook_mode = mode;
     Value text = call_fn1(print_hook, v);
+    print_hook_mode = outer;
     if (obj_type(text) != T_STR) die("print-method: o gancho de impressão não devolveu string");
     Str *s = (Str *)text;
     sb_write(b, s->data, s->len);
@@ -603,24 +599,16 @@ static void write_val(SB *b, Value v, int mode) {
     write_native(b, v, mode);
 }
 
-/* Writes NaN and the infinities as the JVM printer does (`##NaN`, `##Inf`,
- * `##-Inf`) and returns 1; returns 0 for every finite double. `d != d` holds
- * only for NaN, and finite doubles never exceed DBL_MAX in magnitude, so no
- * <math.h> is needed. Does not allocate beyond the buffer growth of `b`. */
-static int write_special_double(SB *b, double d) {
-    if (d != d) {
-        sb_str(b, "##NaN");
-        return 1;
-    }
-    if (d > 1.7976931348623157e308) {
-        sb_str(b, "##Inf");
-        return 1;
-    }
-    if (d < -1.7976931348623157e308) {
-        sb_str(b, "##-Inf");
-        return 1;
-    }
-    return 0;
+static void write_sequence(SB *b, Value v, int inner);
+
+/* Print eduction `v` (#885) as the items of a fresh seq, as the JVM prints
+ * an Eduction. GC: the caller roots `v`; the fresh seq is rooted while its
+ * items print, since nothing else holds it. */
+static void write_eduction(SB *b, Value v, int inner) {
+    Value items = host_eduction_seq(v);
+    cljn_gc_push(items);
+    write_sequence(b, items, inner);
+    cljn_gc_popn(1);
 }
 
 /* Print a list or lazy seq with the given mode for its items. The caller
@@ -675,18 +663,23 @@ static void write_native(SB *b, Value v, int mode) {
         }
         case T_BYTES: { char t[32]; int n=snprintf(t,sizeof t,"#bytes[%ld]",(long)((Bytes*)v)->len); sb_write(b,t,(size_t)n); return; }
         case T_FLOAT: {
-            if (write_special_double(b, ((Float*)v)->d)) return;
-            /* %g, ensuring a trailing ".0" so integral doubles still read as floats. */
-            char t[32]; int n=snprintf(t,sizeof t,"%g",((Float*)v)->d);
-            int marked=0; for (int i=0;i<n;i++){ char ch=t[i]; if(ch=='.'||ch=='e'||ch=='E'||ch=='n'||ch=='i'){marked=1;break;} }
-            if (!marked && n<30) { t[n++]='.'; t[n++]='0'; }
-            sb_write(b,t,(size_t)n); return;
+            /* The JVM's printed or Double.toString text (#619, 89_double_text.c). */
+            double d = ((Float *)v)->d;
+            const char *special = double_special_text(d, mode == PRINT_STR);
+            if (special) {
+                sb_str(b, special);
+                return;
+            }
+            char t[DOUBLE_TEXT_MAX];
+            sb_write(b, t, double_java_text(d, t));
+            return;
         }
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;
         case T_HOST:
             if (host_iterate_p(v)) host_infinite_sequence("print");
             else if (host_lazy_p(v)) write_sequence(b, v, inner);
+            else if (host_eduction_p(v)) write_eduction(b, v, inner);
             else write_host_object(b, (HostObject *)v, mode);
             return;
         case T_JAVA:
@@ -717,15 +710,13 @@ Value cljn_print_set_hook(Value fn) {
 
 /*
  * Write the native form of `v` to Writer `w` without the hook for `v` itself:
- * the :default print-method. Uses and resets the pending str/print style.
+ * the :default print-method, in the style of the hook call in progress.
  * Returns nil; a non-Writer `w` is a runtime error. GC: `w` and `v` must be
  * rooted by the caller (elements of `v` may run user print-methods).
  */
 Value cljn_print_native(Value w, Value v) {
     if (obj_type(w) != T_WRITER) die("print-method: esperava java.io.Writer");
-    int mode = print_hook_mode;
-    print_hook_mode = 0;
-    SB b; sb_init(&b); write_native(&b, v, mode);
+    SB b; sb_init(&b); write_native(&b, v, print_hook_mode);
     writer_write(w, b.p, b.len);
     free(b.p);
     return NIL;
@@ -768,6 +759,8 @@ Value cljn_to_str(Value v) {
         Value method = cljn_lookup_method(CORE_RECORD_TO_STRING, cljn_type_key(v));
         if (method != NIL) return call_fn1(method, v);
     }
+    Value to_string = host_capability(v, CORE_RECORD_TO_STRING); /* reify (#1366) */
+    if (to_string != NIL) return cljn_to_str(call_fn1(to_string, v));
     SB b; sb_init(&b); write_val(&b,v,1);
     Value r = cljn_str_from(b.p, (long)b.len);
     free(b.p); return r;

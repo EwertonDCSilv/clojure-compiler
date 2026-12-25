@@ -38,9 +38,16 @@ fn an_unregistered_class_is_e0140_with_its_span() {
         "{stderr}"
     );
     assert!(stderr.contains("main.clj:1:12"), "{stderr}");
-    let stderr = build_error("static", "(println (Short/valueOf \"7\"))\n");
+    let stderr = build_error("static", "(println (StringBuffer/valueOf \"7\"))\n");
     assert!(
-        stderr.contains("error[E0140]: classe do host não suportada: Short"),
+        stderr.contains("error[E0140]: classe do host não suportada: StringBuffer"),
+        "{stderr}"
+    );
+    // java.lang.Short is a registered class value since #1355, so its
+    // unsupported member is E0141 instead.
+    let stderr = build_error("member", "(println (Short/valueOf \"7\"))\n");
+    assert!(
+        stderr.contains("error[E0141]: membro do host não suportado: Short/valueOf"),
         "{stderr}"
     );
 }
@@ -139,7 +146,7 @@ fn run(name: &str, source: &str) -> (bool, String, String) {
 fn throwables_print_without_native_frames() {
     let source = "(defn -main []\n  \
                   (let [e (RuntimeException. \"outer\" (ex-info \"inner\" {:k 1}))]\n    \
-                  (println (.getStackTrace e) (count (.getStackTrace (Exception.))))\n    \
+                  (println (vec (.getStackTrace e)) (alength (.getStackTrace (Exception.))))\n    \
                   (println e)\n    \
                   (println (StackTraceElement. \"a.B\" \"m\" \"b.clj\" -1)\n             \
                   (str (StackTraceElement. \"a.B\" \"m\" \"b.clj\" -1))\n             \

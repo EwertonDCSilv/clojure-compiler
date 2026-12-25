@@ -113,6 +113,25 @@ impl CodegenOptions {
     }
 }
 
+/// Whether Cranelift verifies each function's IR before lowering it: in debug
+/// builds and their tests, but not in the release compiler, where the
+/// verifier took about 7% of the time to compile a small program (#1245).
+const VERIFY_IR: bool = cfg!(debug_assertions);
+
+impl CodegenOptions {
+    /// Cranelift's shared settings for these options, as `(name, value)`
+    /// pairs: position-independent code, the optimization level and the IR
+    /// verifier.
+    pub(crate) fn cranelift_settings(&self) -> [(&'static str, &'static str); 3] {
+        let verifier = if VERIFY_IR { "true" } else { "false" };
+        [
+            ("is_pic", "true"),
+            ("opt_level", self.optimization_level.cranelift_value()),
+            ("enable_verifier", verifier),
+        ]
+    }
+}
+
 impl Default for CodegenOptions {
     fn default() -> Self {
         // Speed remains opt-in: the 2026-07-26 Cormen baseline regressed in
@@ -120,3 +139,7 @@ impl Default for CodegenOptions {
         Self::unoptimized()
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/options/mod.rs"]
+mod tests;

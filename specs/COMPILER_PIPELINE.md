@@ -65,15 +65,23 @@ when  when-not  if-not  cond  and  or  ->  ->>  doto
 when-let  if-let  when-some  if-some  cond->  cond->>  some->  some->>  condp  declare
 ```
 
-Expansion produces special forms before semantic analysis. A `clojure.core/`-qualified
+Expansion produces special forms before semantic analysis. A head expands only when
+it still names the core macro (ADR-0029, #1147): the special forms are recognized
+first and are never shadowed; then a local, a parameter, a named `fn`, a `letfn`
+name, a record field or a method parameter shadows a macro of the same name; then
+the namespace's `(:refer-clojure :exclude ..)`, `(:refer-clojure :rename ..)` and
+own definitions do, a definition from its position in the file on. A renamed core
+macro expands under its new name. The analyzer's recognized core names (`apply`,
+`satisfies?`, `binding`, ...) follow the same locals and namespace mappings. A `clojure.core/`-qualified
 head (`clojure.core/when`, `clojure.core/let`, as syntax quote emits) expands and
 analyzes like its unqualified spelling; qualified names never resolve to locals or
 to same-named user definitions (issue #218). `and` and `or`
 preserve short-circuiting and single evaluation. Vector and map binding patterns in
 `let`, `loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with
 `nth`, `rest`, `empty?` and `get` (issues #210/#211); malformed patterns stay
-unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
-keyword arguments (`& {...}`) are rejected with E0100.
+unexpanded and the analyzer reports E0110 through the same grammar. `:syms`
+reads quoted-symbol keys and keyword arguments (`& {...}`) coerce their seq as
+the JVM does (#275, #1150).
 
 Before macro expansion, the CLI applies data readers to custom tagged literals
 (issue #753). It reads `data_readers.clj` and `data_readers.cljc` at the root of
@@ -93,7 +101,14 @@ E0137.
 Before that analysis, the CLI expands same-namespace user macros at build time
 (issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
 gets its own bootstrap interpreter, which evaluates the macros as functions of
-`&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
+`&form`, `&env` and their parameters, plus earlier `def`/`defn` helpers.
+The expansion tracks lexical locals with the binding rules of
+`clojure_expand::rewrite_operands` (#1152): a local or parameter that shadows
+a user macro in operator position is called, and `&env` maps each visible
+local symbol to `nil` (the JVM maps it to a `LocalBinding`), or is `nil` where
+no local is visible. User-macro expansion runs before core macros and
+destructuring expand, so `&env` holds the names a pattern binds but not the
+JVM's generated `vec__N`/`map__N` locals.
 Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
 `quote` and `ns` forms are not traversed (#871), and results are converted back to forms with the call's
 span (functions are rejected with E0132). A list, vector, map or set that the
@@ -112,6 +127,39 @@ Macro bodies and helpers can also use `condp` (with `:>>` and a default),
 `(re-find re s)` over the build-time regex subset, `Integer/parseInt` with an
 optional radix, and keyword, map, set and vector values called as functions
 (#1055). The one-argument `re-find` of a matcher is not available.
+Macro bodies and helpers can use `case`: the interpreter expands it with the
+compiled pipeline's own expander from `clojure_expand::macros` (#1220), so
+both engines bind the tested value once, compare it with `=` against each
+quoted constant or list of constants, and throw `No matching clause: <value>`
+without a default.
+They can also call `disj`, `format` (the `java.util.Formatter` subset with
+the `-`, `0`, `+` and space flags, width, precision and the `s S d x X o f e
+E c b B n %` conversions; no argument indexes and no `%g`), `partition-by`
+and `tree-seq` (#1221), `map` and `mapv` over several collections, `set`,
+`number?`, `ns-aliases` of the namespace being expanded and `clojure.walk`
+(`walk`, `prewalk`, `postwalk`, the two `-replace` and the two key
+conversions) through an alias or the full name (#1227). The sequence
+functions are eager. `*warn-on-reflection*`, `*unchecked-math*` and `*assert*`
+start with the JVM's values and `set!` changes them, as the compiler binds
+them while a file compiles; `set!` of another Var works only inside a
+`binding` of it and otherwise throws `Can't change/establish root binding of:
+<name> with set` (#1223).
+Binding patterns in `let`, `loop`, `fn` and `defn` inside macro bodies and
+helpers go through the compiled pipeline's destructuring
+(`clojure_expand::destructure`, #1150): the interpreter evaluates the same
+`let*`/`loop*` rewrite, so vectors read with `nth`, maps with `get`, `:or`
+defaults are evaluated as on the JVM and `loop` accepts patterns; `let*`,
+`loop*` and `fn*` bind only simple symbols.
+`clojure_expand::macros::expand` is the one expander of the core macros that
+`clojure_expand::macros::CORE_MACROS` lists; the analyzer and the interpreter
+call it, and a gate test fails when either, or the CLI, matches one of those
+names itself (#1154). The interpreter's `assert` is the shared expansion.
+Core macro heads in macro bodies resolve through the same
+`clojure_expand::classify_head` as the compiled pipeline (#1151): a local
+named like a core macro is called, and the shared core macros expand with
+the `clojure_expand::macros` expanders. `for` and `doseq` still use the
+interpreter's own expansion, because the shared one needs lazy sequences and
+`reduced` (#1198, #1199).
 They can also `throw` exceptions built with `ex-info` or a constructor of the
 common `java.lang` exception classes, catch them with `try`/`catch` by class or
 superclass, and run `finally` (#921); `ex-message`, `ex-data` and `ex-cause`
@@ -141,7 +189,39 @@ first use, built from its `ns` form and top-level definitions with its own
 requires imported first; only required namespaces that a symbol names are
 built. Calling a private function of another namespace fails with E0130 and
 the JVM's `var: #'ns/name is not public`.
-**Planned:** a non-nil `&env`.
+A required `clojure.*` namespace that the interpreter does not embed, such as
+`clojure.tools.logging` or a project's own `clojure.parity.helpers`, is built
+the same way; `clojure.core` and the compiler's embedded modules keep the
+interpreter's bootstrap definitions, whose names a `:refer`, `:refer :all`,
+`:use` or `:use … :only` of the macro's namespace makes resolve unqualified
+(#1124). A data definition, such as a map or a `defonce` atom, is shared
+with the requiring interpreters as its value, so a build-time registry that
+one macro updates is seen by every macro (#1113). A namespace that writes no
+`defmacro` gets its macro table when another macro's expansion returns one,
+as macrovich's `deftime` does; the table replays the namespace's `ns` form and
+earlier definitions (#1125). Each table also registers its macros, and the
+public macros of the namespaces it requires, in its interpreter, so a macro
+body's `macroexpand` expands them (#1114).
+A macro expansion whose interpreter recursion uses more than half the command
+thread's stack fails with E0130 and `java.lang.StackOverflowError`, which a
+`catch` of `StackOverflowError`, `Error` or `Throwable` in the macro body can
+handle, instead of aborting the compiler (#1126).
+`macroexpand-1` and `macroexpand` are also values in a macro body, for `map`
+or `comp`, and the build-time `clojure.walk` has `macroexpand-all` (#1153).
+Each shared core macro takes the one step the JVM's macro takes and returns
+its form: `and`, `or`, `doto`, `dotimes` and `while` use `clojure.core/let`,
+`loop` and `when`, `cond` recurs on `clojure.core/cond`, `if-not` tests
+`clojure.core/not`, `when-let` and `when-first` use `when` and `when-let`, and
+the conditional threading macros keep the last step as the body; a `let`,
+`loop` or `fn` of simple symbols is `let*`, `loop*` or `fn*`. Since #1232,
+`case` binds a `G__N` local around the JVM's `case*` table (computed from the
+`hashCode` of each constant; a constant whose hash is not reproduced, such as
+a ratio, keeps an `=` chain), `letfn` is `letfn*` over named `fn`s,
+`(declare a b)` is `(do (def ^{:declared true} a) ...)`, `dotimes` steps with
+`unchecked-inc`, and generated locals carry the JVM's names (`G__N`,
+`pred__N`, `vec__N`, `stem__N__auto__`). The analyzer then lowers `case*` and
+`letfn*` through the shared special-form expansions, splices the top-level
+`do` of `declare` and drops its forward declarations, which intern nothing.
 
 ## 3. Analyzer
 
@@ -196,6 +276,16 @@ the JVM's `var: #'ns/name is not public`.
 - promotes fresh, uniquely used vector loop accumulators to transients; and
 - rejects forms outside the compiled subset with spanned diagnostics.
 
+Before code generation, the CLI calls `prune_unreachable_functions` on the
+`Program` (#662). The pass keeps every function reachable from the top-level
+body, which it keeps whole, through direct calls, function references and
+closure lambdas. It removes the other compiled-core and user functions, so
+`(println 1)` lowers 207 functions instead of 1138. A function registered as a
+method, protocol implementation or var stays reachable through the
+initializer that installs it. A program that uses `resolve` or `ns-resolve`
+keeps every mapped function, because the namespace table holds a getter
+closure for each var.
+
 The result is the documented `Program`/`Expr` AST consumed directly by codegen by
 default. An optional `clojure-ir` boundary now lowers pure scalar islands, verifies and
 optimizes them, and materializes proven constants before direct codegen. It does not
@@ -248,14 +338,40 @@ amalgamated in the order documented by
 selected by `CC` (or `cc`) compiles that translation unit and links it with the
 Cranelift object. Default non-JVM builds reuse a cached runtime object keyed by
 the preprocessed C source (including headers), compiler and assembler identity,
-target and optimization flags. Entries are published atomically in a private
+target and optimization flags. A tool's identity is its resolved path and file
+stamp (device, inode, size, modification and change times). A manifest keyed
+by the raw runtime source records the object key and the stamps of every header
+the preprocessor read and every include directory it searched, so a warm build
+skips `cc -E` while they are unchanged (#1245). A header added to an existing
+subdirectory of an earlier search directory, which would shadow a later one, is
+not detected. Entries are published atomically in a private
 directory under the user cache (`CLJN_RUNTIME_CACHE_DIR` overrides the location;
 an empty value disables reuse). Explicit `CC` overrides, JVM bridge builds and
 unavailable cache/toolchain information use the ordinary source compilation.
+The default build compiles and caches one object per runtime module of the
+program's link plan (#1207) and links only those (#1210). Each module is its own
+translation unit: the shared fragments `00_types.c`, `01_abi.c` and
+`02_internal.c`, then the module's fragments, under `CLJN_SPLIT_RUNTIME`, which
+turns the internal entry points one module uses from another into hidden globals.
+A change to one module therefore recompiles that module only. Cached objects are
+compiled with `--param=inline-unit-growth=100`, because GCC bounds inlining by the
+unit's size and a module unit is smaller than the whole runtime. Concurrent builds
+that miss the same object wait on its lock while one of them compiles it. If a
+module object cannot be built or linked, the build links the whole runtime's
+cached object, then the source.
+A module enters the plan only through a runtime symbol that reachable code
+imports, so compiled-core code installed at startup must not reach an optional
+module for a program that does not use it (#1212, #1277). The startup hooks name
+classes without `.getName`, and the date print-methods are registered by the
+first GregorianCalendar or Timestamp constructor. The CLI suite bounds the size
+of `(println (+ 20 22))` and checks that it has no regex, network or core.async
+symbols.
 On Linux, Cranelift emits each function and data object in a separate section.
 The default native linker discards sections unreachable from the executable
 entry and its relocations; referenced callable values, Vars and runtime symbols
-remain linked. Custom CC and JVM builds retain ordinary linking.
+remain linked. Custom CC and JVM builds retain ordinary linking. The release
+compiler disables Cranelift's IR verifier; debug builds and their tests keep
+it (#1245).
 [`runtime.c`](../src/compiler/clojure-codegen/runtime.c) exposes the same
 amalgamation to direct C runtime tests.
 

@@ -10,7 +10,7 @@
 //! splits into one method per arity. `nth` in any other section, and any other
 //! method of an `Indexed` section, is left for `extend-type` to report.
 
-use crate::core_names::names_form;
+use clojure_expand::names_form;
 use clojure_span::Spanned;
 use clojure_syntax::{Form, SForm};
 

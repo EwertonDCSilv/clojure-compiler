@@ -7,21 +7,24 @@
 //! of the macro call, because bootstrap values carry no source positions,
 //! while [`value_to_form_from`] gives the collections a macro received back
 //! their own spans through [`Origins`]. Metadata becomes a `^` wrapper again (#994); functions and atoms
-//! have no source representation and are rejected. A BigInt literal within the
+//! have no source representation and are rejected. Quoted data that holds a
+//! Var is rebuilt by an expression, so the program reads the Var (#1287). A BigInt literal within the
 //! 128-bit range becomes a [`Value::BigInt`] and back (#995); ratio and
-//! BigDecimal literals stay the reader's constructor calls.
+//! BigDecimal literals stay the reader's constructor calls. Source text holds
+//! no lone surrogate half, so a string or char that holds one (#1283) becomes
+//! its output text, the half as `?`.
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{big_number_form, BigNumber, BigNumberKind, Form, Name, SForm};
 use clojure_value::{List, Value};
-use std::rc::Rc;
 
 mod origins;
+mod quoted_vars;
 pub use origins::Origins;
 
 /// Converts `value` and every nested element into a form spanning `span`.
 ///
-/// Maps and sets keep their insertion order; symbols and keywords keep their
+/// Maps and sets keep their iteration order; symbols and keywords keep their
 /// namespace; regex values keep their opaque pattern.
 ///
 /// # Errors
@@ -48,12 +51,15 @@ pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Resul
         Value::Int(n) => Form::Int(*n),
         Value::BigInt(n) => big_number_form(BigNumberKind::BigInt, &[&n.to_string()], span).node,
         Value::Float(x) => Form::Float(*x),
-        Value::Char(c) => Form::Char(*c),
-        Value::Str(s) => Form::Str(s.to_string()),
+        Value::Char(c) => Form::Char(clojure_value::utf16::escaped_unit(*c).map_or(*c, |_| '?')),
+        Value::Str(s) => Form::Str(crate::output::encoded(s.to_string())),
         Value::Regex(pattern) => Form::Regex(pattern.clone()),
         Value::Symbol(name) => Form::Symbol(name.as_ref().clone()),
         Value::Keyword(name) => Form::Keyword(name.as_ref().clone()),
-        Value::List(list) => Form::List(list.iter().map(to_form).collect::<Result<_, _>>()?),
+        Value::List(list) => match quoted_vars::quoted_var_data(list) {
+            Some(data) => return quoted_vars::constructor(data, span, &to_form),
+            None => Form::List(list.iter().map(to_form).collect::<Result<_, _>>()?),
+        },
         Value::Vector(items) => Form::Vector(items.iter().map(to_form).collect::<Result<_, _>>()?),
         Value::Set(items) => Form::Set(items.iter().map(to_form).collect::<Result<_, _>>()?),
         Value::Map(pairs) => Form::Map(
@@ -72,10 +78,34 @@ pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Resul
                 value.type_name()
             ))
         }
+        Value::LazySeq(_) | Value::Cons(_) => match clojure_value::realized_items(value) {
+            Some(items) => Form::List(items.iter().map(to_form).collect::<Result<_, _>>()?),
+            None => {
+                return Err(
+                    "uma seq preguiçosa não realizada não tem representação como forma".to_string(),
+                )
+            }
+        },
         Value::Atom(_) => return Err("um atom não tem representação como forma".to_string()),
+        Value::Host(_) => {
+            return Err("um objeto de host não tem representação como forma".to_string())
+        }
         Value::Exception(_) => {
             return Err("uma exceção não tem representação como forma".to_string())
         }
+        // A Var spliced into an expansion stands for itself, as `(var ns/name)`.
+        Value::Var(var) => Form::List(vec![
+            Spanned::new(Form::sym("var"), span),
+            Spanned::new(
+                Form::Symbol(Name::qualified(&*var.namespace.name, &*var.name)),
+                span,
+            ),
+        ]),
+        Value::Namespace(_) => {
+            return Err("um namespace não tem representação como forma".to_string())
+        }
+        Value::Writer(_) => return Err("um writer não tem representação como forma".to_string()),
+        Value::Delay(_) => return Err("um delay não tem representação como forma".to_string()),
     };
     Ok(Spanned::new(node, span))
 }
@@ -93,12 +123,15 @@ pub fn form_to_value(f: &SForm) -> Value {
 }
 
 /// The metadata map that reader metadata `meta` denotes.
-fn reader_meta(meta: &SForm) -> Value {
+pub(crate) fn reader_meta(meta: &SForm) -> Value {
     let entry = |key: &str, value: Value| {
-        Value::Map(Rc::new(vec![(Value::keyword(Name::simple(key)), value)]))
+        Value::Map(clojure_value::PMap::from_pairs(vec![(
+            Value::keyword(Name::simple(key)),
+            value,
+        )]))
     };
     match meta.node.strip_meta() {
-        Form::Keyword(name) => Value::Map(Rc::new(vec![(
+        Form::Keyword(name) => Value::Map(clojure_value::PMap::from_pairs(vec![(
             Value::keyword(name.clone()),
             Value::Bool(true),
         )])),
@@ -123,9 +156,16 @@ fn plain_value(node: &Form) -> Value {
         Form::Symbol(n) => Value::symbol(n.clone()),
         Form::Keyword(n) => Value::keyword(n.clone()),
         Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
-        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Map(pairs) => Value::Map(Rc::new(
+        Form::Vector(items) => Value::Vector(
+            items
+                .iter()
+                .map(form_to_value)
+                .collect::<clojure_value::PVec>(),
+        ),
+        Form::Set(items) => Value::Set(clojure_value::PSet::from(
+            crate::primitives::in_hash_order(items.iter().map(form_to_value).collect()),
+        )),
+        Form::Map(pairs) => Value::Map(clojure_value::PMap::from_pairs(
             pairs
                 .iter()
                 .map(|(k, v)| (form_to_value(k), form_to_value(v)))

@@ -1,0 +1,11 @@
+id = "e.concurrency.agent_send"
+level = "E"
+area = "ecosystem/concurrency"
+status = "xfail"
+class = "unsupported"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "agent, send, send-off and await are not implemented; agents are outside the single-threaded runtime's scope."
+tracking = "specs/LANGUAGE_SCOPE.md"

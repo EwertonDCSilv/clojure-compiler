@@ -1,0 +1,11 @@
+id = "b.macros.macroexpand_core_macro_shape"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "macroexpand-1 is a value in a macro body and returns the head of the JVM's one-step form for if-let, when, cond, -> and and (#1153)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1153"

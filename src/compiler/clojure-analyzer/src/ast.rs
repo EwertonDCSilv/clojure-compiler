@@ -155,6 +155,9 @@ pub enum Prim {
     Mod,
     /// Increment an integer.
     Inc,
+    /// `unchecked-inc`: increment, wrapping `Long/MAX_VALUE` to
+    /// `Long/MIN_VALUE` instead of throwing (#1232).
+    UncheckedInc,
     /// Decrement an integer.
     Dec,
     /// Structural equality.
@@ -445,7 +448,8 @@ pub enum Prim {
     Namespace,
     /// Test whether a value is a vector.
     VectorP,
-    /// Test whether a value is a map.
+    /// Test whether a value is a map: an array, hash or sorted map or a record,
+    /// which implements `IPersistentMap` (#1231).
     MapP,
     /// Test whether a value is a byte array.
     BytesP,
@@ -622,6 +626,10 @@ pub enum RefOp {
     Meta,
     /// `__cljn-ref-set-meta!`: store a reference's metadata map (#903).
     SetMeta,
+    /// `__cljn-ref-watches`: the watch map of a reference, or nil (#1129).
+    Watches,
+    /// `__cljn-ref-set-watches!`: store a reference's watch map (#1129).
+    SetWatches,
 }
 
 /// Operations on native string builders, `java.lang.StringBuilder` (#324).
@@ -754,8 +762,8 @@ impl RefOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            RefOp::Get | RefOp::Kind | RefOp::Meta => 1,
-            RefOp::New | RefOp::SetMeta => 2,
+            RefOp::Get | RefOp::Kind | RefOp::Meta | RefOp::Watches => 1,
+            RefOp::New | RefOp::SetMeta | RefOp::SetWatches => 2,
             RefOp::Put => 3,
         }
     }

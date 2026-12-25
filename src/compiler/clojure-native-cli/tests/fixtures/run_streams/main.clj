@@ -1,0 +1,5 @@
+(ns app.streams)
+(def ^:dynamic *level* 1)
+(binding [*out* *err*] (println "problem" *level*))
+(binding [*level* 2] (println "level" *level*))
+(println (with-out-str (binding [*out* *out*] (print :inner))) *level*)

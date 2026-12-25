@@ -1,0 +1,11 @@
+id = "b.interop.date_to_instant"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "java.util.Date .toInstant, a minimal java.time.Instant (ofEpochMilli, toEpochMilli, str, inst-ms) and DateTimeFormatter/ISO_INSTANT with .format, with the JVM's text, as clojure.data.json writes dates, in both engines (#1314)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1314"

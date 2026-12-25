@@ -1,0 +1,11 @@
+id = "b.namespaces.runtime_require"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A require called at run time with a computed symbol, as the dynaload of clojure.spec.gen.alpha, returns nil for a namespace of the program and throws the JVM's java.io.FileNotFoundException \"Could not locate ...\" for one no source holds (#1288)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1288"

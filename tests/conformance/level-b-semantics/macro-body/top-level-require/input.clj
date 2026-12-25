@@ -1,0 +1,5 @@
+(require '[clojure.string :as str])
+(prn (str/upper-case "abc") (str/join "," (sort ["b" "a"])))
+(require '[clojure.walk :refer [postwalk]] 'clojure.string)
+(prn (postwalk (fn [x] (if (number? x) (inc x) x)) [1 [2 3]]))
+(prn (clojure.string/lower-case "XY") (require 'clojure.string))

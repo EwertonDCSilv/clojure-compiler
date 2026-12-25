@@ -1,5 +1,6 @@
 ;; disj, hash with the JVM's values, hash-ordered-coll, hash-unordered-coll,
-;; mix-collection-hash and ifn?, called directly and as values (#1074).
+;; mix-collection-hash and ifn?, called directly and as values (#1074); BigDecimal
+;; hashes strip trailing zeros, as Numbers.hasheq (#1201).
 
 (println (disj #{1 2} 1) (disj #{1 2} 3) (disj #{1 2 3} 1 3) (disj #{1}) (disj nil 1)
          (disj (sorted-set 3 1 2) 2) (meta (disj (with-meta #{1 2} {:m 1}) 1)))
@@ -17,3 +18,4 @@
 (println (hash-ordered-coll []) (hash-ordered-coll [1 2 3]) (hash-unordered-coll #{}) (hash-unordered-coll [3 2 1])
          (mix-collection-hash 1 2) (mix-collection-hash 0 0) (mix-collection-hash -12345 7))
 (println (map ifn? [inc :k 'a {} #{} [] "s" 1 nil (fn []) (atom 1) (sorted-map)]))
+(println (map hash [1.5M 2.50M 100M -2.5E+3M 0.000M 12345678901234567890.5M]) (= (hash 1.0M) (hash 1.000M) (hash 1M)))

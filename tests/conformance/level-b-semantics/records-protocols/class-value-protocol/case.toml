@@ -1,0 +1,11 @@
+id = "b.records_protocols.class_value_protocol"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The members schema.core needs: class values dispatch to a protocol's java.lang.Class extension before its Symbol one and satisfy it, instance? of Class, IDeref, Atom and PersistentStructMap, the package-qualified protocol interface as a class value for print-method methods defined from a function and for prefer-method on a multimethod taken from a vector, and a direct print-method call that writes readably, in both engines (#1349)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1349"

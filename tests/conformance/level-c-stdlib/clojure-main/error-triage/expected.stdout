@@ -1,0 +1,24 @@
+("clojure.core/map" "user/f?" "my-ns.core/a-DASH-b/fn--123" "foo/+" "x-y" "user/*x*" "a/<=")
+"user/f! (user.clj:7)" "java.lang.String.valueOf (String.java:3)"
+"b"
+#:clojure.error{:class clojure.lang.ExceptionInfo, :line 42, :cause "boom", :symbol my-app.core/run!, :source "core.clj", :phase :execution}
+Execution error (ExceptionInfo) at my-app.core/run! (core.clj:42).
+boom
+#:clojure.error{:class java.lang.RuntimeException, :cause "x", :phase :execution}
+Execution error at (REPL:1).
+x
+#:clojure.error{:line 3, :column 5, :symbol let, :class java.lang.IllegalArgumentException, :cause "bad binding", :phase :compile-syntax-check}
+Syntax error (IllegalArgumentException) compiling let at (REPL:3:5).
+bad binding
+#:clojure.error{:line 2, :column 9, :source "a.clj", :path "src/a.clj", :cause "EOF while reading", :phase :read-source}
+Syntax error reading source at (src/a.clj:2:9).
+EOF while reading
+Unexpected error (ArithmeticException) macroexpanding m at (REPL:4).
+oops
+Unexpected error (ArithmeticException) compiling m at (REPL:4).
+oops
+Syntax error macroexpanding m at (REPL:4).
+oops
+Error printing return value at pr (REPL:1).
+p
+true "boom"

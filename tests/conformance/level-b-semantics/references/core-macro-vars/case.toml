@@ -1,0 +1,11 @@
+id = "b.references.core_macro_vars"
+level = "B"
+area = "semantics/references"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "#'and, (var when) and (resolve 'cond) of a clojure.core macro in a compiled function give the one interned Var with :macro true metadata, as midje's chatty checkers compare (= (resolve f) #'and) (#1301)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1301"

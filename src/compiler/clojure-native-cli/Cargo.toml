@@ -12,6 +12,7 @@ path = "src/main.rs"
 clojure-span.workspace = true
 clojure-diagnostics.workspace = true
 clojure-syntax.workspace = true
+clojure-expand.workspace = true
 clojure-reader.workspace = true
 clojure-value.workspace = true
 clojure-interp.workspace = true

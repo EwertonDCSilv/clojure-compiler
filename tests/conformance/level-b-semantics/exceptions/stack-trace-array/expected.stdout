@@ -1,0 +1,5 @@
+true true java.lang.Thread getStackTrace true
+true true
+true true
+[thrown :bad]
+true 5 true 3

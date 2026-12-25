@@ -1,0 +1,11 @@
+id = "b.interop.string_builder_char_sequence"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A StringBuilder is a CharSequence: count, seq, first, rest, nth, empty?, into and reduce read its UTF-16 units at the moment of the call, as on the JVM (#1293)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1293"

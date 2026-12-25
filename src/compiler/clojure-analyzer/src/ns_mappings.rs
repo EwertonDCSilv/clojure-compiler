@@ -7,12 +7,15 @@
 //!
 //! - `__cljn-ns-mapping-table` returns
 //!   `{:namespaces {ns {:interns {sym var} :private #{sym} :refers {sym target}
-//!   :refer-all [target-ns] :classes {sym class}}} :java-lang {sym class}}`.
+//!   :refer-all [target-ns] :classes {sym class} :exclude #{target/sym}}}
+//!   :java-lang {sym class}}`.
 //!   `:interns` maps every top-level `def`/`defn` of `ns` to its Var object
 //!   (`(var ns/sym)`, so it is the same Var as elsewhere); `:private` lists the
 //!   `defn-` and `^:private` names; `:refers`/`:refer-all` are the explicit
-//!   `:require :refer`/`:use` names; `:classes` holds the `:import`ed classes
-//!   and the namespace's records. `:java-lang` holds the registered `java.lang`
+//!   `:require :refer`/`:use` names, with each `:rename` new name mapped to its
+//!   original (#1115); `:classes` holds the `:import`ed classes and the
+//!   namespace's records; `:exclude` holds the qualified names that wholesale
+//!   refers leave out: `:refer-clojure :exclude` and renamed originals. `:java-lang` holds the registered `java.lang`
 //!   classes, which every namespace imports implicitly.
 //! - `__cljn-record-classes` returns the set of record class values (keywords).
 //!
@@ -40,6 +43,9 @@ struct NamespaceTable {
     refer_all: BTreeSet<String>,
     /// `(quote Short) class` entries of `:classes`.
     classes: BTreeSet<String>,
+    /// `(quote target/name)` entries of `:exclude`: the names a wholesale
+    /// refer leaves out, `:refer-clojure :exclude` and renamed originals.
+    exclude: BTreeSet<String>,
 }
 
 impl NamespaceTable {
@@ -53,12 +59,14 @@ impl NamespaceTable {
                 .join(" ")
         };
         format!(
-            "{{:interns {{{}}} :private #{{{}}} :refers {{{}}} :refer-all [{}] :classes {{{}}}}}",
+            "{{:interns {{{}}} :private #{{{}}} :refers {{{}}} :refer-all [{}] :classes {{{}}} \
+             :exclude #{{{}}}}}",
             join(&self.interns),
             join(&self.private),
             join(&self.refers),
             join(&self.refer_all),
-            join(&self.classes)
+            join(&self.classes),
+            join(&self.exclude)
         )
     }
 
@@ -75,6 +83,14 @@ impl NamespaceTable {
         for (short, class) in refers.imports {
             self.classes
                 .insert(format!("(quote {short}) (quote {class})"));
+        }
+        for (new, (target, original)) in refers.renames {
+            self.refers
+                .insert(format!("(quote {new}) (quote {target}/{original})"));
+            self.exclude.insert(format!("(quote {target}/{original})"));
+        }
+        for name in refers.core_excludes {
+            self.exclude.insert(format!("(quote clojure.core/{name})"));
         }
     }
 

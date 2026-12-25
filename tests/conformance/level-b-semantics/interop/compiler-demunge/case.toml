@@ -1,0 +1,11 @@
+id = "b.interop.compiler_demunge"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "clojure.lang.Compiler/demunge replaces the munged names of CHAR_MAP and $ in a class name, longest first, as clojure.spec.alpha's fn-sym reads a function's symbol (#1310)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1310"

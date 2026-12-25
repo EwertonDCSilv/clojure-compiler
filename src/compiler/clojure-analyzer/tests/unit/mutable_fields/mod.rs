@@ -40,3 +40,19 @@ fn reader_reference_hints_keep_boxed_field_storage() {
     assert!(writable_kind(&method_binding(&forms[3])) == Some(FieldKind::Value));
     assert!(declaration(&forms[4]).is_none());
 }
+
+#[test]
+fn any_class_hint_keeps_boxed_field_storage_and_primitive_hints_are_refused() {
+    let forms = clojure_reader::read_all(
+        0,
+        "^PushbackReader rdr ^java.io.PushbackReader full ^:unsynchronized-mutable ^Object o
+         ^int i ^longs ls ^chars cs",
+    )
+    .unwrap();
+    for form in &forms[..3] {
+        assert!(declaration(form).expect("class hint").kind == FieldKind::Value);
+    }
+    assert!(forms[3..].iter().all(|form| declaration(form).is_none()));
+    assert!(is_class_name("PushbackReader") && is_class_name("java.io.Reader"));
+    assert!(!is_class_name("int") && !is_class_name("longs"));
+}

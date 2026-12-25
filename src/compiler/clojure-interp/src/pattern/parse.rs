@@ -2,11 +2,16 @@
 //!
 //! The subset is part of the ADR-0022 dialect: literals and escapes, `.`,
 //! character classes with ranges and `\d \w \s` (and their negations), groups
-//! `(…)` and `(?:…)`, alternation, greedy and lazy `* + ? {n} {n,} {n,m}`, and
-//! the anchors `^ $ \b \B`. Every other construct (flags, lookaround,
-//! backreferences, `\Q…\E`, possessive quantifiers, class intersection,
-//! Unicode properties) is rejected with a message naming it, so build-time
-//! evaluation never guesses a semantics the runtime engine would not give.
+//! `(…)` and `(?:…)`, alternation, greedy and lazy `* + ? {n} {n,} {n,m}`, the
+//! anchors `^ $ \b \B \A \z \Z`, `\Q…\E` quotes outside classes, and the inline
+//! flags `i s m x` as flag groups `(?im-s)` and scoped groups `(?i:…)`
+//! ([`super::flags`], #1244). Every other construct (lookaround, named and
+//! atomic groups, backreferences, possessive quantifiers, class intersection,
+//! Unicode properties) is rejected with a message naming it; the runtime
+//! engine rejects lookaround, named and atomic groups too, so build-time
+//! evaluation never guesses a semantics the runtime would not give.
+
+use super::flags::{fold, is_comment_space, is_line_terminator, Anchor, Flags};
 
 /// Predefined ASCII class of `\d`, `\w` or `\s`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,14 +43,19 @@ pub(super) enum ClassItem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Node {
     Char(char),
+    /// A character under `(?i)`, stored ASCII-lower-cased.
+    FoldedChar(char),
+    /// `.` without `s`: any character but a line terminator.
     Any,
+    /// `.` under `(?s)`: any character.
+    AnyChar,
+    /// A bracketed or shorthand class; `fold` is set under `(?i)`.
     Class {
         negated: bool,
         items: Vec<ClassItem>,
+        fold: bool,
     },
-    Start,
-    End,
-    WordBoundary(bool),
+    Assert(Anchor),
     Group(Box<Node>, Option<usize>),
     Concat(Vec<Node>),
     Alt(Vec<Node>),
@@ -63,6 +73,16 @@ pub(super) struct Parser {
     pos: usize,
     /// Number of capturing groups opened so far.
     pub(super) groups: usize,
+    /// The inline flags in effect at `pos`.
+    flags: Flags,
+}
+
+/// What follows `(?` in a group.
+enum Prefix {
+    /// `(?:…)`, or the scoped flag group `(?i:…)`.
+    NonCapturing,
+    /// `(?i)`: the flags change up to the end of the enclosing group.
+    Flags,
 }
 
 /// A parse result with a Portuguese error message.
@@ -80,6 +100,7 @@ impl Parser {
             chars: source.chars().collect(),
             pos: 0,
             groups: 0,
+            flags: Flags::default(),
         }
     }
 
@@ -97,16 +118,43 @@ impl Parser {
         }
     }
 
-    /// The current character, not consumed.
-    fn peek(&self) -> Option<char> {
+    /// The next significant character, not consumed: under `(?x)` whitespace
+    /// and `#` comments are skipped first.
+    fn peek(&mut self) -> Option<char> {
+        self.skip_comments();
         self.chars.get(self.pos).copied()
     }
 
-    /// Consumes the current character; the end of the pattern is an error.
+    /// Consumes the next significant character; the end is an error.
     fn next(&mut self) -> Parsed<char> {
-        let c = self.peek().ok_or("regex inválida: padrão termina cedo")?;
+        self.skip_comments();
+        self.next_raw()
+    }
+
+    /// Consumes the current character, whitespace included, as escapes and
+    /// group prefixes read it; the end of the pattern is an error.
+    fn next_raw(&mut self) -> Parsed<char> {
+        let c = self.chars.get(self.pos).copied();
+        let c = c.ok_or("regex inválida: padrão termina cedo")?;
         self.pos += 1;
         Ok(c)
+    }
+
+    /// Under `(?x)`, skips whitespace and `#` comments up to a line terminator.
+    fn skip_comments(&mut self) {
+        if !self.flags.comments {
+            return;
+        }
+        let mut in_comment = false;
+        while let Some(&c) = self.chars.get(self.pos) {
+            in_comment = match c {
+                '#' => true,
+                c if in_comment => !is_line_terminator(c),
+                c if is_comment_space(c) => false,
+                _ => return,
+            };
+            self.pos += 1;
+        }
     }
 
     /// Consumes `c` when it is next.
@@ -136,34 +184,78 @@ impl Parser {
             if c == '|' || c == ')' {
                 break;
             }
+            if self.at_quote() {
+                self.quoted(&mut items)?;
+                continue;
+            }
             let atom = self.atom()?;
             items.push(self.quantified(atom)?);
         }
         Ok(Node::Concat(items))
     }
 
+    /// Whether `\Q` starts at the current position.
+    fn at_quote(&self) -> bool {
+        self.chars.get(self.pos..self.pos + 2) == Some(&['\\', 'Q'][..])
+    }
+
+    /// Appends `\Q…\E` to `items`: its characters as literals, whitespace
+    /// included, up to `\E` or the end of the pattern. A following quantifier
+    /// applies to the last character, as in Java; an empty quote adds nothing.
+    fn quoted(&mut self, items: &mut Vec<Node>) -> Parsed<()> {
+        let start = self.pos + 2;
+        let rest = &self.chars[start..];
+        let len = rest
+            .windows(2)
+            .position(|pair| pair == ['\\', 'E'])
+            .unwrap_or(rest.len());
+        let quoted = rest[..len].to_vec();
+        self.pos = (start + len + 2).min(self.chars.len());
+        let Some((&last, init)) = quoted.split_last() else {
+            return Ok(());
+        };
+        items.extend(init.iter().map(|&c| self.char_node(c)));
+        let last = self.char_node(last);
+        items.push(self.quantified(last)?);
+        Ok(())
+    }
+
     /// One atom; a quantifier without an operand is an error.
     fn atom(&mut self) -> Parsed<Node> {
         match self.next()? {
+            '.' if self.flags.dotall => Ok(Node::AnyChar),
             '.' => Ok(Node::Any),
-            '^' => Ok(Node::Start),
-            '$' => Ok(Node::End),
+            '^' if self.flags.multiline => Ok(Node::Assert(Anchor::LineStart)),
+            '^' => Ok(Node::Assert(Anchor::Begin)),
+            '$' if self.flags.multiline => Ok(Node::Assert(Anchor::LineEnd)),
+            '$' => Ok(Node::Assert(Anchor::EndLine)),
             '(' => self.group(),
             '[' => self.class(),
             '\\' => self.escape(),
             c @ ('*' | '+' | '?' | '{') => Err(format!("regex inválida: `{c}` sem operando")),
-            c => Ok(Node::Char(c)),
+            c => Ok(self.char_node(c)),
         }
     }
 
-    /// Group after `(`: capturing, numbered in source order, or `(?:…)`; other `(?`
-    /// forms are unsupported.
+    /// A literal character, folded under `(?i)`.
+    fn char_node(&self, c: char) -> Node {
+        match self.flags.icase {
+            true => Node::FoldedChar(fold(c)),
+            false => Node::Char(c),
+        }
+    }
+
+    /// Group after `(`: capturing, numbered in source order, `(?:…)`, a scoped
+    /// flag group `(?i:…)`, or a flag group `(?i)`, which matches the empty
+    /// string. Flags set inside a group end with it.
     fn group(&mut self) -> Parsed<Node> {
-        let index = if self.eat('?') {
-            if !self.eat(':') {
-                return Err(unsupported("grupos `(?…)` além de `(?:…)`"));
+        let saved = self.flags;
+        let index = if self.chars.get(self.pos) == Some(&'?') {
+            self.pos += 1;
+            match self.group_prefix()? {
+                Prefix::NonCapturing => None,
+                Prefix::Flags => return Ok(Node::Concat(Vec::new())),
             }
-            None
         } else {
             self.groups += 1;
             Some(self.groups)
@@ -172,23 +264,66 @@ impl Parser {
         if !self.eat(')') {
             return Err("regex inválida: `(` sem `)`".into());
         }
+        self.flags = saved;
         Ok(Node::Group(Box::new(inner), index))
     }
 
-    /// Escape after `\`: `\b` or `\B`, else a character or shorthand class.
+    /// What follows `(?`: `:`, or inline flags; lookaround, named and atomic
+    /// groups are outside the dialect, as in the runtime engine.
+    fn group_prefix(&mut self) -> Parsed<Prefix> {
+        let after = self.chars.get(self.pos + 1).copied();
+        match self.chars.get(self.pos) {
+            Some(':') => {
+                self.pos += 1;
+                Ok(Prefix::NonCapturing)
+            }
+            Some('=' | '!') => Err(unsupported("lookaround")),
+            Some('<') if matches!(after, Some('=' | '!')) => Err(unsupported("lookaround")),
+            Some('<') => Err(unsupported("grupos nomeados")),
+            Some('>') => Err(unsupported("grupos atômicos")),
+            _ => self.inline_flags(),
+        }
+    }
+
+    /// Applies the flag letters after `(?` up to `)` or `:`; a `-` turns the
+    /// letters after it off.
+    fn inline_flags(&mut self) -> Parsed<Prefix> {
+        let mut on = true;
+        loop {
+            match self.next_raw()? {
+                ')' => return Ok(Prefix::Flags),
+                ':' => return Ok(Prefix::NonCapturing),
+                '-' if on => on = false,
+                c @ ('u' | 'd' | 'U') => return Err(unsupported(&format!("o modificador `{c}`"))),
+                c => self
+                    .flags
+                    .set(c, on)
+                    .ok_or("regex inválida: modificador desconhecido")?,
+            }
+        }
+    }
+
+    /// Escape after `\`: an anchor, else a character or shorthand class.
     fn escape(&mut self) -> Parsed<Node> {
-        let c = self.next()?;
-        Ok(match c {
-            'b' => Node::WordBoundary(true),
-            'B' => Node::WordBoundary(false),
-            _ => match escaped(c, self)? {
-                Escaped::Char(c) => Node::Char(c),
-                Escaped::Perl(class, negated) => Node::Class {
-                    negated: false,
-                    items: vec![ClassItem::Perl(class, negated)],
-                },
-            },
-        })
+        let c = self.next_raw()?;
+        let anchor = match c {
+            'b' => Anchor::Word,
+            'B' => Anchor::NotWord,
+            'A' => Anchor::Begin,
+            'z' => Anchor::End,
+            'Z' => Anchor::EndLine,
+            _ => {
+                return Ok(match escaped(c, self)? {
+                    Escaped::Char(c) => self.char_node(c),
+                    Escaped::Perl(class, negated) => Node::Class {
+                        negated: false,
+                        items: vec![ClassItem::Perl(class, negated)],
+                        fold: self.flags.icase,
+                    },
+                })
+            }
+        };
+        Ok(Node::Assert(anchor))
     }
 
     /// Bracketed class after `[`, optionally negated. A leading `]` is literal; nested
@@ -198,7 +333,14 @@ impl Parser {
         let mut items = Vec::new();
         loop {
             match self.next()? {
-                ']' if !items.is_empty() => return Ok(Node::Class { negated, items }),
+                ']' if !items.is_empty() => {
+                    let fold = self.flags.icase;
+                    return Ok(Node::Class {
+                        negated,
+                        items,
+                        fold,
+                    });
+                }
                 '[' => return Err(unsupported("classes aninhadas")),
                 '&' if self.peek() == Some('&') => return Err(unsupported("interseção `&&`")),
                 c => items.push(self.class_item(c)?),
@@ -228,7 +370,7 @@ impl Parser {
     /// A class character, decoding an escape.
     fn class_char(&mut self, c: char) -> Parsed<Escaped> {
         if c == '\\' {
-            let escaped_char = self.next()?;
+            let escaped_char = self.next_raw()?;
             escaped(escaped_char, self)
         } else {
             Ok(Escaped::Char(c))
@@ -327,7 +469,7 @@ fn hex_char(parser: &mut Parser, digits: usize) -> Parsed<char> {
     let mut value = 0;
     for _ in 0..digits {
         let digit = parser
-            .next()?
+            .next_raw()?
             .to_digit(16)
             .ok_or("regex inválida: escape hexadecimal")?;
         value = value * 16 + digit;

@@ -2,17 +2,17 @@
 
 use crate::checksum::*;
 use crate::comparison::*;
+use crate::engines::*;
 use crate::manifest::*;
+use crate::normalize::{normalized, Normalization};
 use crate::report::*;
+use crate::runs::*;
 use crate::workspace::*;
-use crate::MAX_JOBS;
 use serde::Serialize;
-use std::collections::VecDeque;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -58,16 +58,20 @@ pub enum ResultKind {
     UnexpectedPass,
 }
 
-/// Machine-readable result for one case.
+/// Machine-readable result for one run of a case: one engine in one context.
 #[derive(Clone, Debug, Serialize)]
 pub struct CaseReport {
     /// Stable case identifier.
     pub id: String,
+    /// The engine that ran the case: `aot`, `bootstrap` or, for the oracle, `jvm`.
+    pub engine: &'static str,
+    /// The evaluation context: `direct`, `macro-body` or `build-time`.
+    pub context: &'static str,
     /// Conformance tier copied from the manifest.
     pub level: Level,
     /// Feature area copied from the manifest.
     pub area: String,
-    /// Declared lifecycle status.
+    /// Lifecycle status declared for this engine.
     pub status: CaseStatus,
     /// Outcome after applying status semantics.
     pub result: ResultKind,
@@ -77,6 +81,31 @@ pub struct CaseReport {
     pub message: String,
     /// Stable diagnostic category when one can be extracted.
     pub error_category: Option<String>,
+    /// Where the run stopped, when it did not match its expectation.
+    pub phase: Option<Phase>,
+}
+
+impl CaseReport {
+    /// A report for `manifest` with an empty outcome, to be filled in.
+    pub(crate) fn new(
+        manifest: &CaseManifest,
+        engine: &'static str,
+        context: &'static str,
+    ) -> Self {
+        CaseReport {
+            id: manifest.id.clone(),
+            engine,
+            context,
+            level: manifest.level,
+            area: manifest.area.clone(),
+            status: manifest.status,
+            result: ResultKind::Pending,
+            duration_ms: 0,
+            message: String::new(),
+            error_category: None,
+            phase: None,
+        }
+    }
 }
 
 /// Aggregate counters for a verification or oracle run.
@@ -141,18 +170,7 @@ pub(crate) enum MatchResult {
 /// setup failures, and report I/O errors. A compiler or expectation mismatch is
 /// represented in the returned report instead.
 pub fn verify(options: &VerifyOptions) -> Result<VerifyReport, String> {
-    if !(1..=MAX_JOBS).contains(&options.jobs) {
-        return Err(format!(
-            "jobs must be between 1 and {MAX_JOBS}, got {}",
-            options.jobs
-        ));
-    }
-    if !options.compiler.is_file() {
-        return Err(format!(
-            "compiler executable does not exist: {}",
-            options.compiler.display()
-        ));
-    }
+    check_native_options(options.jobs, &options.compiler)?;
     let checksum = verify_checksums(&options.root)?;
     let all_cases = discover_cases(&options.root)?;
     let selected = all_cases
@@ -160,37 +178,17 @@ pub fn verify(options: &VerifyOptions) -> Result<VerifyReport, String> {
         .filter(|case| options.filters.matches(case))
         .collect::<Vec<_>>();
     let started = Instant::now();
-    let queue = Arc::new(Mutex::new(VecDeque::from(selected)));
-    let (sender, receiver) = mpsc::channel();
-
-    thread::scope(|scope| {
-        for _ in 0..options.jobs {
-            let queue = Arc::clone(&queue);
-            let sender = sender.clone();
-            let compiler = &options.compiler;
-            let ir_optimization = options.ir_optimization.as_deref();
-            let ir_experiment = options.ir_experiment.as_deref();
-            scope.spawn(move || loop {
-                let case = queue.lock().expect("case queue poisoned").pop_front();
-                let Some(case) = case else {
-                    break;
-                };
-                let report = execute_case(&case, compiler, ir_optimization, ir_experiment);
-                if sender.send(report).is_err() {
-                    break;
-                }
-            });
-        }
-    });
-    drop(sender);
-
-    let mut cases = receiver.into_iter().collect::<Vec<_>>();
-    cases.sort_by(|left, right| left.id.cmp(&right.id));
+    let native = NativeTools {
+        compiler: &options.compiler,
+        ir_optimization: options.ir_optimization.as_deref(),
+        ir_experiment: options.ir_experiment.as_deref(),
+    };
+    let cases = run_cases(selected, options.jobs, |case| execute_case(case, &native));
     let mut summary = summarize(&cases);
     summary.duration_ms = started.elapsed().as_millis();
     let success = summary.failed == 0 && summary.unexpected_passes == 0;
     let report = VerifyReport {
-        schema_version: 2,
+        schema_version: REPORT_SCHEMA_VERSION,
         checksum,
         success,
         summary,
@@ -198,77 +196,6 @@ pub fn verify(options: &VerifyOptions) -> Result<VerifyReport, String> {
     };
     write_report(&options.report_directory, "report", &report)?;
     Ok(report)
-}
-
-/// Runs one case and classifies the result against its status.
-///
-/// Pending cases and cases for other platforms are reported without running.
-/// An active case passes on a match; an xfail case reports an unexpected pass on
-/// a match and an expected failure otherwise. The optional IR profile and
-/// experiment are passed to every build.
-pub(crate) fn execute_case(
-    case: &Case,
-    compiler: &Path,
-    ir_optimization: Option<&str>,
-    ir_experiment: Option<&str>,
-) -> CaseReport {
-    let started = Instant::now();
-    if case.manifest.status == CaseStatus::Pending {
-        return CaseReport {
-            id: case.manifest.id.clone(),
-            level: case.manifest.level,
-            area: case.manifest.area.clone(),
-            status: case.manifest.status,
-            result: ResultKind::Pending,
-            duration_ms: 0,
-            message: case.manifest.reason.clone(),
-            error_category: None,
-        };
-    }
-    if !platform_matches(&case.manifest.run.platforms) {
-        return CaseReport {
-            id: case.manifest.id.clone(),
-            level: case.manifest.level,
-            area: case.manifest.area.clone(),
-            status: case.manifest.status,
-            result: ResultKind::Skipped,
-            duration_ms: 0,
-            message: format!(
-                "case is restricted to platforms: {}",
-                case.manifest.run.platforms.join(", ")
-            ),
-            error_category: None,
-        };
-    }
-
-    let outcome = execute_target(case, compiler, ir_optimization, ir_experiment);
-    let (result, message, category) = match (case.manifest.status, outcome) {
-        (CaseStatus::Active, MatchResult::Match(message)) => (ResultKind::Pass, message, None),
-        (CaseStatus::Active, MatchResult::Mismatch(message, category)) => {
-            (ResultKind::Fail, message, category)
-        }
-        (CaseStatus::Xfail, MatchResult::Mismatch(message, category)) => (
-            ResultKind::ExpectedFailure,
-            format!("{}: {message}", case.manifest.reason),
-            category,
-        ),
-        (CaseStatus::Xfail, MatchResult::Match(message)) => (
-            ResultKind::UnexpectedPass,
-            format!("xfail passed and must be promoted: {message}"),
-            None,
-        ),
-        (CaseStatus::Pending, _) => unreachable!(),
-    };
-    CaseReport {
-        id: case.manifest.id.clone(),
-        level: case.manifest.level,
-        area: case.manifest.area.clone(),
-        status: case.manifest.status,
-        result,
-        duration_ms: started.elapsed().as_millis(),
-        message,
-        error_category: category,
-    }
 }
 
 /// Whether the case may run on this host: `platforms` is empty or names the
@@ -419,16 +346,11 @@ pub(crate) fn execute_build_run(
     if case.manifest.gc_stress {
         run.env("CLJN_GC_STRESS", "1");
     }
-    let stdin = match case.manifest.run.stdin.as_deref() {
-        Some(relative) => match safe_join(&case.directory, relative).and_then(|path| {
-            fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))
-        }) {
-            Ok(bytes) => Some(bytes),
-            Err(error) => {
-                return MatchResult::Mismatch(error, Some("fixture-error".to_string()));
-            }
-        },
-        None => None,
+    let stdin = match read_stdin(case) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return MatchResult::Mismatch(error, Some("fixture-error".to_string()));
+        }
     };
     let run_output = match run_process_with_stdin(&mut run, timeout, stdin.as_deref()) {
         Ok(output) => output,
@@ -456,7 +378,7 @@ pub(crate) fn execute_build_run(
     if let Err(error) = compare_stream(
         case,
         "stdout",
-        "expected.stdout",
+        &expected_stdout_name(case, Engine::Aot),
         "expected.stdout.bin",
         &run_output.stdout,
         true,
@@ -521,8 +443,12 @@ pub(crate) fn compare_stream(
         .map_err(|error| format!("cannot read {}: {error}", text_path.display()))?;
     let actual = std::str::from_utf8(actual)
         .map_err(|error| format!("{label} is not valid UTF-8: {error}"))?;
-    let expected = normalize_newlines(&expected);
-    let actual = normalize_newlines(actual);
+    let normalize: &[Normalization] = match label {
+        "stdout" => &case.manifest.normalize,
+        _ => &[],
+    };
+    let expected = normalized(&normalize_newlines(&expected), normalize);
+    let actual = normalized(&normalize_newlines(actual), normalize);
     if expected != actual {
         return Err(format!(
             "{label} mismatch\nexpected:\n{expected}\nactual:\n{actual}"
@@ -659,10 +585,7 @@ pub(crate) fn run_process_with_stdin(
                 .take()
                 .ok_or_else(|| "cannot open process stdin".to_string())?;
             let bytes = bytes.to_vec();
-            Some(thread::spawn(move || {
-                pipe.write_all(&bytes)?;
-                pipe.flush()
-            }))
+            Some(thread::spawn(move || feed_stdin(&mut pipe, &bytes)))
         }
         None => None,
     };
@@ -712,6 +635,20 @@ pub(crate) fn run_process_with_stdin(
         stderr,
         timed_out: status.1,
     })
+}
+
+/// Writes `bytes` to a program's stdin `pipe`. A program may exit without
+/// reading all of its input, as a shell pipeline allows, so a closed pipe is
+/// not an error.
+///
+/// # Errors
+///
+/// Returns any other write error.
+fn feed_stdin(pipe: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
+    match pipe.write_all(bytes).and_then(|()| pipe.flush()) {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
 }
 
 /// Reads `pipe` to its end.
@@ -770,3 +707,7 @@ pub fn error_category(stderr: &str) -> Option<String> {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/execution/mod.rs"]
+mod tests;

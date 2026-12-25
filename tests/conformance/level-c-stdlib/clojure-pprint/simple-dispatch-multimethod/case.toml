@@ -1,0 +1,11 @@
+id = "c.clojure_pprint.simple_dispatch_multimethod"
+level = "C"
+area = "stdlib/clojure-pprint"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "clojure.pprint/simple-dispatch as a multimethod on class with a program defmethod that prints with the public write-out, and prefer-method and get-method on a multimethod taken from a collection, in both engines (#1349)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1349"

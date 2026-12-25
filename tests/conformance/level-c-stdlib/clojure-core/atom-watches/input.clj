@@ -1,0 +1,38 @@
+;; Watches on atoms (#1129): add-watch, remove-watch and the notification after
+;; every successful reset!, swap!, swap-vals!, reset-vals! and compare-and-set!.
+(def a (atom 0))
+(println (identical? a (add-watch a :k (fn [k r o n] (println :watch k (identical? r a) o n)))))
+(println (reset! a 5))
+(println (swap! a inc))
+(println (swap! a + 1 2))
+(println (swap! a + 1 2 3 4))
+(println (swap-vals! a * 2))
+(println (swap-vals! a - 1 1))
+(println (reset-vals! a 100))
+(println (compare-and-set! a 99 0))
+(println (compare-and-set! a 100 1))
+(add-watch a :k (fn [_ _ o n] (println :replaced o n)))
+(reset! a 2)
+(println (identical? a (remove-watch a :k)))
+(reset! a 3)
+(remove-watch a :missing)
+(println @a)
+
+(def b (atom :x))
+(add-watch b :same (fn [_ _ o n] (println :same o n)))
+(reset! b :x)
+
+(def log (atom []))
+(def c (atom 0))
+(add-watch c :collect (fn [_ _ o n] (swap! log conj [o n])))
+(dotimes [_ 3] (swap! c inc))
+(println @log)
+
+(def counter (atom 0))
+(add-watch counter :gc (fn [_ _ o n] (when (zero? (mod n 1000)) (println :gc o n))))
+(dotimes [i 3000] (swap! counter (fn [x] (count (conj (vec (range 8)) x i)))) (reset! counter (inc i)))
+
+(def d (atom 0))
+(add-watch d :boom (fn [_ _ _ n] (throw (ex-info "boom" {:n n}))))
+(println (try (reset! d 7) (catch Exception e (ex-data e))))
+(println @d)

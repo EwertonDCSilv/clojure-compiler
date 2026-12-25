@@ -5,15 +5,19 @@
 //! and the interpreter's primitives see it, so metadata never changes how a
 //! value behaves. An `atom` is a [`Value::Atom`] cell, equal only to itself.
 
-use crate::Value;
+use crate::{RecordType, Value};
 use std::rc::Rc;
 
-/// A symbol or collection together with its metadata map.
+/// A symbol or collection together with its metadata map, or a record.
 pub struct Annotated {
     /// The plain value. INVARIANT: never itself a [`Value::Meta`].
     pub value: Value,
-    /// The metadata map. INVARIANT: a map, never nil.
+    /// The metadata map. INVARIANT: a map, nil only for a record without
+    /// metadata.
     pub meta: Value,
+    /// The record type of a record, whose value is then the map of its
+    /// fields (#1267); `None` for any other value.
+    pub record: Option<Rc<RecordType>>,
 }
 
 impl Value {
@@ -25,10 +29,13 @@ impl Value {
         }
     }
 
-    /// The metadata map of a symbol or collection, or nil when it has none.
+    /// The metadata map of a symbol, collection, Var or atom, or nil when
+    /// it has none.
     pub fn meta(&self) -> Value {
         match self {
             Value::Meta(annotated) => annotated.meta.clone(),
+            Value::Var(var) => var.meta.borrow().clone(),
+            Value::Atom(atom) => atom.meta.borrow().clone(),
             _ => Value::Nil,
         }
     }
@@ -53,10 +60,10 @@ impl Value {
     /// # Examples
     ///
     /// ```
-    /// use clojure_value::Value;
+    /// use clojure_value::{PMap, PVec, Value};
     ///
-    /// let meta = Value::Map(std::rc::Rc::new(vec![(Value::Int(1), Value::Int(2))]));
-    /// let vector = Value::Vector(std::rc::Rc::new(vec![Value::Int(7)]));
+    /// let meta = Value::Map(PMap::from_pairs(vec![(Value::Int(1), Value::Int(2))]));
+    /// let vector = Value::Vector(PVec::from(vec![Value::Int(7)]));
     /// let tagged = vector.with_meta(meta.clone()).unwrap();
     /// assert_eq!(tagged, vector);
     /// assert_eq!(tagged.meta(), meta);
@@ -64,10 +71,15 @@ impl Value {
     pub fn with_meta(&self, meta: Value) -> Result<Value, String> {
         let plain = self.unmeta();
         match meta.unmeta() {
+            Value::Nil | Value::Map(_) if self.record_type().is_some() => {
+                let record = self.record_type().cloned();
+                Ok(Value::record_with_meta(record, plain.clone(), meta))
+            }
             Value::Nil => Ok(plain.clone()),
             Value::Map(_) if plain.holds_meta() => Ok(Value::Meta(Rc::new(Annotated {
                 value: plain.clone(),
                 meta,
+                record: None,
             }))),
             Value::Map(_) => Ok(plain.clone()),
             other => Err(format!(

@@ -1,0 +1,11 @@
+id = "b.macros.project_types_in_macro_body"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro body builds instances of the project's deftype and defrecord with T., ->T and map->T, reads their fields with .-f, .f and keywords, and calls their inline protocol methods, as specter's path and ubergraph ask (#1267)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1267"

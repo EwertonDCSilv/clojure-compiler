@@ -4,11 +4,11 @@
 
 use crate::analysis::*;
 use crate::ast::*;
-use crate::core_names::names_form;
 use crate::global_defs::{self, match_def, GlobalDefs};
 use crate::optimizations::*;
 use crate::primitives::*;
 use clojure_diagnostics::Diagnostics;
+use clojure_expand::names_form;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
@@ -48,7 +48,11 @@ pub struct AnalyzeOptions {
 pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program, Diagnostics> {
     let forms = &crate::core_aliases::canonicalize(forms);
     let forms = &crate::splice_top_level_do(forms);
-    let expanded = crate::expand_all(forms);
+    // A core macro may expand to a top-level `do` of definitions, as
+    // `(declare a b)` does (#1232): splice its forms too, and drop the forward
+    // declarations of defined names, which intern nothing natively (#1298).
+    let expanded =
+        crate::forward_declarations::resolve(crate::splice_top_level_do(&crate::expand_all(forms)));
     let expanded = crate::go_blocks::rewrite_program(&expanded)?;
     analyze_expanded(&expanded, options)
 }
@@ -66,9 +70,15 @@ pub(crate) fn analyze_expanded(
     // map factories (#313); resolve/find-ns use a synthesized var table (#266, #281).
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
+    // `definterface` becomes a protocol before anything reads protocols (#1273),
+    // and a redefined `defn` a `def` of a function (#1275).
+    // `reify` of program protocols becomes a `deftype*` of its own (#1365), and
     // `deftype` lowers first, to host-object constructors and extend-type (#433).
     // Protocol interfaces and `:impls` need the inline implementors (#905).
+    let forms = &crate::definterfaces::rewrite(forms, options.jdk_emulation);
+    let forms = &crate::redefinitions::lower(forms);
     let forms = &crate::protocol_values::rewrite(forms);
+    let forms = &crate::reify_protocols::lower(forms);
     let (lowered, deftypes) = crate::deftypes::lower(forms);
     let (lowered, unmapped) = crate::ns_unmap::apply(&lowered);
     let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
@@ -111,10 +121,21 @@ pub(crate) fn analyze_expanded(
             cur_ns = ns;
             continue;
         }
+        // A top-level `(alias 'a 'ns)` or `(require '[ns :as a :refer [x]])`
+        // call names `ns` and `x` for the later forms, as the JVM evaluates
+        // it before reading them (#1255, #1311).
+        for (alias, target) in clojure_reader::top_level_aliases(f) {
+            aliases
+                .entry(cur_ns.clone())
+                .or_default()
+                .insert(alias, target);
+        }
+        refers
+            .entry(cur_ns.clone())
+            .or_default()
+            .add_top_level_requires(f);
         if let Some(decl) = match_def(f) {
-            if let Err(d) = globals.register(&cur_ns, decl, f.span) {
-                diags.push(d);
-            }
+            globals.register(&cur_ns, decl);
         } else if let Some((name, decls)) = match_defn(f) {
             sigs.insert(
                 mangle(&cur_ns, &name),
@@ -128,9 +149,9 @@ pub(crate) fn analyze_expanded(
             record_fields.extend(fields.iter().cloned());
             sigs.insert(format!("->{name}"), vec![(fields.len(), false)]);
         } else if let Some((pname, methods)) = match_defprotocol(f) {
-            if !methods.is_empty() {
-                protocols.insert(pname, next_mid);
-            }
+            protocols.insert(pname, next_mid);
+            // A marker protocol reserves an ID for `satisfies?` (#1346).
+            next_mid += i64::from(methods.is_empty());
             for (mname, arities) in methods {
                 protos.insert(mname.clone(), (next_mid, arities[0]));
                 sigs.insert(mname, arities.iter().map(|&a| (a, false)).collect());
@@ -235,55 +256,9 @@ pub(crate) fn analyze_expanded(
                 });
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {
-            for (mname, decls) in impls {
-                // ABI: core capabilities use reserved negative IDs outside the
-                // positive program protocol-ID namespace (ADR-0008).
-                let mid = match core_capability_mid(&mname) {
-                    Some(cid) => cid,
-                    None => {
-                        let Some(&(mid, _)) = an.protos.get(&mname) else {
-                            diags.push(unsupported(
-                                format!("método de protocolo desconhecido: {mname}"),
-                                f.span,
-                            ));
-                            continue;
-                        };
-                        mid
-                    }
-                };
-                let Some(key) = key_for(&typename, an.records, an.deftypes) else {
-                    diags.push(unsupported(
-                        format!("tipo desconhecido em extend-type: {typename}"),
-                        f.span,
-                    ));
-                    continue;
-                };
-                match an.analyze_methods(&decls, true, f.span) {
-                    Ok((lmethods, lc, caps)) => {
-                        let lname = format!("__impl_{}", an.lam);
-                        an.lam += 1;
-                        let arity = lmethods[0].params.len();
-                        an.functions.push(Function {
-                            name: lname.clone(),
-                            methods: lmethods,
-                            local_count: lc,
-                            is_lambda: true,
-                            dispatch: Dispatch::None,
-                        });
-                        let make = Ast::MakeFn {
-                            lambda: lname,
-                            arity,
-                            captures: caps,
-                        };
-                        main_body.push(Ast::RegisterMethod {
-                            method_id: mid,
-                            key: Box::new(key),
-                            impl_fn: Box::new(make),
-                        });
-                    }
-                    Err(d) => diags.push(d),
-                }
-            }
+            let registrations =
+                crate::extend_type::extend_form(&mut an, f, &typename, impls, &mut diags);
+            main_body.extend(registrations);
         } else if let Some((name, df_form)) = match_defmulti(f) {
             let name = mangle(&an.cur_ns, &name);
             let mid = multis[&name];
@@ -302,6 +277,13 @@ pub(crate) fn analyze_expanded(
                     dispatch_fn: Box::new(df),
                 }),
                 Err(d) => diags.push(d),
+            }
+            // The run-time record and `:hierarchy` follow the dispatch fn (#1272, #1347).
+            for registration in crate::multi_queries::registrations(f, mid) {
+                match an.analyze(&registration, false) {
+                    Ok(registration) => main_body.push(registration),
+                    Err(d) => diags.push(d),
+                }
             }
         } else if let Some((name, dv_form, params, body_forms)) = match_defmethod(f) {
             let target = an.resolve_top(None, &name);
@@ -440,53 +422,24 @@ pub(crate) fn form_ns(f: &SForm) -> Option<String> {
 }
 
 /// The `alias -> target-namespace` pairs from a `(ns ... (:require [t :as a]))`
-/// form. Bare `(:require t)` specs contribute `t -> t` so `t/name` also resolves.
+/// form, read by the shared [`clojure_expand::namespace_decl`] grammar. A
+/// spec's last `:as` alias names its Vars; a spec without one, bare or with
+/// only `:as-alias`, contributes `t -> t` so `t/name` also resolves. `:use`
+/// libspecs contribute the same way, as on the JVM (#1256).
 pub(crate) fn form_aliases(f: &SForm) -> Vec<(String, String)> {
-    let mut out = Vec::new();
     let Form::List(items) = f.node.strip_meta() else {
-        return out;
+        return Vec::new();
     };
-    for clause in items.iter().skip(2) {
-        let Form::List(citems) = clause.node.strip_meta() else {
-            continue;
-        };
-        let is_require = matches!(
-            citems.first().map(|x| x.node.strip_meta()),
-            Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "require"
-        );
-        if !is_require {
-            continue;
-        }
-        for spec in citems.iter().skip(1) {
-            match spec.node.strip_meta() {
-                Form::Vector(v) => {
-                    let Some(Form::Symbol(target)) = v.first().map(|x| x.node.strip_meta()) else {
-                        continue;
-                    };
-                    let target = target.to_string();
-                    // Look for `:as alias`.
-                    let mut alias = target.clone();
-                    let mut i = 1;
-                    while i + 1 < v.len() {
-                        if matches!(v[i].node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "as")
-                        {
-                            if let Form::Symbol(a) = v[i + 1].node.strip_meta() {
-                                alias = a.to_string();
-                            }
-                        }
-                        i += 1;
-                    }
-                    out.push((alias, target));
-                }
-                Form::Symbol(t) => {
-                    let t = t.to_string();
-                    out.push((t.clone(), t));
-                }
-                _ => {}
-            }
-        }
-    }
-    out
+    let clauses = items.get(2..).unwrap_or_default();
+    clojure_expand::namespace_decl::libspecs(clauses)
+        .into_iter()
+        .map(|spec| {
+            (
+                spec.var_alias().unwrap_or(&spec.lib).to_owned(),
+                spec.lib.clone(),
+            )
+        })
+        .collect()
 }
 
 /// Full keyword text including any namespace, e.g. `cljn.error/domain`. The
@@ -664,23 +617,19 @@ pub(crate) fn match_defmethod(f: &SForm) -> Option<(String, SForm, Vec<String>, 
     Some((name, dispatch_val, params, items[4..].to_vec()))
 }
 
-/// Maps core capability names to reserved negative method IDs.
+/// Maps core capability names to reserved negative method IDs
+/// ([`crate::core_interfaces`]).
 ///
-/// ABI: values must match `CORE_ASSOC_ONE`, `CORE_NTH`, `CORE_NTH_OR`, and
-/// `CORE_RECORD_TO_STRING` in the C runtime. Program protocols use separate IDs.
+/// ABI: values must match the `CORE_*` method IDs in the C runtime. Program
+/// protocols use separate IDs.
 pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
-    match mname {
-        "-assoc" => Some(-1),
-        "-nth" => Some(-2),
-        "-nth-not-found" => Some(-3),
-        crate::records::TO_STRING_METHOD => Some(-4),
-        _ => None,
-    }
+    crate::core_interfaces::capability_id(mname)
 }
 
 /// Builds the runtime dispatch key for a declared type name: a record (short or
 /// fully qualified name), a built-in type (`type_names::dispatch_code`) or a
-/// host-object class (`type_names::host_object_key`).
+/// host-object class (`type_names::host_object_key`) or a registered class of
+/// the Throwable family (`host_classes::throwable_class_name`, #1131).
 ///
 /// ABI: record types use keywords, built-in types use fixnums and host-object
 /// classes their class name symbol, matching `cljn_type_key` in
@@ -699,7 +648,9 @@ pub(crate) fn key_for(
     if let Some(code) = crate::type_names::dispatch_code(typename) {
         return Some(Ast::Int(code));
     }
-    crate::type_names::host_object_key(typename).map(|class| Ast::Symbol(class.to_string()))
+    crate::type_names::host_object_key(typename)
+        .or_else(|| crate::host_classes::throwable_class_name(typename))
+        .map(|class| Ast::Symbol(class.to_string()))
 }
 
 impl Analyzer<'_> {

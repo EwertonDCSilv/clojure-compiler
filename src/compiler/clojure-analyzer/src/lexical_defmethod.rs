@@ -1,16 +1,17 @@
-//! Runtime registration of a fixed-arity method from lexical code.
+//! Runtime registration of a method from lexical code, or from a top-level
+//! `defmethod` whose fn tail is variadic or has several arities.
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::primitives::unsupported;
-use crate::top_level::parse_params;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 
 impl Analyzer<'_> {
     /// Registers a closure with the evaluated dispatch key and returns its
-    /// multimethod. Uses the same method IDs as top-level registration. The
+    /// multimethod. The fn tail is any `fn` tail: variadic, of several arities,
+    /// or with patterns that expansion already rewrote (#1350). Uses the same method IDs as top-level registration. The
     /// target resolves as a call of the multimethod does: unqualified, referred,
     /// or through a namespace or alias (`t/report`).
     pub(crate) fn analyze_lexical_defmethod(
@@ -18,7 +19,7 @@ impl Analyzer<'_> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        let [target, key, params, ..] = args else {
+        let [target, key, _fn_tail, ..] = args else {
             return Err(unsupported(
                 "defmethod requer multimethod, chave e parâmetros",
                 span,
@@ -40,12 +41,6 @@ impl Analyzer<'_> {
                 target.span,
             )
         })?;
-        if !matches!(parse_params(params), Some((_, None))) {
-            return Err(unsupported(
-                "defmethod requer parâmetros simples de aridade fixa",
-                params.span,
-            ));
-        }
         let key = self.analyze(key, false)?;
         let closure = self.analyze_fn(&args[2..], span)?;
         Ok(Ast::Do(vec![

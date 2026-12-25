@@ -95,7 +95,7 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    - The `Throwable` hierarchy (`Throwable` → `Exception` → `RuntimeException` →
      `IllegalArgumentException`/`IllegalStateException`, plus `ExceptionInfo`) is a
      registry hierarchy over the runtime's exception values, with class name,
-     message, cause and data. `getStackTrace` returns an empty array-like vector;
+     message, cause and data. `getStackTrace` returns an empty Object[] (#1292);
      `StackTraceElement` values can be constructed and read but native frames are
      not reported. `catch` clauses match by this hierarchy, which closes the
      single-catch-all limit.
@@ -148,6 +148,14 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    MDC adapter) rather than any slf4j code, with the threshold read from the
    `CLJN_LOG_LEVEL` environment variable. Only these four slf4j names are
    registered; other third-party classes remain outside the registry.
+
+   *Proposed amendment (#1299), pending maintainer acceptance:* specter 1.1.4
+   ships one Java class in its own sources, `com.rpl.specter.MutableCell`
+   (a one-argument constructor, `get` and a void `set`), which its `:clj`
+   branch imports for the macro `path` and its navigators. The compiler
+   compiles no Java source, so the class is a registry entry whose members the
+   compiled core implements as the `AtomicReference` box, in both engines.
+   Third-party classes from other jars remain outside the registry.
 
 ## Delivery after acceptance
 
@@ -291,10 +299,34 @@ ArrayIndexOutOfBoundsException messages; a Java array handle is unsupported.
 `AtomicReference` (#1079) is a host object like `AtomicLong` with `get`, `set`,
 `getAndSet` and a `compareAndSet` that compares by identity. A
 `clojure.lang.SeqIterator` holds the seq of its remaining items; `next` at the
-end throws `NoSuchElementException`. `(instance? java.util.Map$Entry x)` is true
-for a native map entry, a `[k v]` vector, so also for any two-item vector, where
-the JVM's literal vectors are not entries. `extend` of `java.util.Map$Entry` is
-not supported, since it would dispatch every vector.
+end throws `NoSuchElementException`. A `java.util.ArrayList` (#1345) is a
+native array whose slot holds a transient vector, like the Object arrays, so
+`count`, `seq` and `nth` read it and `.add` appends. Since #1116 a native map entry is a marked
+two-item vector with its own type key, so `(instance? java.util.Map$Entry x)` is
+true only for the entries maps produce and for `(MapEntry. k v)`, not for a
+literal vector, and `extend` of `AMapEntry` or `MapEntry` dispatches those
+entries before the vector implementation, and of `java.util.Map$Entry` or
+`IMapEntry` after it, as the JVM tries superclasses before interfaces (#1356).
+
+The registered Throwable classes are dispatch keys and run-time classes
+(#1131): `extend-protocol`, `extend-type` and `instance?` accept them, and the
+runtime class table `class_parents` lists their superclass chains, so a
+protocol extended to `Exception` dispatches an `ExceptionInfo`. `.comparator`
+of a sorted collection (#1132) returns its comparator function, or `compare`
+for natural order; `.compare` calls a comparator and `.entryKey` of a sorted
+map gives an entry's key. `clojure.lang.Sorted` is tested at run time, and
+`java.util.Comparator` is `fn?`, since native comparators are functions.
+
+`Float/parseFloat` (#1130) reads the double `Double/parseDouble` reads, since
+native floats are doubles. `Integer/parseInt` and `Long/parseLong` take a radix
+from 2 to 36, with the JDK's NumberFormatException messages.
+`java.util.Arrays/copyOf` copies a native long, byte or Object array into a
+fresh array of the same type, truncated or padded with 0 or nil, and throws
+NegativeArraySizeException for a negative length. `Class.isArray` is true for a
+class whose binary name starts with `[`; the class of a native byte array is
+`java.lang.Object`, so it answers false there. `(instance? clojure.lang.IType
+x)` tests `x` against the program's deftype classes, so records and other
+values fail it.
 
 The reader factories in #822 use native collections. `PersistentList/create`
 preserves input order, `PersistentHashSet/createWithCheck` rejects duplicate
@@ -305,8 +337,10 @@ Object[]. A duplicate key or missing value is rejected during construction.
 `Class/forName` (#907) resolves only the build's classes. The analyzer appends a
 synthesized `name -> class value` table, holding the registered classes that the
 build's JDK emulation admits, the value-hierarchy classes, deftypes and records,
-and passes it to the compiled-core function as an extra argument. An unknown
-name throws `ClassNotFoundException`. `RT/baseLoader` returns one opaque
+and the primitive and Object array classes by binary name (`[J`, #1355), and
+passes it to the compiled-core function as an extra argument. An unknown
+name throws `ClassNotFoundException`. The bootstrap interpreter finds the same
+array classes and otherwise the class `resolve` finds for the name. `RT/baseLoader` returns one opaque
 `clojure.lang.DynamicClassLoader` object, because native programs load no
 classes.
 
