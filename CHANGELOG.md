@@ -2488,6 +2488,10 @@ tags.
   billion user instructions and `cormen/04-merge-sort` from 6.97 to 5.93; the
   rewrite-clj extreme cases keep their time and memory. The runtime module
   inventory records the heap's new internal symbols.
+- `first` and `rest` of a cons cell return its head or tail without the
+  register saves and the stack guard of their general path, which runs
+  out of line (#1375). `exercism/04-knapsack` drops from 11.94 to 10.56 billion
+  user instructions and from 2.41 to 2.07 billion cycles, 4% below master.
 - The native heap keeps objects of up to 512 bytes in 1 MiB slabs segregated by
   size class, with an allocation and a mark bitmap per slab, mapped with `mmap`
   (#1316). A collection marks, then frees every unmarked object by the bitmaps,

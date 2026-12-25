@@ -745,6 +745,7 @@ define	80_core_operations.c	cljn_unchecked_byte	export
 define	80_core_operations.c	cljn_vectorp	export
 define	80_core_operations.c	count_seq	local
 define	80_core_operations.c	count_unsupported	local
+define	80_core_operations.c	first_general	local
 define	80_core_operations.c	is_named	local
 define	80_core_operations.c	is_sequential	local
 define	80_core_operations.c	mk_float	local
@@ -757,6 +758,7 @@ define	80_core_operations.c	object_array_rest	local
 define	80_core_operations.c	object_array_size	local
 define	80_core_operations.c	ref_require	local
 define	80_core_operations.c	require_name_parts	local
+define	80_core_operations.c	rest_general	local
 define	80_core_operations.c	seq_cursor_item	local
 define	80_core_operations.c	seq_nonempty	local
 define	80_core_operations.c	sequential_equal	local

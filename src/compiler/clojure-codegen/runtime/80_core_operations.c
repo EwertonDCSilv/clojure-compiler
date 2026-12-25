@@ -453,6 +453,7 @@ static Value object_array_rest(Value v) {
     return acc;
 }
 
+static Value first_general(Value v); /* fwd */
 /*
  * Return the first item of a supported sequence or NIL when empty.
  *
@@ -468,6 +469,11 @@ Value cljn_first(Value v) {
     if (obj_type(v) == T_CONS) {
         return ((Cons *)v)->head;
     }
+    return first_general(v);
+}
+/* cljn_first of a value that is not a cons cell. Out of line so the cons path
+ * of cljn_first saves no registers and sets no stack guard (#1375). */
+static __attribute__((noinline)) Value first_general(Value v) {
     if (obj_type(v) == T_SBUILDER) return cljn_first(cljn_seq(v)); /* #1293 */
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_first(v);
@@ -507,6 +513,7 @@ Value cljn_first(Value v) {
     throw_type_error(NOT_SEQABLE_PREFIX, v, "first: não é uma sequência");
     return NIL;
 }
+static Value rest_general(Value v); /* fwd */
 /*
  * Return the remaining items as a sequence, or EMPTY when no items remain.
  *
@@ -521,6 +528,11 @@ Value cljn_rest(Value v) {
     if (obj_type(v) == T_CONS) {
         return ((Cons *)v)->tail;
     }
+    return rest_general(v);
+}
+/* cljn_rest of a value that is not a cons cell. Out of line so the cons path
+ * of cljn_rest saves no registers and sets no stack guard (#1375). */
+static __attribute__((noinline)) Value rest_general(Value v) {
     if (obj_type(v) == T_SBUILDER) return cljn_rest(cljn_seq(v)); /* #1293 */
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_rest(v);
