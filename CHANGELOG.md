@@ -2476,6 +2476,17 @@ tags.
   calling `integer?`, and `odd?` without calling `even?` (#1370). The
   `cracking/05-power-of-two` and `06-modular-power` benchmarks drop from 5.88
   and 3.16 to 2.71 and 1.90 billion user instructions, 25% and 18% below master.
+- The native heap pops a size class's free list in line on allocation and no
+  longer reads the slab's sweep state per object (#1371). A collection frees
+  each dead object by the slab bitmaps in one pass, finalizing it and putting
+  its slot on its class's free list in address order, instead of freeing it
+  and sweeping its slab again on the next allocation (#1372); a dead string,
+  symbol or keyword with its text in line skips `gc_finalize`. Each page of a
+  slab header holds the allocation and the mark words of the same 256 KiB, so
+  a lightly used class touches one bitmap page instead of two (#1374). Against
+  the slab heap of #1316, `exercism/03-hello-world` drops from 8.78 to 7.46
+  billion user instructions and `cormen/04-merge-sort` from 6.97 to 5.93; the
+  rewrite-clj extreme cases keep their time and memory.
 - The native heap keeps objects of up to 512 bytes in 1 MiB slabs segregated by
   size class, with an allocation and a mark bitmap per slab, mapped with `mmap`
   (#1316). A collection marks, then frees every unmarked object by the bitmaps,

@@ -168,7 +168,7 @@ CLJN_INTERNAL JvmBridgeHooks jvm_hooks;
 CLJN_INTERNAL int gc_disabled = 0;
 
 /* Non-moving allocator (11_gc_heap.c, #1316): objects of at most SZC_MAX bytes
- * live in slabs segregated by 16-byte size class and swept lazily; larger ones
+ * live in slabs segregated by 16-byte size class and swept by bitmap; larger ones
  * are direct allocations with szc == 0. */
 #define SZC_GRAN 16
 #define SZC_MAX 512
@@ -176,7 +176,6 @@ CLJN_INTERNAL int gc_disabled = 0;
 static Obj *heap_alloc_small(unsigned c);  /* fwd (11_gc_heap.c) */
 static Obj *heap_alloc_large(size_t size); /* fwd (11_gc_heap.c) */
 static int heap_test_and_mark(Obj *o);     /* fwd (11_gc_heap.c) */
-static void heap_retire_unswept(void);     /* fwd (11_gc_heap.c) */
 static void heap_after_mark(void);         /* fwd (11_gc_heap.c) */
 
 /* Read the collector switches once: CLJN_GC_STRESS collects at every safepoint and
@@ -448,6 +447,17 @@ static uint8_t gc_finalizer_types[T_TYPE_END] = {
 static int gc_type_needs_finalizer(int type) {
     return type >= 0 && type < T_TYPE_END && gc_finalizer_types[type];
 }
+/* Whether dead object `o` owns a resource outside the heap, so the sweep must
+ * call gc_finalize: its type is a finalizer type, and a string, symbol or
+ * keyword only when its text is out of line. Lets the sweep skip the call for
+ * the common short text in line (#1372). Pure. */
+static inline int gc_needs_finalize(const Obj *o) {
+    if (!gc_type_needs_finalizer(o->type)) {
+        return 0;
+    }
+    int text = o->type == T_STR || o->type == T_SYM || o->type == T_KW;
+    return !text || !str_text_inline((const Str *)o);
+}
 /*
  * Release what a dead object owns outside the heap: an out-of-line text buffer,
  * a writer buffer or FILE*, a byte array, a JNI reference, or what a module's
@@ -544,17 +554,14 @@ static void gc_mark_exceptions(void);   /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
 static void gc_mark_stack_guard(void);  /* fwd */
-/* Stop-the-world mark and free; the free lists refill lazily (11_gc_heap.c,
- * #1316). Clears the marks of the slabs the last cycle left unswept, then
- * marks from the roots: the shadow
- * stack `gc_stack[0..gc_sp)`, the protocol method table, the exception in
- * flight, the registered module roots (multimethods), cached constants,
- * built-in dynamic Vars, the print and stack-overflow hooks and the globals.
- * Dead keywords leave the intern table; the dead objects are finalized and
- * freed, and every slab is left for its class's allocations to sweep; both
- * budgets restart, scaled by the marked objects (#1010). */
+/* Stop-the-world mark and sweep (11_gc_heap.c, #1316, #1372). Marks from the
+ * roots: the shadow stack `gc_stack[0..gc_sp)`, the protocol method table, the
+ * exception in flight, the registered module roots (multimethods), cached
+ * constants, built-in dynamic Vars, the print and stack-overflow hooks and the
+ * globals. Dead keywords leave the intern table; the dead objects are
+ * finalized and their slots return to the free lists; both budgets restart,
+ * scaled by the marked objects (#1010). */
 static void gc_collect(void) {
-    heap_retire_unswept();  /* Clear the marks the last cycle left unswept. */
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
     gc_mark_exceptions();   /* Exception value currently in flight. */

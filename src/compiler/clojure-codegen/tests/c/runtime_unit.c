@@ -97,9 +97,22 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
-/* #1316: a collection marks in the slab's bitmap and frees exactly the
- * unmarked objects; the slab's lazy sweep then returns their slots to the free
- * list and clears the marks. */
+/* Whether the allocation bit of granule `g` of `s` is set. Pure. */
+static int heap_alloc_bit(HeapSlab *s, size_t g) {
+    return (int)((*heap_alloc_word(s, g / 64) >> (g % 64)) & 1u);
+}
+/* Count the entries of class `c`'s free list equal to `o`. O(list length). */
+static int freelist_count(unsigned c, const Obj *o) {
+    int listed = 0;
+    for (Obj *e = freelist[c]; e; e = e->next_all) {
+        listed += e == o;
+    }
+    return listed;
+}
+
+/* #1316, #1372: a collection marks in the slab's bitmap, frees exactly the
+ * unmarked objects, puts each freed slot on its class's free list once and
+ * leaves no mark set. */
 static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
     cljn_gc_force();
     long baseline = cljn_gc_live_objects();
@@ -112,49 +125,48 @@ static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
     cljn_gc_set(base + 1, other);
     gc_disabled--;
     gc_collect();
-    CHECK(heap_is_marked((Obj *)kept) && heap_is_marked((Obj *)other));
-    CHECK(!heap_is_marked((Obj *)dead));
+    CHECK(!heap_is_marked((Obj *)kept) && !heap_is_marked((Obj *)other));
     HeapSlab *slab = heap_slab_of((Obj *)dead);
-    CHECK(!slab->swept && !heap_bit(slab->alloc, heap_granule_of((Obj *)dead)));
-    CHECK(heap_bit(slab->alloc, heap_granule_of((Obj *)kept)));
+    CHECK(!heap_alloc_bit(slab, heap_granule_of((Obj *)dead)));
+    CHECK(heap_alloc_bit(slab, heap_granule_of((Obj *)kept)));
+    CHECK(heap_alloc_bit(slab, heap_granule_of((Obj *)other)));
     CHECK(cljn_gc_live_objects() == baseline + 2);
-    heap_sweep_all();
-    CHECK(slab->swept && !heap_is_marked((Obj *)kept));
-    CHECK(heap_bit(slab->alloc, heap_granule_of((Obj *)kept)));
-    int listed = 0;
-    for (Obj *o = freelist[((Obj *)dead)->szc]; o; o = o->next_all) {
-        listed += o == (Obj *)dead;
-    }
-    CHECK(listed == 1);
+    unsigned c = ((Obj *)kept)->szc;
+    CHECK(freelist_count(c, (Obj *)dead) == 1);
+    CHECK(freelist_count(c, (Obj *)kept) == 0 && freelist_count(c, (Obj *)other) == 0);
+    gc_collect(); /* A slot freed earlier stays listed once. */
+    CHECK(freelist_count(c, (Obj *)dead) == 1);
     cljn_gc_leave(base);
     cljn_gc_force();
     CHECK(cljn_gc_live_objects() == baseline);
     return 0;
 }
 
-/* #1316: after a collection the free lists are empty, and an allocation
- * sweeps only slabs of its own size class to refill its list. */
-static int test_lazy_sweep_refills_only_its_class(void) {
+/* #1372: a collection returns each dead slot to the free list of its own size
+ * class, and the next allocation of that class reuses the list's head. */
+static int test_collection_frees_dead_slots_into_their_class(void) {
     Value base = cljn_gc_enter(2);
     gc_disabled++;
     Value cell = cljn_cons(MK_FIX(0), EMPTY);
     cljn_gc_set(base, cell);
     Value text = cljn_str_from("garbage text, a longer one", 26);
     cljn_gc_set(base + 1, text);
-    for (int i = 0; i < 64; i++) {
-        (void)cljn_cons(MK_FIX(i), EMPTY);
-        (void)cljn_str_from("garbage text, a longer one", 26);
-    }
+    Value dead_cell = cljn_cons(MK_FIX(1), EMPTY);
+    Value dead_text = cljn_str_from("garbage text, a longer one", 26);
     gc_disabled--;
     unsigned cell_class = ((Obj *)cell)->szc;
     unsigned text_class = ((Obj *)text)->szc;
     CHECK(cell_class != text_class);
     gc_collect();
-    CHECK(freelist[cell_class] == NULL && freelist[text_class] == NULL);
-    CHECK(heap_classes[text_class].unswept != NULL);
-    (void)cljn_cons(MK_FIX(9), EMPTY);
-    CHECK(freelist[cell_class] != NULL);
-    CHECK(freelist[text_class] == NULL && heap_classes[text_class].unswept != NULL);
+    CHECK(freelist_count(cell_class, (Obj *)dead_cell) == 1);
+    CHECK(freelist_count(text_class, (Obj *)dead_text) == 1);
+    CHECK(freelist_count(text_class, (Obj *)dead_cell) == 0);
+    CHECK(freelist_count(cell_class, (Obj *)dead_text) == 0);
+    Obj *head = freelist[cell_class];
+    gc_disabled++;
+    Value again = cljn_cons(MK_FIX(9), EMPTY);
+    gc_disabled--;
+    CHECK((Obj *)again == head);
     cljn_gc_leave(base);
     cljn_gc_force();
     return 0;
@@ -168,7 +180,7 @@ static void counting_release(void *ref) {
 }
 
 /* #1316: a dead object that owns a native resource is finalized by the
- * collection that finds it dead, before any allocation sweeps its slab. */
+ * collection that finds it dead, and only once. */
 static int test_dead_finalizable_object_is_finalized_by_next_collection(void) {
     JvmBridgeHooks saved = jvm_hooks;
     jvm_hooks.release = counting_release;
@@ -1588,6 +1600,26 @@ static int test_sweep_finalizes_only_owning_types(void) {
     static const int leaves[] = {T_CONS, T_FN, T_VEC, T_MAP, T_VNODE, T_FLOAT, T_HMAP, T_REF};
     for (size_t i = 0; i < sizeof owning / sizeof owning[0]; i++) CHECK(gc_type_needs_finalizer(owning[i]));
     for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) CHECK(!gc_type_needs_finalizer(leaves[i]));
+    return 0;
+}
+
+/* #1372: a dead string whose text is in line owns nothing outside the heap,
+ * so the sweep skips gc_finalize; one with an owned buffer, and any other
+ * finalizer type, still needs it, and a leaf type never does. */
+static int test_sweep_skips_finalize_for_inline_text(void) {
+    static char longtext[STR_INLINE_MAX + 8];
+    memset(longtext, 'x', sizeof longtext);
+    Value base = cljn_gc_enter(3);
+    Value inline_text = cljn_str_from("short", 5);
+    cljn_gc_set(base, inline_text);
+    Value owned_text = cljn_str_from(longtext, sizeof longtext);
+    cljn_gc_set(base + 1, owned_text);
+    Value cell = cljn_cons(MK_FIX(1), EMPTY);
+    cljn_gc_set(base + 2, cell);
+    CHECK(!gc_needs_finalize((Obj *)inline_text));
+    CHECK(gc_needs_finalize((Obj *)owned_text));
+    CHECK(!gc_needs_finalize((Obj *)cell));
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -4368,7 +4400,7 @@ int main(void) {
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_heap_bitmaps_mark_and_free_the_right_objects() == 0);
-    CHECK(test_lazy_sweep_refills_only_its_class() == 0);
+    CHECK(test_collection_frees_dead_slots_into_their_class() == 0);
     CHECK(test_dead_finalizable_object_is_finalized_by_next_collection() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
     CHECK(test_http_serialize_allocates_only_its_result() == 0);
@@ -4422,6 +4454,7 @@ int main(void) {
     CHECK(test_stack_guard() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
+    CHECK(test_sweep_skips_finalize_for_inline_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);

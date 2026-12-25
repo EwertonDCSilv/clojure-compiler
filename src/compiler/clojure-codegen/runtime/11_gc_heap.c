@@ -1,5 +1,5 @@
 /*
- * Segregated slab heap with lazy sweeping (#1316).
+ * Segregated slab heap with bitmap sweeping (#1316, #1372).
  *
  * Responsibility: the memory of heap objects. An object of at most SZC_MAX
  * bytes lives in a slab of its 16-byte size class: a HEAP_SLAB_BYTES block,
@@ -8,26 +8,19 @@
  * is a direct allocation (`szc == 0`) on the large-object list, with its mark
  * in its header. Slabs are never returned to the system.
  *
- * A collection marks (gc_mark through heap_test_and_mark), then frees every
- * allocated, unmarked object by the bitmaps, finalizing it when its type owns
- * a native resource, so such a resource is released by the collection that
- * finds its object dead (heap_after_mark). It leaves every slab unswept and
- * empties the free lists: an allocation whose free list is empty sweeps the
- * next unswept slab of its class, which returns the slab's unmarked slots to
- * that class's free list and clears its marks, before it bumps into a slab.
- * Freeing reads only the headers of dead objects, and a sweep only touches a
- * slab's bitmaps and free slots, both when its class allocates; neither
- * visits a live object. The next collection clears the marks of the slabs
- * still unswept (heap_retire_unswept). Slabs are mapped with mmap, so their
- * zeroed bitmaps cost memory only for the granules in use.
+ * A collection marks (gc_mark through heap_test_and_mark), then sweeps every
+ * slab by its bitmaps (heap_after_mark): each allocated, unmarked object is
+ * finalized when its type owns a native resource, so such a resource is
+ * released by the collection that finds its object dead, and its slot goes on
+ * its class's free list; the marks are cleared. The sweep reads only the
+ * bitmap words and the headers of the dead and never visits a live object.
+ * An allocation pops its class's free list, else bumps into the newest slab of
+ * the class. Slabs are mapped with mmap, so their zeroed bitmaps cost memory
+ * only for the granules in use.
  *
- * INVARIANT: an unswept slab's mark bits are those of the last collection,
- * and an object allocated into it is marked at allocation (allocated black),
- * so its sweep returns exactly the slots free since that collection. A swept
- * slab's mark bits are all clear, and no slab holds an allocated, unmarked
- * object between a collection and the sweep of its slab.
- * INVARIANT: a free-list entry is a free slot of a slab swept in the current
- * cycle, on the list once; the free lists are emptied at every collection.
+ * INVARIANT: outside a collection no mark bit is set, and every slot of a
+ * slab below its `limit` is either allocated (its alloc bit set) or on its
+ * class's free list exactly once.
  * GC: no function here is a safepoint; heap_alloc runs after obj_alloc's.
  * ABI: none; the Obj header layout of 00_types.c is unchanged.
  */
@@ -41,25 +34,35 @@
 #define HEAP_GRANULES (HEAP_SLAB_BYTES / SZC_GRAN)
 #define HEAP_WORDS (HEAP_GRANULES / 64)
 
+/* Bitmap words of one block: one page holding the allocation and the mark
+ * words of the same 256 KiB of a slab (#1374), each contiguous, so marking
+ * keeps whole cache lines of mark bits while a slab whose objects fill its
+ * first 256 KiB touches a single page of bitmaps. */
+#define HEAP_BLOCK_WORDS 256
+typedef struct {
+    uint64_t alloc[HEAP_BLOCK_WORDS]; /* bit set at the first granule of an allocated object */
+    uint64_t mark[HEAP_BLOCK_WORDS];  /* bit set at the first granule of a marked object */
+} HeapBitBlock;
+
 /* A slab of one size class; its header is at its start. */
 typedef struct HeapSlab {
-    uint64_t alloc[HEAP_WORDS]; /* bit set at the first granule of an allocated object */
-    uint64_t mark[HEAP_WORDS];  /* bit set at the first granule of a marked object */
-    struct HeapSlab *next;      /* next slab of the same class, newest first */
-    uint32_t granules;          /* granules per object: the size class */
-    uint32_t first;             /* granule index of the first object */
-    uint32_t limit;             /* granule index past the last object bumped */
-    uint32_t swept;             /* whether swept since the last collection */
+    HeapBitBlock bits[HEAP_WORDS / HEAP_BLOCK_WORDS]; /* word w in block w / HEAP_BLOCK_WORDS */
+    struct HeapSlab *next;    /* next slab of the same class, newest first */
+    uint32_t granules;        /* granules per object: the size class */
+    uint32_t first;           /* granule index of the first object */
+    uint32_t limit;           /* granule index past the last object bumped */
 } HeapSlab;
 
-/* The slabs of one size class. INVARIANT: `unswept` is null or a slab of
- * `slabs`, and every slab after it in the list is unswept too. */
-typedef struct {
-    HeapSlab *slabs;   /* every slab of the class, newest first */
-    HeapSlab *unswept; /* next slab to sweep, or NULL when all are swept */
-} HeapClass;
+/* The allocation word `w` of slab `s`: bits of granules 64w..64w+63. Pure. */
+static inline uint64_t *heap_alloc_word(HeapSlab *s, size_t w) {
+    return &s->bits[w / HEAP_BLOCK_WORDS].alloc[w % HEAP_BLOCK_WORDS];
+}
+/* The mark word `w` of slab `s`, as heap_alloc_word. Pure. */
+static inline uint64_t *heap_mark_word(HeapSlab *s, size_t w) {
+    return &s->bits[w / HEAP_BLOCK_WORDS].mark[w % HEAP_BLOCK_WORDS];
+}
 
-static HeapClass heap_classes[NSZC];
+static HeapSlab *heap_slabs[NSZC]; /* every slab of each class, newest first */
 static Obj *freelist[NSZC];
 static Obj *heap_large = NULL; /* direct allocations, linked by next_all */
 static size_t heap_large_count = 0;
@@ -76,17 +79,15 @@ static size_t heap_granule_of(const Obj *o) {
 static Obj *heap_object_at(HeapSlab *s, size_t g) {
     return (Obj *)((char *)s + g * SZC_GRAN);
 }
-/* Whether bit `g` of `bits` is set. Pure. */
-static int heap_bit(const uint64_t *bits, size_t g) {
-    return (int)((bits[g / 64] >> (g % 64)) & 1u);
-}
 
-/* Whether `o` was marked by the current or last collection. Pure. */
+/* Whether `o` is marked by the collection in progress; outside a collection
+ * no object is. Pure. */
 static int heap_is_marked(const Obj *o) {
     if (o->szc == 0) {
         return o->mark;
     }
-    return heap_bit(heap_slab_of(o)->mark, heap_granule_of(o));
+    size_t g = heap_granule_of(o);
+    return (int)((*heap_mark_word(heap_slab_of(o), g / 64) >> (g % 64)) & 1u);
 }
 /* Mark `o`; returns whether it was already marked. */
 static int heap_test_and_mark(Obj *o) {
@@ -96,7 +97,7 @@ static int heap_test_and_mark(Obj *o) {
         return was;
     }
     size_t g = heap_granule_of(o);
-    uint64_t *word = &heap_slab_of(o)->mark[g / 64];
+    uint64_t *word = heap_mark_word(heap_slab_of(o), g / 64);
     uint64_t bit = (uint64_t)1 << (g % 64);
     int was = (*word & bit) != 0;
     *word |= bit;
@@ -130,76 +131,43 @@ static HeapSlab *heap_new_slab(unsigned granules) {
     s->granules = granules;
     s->first = (uint32_t)((sizeof *s + SZC_GRAN - 1) / SZC_GRAN);
     s->limit = s->first;
-    s->swept = 1; /* Nothing in it was alive at the last collection. */
-    HeapClass *k = &heap_classes[granules];
-    s->next = k->slabs;
-    k->slabs = s;
+    s->next = heap_slabs[granules];
+    heap_slabs[granules] = s;
     return s;
 }
 
-/* Clear the mark words of `s` that cover its objects. */
-static void heap_clear_marks(HeapSlab *s) {
-    size_t words = (s->limit + 63) / 64;
-    memset(s->mark, 0, words * sizeof s->mark[0]);
-}
-
-/* Free object `o` at granule `g` of `s`: finalize it when its type owns a
- * native resource and clear its allocation bit. */
-static void heap_free_object(HeapSlab *s, size_t g) {
-    Obj *o = heap_object_at(s, g);
-    if (gc_type_needs_finalizer(o->type)) {
-        gc_finalize(o);
-    }
-    s->alloc[g / 64] &= ~((uint64_t)1 << (g % 64));
-}
-
-/* Sweep unswept slab `s`: push every unmarked slot on its class's free list,
- * highest address first so the lowest is reused first, freeing any object
- * still allocated there, and clear its marks. O(objects of the slab), touching
- * the free slots only. */
+/* Free the dead objects of `s`, those allocated and unmarked: finalize each
+ * that owns a native resource, clear its allocation bit and put its slot on
+ * the class's free list; then clear the slab's marks. One pass over the bitmap
+ * words, touching only the headers of the dead (#1372). The slots freed go in
+ * address order before the slots already listed, so allocation reuses them
+ * lowest first and new objects stay close together, as the old lazy sweep did.
+ * INVARIANT: a finalizer allocates nothing on the GC heap, so the free list
+ * can be built in a local and stored once. */
 static void heap_sweep_slab(HeapSlab *s) {
-    size_t step = s->granules;
-    Obj **list = &freelist[step];
-    for (size_t g = s->limit; g >= s->first + step; ) {
-        g -= step;
-        if (heap_bit(s->mark, g)) {
-            continue;
-        }
-        if (heap_bit(s->alloc, g)) {
-            heap_free_object(s, g);
-        }
-        Obj *o = heap_object_at(s, g);
-        o->next_all = *list;
-        *list = o;
-    }
-    heap_clear_marks(s);
-    s->swept = 1;
-}
-
-/* Free the dead objects of `s`, those allocated and unmarked, finalizing
- * them; the marks stay for the lazy sweep. O(bitmap words plus dead
- * objects), reading only the headers of the dead. */
-static void heap_free_dead(HeapSlab *s) {
+    Obj *head = freelist[s->granules];
+    Obj **tail = &head;
+    Obj *listed = head;
     size_t words = (s->limit + 63) / 64;
     for (size_t w = 0; w < words; w++) {
-        uint64_t dead = s->alloc[w] & ~s->mark[w];
+        uint64_t *alloc = heap_alloc_word(s, w);
+        uint64_t *mark = heap_mark_word(s, w);
+        uint64_t dead = *alloc & ~*mark;
+        *alloc ^= dead;
+        *mark = 0;
+        char *chunk = (char *)s + w * 64 * SZC_GRAN;
         while (dead) {
-            size_t g = w * 64 + (size_t)__builtin_ctzll(dead);
+            Obj *o = (Obj *)(chunk + (size_t)__builtin_ctzll(dead) * SZC_GRAN);
             dead &= dead - 1;
-            heap_free_object(s, g);
+            if (gc_needs_finalize(o)) {
+                gc_finalize(o);
+            }
+            *tail = o;
+            tail = &o->next_all;
         }
     }
-}
-/* Before a collection marks: clear the marks of the slabs the last cycle left
- * unswept, whose dead objects heap_after_mark already freed. */
-static void heap_retire_unswept(void) {
-    for (unsigned c = 1; c < NSZC; c++) {
-        for (HeapSlab *s = heap_classes[c].unswept; s; s = s->next) {
-            heap_clear_marks(s);
-            s->swept = 1;
-        }
-        heap_classes[c].unswept = NULL;
-    }
+    *tail = listed;
+    freelist[s->granules] = head;
 }
 
 /* Free the unmarked large objects, finalizing them first, and clear the
@@ -216,7 +184,7 @@ static size_t heap_sweep_large(void) {
             continue;
         }
         *pp = o->next_all;
-        if (gc_type_needs_finalizer(o->type)) {
+        if (gc_needs_finalize(o)) {
             gc_finalize(o);
         }
         free(o);
@@ -225,70 +193,43 @@ static size_t heap_sweep_large(void) {
     return live;
 }
 
-/* After a collection marks: sweep the large objects, free the dead objects of
- * every slab, leave every slab unswept for the allocations to sweep lazily and
- * empty the free lists. O(slab bitmap words plus dead objects). */
+/* After a collection marks: sweep the large objects and every slab, so each
+ * dead object is finalized and its slot is on its class's free list, and no
+ * mark bit stays set. O(slab bitmap words plus dead objects). */
 static void heap_after_mark(void) {
     heap_sweep_large();
     for (unsigned c = 1; c < NSZC; c++) {
-        HeapClass *k = &heap_classes[c];
-        for (HeapSlab *s = k->slabs; s; s = s->next) {
-            heap_free_dead(s);
-            s->swept = 0;
-        }
-        k->unswept = k->slabs;
-        freelist[c] = NULL;
-    }
-}
-
-/* Sweep every unswept slab now, refilling the free lists, as a forced
- * collection does so that it finalizes and frees every dead object. */
-static void heap_sweep_all(void) {
-    for (unsigned c = 1; c < NSZC; c++) {
-        HeapClass *k = &heap_classes[c];
-        while (k->unswept) {
-            HeapSlab *s = k->unswept;
-            k->unswept = s->next;
+        for (HeapSlab *s = heap_slabs[c]; s; s = s->next) {
             heap_sweep_slab(s);
         }
     }
 }
 
-/* A free slot of class `c`: from its free list, else from sweeping its next
- * unswept slabs, else bumped from its newest slab or a new one. */
-static Obj *heap_take_slot(unsigned c) {
-    HeapClass *k = &heap_classes[c];
-    while (!freelist[c] && k->unswept) {
-        HeapSlab *s = k->unswept;
-        k->unswept = s->next;
-        heap_sweep_slab(s);
-    }
-    Obj *o = freelist[c];
-    if (o) {
-        freelist[c] = o->next_all;
-        return o;
-    }
-    HeapSlab *s = k->slabs;
+/* A free slot of class `c` when its free list is empty, bumped from the
+ * class's newest slab or a new one. Kept out of line so the free-list fast
+ * path of heap_alloc_small stays small (#1371). Fatal on OOM. */
+static __attribute__((noinline)) Obj *heap_bump_slot(unsigned c) {
+    HeapSlab *s = heap_slabs[c];
     if (!s || s->limit + c > HEAP_GRANULES) {
         s = heap_new_slab(c);
     }
-    o = heap_object_at(s, s->limit);
+    Obj *o = heap_object_at(s, s->limit);
     s->limit += c;
     return o;
 }
 
-/* Allocate the memory of an object of size class `c` (1..NSZC-1): sets its
- * allocation bit, and its mark bit in an unswept slab (allocated black). The
- * header is left to obj_alloc. */
-static Obj *heap_alloc_small(unsigned c) {
-    Obj *o = heap_take_slot(c);
-    HeapSlab *s = heap_slab_of(o);
-    size_t g = heap_granule_of(o);
-    uint64_t bit = (uint64_t)1 << (g % 64);
-    s->alloc[g / 64] |= bit;
-    if (!s->swept) {
-        s->mark[g / 64] |= bit;
+/* Allocate the memory of an object of size class `c` (1..NSZC-1) and set its
+ * allocation bit; the header is left to obj_alloc. The fast path pops the
+ * class's free list in line (#1371). */
+static inline Obj *heap_alloc_small(unsigned c) {
+    Obj *o = freelist[c];
+    if (o) {
+        freelist[c] = o->next_all;
+    } else {
+        o = heap_bump_slot(c);
     }
+    size_t g = heap_granule_of(o);
+    *heap_alloc_word(heap_slab_of(o), g / 64) |= (uint64_t)1 << (g % 64);
     return o;
 }
 /* Allocate a large object of `size` bytes on the large-object list. Fatal on
@@ -302,16 +243,15 @@ static Obj *heap_alloc_large(size_t size) {
 }
 
 /* Objects alive as of the last collection plus those allocated since: the
- * allocated objects of swept slabs, the marked ones of unswept slabs and the
- * large objects. O(bitmap words). Test introspection. */
+ * allocated objects of every slab and the large objects. O(bitmap words).
+ * Test introspection. */
 static long heap_live_objects(void) {
     long n = (long)heap_large_count;
     for (unsigned c = 1; c < NSZC; c++) {
-        for (HeapSlab *s = heap_classes[c].slabs; s; s = s->next) {
+        for (HeapSlab *s = heap_slabs[c]; s; s = s->next) {
             size_t words = (s->limit + 63) / 64;
             for (size_t w = 0; w < words; w++) {
-                uint64_t bits = s->swept ? s->alloc[w] : (s->alloc[w] & s->mark[w]);
-                n += __builtin_popcountll(bits);
+                n += __builtin_popcountll(*heap_alloc_word(s, w));
             }
         }
     }
