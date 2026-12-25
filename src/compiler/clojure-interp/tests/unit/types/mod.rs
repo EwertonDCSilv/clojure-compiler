@@ -170,3 +170,11 @@ fn mutable_fields_are_read_and_set_in_place() {
                    (second (peek-at c 9)) ((nth (peek-at c 1) 2) :arg) (nth (peek-at c 1) 3)]";
     assert_eq!(printed(source).unwrap(), "[:local n 4 9 :arg [2 4]]");
 }
+
+#[test]
+fn a_type_instance_is_an_itype_and_a_record_is_not() {
+    let source = "(ns demo) (deftype T [x]) (defrecord R [x])
+                  [(instance? clojure.lang.IType (T. 1)) (instance? clojure.lang.IType (->R 1))
+                   (instance? clojure.lang.IType 1) (instance? clojure.lang.IType nil)]";
+    assert_eq!(printed(source).unwrap(), "[true false false false]");
+}

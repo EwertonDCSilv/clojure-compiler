@@ -304,8 +304,9 @@ native array whose slot holds a transient vector, like the Object arrays, so
 `count`, `seq` and `nth` read it and `.add` appends. Since #1116 a native map entry is a marked
 two-item vector with its own type key, so `(instance? java.util.Map$Entry x)` is
 true only for the entries maps produce and for `(MapEntry. k v)`, not for a
-literal vector, and `extend` of `java.util.Map$Entry`, `IMapEntry`, `AMapEntry`
-or `MapEntry` dispatches those entries before the vector implementation.
+literal vector, and `extend` of `AMapEntry` or `MapEntry` dispatches those
+entries before the vector implementation, and of `java.util.Map$Entry` or
+`IMapEntry` after it, as the JVM tries superclasses before interfaces (#1356).
 
 The registered Throwable classes are dispatch keys and run-time classes
 (#1131): `extend-protocol`, `extend-type` and `instance?` accept them, and the

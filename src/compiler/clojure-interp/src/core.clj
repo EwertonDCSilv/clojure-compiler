@@ -662,6 +662,13 @@
   ([keyfn coll] (sort-by keyfn compare coll))
   ([keyfn cmp coll] (sort (fn [a b] (cmp (keyfn a) (keyfn b))) coll)))
 
+(defn instance?
+  "Whether `x` is an instance of class `c`. The reflective form of the same
+  name does the work; this definition makes it a value, for `partial` or
+  `map` (#1280)."
+  [c x]
+  (instance? c x))
+
 (defn macroexpand-1
   "The form one expansion of the macro call `form` yields, or `form` itself.
   The reflective form of the same name does the work; this definition makes
@@ -676,10 +683,10 @@
   (macroexpand form))
 
 (defn install-timestamp-print!
-  "Does nothing: the bootstrap interpreter has no print-method, so a
-  java.sql.Timestamp prints as an `#object`, not as the `#inst` the compiled
-  core installs (#1351). Bootstrap counterpart of the compiled core's
-  installer, which `(Timestamp. millis)` calls."
+  "Does nothing: the bootstrap printer already prints a java.sql.Timestamp
+  as the `#inst` literal the compiled core's installer sets up (#1280,
+  #1351). Bootstrap counterpart of that installer, which
+  `(Timestamp. millis)` calls."
   []
   nil)
 
@@ -689,7 +696,7 @@
   program's `defmethod`, `prefer-method` and explicit calls work (#1349).
   The `:default` method prints `x` with `pr`. Unlike the compiled core and
   the JVM, the bootstrap printer does not call it: `pr` and `str` of a value
-  ignore its methods (#1280)."
+  ignore its methods (#1357)."
   (fn [x _writer] (class x)))
 
 (defmethod print-method :default [x writer]
@@ -726,6 +733,13 @@
   the bootstrap interpreter does not need (#1355)."
   [class-name _classes]
   (__class-for-name class-name))
+
+(defn __cljn-host-Pattern-compile-1
+  "`(Pattern/compile s)`: the interpreter's regex of string `s`, as
+  `re-pattern` makes it, so `instance?`, `re-find` and the Pattern members
+  see a Pattern; the compiled core builds a host object instead (#1281)."
+  [s]
+  (re-pattern s))
 
 (defn __cljn-host-Class-forName-3
   "`(Class/forName name initialize loader)`: `(Class/forName name)` (#1355)."

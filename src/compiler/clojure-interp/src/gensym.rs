@@ -77,6 +77,21 @@ pub(crate) fn gensym(counter: &GensymCounter, args: &[Value]) -> Result<Value, S
     ))))
 }
 
+/// `(__cljn-gensym-next)`: the next number of the `gensym` sequence, as
+/// the runtime's `cljn_gensym_next` gives the compiled core (#1281).
+///
+/// # Errors
+///
+/// Returns a Portuguese message when called with arguments.
+pub(crate) fn gensym_next(counter: &GensymCounter, args: &[Value]) -> Result<Value, String> {
+    if !args.is_empty() {
+        return Err("__cljn-gensym-next não recebe argumentos".to_string());
+    }
+    Ok(Value::Int(
+        i64::try_from(counter.next()).unwrap_or(i64::MAX),
+    ))
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/gensym/mod.rs"]
 mod tests;

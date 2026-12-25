@@ -33,9 +33,11 @@ fn instance_methods_in_every_call_shape_lower_alike() {
 
 #[test]
 fn constructors_take_the_class_or_new() {
+    // Printed with the class name as text, as compiled code prints it (#1280).
     assert_eq!(
         printed("[(Object.) (new Object)]").unwrap(),
-        "[#object[java.lang.Object] #object[java.lang.Object]]"
+        "[#object[java.lang.Object \"java.lang.Object\"] \
+         #object[java.lang.Object \"java.lang.Object\"]]"
     );
 }
 

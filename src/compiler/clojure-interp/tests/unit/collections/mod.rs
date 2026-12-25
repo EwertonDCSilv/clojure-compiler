@@ -110,3 +110,35 @@ fn conj_without_arguments_is_an_empty_vector_for_transducing_contexts() {
         "[[] [1] [1 :s 2]]"
     );
 }
+
+#[test]
+fn str_of_a_collection_is_its_readable_to_string_and_of_a_host_value_its_text() {
+    // #1291: the items print as `pr-str`; a lone string or char stays bare.
+    assert_eq!(
+        printed(r#"[(str [1 "a"]) (str (list "b")) (str {:a "c"}) (str [\x]) (str "s" \c)]"#),
+        r#"["[1 \"a\"]" "(\"b\")" "{:a \"c\"}" "[\\x]" "sc"]"#
+    );
+    // #1280: a Date is its Date.toString, a UUID its text.
+    assert_eq!(
+        printed(r#"[(str (java.util.Date. 0)) (pr-str [(java.util.Date. 0)])]"#),
+        r#"["Thu Jan 01 00:00:00 UTC 1970" "[#inst \"1970-01-01T00:00:00.000-00:00\"]"]"#
+    );
+}
+
+#[test]
+fn a_map_conjoins_the_entries_of_a_record() {
+    assert_eq!(
+        printed("(do (defrecord P [x y]) [(merge {:z 3} (->P 1 2)) (conj {} (->P 1 2))])"),
+        "[{:z 3, :x 1, :y 2} {:x 1, :y 2}]"
+    );
+}
+
+#[test]
+fn get_of_a_string_reads_the_char_at_an_index() {
+    // JVM: RT.get indexes a String, nil outside it or for a non-integer key.
+    let mut it = crate::test_support::with_core().expect("core deve carregar");
+    let value = it
+        .eval_source("t", "[(get \"abc\" 1) (get \"abc\" 3) (get \"abc\" -1) (get \"abc\" :k) (get \"abc\" 9 :d)]")
+        .expect("deve avaliar");
+    assert_eq!(clojure_value::pr_str(&value), "[\\b nil nil nil :d]");
+}

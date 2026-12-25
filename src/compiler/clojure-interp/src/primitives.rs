@@ -33,10 +33,16 @@ mod partition;
 mod queues;
 #[path = "primitives/runtime_math.rs"]
 mod runtime_math;
+#[path = "primitives/runtime_regex.rs"]
+mod runtime_regex;
 #[path = "primitives/runtime_strings.rs"]
 mod runtime_strings;
+#[path = "primitives/string_builders.rs"]
+mod string_builders;
 #[path = "primitives/symbols.rs"]
 mod symbols;
+#[path = "primitives/uuids.rs"]
+mod uuids;
 
 pub(crate) use clojure_value::in_hash_order;
 pub(crate) use collections::identical;
@@ -77,6 +83,9 @@ pub(crate) fn install(it: &mut Interp) {
     byte_arrays::install(it);
     queues::install(it);
     runtime_strings::install(it);
+    string_builders::install(it);
+    runtime_regex::install(it);
+    uuids::install(it);
     runtime_math::install(it);
     ordering::install(it);
 
@@ -195,7 +204,7 @@ pub(crate) fn install(it: &mut Interp) {
                 Value::Nil => {}
                 Value::Regex(pattern) => s.push_str(pattern),
                 Value::Float(x) => s.push_str(&clojure_value::double_str_text(*x)),
-                _ => s.push_str(&print_str(v)),
+                _ => s.push_str(&clojure_value::str_text(v)),
             }
         }
         Ok(Value::str(s))
@@ -276,6 +285,10 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "dissoc", dissoc);
     let counter = it.gensym.clone();
     install_fn(it, "gensym", move |a| crate::gensym::gensym(&counter, a));
+    let counter = it.gensym.clone();
+    install_fn(it, "__cljn-gensym-next", move |a| {
+        crate::gensym::gensym_next(&counter, a)
+    });
 
     // -- Collection access ------------------------------------------------
     install_fn(it, "first", |a| Ok(first(one(a)?)));
@@ -403,9 +416,12 @@ fn is_empty(v: &Value) -> bool {
     }
 }
 
-/// The items of a queue or of a native array of the compiled core (#1292).
+/// The items of a queue, of a native array of the compiled core (#1292) or
+/// the characters of a string builder, a CharSequence (#1281).
 pub(crate) fn sequence_items(value: &Value) -> Option<PVec> {
-    queue_items(value).or_else(|| host_objects::array_items(value))
+    queue_items(value)
+        .or_else(|| host_objects::array_items(value))
+        .or_else(|| string_builders::chars(value))
 }
 
 /// Item count, or character count of a string; 0 for nil and non-collections.
@@ -478,8 +494,9 @@ fn conj(coll: Value, x: Value) -> Value {
         Value::List(l) => Value::List(List::cons(x, l)),
         Value::Vector(v) => Value::Vector(v.push(x)),
         Value::Set(s) => Value::Set(s.insert(x)),
-        // A map conjoins a [key value] vector or the entries of another map.
-        Value::Map(m) => Value::Map(match &x {
+        // A map conjoins a [key value] vector or the entries of another map
+        // or of a record (#1280).
+        Value::Map(m) => Value::Map(match x.unmeta() {
             Value::Vector(kv) if kv.len() == 2 => m.assoc(kv[0].clone(), kv[1].clone()),
             Value::Map(other) => other
                 .iter()
@@ -493,10 +510,10 @@ fn conj(coll: Value, x: Value) -> Value {
     }
 }
 
-/// Item `idx` of a vector, list, string or native array, else `default` or
-/// an error.
+/// Item `idx` of a vector, list, string, native array or string builder,
+/// else `default` or an error.
 fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
-    if let Some(items) = host_objects::array_items(v) {
+    if let Some(items) = host_objects::array_items(v).or_else(|| string_builders::chars(v)) {
         return nth(&Value::Vector(items), idx, default);
     }
     if idx < 0 {
@@ -513,11 +530,14 @@ fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
         .ok_or_else(|| "nth: índice fora dos limites".into())
 }
 
-/// Performs bootstrap lookup by map key, vector or native array index, or set
-/// member.
+/// Performs bootstrap lookup by map key, vector, string or native array
+/// index, set member, or reader value field ([`host_objects::reader_field`]).
 pub(crate) fn get(coll: &Value, key: &Value) -> Value {
     if let Some(items) = host_objects::array_items(coll) {
         return get(&Value::Vector(items), key);
+    }
+    if let Some(field) = host_objects::reader_field(coll, key) {
+        return field;
     }
     match coll {
         Value::Map(m) => m.get(key).cloned().unwrap_or(Value::Nil),
@@ -532,6 +552,14 @@ pub(crate) fn get(coll: &Value, key: &Value) -> Value {
                 Value::Nil
             }
         }
+        // RT.get indexes a String by its chars (#1281).
+        Value::Str(text) => match key {
+            Value::Int(i) => usize::try_from(*i)
+                .ok()
+                .and_then(|i| text.chars().nth(i))
+                .map_or(Value::Nil, Value::Char),
+            _ => Value::Nil,
+        },
         _ => Value::Nil,
     }
 }
@@ -560,11 +588,14 @@ fn pairs_of(items: &[Value]) -> Vec<(Value, Value)> {
         .collect()
 }
 
-/// Whether `key` is present in a map or set, or is a valid vector or native
-/// array index.
+/// Whether `key` is present in a map or set, is a valid vector or native
+/// array index, or is a field of a reader value.
 pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
     if let Some(items) = host_objects::array_items(coll) {
         return contains(&Value::Vector(items), key);
+    }
+    if host_objects::reader_field(coll, key).is_some() {
+        return true;
     }
     match coll {
         Value::Map(m) => m.contains_key(key),

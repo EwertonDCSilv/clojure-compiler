@@ -1744,9 +1744,9 @@ fe057772b58711b164a20b3eb52d85a0a2dc6c2db67bf25bef500212f9c57a31  level-b-semant
 9262ff0d96560f1a03ceafd5c34516bc5b330302b5a10fdbe74a330959703133  level-b-semantics/records-protocols/inline-record-methods/case.toml
 e20a0f92d21aaa36926d66ee7b270857d8d97718ca3f7a9b2541626b30fc0a35  level-b-semantics/records-protocols/inline-record-methods/expected.stdout
 9d6aecf6128fc5a2a46737914cbb25b7b7b0c04ae2dd050bf3de6c8b150bd51c  level-b-semantics/records-protocols/inline-record-methods/input.clj
-6f99709155d7ef004efc1d0972705352de8f30cd531c34ea0df65493516bda7e  level-b-semantics/records-protocols/map-entry-protocols/case.toml
-b06fbcdafc0267de4466bbc4040323175cdfe162f8887699d2a5c33d3380811f  level-b-semantics/records-protocols/map-entry-protocols/expected.stdout
-8bc399f58f41f8ce52ada9aed47fa2c4c01f7383cbc91568e09931b78f11b12b  level-b-semantics/records-protocols/map-entry-protocols/input.clj
+27a5c42c8dab4a8f3993e34f25479de7660531c0d319d5d28e775fa531be8914  level-b-semantics/records-protocols/map-entry-protocols/case.toml
+e77606af85511f2685ea968cfb3d6b3037bc3a1f31da577cbc30fdad191ea941  level-b-semantics/records-protocols/map-entry-protocols/expected.stdout
+7a338d5f02cada7b13201ea1fa1ca0d5c8c74d54e6c61edcc411d0e30897d2ab  level-b-semantics/records-protocols/map-entry-protocols/input.clj
 01faca00968c27ff8dbdef7b07bcdd35db5401f118951f71f1e70c291dd782be  level-b-semantics/records-protocols/missing-method-exception/case.toml
 d6290881d6a53fc02de70b3ccda4e8e4b1f359787462a14ab7543de6bfba898a  level-b-semantics/records-protocols/missing-method-exception/expected.stdout
 414e65fe9d02a378941d696de5ad03b515b1fedac194c20dc670902c178305f2  level-b-semantics/records-protocols/missing-method-exception/input.clj
@@ -1771,7 +1771,7 @@ b95377d945928bbb268147bfb293db21a698c16a9e188148f244da60fbfe904f  level-b-semant
 65f4c1e0016768135b16f69c2df3767b1dc95c6a11a232b06e910addd2be366e  level-b-semantics/records-protocols/record/case.toml
 e52303139f9d6e7e59f8682be3a5b99c42857d09afce36230e4a6208b9e4140a  level-b-semantics/records-protocols/record/expected.stdout
 30de3787198cd63d0e74293bf125b70e629ac34d05bc44a1c166528ce7c76fde  level-b-semantics/records-protocols/record/input.clj
-4ca19cdf202bb0f89e6201cb1751d98374f65b8c3eeb6cea665d14e104ca5367  level-b-semantics/records-protocols/records-are-maps/case.toml
+90a41ce3fa08f18f530d054991c273d7206c9d9bccf24f0f14113780a2656f9d  level-b-semantics/records-protocols/records-are-maps/case.toml
 8de54bbded2022017bfef2456c7433c9048bd0da71e2612bdb94b7e931b14aa5  level-b-semantics/records-protocols/records-are-maps/expected.stdout
 8b748ef5976dd822471f94d98586042978ac59cc5202994f2a08fd04ca11de05  level-b-semantics/records-protocols/records-are-maps/input.clj
 c49e3ba36467fc705c4374a6f3616aeab4a37c12adb63d1d348f54448b5fa507  level-b-semantics/records-protocols/reify-star-boundary/case.toml
@@ -3223,6 +3223,9 @@ d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib
 e6ce15bcd86f08c513d18843ce9700b7fe605d8adf5bf3d7d5df9c1102d87ee0  level-c-stdlib/clojure-core/special-symbol/case.toml
 db3025f41568da3411c12ee0a9b2d9a2b462a0645d1e4d3dfdaf96286852fcd6  level-c-stdlib/clojure-core/special-symbol/expected.stdout
 541138070da83048a694b4e08a92085e7ada5f296d386c81658ed524f7b80c24  level-c-stdlib/clojure-core/special-symbol/input.clj
+013b3646105f2b2eeffa52a478b504053e2fdbcec5ce811079236f39cafe1242  level-c-stdlib/clojure-core/str-of-collections/case.toml
+42e27724b7a9ba7e4c30af3ed70e49748e2a22f9f27a933b9481b135d604000e  level-c-stdlib/clojure-core/str-of-collections/expected.stdout
+a5a516ff6d822872ec726ec4d8a326f17496e6f11479f558357886b2bf76caaf  level-c-stdlib/clojure-core/str-of-collections/input.clj
 51fb04dc50c2b8ed24d68264bd71d548ef3ad3940849d8cbffe03c17dbcbf88a  level-c-stdlib/clojure-core/string-ascii-index-linear/case.toml
 680c5339a3799b07b5ae09519351aa601aacc67fb43136fd0184dc17a6d678d8  level-c-stdlib/clojure-core/string-ascii-index-linear/expected.stdout
 fb0050a66ac66f0db542f023c6e8aca7c2ebed7ad7b3191356158bc5cf75dabe  level-c-stdlib/clojure-core/string-ascii-index-linear/input.clj
@@ -3241,6 +3244,9 @@ c50d7c740a471955970940533fa32ef16ba0a4f5d68836411289797161c497ba  level-c-stdlib
 3f7dbb22d6c970f49bd3d69fe97e09ebeb32ff1238238915662788b314323c6d  level-c-stdlib/clojure-core/symbol-metadata/case.toml
 abbc2344a2f1fb15c05e53dc20f35004c54c1c71f112a4d8c877cd4933651df7  level-c-stdlib/clojure-core/symbol-metadata/expected.stdout
 d490b795d7d54c6e8f8c48fdb891af1ed76147557911906acd46b5f58d71f827  level-c-stdlib/clojure-core/symbol-metadata/input.clj
+9c5d4f2d069e09eb4ebc69bdca2d0f3fb0de764429aac53585cd6bb1bb700906  level-c-stdlib/clojure-core/symbol-of-var/case.toml
+153251de1824983265b1ad5b20d7b3b0056fee7deac8f4474b6354d9ce92d51c  level-c-stdlib/clojure-core/symbol-of-var/expected.stdout
+2ed391b64b46d0d280bfacd23677c852bbc9239560c467b2ffa987ef779481f8  level-c-stdlib/clojure-core/symbol-of-var/input.clj
 8fdac7750f91f8890db5aab7283f26cf910c7e469344ea2df6ca5f2a4e5f6cba  level-c-stdlib/clojure-core/system-exit/case.toml
 0348d7c87547cf5b9564e1b74bdb63091f12c55f40a557e653f43497ac8e6455  level-c-stdlib/clojure-core/system-exit/expected.stdout
 a7995364b3e60a89d879ee47d2a7e11c0097cb723ed0f56e75e3a29ef723d26a  level-c-stdlib/clojure-core/system-exit/input.clj

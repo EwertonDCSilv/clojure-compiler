@@ -11,6 +11,10 @@
 //! the classes the compiled core takes a lazy prefix of (#1198): a cons cell
 //! starts `iterate` here and may hold an infinite tail.
 //!
+//! A regex is the compiled core's Pattern (#1281): its slot 0 is its source
+//! and slot 1 its engine program, the regex itself, for
+//! [`super::runtime_regex`].
+//!
 //! An interpreter exception is the compiled core's Throwable host object
 //! (#1292): its class is the exception's, and its slots 0, 1 and 2 are its
 //! message, cause and data, as `host-throwable` lays them out. A native
@@ -43,6 +47,7 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "__cljn-host-object-slot", |a| match a {
         [Value::Host(object), Value::Int(index)] => slot(object, *index),
         [Value::Exception(thrown), Value::Int(index)] => exception_slot(thrown, *index),
+        [regex @ Value::Regex(source), Value::Int(index)] => pattern_slot(regex, source, *index),
         _ => Err("__cljn-host-object-slot requer um objeto de host e um índice".into()),
     });
     install_fn(it, "__cljn-host-object-set!", |a| match a {
@@ -68,7 +73,19 @@ fn class_of(value: &Value) -> Option<&str> {
         Value::Exception(thrown) => Some(&thrown.class),
         Value::LazySeq(_) => Some("clojure.lang.LazySeq"),
         Value::Cons(_) => Some("clojure.lang.Iterate"),
+        Value::Regex(_) => Some("java.util.regex.Pattern"),
         _ => None,
+    }
+}
+
+/// The slot `index` of regex `regex`, of source `source`, as a Pattern of
+/// the compiled core: 0 is its source and 1 its engine program, the regex
+/// itself (#1281).
+fn pattern_slot(regex: &Value, source: &str, index: i64) -> Result<Value, String> {
+    match index {
+        0 => Ok(Value::str(source)),
+        1 => Ok(regex.clone()),
+        _ => Err(format!("java.util.regex.Pattern não tem o campo {index}")),
     }
 }
 
@@ -102,6 +119,26 @@ const ARRAY_CLASSES: [&str; 6] = [
     "java.util.ArrayList",
     super::byte_arrays::BYTE_ARRAY_CLASS,
 ];
+
+/// The field `key` of reader value `value`, as keyword lookup reads it
+/// (#1280): `:tag` and `:form` of a tagged literal, `:form` and `:splicing?`
+/// of a reader conditional; `None` for another key or value, as
+/// `host_reader_get` in the native runtime's `98_host_objects.c` decides.
+pub(crate) fn reader_field(value: &Value, key: &Value) -> Option<Value> {
+    let (Value::Host(object), Value::Keyword(name)) = (value, key) else {
+        return None;
+    };
+    if name.ns.is_some() {
+        return None;
+    }
+    let index = match (object.class.as_str(), name.name.as_str()) {
+        ("clojure.lang.TaggedLiteral", "tag") | ("clojure.lang.ReaderConditional", "form") => 0,
+        ("clojure.lang.TaggedLiteral", "form")
+        | ("clojure.lang.ReaderConditional", "splicing?") => 1,
+        _ => return None,
+    };
+    object.slot(index)
+}
 
 /// The items of `value`, in index order, when it is a native array of the
 /// compiled core, whose slot 0 holds them as a vector.

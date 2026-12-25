@@ -79,6 +79,7 @@ specs/COMPATIBILITY_SPEC.md	case=b.macros.expansion_predicates
 specs/COMPATIBILITY_SPEC.md	case=b.macros.local_macros
 specs/COMPATIBILITY_SPEC.md	case=b.symbols.native_symbols
 specs/COMPATIBILITY_SPEC.md	case=b.namespaces.use_only_list
+specs/COMPATIBILITY_SPEC.md	case=c.clojure_core.hierarchies_multimethod_dispatch
 # native records print without their namespace (an expected-diff case),
 # where the interpreter prints the JVM's `#ns.Name{...}` (#1267)
 specs/COMPATIBILITY_SPEC.md	case=b.records_protocols.record
@@ -165,24 +166,12 @@ specs/adr/0021-native-host-class-registry.md	membro do host não suportado: Char
 https://github.com/EwertonDCSilv/clojure-compiler/issues/738	membro do host não suportado: .isNaN
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 
-# host-object values the interpreter's primitives do not treat yet (#1280)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_normal
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_uuid_boundary
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.calendar_construction
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.print_method_str
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_boundary
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.hierarchies_multimethod_dispatch
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=c.clojure_core.reader_conditional
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.official_reader.instants
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.string_starts_ends_with
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=b.interop.util_date_constructor
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	recebeu host-object
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	throw requer uma exceção, não host-object
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class: org.slf4j
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe desconhecida no bootstrap: 
 
 # interpreter errors that are not the JVM's exceptions yet (#1282)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.exceptions.arity_exception
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.interop.character_class
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.regex_api
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_string.replace_regex
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.wrong_receiver_errors
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=c.clojure_core.unchecked_int_num_keywordize
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	operação de bits não suportada para float
@@ -190,22 +179,37 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	operação de bits
 # `binding` of a dynamic var another namespace defines (#1257)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1257	binding: var não encontrada: 
 
+# runtime readers, byte streams, files and tagged read-string the
+# interpreter does not provide yet (#1358)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: __cljn-read-string-tagged
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: string-reader
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: byte-output?
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: bytes->string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	símbolo não resolvido: file-exists?
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1358	case=e.java_interop.ring_codec_tokens
+# Byte, BigInteger and class codes in the interpreter (#1359)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1359	case=c.clojure_core.long_byte_statics
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1359	símbolo não resolvido: __cljn-class-code
+
 # runtime primitives the interpreter does not provide yet (#1281)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: string-reader
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	found for class java.util.regex.Pattern
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	não suportado em build-time para #object[java.util.UUID]
 
-# host objects and exceptions as interpreter values, protocol :impls by class (#1280)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	found for class clojure.lang.ExceptionInfo
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=b.interop.object_identity
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=b.records_protocols.extend_map
+
+# program print-method methods and protocol :impls by class in the
+# interpreter (#1357)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1357	case=c.clojure_core.print_method_str
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1357	case=b.records_protocols.extend_map
 
 # deftype and defrecord implementing collection interfaces (#876)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_protocols.deftype_indexed
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
 
 # interpreter strings indexed by char, not by UTF-16 unit (#1283)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_starts_ends_with
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=b.interop.string_builder_edits
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_builder
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_ascii_index_linear
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=b.interop.string_builder_char_sequence
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_utf16_units
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=c.clojure_core.string_sequences
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1283	case=e.java_interop.string_members
@@ -227,10 +231,6 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciá
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	fn: método deve ser
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	true nil 3
 # cases the bootstrap now runs further since #1292 (host throwables, arrays)
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=a.reader_macros.tagged_inst_normal
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	case=e.java_interop.statics_atomic_long
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1282	case=b.interop.host_parse_arrays_itype
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.double_statics
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.string_double_value_of
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_interop.arrays_copy_of_range
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=c.clojure_core.native_object_arrays

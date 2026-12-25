@@ -1,16 +1,29 @@
 ;; Protocols extend to map entries (#1116): java.util.Map$Entry,
 ;; clojure.lang.IMapEntry and clojure.lang.MapEntry match the entries that
-;; maps produce, before the vector classes, while a plain two-item vector,
-;; a record and nil do not.
+;; maps produce, while a plain two-item vector, a record and nil do not. As on
+;; the JVM, the superclasses of an entry (MapEntry, AMapEntry,
+;; APersistentVector) come before its interfaces (#1356); an extension to two
+;; unrelated interfaces, such as Map$Entry and IPersistentVector, is left out,
+;; since the JVM picks one by the hash order of `supers`.
 (defprotocol Describe (describe [x]))
 (extend-protocol Describe
   java.util.Map$Entry (describe [e] [:entry (key e) (val e)])
-  clojure.lang.IPersistentVector (describe [v] [:vector (count v)])
   clojure.lang.IPersistentMap (describe [m] [:map (count m)])
   nil (describe [_] :nil)
   Object (describe [_] :object))
+(defprotocol Order (order [x]))
+(extend-protocol Order
+  java.util.Map$Entry (order [_] :entry-interface)
+  clojure.lang.APersistentVector (order [_] :vector-class))
+(defprotocol Chain (chain [x]))
+(extend-protocol Chain
+  clojure.lang.IMapEntry (chain [_] :entry-interface)
+  clojure.lang.AMapEntry (chain [_] :entry-class)
+  clojure.lang.APersistentVector (chain [_] :vector-class))
 (defrecord R [a])
 (prn (describe (first {:a 1})) (describe [1 2]) (describe {:a 1}) (describe nil) (describe (->R 1)) (describe "s"))
+(prn (order (first {:a 1})) (order [1 2]) (chain (first {:a 1})) (chain [1 2])
+     (chain (clojure.lang.MapEntry. :k 1)))
 (prn (map describe {:x 1 :y 2}) (describe (find {:k 3} :k)) (describe (first (sorted-map 1 2)))
      (describe (first (zipmap (range 10) (range 10)))) (describe (first (->R 5))))
 (prn (class (first {:a 1})) (class [1 2]) (map-entry? (first {:a 1})) (map-entry? [1 2]) (vector? (first {:a 1})))

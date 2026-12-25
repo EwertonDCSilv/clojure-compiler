@@ -245,3 +245,31 @@ fn char_and_short_arrays_read_as_sequences() {
         ":iae"
     );
 }
+
+#[test]
+fn reader_values_expose_their_fields_to_keyword_lookup() {
+    use super::{host_object, reader_field};
+    use clojure_syntax::Name;
+    use clojure_value::Value;
+    let form = Value::Vector([Value::Int(1)].into_iter().collect());
+    let conditional = host_object(
+        &Name::simple("clojure.lang.ReaderConditional"),
+        &[form.clone(), Value::Bool(true)],
+    );
+    let keyword = |name: &str| Value::keyword(Name::simple(name));
+    assert_eq!(
+        reader_field(&conditional, &keyword("form")),
+        Some(form.clone())
+    );
+    assert_eq!(
+        reader_field(&conditional, &keyword("splicing?")),
+        Some(Value::Bool(true))
+    );
+    assert_eq!(reader_field(&conditional, &keyword("tag")), None);
+    let tagged = host_object(
+        &Name::simple("clojure.lang.TaggedLiteral"),
+        &[Value::symbol(Name::simple("foo")), form.clone()],
+    );
+    assert_eq!(reader_field(&tagged, &keyword("form")), Some(form));
+    assert_eq!(reader_field(&Value::Nil, &keyword("form")), None);
+}

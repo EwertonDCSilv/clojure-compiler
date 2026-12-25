@@ -10,6 +10,51 @@ tags.
 
 ### Fixed
 
+- Host values behave in the bootstrap interpreter as in compiled code
+  (#1280). Dates and Timestamps print as `#inst`, UUIDs as `#uuid`, and
+  reader conditionals and tagged literals in their reader syntax; atomics,
+  files, paths, URIs, Instants, charsets and namespaces print as
+  `#object[class "text"]`. UUIDs, Dates, files and reader values are equal
+  and hash by their text. `(:tag tl)`, `(:form rc)` and `get` read the
+  fields of reader values, and `conj` merges a record into a map.
+  `instance?` is a function value, and it knows `Comparable`, `Associative`,
+  `IRecord`, `Cons` and `clojure.lang.IType`. A `catch` may name an imported
+  short class name. `.equals` works on host values and `.indexOf` takes a
+  code point. `Integer/parseInt` throws `NumberFormatException`,
+  `System/getProperty` takes a default and `System/getenv` with no
+  arguments gives the environment. Program `print-method` methods and
+  `:impls` keyed by class remain open (#1357). The parity baseline goes
+  from 492 to 506 agreeing cases.
+- `(symbol v)` of a Var gives its qualified name symbol in compiled code, as
+  in Clojure 1.10+ and the interpreter, where it threw `no conversion to
+  symbol` (#1289). Fixture `c.clojure_core.symbol_of_var` runs equal in
+  both engines and on the JVM.
+- The bootstrap interpreter provides the runtime primitives behind the
+  compiled core's host members, with the C runtime's semantics (#1281):
+  - `java.lang.StringBuilder` (`__cljn-sb-*`), a CharSequence for `count`,
+    `seq`, `first` and `nth`;
+  - the `Pattern`/`Matcher` regex engine (`__cljn-regex-*`, with the
+    interpreter's regex as the Pattern);
+  - `UUID/fromString` with the JDK's messages and `UUID/randomUUID`;
+  - `__cljn-hasheq`, `__cljn-bits` and `__cljn-gensym-next`.
+
+  `.indexOf` and `.lastIndexOf` take a start index, `(get s i)` reads a
+  string's char, and `Pattern/compile` gives a Pattern. The parity baseline
+  goes from 506 to 519 agreeing cases. Readers and byte streams (#1358) and
+  Byte/BigInteger (#1359) remain open.
+- `str` of a vector, list, map, set or seq in the bootstrap interpreter
+  gives its JVM `toString`, the readable `pr-str` form of its items:
+  `(str ["a" \x])` is `["a" \x]`, not `[a x]` (#1291). `format`'s `%s` and
+  duplicate-key messages use the same text. Fixture
+  `c.clojure_core.str_of_collections` runs equal in both engines and on the JVM.
+
+- Protocol dispatch of map entries follows the JVM's superclass-first order
+  in both engines (#1356): an extension to `java.util.Map$Entry` or
+  `IMapEntry` now comes after one to `APersistentVector` or
+  `IPersistentVector`, while `MapEntry` and `AMapEntry` still come before;
+  the interpreter also recognizes `AMapEntry`. The
+  `b.records_protocols.map_entry_protocols` case no longer claims the JVM's
+  hash-order choice between two unrelated interfaces.
 - A namespace that excludes `fn`, `defn`, `let` or `loop` no longer breaks
   destructured `clojure.core/fn` parameters, `condp` and variadic primitives
   used as values, and the bootstrap interpreter loads compiled-core

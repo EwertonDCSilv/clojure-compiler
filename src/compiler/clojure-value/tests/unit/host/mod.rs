@@ -30,12 +30,13 @@ fn replacing_a_missing_slot_changes_nothing() {
 #[test]
 fn a_uri_prints_its_text() {
     let uri = HostObject::new("java.net.URI", vec![Value::str("http://a.com")]);
-    let mut text = String::new();
-    write_host(&mut text, &uri, false);
-    assert_eq!(text, "http://a.com");
-    let mut printed = String::new();
-    write_host(&mut printed, &uri, true);
-    assert_eq!(printed, "#object[java.net.URI \"http://a.com\"]");
+    assert_eq!(
+        printed(uri),
+        (
+            "#object[java.net.URI \"http://a.com\"]".to_string(),
+            "http://a.com".to_string()
+        )
+    );
 }
 
 #[test]
@@ -54,10 +55,119 @@ fn an_instant_prints_its_iso_text() {
 fn another_host_object_prints_its_class() {
     for object in [
         HostObject::new("clojure.lang.Reduced", vec![Value::str("x")]),
-        HostObject::new("java.net.URI", vec![Value::Int(1)]),
+        HostObject::new("java.lang.Runtime", vec![Value::Int(1)]),
     ] {
-        let mut printed = String::new();
-        write_host(&mut printed, &object, false);
-        assert_eq!(printed, format!("#object[{}]", object.class));
+        let class = object.class.clone();
+        let form = format!("#object[{class}]");
+        assert_eq!(printed(object), (form.clone(), form));
+    }
+}
+
+/// `pr` and `str` of `object`; `print` writes the `pr` form.
+fn printed(object: HostObject) -> (String, String) {
+    let (mut readable, mut shown) = (String::new(), String::new());
+    write_host(&mut readable, &object, true);
+    write_host(&mut shown, &object, false);
+    assert_eq!(readable, shown, "print and pr agree outside strings");
+    (readable, host_str(&object))
+}
+
+#[test]
+fn dates_timestamps_and_uuids_print_as_their_literals() {
+    let date = HostObject::new("java.util.Date", vec![Value::Int(0)]);
+    assert_eq!(
+        printed(date),
+        (
+            "#inst \"1970-01-01T00:00:00.000-00:00\"".to_string(),
+            "Thu Jan 01 00:00:00 UTC 1970".to_string()
+        )
+    );
+    let stamp = HostObject::new(
+        "java.sql.Timestamp",
+        vec![Value::Int(1123), Value::Int(123_000_000)],
+    );
+    assert_eq!(
+        printed(stamp).0,
+        "#inst \"1970-01-01T00:00:01.123000000-00:00\""
+    );
+    let text = "550e8400-e29b-41d4-a716-446655440000";
+    let uuid = HostObject::new("java.util.UUID", vec![Value::str(text)]);
+    assert_eq!(
+        printed(uuid),
+        (format!("#uuid \"{text}\""), text.to_string())
+    );
+}
+
+#[test]
+fn reader_values_print_their_reader_syntax_and_their_class_for_str() {
+    let form = Value::Vector([Value::Int(1)].into_iter().collect());
+    let conditional = |splicing| {
+        HostObject::new(
+            "clojure.lang.ReaderConditional",
+            vec![form.clone(), Value::Bool(splicing)],
+        )
+    };
+    assert_eq!(printed(conditional(false)).0, "#?[1]");
+    assert_eq!(
+        printed(conditional(true)),
+        (
+            "#?@[1]".to_string(),
+            "clojure.lang.ReaderConditional".to_string()
+        )
+    );
+    let tagged = HostObject::new(
+        "clojure.lang.TaggedLiteral",
+        vec![
+            Value::symbol(clojure_syntax::Name::simple("foo")),
+            form.clone(),
+        ],
+    );
+    assert_eq!(
+        printed(tagged),
+        (
+            "#foo [1]".to_string(),
+            "clojure.lang.TaggedLiteral".to_string()
+        )
+    );
+}
+
+#[test]
+fn an_atomic_prints_its_value_in_the_object_form() {
+    let atomic = HostObject::new(
+        "java.util.concurrent.atomic.AtomicLong",
+        vec![Value::Int(2)],
+    );
+    assert_eq!(
+        printed(atomic),
+        (
+            "#object[java.util.concurrent.atomic.AtomicLong \"2\"]".to_string(),
+            "2".to_string()
+        )
+    );
+}
+
+#[test]
+fn value_classes_compare_and_hash_by_their_slots() {
+    let date = |millis| Rc::new(HostObject::new("java.util.Date", vec![Value::Int(millis)]));
+    assert!(host_eq(&date(5), &date(5)));
+    assert!(!host_eq(&date(5), &date(6)));
+    assert_eq!(host_hash(&date(5)), host_hash(&date(5)));
+    let reduced = |n| Rc::new(HostObject::new("clojure.lang.Reduced", vec![Value::Int(n)]));
+    let one = reduced(1);
+    assert!(host_eq(&one, &one));
+    assert!(!host_eq(&reduced(1), &reduced(1)));
+    assert_eq!(host_hash(&reduced(1)), None);
+    let uuid = |text| Rc::new(HostObject::new("java.util.UUID", vec![Value::str(text)]));
+    assert!(host_eq(&uuid("a"), &uuid("a")));
+    assert!(!host_eq(&uuid("a"), &date(5)));
+}
+
+#[test]
+fn an_object_and_a_queue_print_their_class_name() {
+    for class in ["java.lang.Object", "clojure.lang.PersistentQueue"] {
+        assert_eq!(
+            printed(HostObject::new(class, vec![Value::Nil])),
+            (format!("#object[{class} \"{class}\"]"), class.to_string())
+        );
     }
 }

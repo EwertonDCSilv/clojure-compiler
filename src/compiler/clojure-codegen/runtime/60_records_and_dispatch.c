@@ -197,7 +197,8 @@ enum {
     TYPE_KEY_NIL = 1010,       /* nil, never covered by Object */
     TYPE_KEY_SYMBOL = 1012,    /* symbols; class values fall back to it */
     TYPE_KEY_OBJECT = 1020,    /* extend-type Object: every non-nil value */
-    TYPE_KEY_MAP_ENTRY = 1027, /* map entries: MapEntry, IMapEntry, Map$Entry (#1116) */
+    TYPE_KEY_MAP_ENTRY = 1027, /* map entries: MapEntry, AMapEntry (#1116) */
+    TYPE_KEY_ENTRY_INTERFACE = 1031, /* IMapEntry, Map$Entry: after the vector key (#1356) */
     TYPE_KEY_CLASS = 1030,     /* java.lang.Class: symbols that are class values (#1349) */
 };
 /* Host classes of native seqs, which are clojure.lang.ISeq on the JVM (#977).
@@ -291,7 +292,8 @@ static Value protocol_resolve(Value method_id, Value key) {
  * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
  * key first; for a record without its own implementation, the `java.util.Map`
  * one, as records are maps, and for a lazy, iterate or repeat seq the
- * `clojure.lang.ISeq` one (#977); for a host class, the one of its nearest
+ * `clojure.lang.ISeq` one (#977); for a map entry the vector one, then the
+ * `IMapEntry`/`Map$Entry` one (#1356); for a host class, the one of its nearest
  * ancestor class (#1056); then, for any key but nil's, the `Object` one.
  * Returns NIL when none applies. Multimethods and core capabilities keep the
  * exact cljn_lookup_method. Does not allocate. O(1) when the result is in the
@@ -312,13 +314,21 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
 }
 
 /* The fallbacks of cljn_lookup_protocol after the exact key: the parent key,
- * the nearest ancestor class and Object. Kept out of line so the exact-key
- * path saves no extra registers (#1056). Does not allocate. */
+ * the map entry interfaces for an entry, which the JVM tries after its
+ * APersistentVector superclass (#1356), the nearest ancestor class and Object.
+ * Kept out of line so the exact-key path saves no extra registers (#1056).
+ * Does not allocate. */
 __attribute__((noinline)) static Value protocol_fallback_impl(Value method_id, Value key) {
     Value impl;
     Value parent = protocol_parent_key(key);
     if (parent != NIL) {
         impl = cljn_lookup_method(method_id, parent);
+        if (impl != NIL) {
+            return impl;
+        }
+    }
+    if (key == MK_FIX(TYPE_KEY_MAP_ENTRY)) {
+        impl = cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_ENTRY_INTERFACE));
         if (impl != NIL) {
             return impl;
         }

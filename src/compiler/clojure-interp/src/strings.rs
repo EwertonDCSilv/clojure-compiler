@@ -16,7 +16,7 @@
 
 use crate::pattern::{Match, Pattern};
 use crate::Interp;
-use clojure_value::{print_str, NativeFn, Value};
+use clojure_value::{NativeFn, Value};
 
 /// Bootstrap source of `clojure.string/replace`.
 pub const STRINGS_CLJ: &str = include_str!("strings.clj");
@@ -64,13 +64,14 @@ pub(crate) fn load_bootstrap(it: &mut Interp) -> Result<(), String> {
     Ok(())
 }
 
-/// `str` conversion: nil is empty, a regex is its source.
+/// `str` conversion: nil is empty, a regex is its source, and any other
+/// value its [`clojure_value::str_text`].
 fn str_of(value: &Value) -> String {
     match value {
         Value::Nil => String::new(),
         Value::Regex(source) => source.to_string(),
         Value::Float(x) => clojure_value::double_str_text(*x),
-        other => print_str(other),
+        other => clojure_value::str_text(other),
     }
 }
 

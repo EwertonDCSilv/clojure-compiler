@@ -68,8 +68,26 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
                 || matches!(value, V::Host(object) if object.class == "clojure.lang.Reduced")
         }
         "clojure.lang.Delay" => matches!(value, V::Delay(cell) if !cell.future),
-        // Struct maps (#1349) and agents (#1350) are not native.
-        "clojure.lang.PersistentStructMap" | "clojure.lang.Agent" => false,
+        // Struct maps (#1349) and agents (#1350) are not native; a record is
+        // an IRecord above, and, as in compiled code, no value is a
+        // clojure.lang.Cons (#1280).
+        "clojure.lang.PersistentStructMap"
+        | "clojure.lang.Agent"
+        | "clojure.lang.IRecord"
+        | "clojure.lang.Cons" => false,
+        "clojure.lang.Associative" => matches!(value, V::Map(_) | V::Vector(_)),
+        // The scalars, names and vectors that implement compareTo (#1280).
+        "java.lang.Comparable" => matches!(
+            value,
+            V::Int(_)
+                | V::Float(_)
+                | V::Str(_)
+                | V::Char(_)
+                | V::Bool(_)
+                | V::Keyword(_)
+                | V::Symbol(_)
+                | V::Vector(_)
+        ),
         // Class values are dotted symbols with a capitalized last segment, as
         // the runtime's protocol key decides (#1349).
         "java.lang.Class" => matches!(value, V::Symbol(n) if n.ns.is_none()
@@ -100,7 +118,10 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
         }
         // A map entry is a `[key value]` vector here, so every two-item
         // vector is one, where the JVM's `[1 2]` is not (#1270).
-        "clojure.lang.MapEntry" | "clojure.lang.IMapEntry" | "java.util.Map$Entry" => {
+        "clojure.lang.MapEntry"
+        | "clojure.lang.AMapEntry"
+        | "clojure.lang.IMapEntry"
+        | "java.util.Map$Entry" => {
             matches!(value, V::Vector(items) if items.len() == 2)
         }
         "clojure.lang.IPersistentMap" | "clojure.lang.APersistentMap" | "java.util.Map" => {
@@ -225,28 +246,37 @@ pub(super) fn extension_applies(type_name: &str, value: &Value) -> bool {
 }
 
 /// How specific an extension for the type named `type_name` is: the depth of
-/// an exception class in its hierarchy, 1 for a concrete collection class,
-/// else 0. Protocol dispatch prefers the deeper of two applicable
-/// extensions, as the JVM prefers a subclass.
+/// an exception class in its hierarchy, else its rank in
+/// [`COLLECTION_CLASS_RANKS`], else 0, as for an interface. Protocol dispatch
+/// prefers the deeper of two applicable extensions, as the JVM prefers a
+/// subclass and a superclass to an interface.
 pub(super) fn extension_depth(type_name: &str) -> usize {
-    let concrete = || {
-        CONCRETE_CLASSES
+    let ranked = || {
+        COLLECTION_CLASS_RANKS
             .iter()
-            .any(|class| *class == type_name || class.rsplit('.').next() == Some(type_name))
+            .find(|(class, _)| *class == type_name || class.rsplit('.').next() == Some(type_name))
+            .map_or(0, |(_, rank)| *rank)
     };
-    exceptions::resolve_class(type_name).map_or_else(|| usize::from(concrete()), exceptions::depth)
+    exceptions::resolve_class(type_name).map_or_else(ranked, exceptions::depth)
 }
 
-/// The concrete classes [`class_name`] gives values, which protocol
-/// dispatch prefers to the interfaces they implement, as the JVM prefers a
-/// class to an interface: `clojure.lang.LazySeq` to `clojure.lang.ISeq`.
-const CONCRETE_CLASSES: &[&str] = &[
-    "clojure.lang.PersistentList",
-    "clojure.lang.PersistentVector",
-    "clojure.lang.PersistentArrayMap",
-    "clojure.lang.PersistentHashSet",
-    "clojure.lang.LazySeq",
-    "clojure.lang.Cons",
+/// The collection classes with their rank for [`extension_depth`], higher
+/// before lower, as the JVM walks the superclass chain of a value before its
+/// interfaces: the concrete classes that [`class_name`] gives values and
+/// `clojure.lang.MapEntry` (so `LazySeq` before `ISeq`), then `AMapEntry`,
+/// then the abstract `APersistent*` classes (#1356).
+const COLLECTION_CLASS_RANKS: &[(&str, usize)] = &[
+    ("clojure.lang.PersistentList", 3),
+    ("clojure.lang.PersistentVector", 3),
+    ("clojure.lang.PersistentArrayMap", 3),
+    ("clojure.lang.PersistentHashSet", 3),
+    ("clojure.lang.LazySeq", 3),
+    ("clojure.lang.Cons", 3),
+    ("clojure.lang.MapEntry", 3),
+    ("clojure.lang.AMapEntry", 2),
+    ("clojure.lang.APersistentVector", 1),
+    ("clojure.lang.APersistentMap", 1),
+    ("clojure.lang.APersistentSet", 1),
 ];
 
 /// The JVM class name of `value`, as `(.getName (class x))` gives it, or

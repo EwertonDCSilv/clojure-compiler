@@ -10,7 +10,7 @@ use crate::primitives::in_hash_order;
 use crate::{Control, Interp, E};
 use clojure_span::Span;
 use clojure_syntax::SForm;
-use clojure_value::{print_str, Scope, Value};
+use clojure_value::{str_text, Scope, Value};
 use std::rc::Rc;
 
 /// The class a duplicate literal key throws.
@@ -70,7 +70,7 @@ impl Interp {
 fn duplicate_key(key: &Value, span: Span) -> Control {
     let text = match key {
         Value::Nil => "null".to_string(),
-        other => print_str(other),
+        other => str_text(other),
     };
     let message = format!("Duplicate key: {text}");
     let error = exception(ILLEGAL_ARGUMENT, Some(&message), Value::Nil, Value::Nil);

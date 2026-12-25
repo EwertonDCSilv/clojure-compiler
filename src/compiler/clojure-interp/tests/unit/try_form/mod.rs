@@ -8,7 +8,9 @@ fn parts_of(source: &str) -> Result<(usize, Vec<&'static str>, bool), String> {
     let clojure_syntax::Form::List(items) = &forms[0].node else {
         panic!("list")
     };
-    try_parts(&items[1..], Span::new(0, 0, 0))
+    let imported =
+        |short: &str| (short == "ExceptionInfo").then(|| "clojure.lang.ExceptionInfo".to_string());
+    try_parts(&items[1..], Span::new(0, 0, 0), &imported)
         .map(|parts| {
             let classes = parts.catches.iter().map(|c| c.class).collect();
             (parts.body.len(), classes, parts.finally.is_some())
@@ -74,4 +76,15 @@ fn ex_info_keeps_the_metadata_and_record_type_of_its_data() {
     let record =
         "(defrecord R [a]) (let [d (ex-data (ex-info \"m\" (->R 1)))] [(instance? R d) (:a d)])";
     assert_eq!(printed(record).unwrap(), "[true 1]");
+}
+
+#[test]
+fn a_catch_class_may_be_the_short_name_of_an_import() {
+    assert_eq!(
+        parts_of("(try 1 (catch ExceptionInfo e 2))"),
+        Ok((1, vec!["clojure.lang.ExceptionInfo"], false))
+    );
+    assert!(parts_of("(try 1 (catch NoSuchImport e 2))")
+        .unwrap_err()
+        .contains("classe desconhecida em catch: NoSuchImport"));
 }

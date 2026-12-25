@@ -7,5 +7,5 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 15000
 gc_stress = true
-reason = "The entries that maps produce (seq, first, find, sorted maps, records, reverse, group-by and MapEntry. construction) are clojure.lang.MapEntry values (#1116): extend-type and extend-protocol on Map$Entry, IMapEntry or MapEntry dispatch on them before the vector implementation, a two-item vector stays a PersistentVector, and conj, assoc, pop or into turn an entry into a plain vector."
+reason = "The entries that maps produce (seq, first, find, sorted maps, records, reverse, group-by and MapEntry. construction) are clojure.lang.MapEntry values (#1116): extend-type and extend-protocol on Map$Entry, IMapEntry or MapEntry dispatch on them, with MapEntry and AMapEntry before APersistentVector and the entry interfaces after it, as the JVM walks superclasses first (#1356); a two-item vector stays a PersistentVector, and conj, assoc, pop or into turn an entry into a plain vector."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1116"

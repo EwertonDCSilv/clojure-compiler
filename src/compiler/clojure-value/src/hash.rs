@@ -72,6 +72,9 @@ pub fn hasheq(v: &Value) -> i32 {
         Value::Vector(items) => hash_ordered(items.iter()),
         Value::Map(pairs) => hash_unordered(pairs.iter().map(|(k, v)| entry_hash(k, v))),
         Value::Set(items) => hash_unordered(items.iter().map(hasheq)),
+        other @ Value::Host(object) => {
+            crate::host::host_hash(object).unwrap_or_else(|| identity_hash(other))
+        }
         other => sequential_hash(other).unwrap_or_else(|| identity_hash(other)),
     }
 }
@@ -91,8 +94,9 @@ fn sequential_hash(v: &Value) -> Option<i32> {
     Some(hash_ordered(realized_items(v)?.iter()))
 }
 
-/// The hash of a value equal only to itself: its allocation address.
-fn identity_hash(v: &Value) -> i32 {
+/// The hash of a value equal only to itself: its allocation address, as
+/// `System.identityHashCode` gives a JVM object a hash of its own.
+pub fn identity_hash(v: &Value) -> i32 {
     let address = match v {
         Value::Regex(r) => std::sync::Arc::as_ptr(r).cast::<u8>() as usize,
         Value::Fn(f) => Rc::as_ptr(f).cast::<u8>() as usize,
@@ -182,8 +186,9 @@ fn hash_unordered(hashes: impl Iterator<Item = i32>) -> i32 {
     mix_coll_hash(hash, count)
 }
 
-/// `Murmur3.mixCollHash`.
-fn mix_coll_hash(hash: u32, count: u32) -> i32 {
+/// `Murmur3.mixCollHash`: the hash of a collection whose ordered or
+/// unordered item hash is `hash` and whose count is `count`.
+pub fn mix_coll_hash(hash: u32, count: u32) -> i32 {
     fmix(mix_h1(0, mix_k1(hash)), count) as i32
 }
 

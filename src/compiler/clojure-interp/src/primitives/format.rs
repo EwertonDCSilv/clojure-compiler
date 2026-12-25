@@ -15,7 +15,7 @@
 
 use super::install_fn;
 use crate::Interp;
-use clojure_value::{print_str, Value};
+use clojure_value::{str_text, Value};
 
 /// Installs `format` into `it`.
 pub(super) fn install(it: &mut Interp) {
@@ -152,7 +152,7 @@ fn convert(spec: &Spec, arg: &Value) -> Result<String, String> {
 fn string_of(arg: &Value) -> String {
     match arg {
         Value::Nil => "null".into(),
-        other => print_str(other),
+        other => str_text(other),
     }
 }
 

@@ -110,7 +110,7 @@ fn destructured(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>)
 }
 
 /// Rewrites a `reify` with destructured method parameters (see
-/// [`destructured`]), then `(reify clojure.lang.IReduceInit (reduce [this f
+/// `destructured`), then `(reify clojure.lang.IReduceInit (reduce [this f
 /// init] body...))` or `(reify* [clojure.lang.IReduceInit] (reduce [this f
 /// init] body...))`, or returns `None` for another head, interface or shape.
 pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {

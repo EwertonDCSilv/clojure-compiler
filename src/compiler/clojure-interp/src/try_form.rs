@@ -78,7 +78,8 @@ impl Interp {
 
     /// `(try body... (catch Class e handler...)... (finally cleanup...))`.
     pub(crate) fn sf_try(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
-        let parts = try_parts(args, span)?;
+        let imports = &self.referrals.imports;
+        let parts = try_parts(args, span, &|short| imports.get(short).cloned())?;
         let outcome = match self.sf_do(parts.body, env) {
             Err(failure @ (Control::Err(_) | Control::Thrown(..))) => {
                 self.handle(failure, &parts.catches, env)
@@ -126,8 +127,13 @@ fn caught_value(failure: &Control) -> Value {
 /// # Errors
 ///
 /// A malformed `catch`, an unknown class, a body form after a clause or a
-/// clause after `finally` is an error at `span`.
-fn try_parts(args: &[SForm], span: Span) -> Result<TryParts<'_>, EvalError> {
+/// clause after `finally` is an error at `span`. `imported` gives the full
+/// name of a class the namespace imports by its short name.
+fn try_parts<'f>(
+    args: &'f [SForm],
+    span: Span,
+    imported: &dyn Fn(&str) -> Option<String>,
+) -> Result<TryParts<'f>, EvalError> {
     let first_clause = args.iter().position(|form| clause_head(form).is_some());
     let (body, clauses) = args.split_at(first_clause.unwrap_or(args.len()));
     let mut parts = TryParts {
@@ -142,7 +148,7 @@ fn try_parts(args: &[SForm], span: Span) -> Result<TryParts<'_>, EvalError> {
             return Err(try_error("cláusula após finally", span));
         }
         match head {
-            "catch" => parts.catches.push(catch_clause(rest, span)?),
+            "catch" => parts.catches.push(catch_clause(rest, span, imported)?),
             _ => parts.finally = Some(rest),
         }
     }
@@ -164,8 +170,13 @@ fn clause_head(form: &SForm) -> Option<(&'static str, &[SForm])> {
     }
 }
 
-/// The class, local and body of the arguments of a `catch` clause.
-fn catch_clause(rest: &[SForm], span: Span) -> Result<Catch<'_>, EvalError> {
+/// The class, local and body of the arguments of a `catch` clause; a class
+/// is found by its written name, else by the name `imported` gives (#1280).
+fn catch_clause<'f>(
+    rest: &'f [SForm],
+    span: Span,
+    imported: &dyn Fn(&str) -> Option<String>,
+) -> Result<Catch<'f>, EvalError> {
     let [class, local, body @ ..] = rest else {
         return Err(try_error("catch requer classe e local", span));
     };
@@ -176,6 +187,7 @@ fn catch_clause(rest: &[SForm], span: Span) -> Result<Catch<'_>, EvalError> {
     };
     let written = class.to_string();
     let class = resolve_class(&written)
+        .or_else(|| imported(&written).and_then(|full| resolve_class(&full)))
         .ok_or_else(|| try_error(&format!("classe desconhecida em catch: {written}"), span))?;
     Ok(Catch {
         class,

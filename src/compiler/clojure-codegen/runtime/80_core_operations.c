@@ -733,16 +733,21 @@ static void require_name_parts(Value ns, Value name, const char *fatal) {
     }
 }
 /*
- * `(symbol x)`: a symbol with the text of a string or keyword; a symbol unchanged.
+ * `(symbol x)`: a symbol with the text of a string or keyword; a symbol unchanged;
+ * a clojure.lang.Var host object's qualified name symbol, its slot 0, as Clojure
+ * 1.10+ converts a Var (#1289).
  *
  * Another Value throws the JVM's IllegalArgumentException "no conversion to
- * symbol" (#1063); unlike the JVM, a Var is not converted. Allocates; `x` must
- * be rooted by the caller. ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
+ * symbol" (#1063). Allocates only for a string or keyword; `x` must be rooted by
+ * the caller. ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_symbol(Value x) {
     int t = obj_type(x);
     if (t == T_SYM) {
         return x;
+    }
+    if (host_class_p(x, "clojure.lang.Var")) {
+        return ((HostObject *)x)->slots[0];
     }
     if (t != T_STR && t != T_KW) {
         throw_type_error(NO_SYMBOL_CONVERSION, x, "symbol: esperava string, keyword ou símbolo");

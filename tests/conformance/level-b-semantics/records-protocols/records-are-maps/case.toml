@@ -9,10 +9,6 @@ contexts = ["direct", "macro-body"]
 oracle = "equal"
 timeout_ms = 15000
 gc_stress = false
-reason = "A record is a map: map? and instance? of java.util.Map, IPersistentMap, Associative and IRecord hold, and conj, merge, into, clojure.walk and clojure.data treat it as one, as on the JVM (#1231)."
+reason = "A record is a map: map? and instance? of java.util.Map, IPersistentMap, Associative and IRecord hold, and conj, merge, into, clojure.walk and clojure.data treat it as one, as on the JVM (#1231), in compiled code and in the bootstrap interpreter (#1280)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1231"
 
-[expectations.bootstrap]
-status = "xfail"
-reason = "The bootstrap interpreter stops at `símbolo não resolvido: defrecord`."
-tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1224"

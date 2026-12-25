@@ -22,6 +22,7 @@ mod exception;
 mod hamt;
 mod hash;
 mod host;
+mod instant_text;
 mod lazy;
 mod meta;
 mod number_text;
@@ -32,7 +33,7 @@ mod var;
 mod writer;
 pub use closure::{Closure, FnMethod};
 pub use exception::Thrown;
-pub use hash::{hasheq, in_hash_order};
+pub use hash::{hasheq, identity_hash, in_hash_order, mix_coll_hash};
 pub use host::HostObject;
 pub use lazy::{cons_cell, realized_items, ConsCell, LazySeq};
 pub use meta::{unmeta_all, Annotated};
@@ -377,7 +378,7 @@ impl PartialEq for Value {
             (Var(a), Var(b)) => Rc::ptr_eq(a, b),
             (Namespace(a), Namespace(b)) => Rc::ptr_eq(a, b),
             (Writer(a), Writer(b)) => Rc::ptr_eq(a, b),
-            (Host(a), Host(b)) => Rc::ptr_eq(a, b),
+            (Host(a), Host(b)) => host::host_eq(a, b),
             (Delay(a), Delay(b)) => Rc::ptr_eq(a, b),
             (a @ (LazySeq(_) | Cons(_)), b) | (a, b @ (LazySeq(_) | Cons(_))) => {
                 lazy::lazy_eq(a, b)
@@ -404,6 +405,20 @@ pub fn print_str(v: &Value) -> String {
     let mut s = String::new();
     write_value(&mut s, v, false);
     s
+}
+
+/// Returns the `str` text of `v`, its `toString` on the JVM: a collection or
+/// seq prints its items as `pr-str` does (#1291), a host object gives its own
+/// text (#1280), and any other value its [`print_str`] text.
+/// A record keeps its [`print_str`] text.
+pub fn str_text(v: &Value) -> String {
+    let record = matches!(v, Value::Meta(annotated) if annotated.record.is_some());
+    match v.unmeta() {
+        Value::Host(object) => host::host_str(object),
+        Value::List(_) | Value::Vector(_) | Value::Map(_) | Value::Set(_) if !record => pr_str(v),
+        Value::LazySeq(_) | Value::Cons(_) => pr_str(v),
+        _ => print_str(v),
+    }
 }
 
 /// Appends the printed form of `v`; `readable` selects `pr` quoting of strings and

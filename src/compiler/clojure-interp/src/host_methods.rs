@@ -9,7 +9,12 @@
 //! - on strings: `length`, `isEmpty`, `charAt`, `substring` (1 or 2
 //!   indices), `indexOf` and `lastIndexOf` (of a string or a character),
 //!   `contains`, `startsWith`, `endsWith`, `toUpperCase`, `toLowerCase`,
-//!   `trim` and `equals`;
+//!   `trim` and `equals`; `indexOf` and `lastIndexOf` also take a code
+//!   point, as `indexOf(int ch)`;
+//! - on string builders: `length`, `charAt`, `substring`, `indexOf` and
+//!   `lastIndexOf`, over their text;
+//! - on host values such as UUIDs and dates: `equals`, by their class and
+//!   text;
 //! - on exceptions: `getMessage`.
 //!
 //! Any other method, or a receiver of another type, fails with the method
@@ -39,6 +44,21 @@ const STRING_METHODS: [(&str, StringMethod); 13] = [
     ("equals", equals),
 ];
 
+/// The methods a `java.lang.StringBuilder` shares with a string, which run
+/// on its text (#1281).
+const BUILDER_METHODS: [&str; 5] = ["length", "charAt", "substring", "indexOf", "lastIndexOf"];
+
+/// The text of `value` when it is a string builder.
+fn builder_text(value: &Value) -> Option<std::rc::Rc<str>> {
+    match value {
+        Value::Host(object) if object.class == "java.lang.StringBuilder" => match object.slot(0) {
+            Some(Value::Str(text)) => Some(text),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Installs one `.method` native per supported method.
 pub(crate) fn install(it: &mut Interp) {
     for (method, run) in STRING_METHODS {
@@ -46,6 +66,15 @@ pub(crate) fn install(it: &mut Interp) {
         let call = move |args: &[Value]| match args.split_first() {
             Some((Value::Str(receiver), rest)) => {
                 run(&receiver.encode_utf16().collect::<Vec<_>>(), rest)
+            }
+            Some((receiver, rest)) if BUILDER_METHODS.contains(&method) => {
+                match builder_text(receiver) {
+                    Some(text) => run(&text.encode_utf16().collect::<Vec<_>>(), rest),
+                    None => Err(unsupported(method, receiver)),
+                }
+            }
+            Some((receiver @ Value::Host(_), rest)) if method == "equals" => {
+                Ok(Value::Bool(rest.first() == Some(receiver)))
             }
             Some((other, _)) => Err(unsupported(method, other)),
             None => Err(format!(".{method} requer o objeto receptor")),
@@ -84,14 +113,28 @@ fn int(count: usize) -> Value {
     Value::Int(i64::try_from(count).unwrap_or(i64::MAX))
 }
 
-/// The UTF-16 units of a string argument, or of a character argument when
-/// `chars` allows one.
+/// The UTF-16 units of a string argument, or when `chars` allows one, of
+/// a character or of a code point, as the JVM's `indexOf(int ch)`.
 fn units_arg(method: &str, value: Option<&Value>, chars: bool) -> Result<Vec<u16>, String> {
     match value {
         Some(Value::Str(text)) => Ok(text.encode_utf16().collect()),
         Some(Value::Char(c)) if chars => Ok(c.encode_utf16(&mut [0; 2]).to_vec()),
+        Some(Value::Int(code)) if chars => code_point_units(method, *code),
         _ => Err(format!(".{method} requer uma string como argumento")),
     }
+}
+
+/// The UTF-16 units of code point `code`; a lone surrogate is one unit.
+fn code_point_units(method: &str, code: i64) -> Result<Vec<u16>, String> {
+    let code = u32::try_from(code)
+        .ok()
+        .filter(|&code| code <= 0x10FFFF)
+        .ok_or_else(|| format!(".{method} requer um código de caractere válido"))?;
+    // A valid code point that is not a char is a surrogate, below 0x10000.
+    Ok(match char::from_u32(code) {
+        Some(c) => c.encode_utf16(&mut [0; 2]).to_vec(),
+        None => vec![u16::try_from(code).unwrap_or(0xFFFD)],
+    })
 }
 
 /// An index argument, which must be an integer.
@@ -149,16 +192,27 @@ fn int_len(units: &[u16]) -> i64 {
     i64::try_from(units.len()).unwrap_or(i64::MAX)
 }
 
-/// `(.indexOf s part)`: the first UTF-16 index of `part`, or -1.
+/// `(.indexOf s part)` and `(.indexOf s part from)`: the first UTF-16 index
+/// of `part` at or after `from` (0 by default, a negative one counting as
+/// 0), or -1.
 fn index_of(units: &[u16], args: &[Value]) -> Result<Value, String> {
     let part = units_arg("indexOf", args.first(), true)?;
-    Ok(found(find(units, &part, false)))
+    let from = from_arg("indexOf", args.get(1), 0)?;
+    let from = usize::try_from(from).unwrap_or(0);
+    Ok(found(find_from(units, &part, from)))
 }
 
-/// `(.lastIndexOf s part)`: the last UTF-16 index of `part`, or -1.
+/// `(.lastIndexOf s part)` and `(.lastIndexOf s part from)`: the last UTF-16
+/// index of `part` at or before `from` (the end by default), or -1.
 fn last_index_of(units: &[u16], args: &[Value]) -> Result<Value, String> {
     let part = units_arg("lastIndexOf", args.first(), true)?;
-    Ok(found(find(units, &part, true)))
+    let from = from_arg("lastIndexOf", args.get(1), int_len(units))?;
+    Ok(found(find_last(units, &part, from)))
+}
+
+/// The optional start index argument `value`, or `default`.
+fn from_arg(method: &str, value: Option<&Value>, default: i64) -> Result<i64, String> {
+    value.map_or(Ok(default), |value| index_arg(method, Some(value)))
 }
 
 /// An index result, -1 when absent.
@@ -166,24 +220,33 @@ fn found(index: Option<usize>) -> Value {
     index.map_or(Value::Int(-1), int)
 }
 
-/// The first, or with `last` the last, index of `part` in `units`.
-fn find(units: &[u16], part: &[u16], last: bool) -> Option<usize> {
+/// Whether `part` occurs in `units` at `index`.
+fn occurs_at(units: &[u16], part: &[u16], index: usize) -> bool {
+    units.get(index..index + part.len()) == Some(part)
+}
+
+/// The first index of `part` in `units` at or after `from`; an empty
+/// `part` is found at `from`, at most the length, as on the JVM.
+fn find_from(units: &[u16], part: &[u16], from: usize) -> Option<usize> {
     if part.is_empty() {
-        return Some(if last { units.len() } else { 0 });
+        return Some(from.min(units.len()));
     }
-    let mut matches = units.windows(part.len()).enumerate();
-    let is_match = |(_, window): &(usize, &[u16])| *window == part;
-    let hit = if last {
-        matches.rfind(is_match)
-    } else {
-        matches.find(is_match)
-    };
-    hit.map(|(index, _)| index)
+    let last = units.len().checked_sub(part.len())?;
+    (from..=last).find(|&index| occurs_at(units, part, index))
+}
+
+/// The last index of `part` in `units` at or before `from`.
+fn find_last(units: &[u16], part: &[u16], from: i64) -> Option<usize> {
+    let last = units.len().checked_sub(part.len())?;
+    let start = usize::try_from(from).ok()?.min(last);
+    (0..=start)
+        .rev()
+        .find(|&index| occurs_at(units, part, index))
 }
 
 fn contains(units: &[u16], args: &[Value]) -> Result<Value, String> {
     let part = units_arg("contains", args.first(), false)?;
-    Ok(Value::Bool(find(units, &part, false).is_some()))
+    Ok(Value::Bool(find_from(units, &part, 0).is_some()))
 }
 
 fn starts_with(units: &[u16], args: &[Value]) -> Result<Value, String> {

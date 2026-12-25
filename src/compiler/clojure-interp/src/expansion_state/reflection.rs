@@ -437,6 +437,7 @@ impl Interp {
         // A record or type a namespace declares is a class too (#1267).
         classes::instance(&class, &value)
             .or_else(|| self.protocol_instance(&classes::class_name(&value), &class))
+            .or_else(|| (class == "clojure.lang.IType").then(|| self.is_type_instance(&value)))
             .or_else(|| self.declares_class(&class).then_some(false))
             .map(Value::Bool)
             .ok_or_else(|| {
@@ -521,6 +522,12 @@ impl Interp {
     fn declares_class(&self, class: &str) -> bool {
         self.all_referrals()
             .any(|referrals| referrals.imports.values().any(|full| full == class))
+    }
+
+    /// Whether `value` is an instance of a `deftype` a namespace declares,
+    /// so a `clojure.lang.IType`; a record is a map, not such an instance.
+    fn is_type_instance(&self, value: &Value) -> bool {
+        matches!(value, Value::Host(object) if self.declares_class(&object.class))
     }
 }
 

@@ -39,9 +39,11 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `IPersistentList`/`ISeq` share the key of lists and seqs. `java.util.Map`
 /// shares the map key and `Object` has the default key 1020; the protocol
 /// lookup (`cljn_lookup_protocol`) falls back from a record to the map key and
-/// from any non-nil value to the `Object` key (#462). `MapEntry`, `AMapEntry`,
-/// `IMapEntry` and `java.util.Map$Entry` share the key 1027 of the entries
-/// that maps produce, which fall back to the vector key (#1116). `Double`,
+/// from any non-nil value to the `Object` key (#462). `MapEntry` and
+/// `AMapEntry` share the key 1027 of the entries that maps produce, which fall
+/// back to the vector key (#1116) and then to the key 1031 of the entry
+/// interfaces `IMapEntry` and `java.util.Map$Entry`, as the JVM tries the
+/// `APersistentVector` superclass of an entry before its interfaces (#1356). `Double`,
 /// `Ratio`, `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal` have
 /// the keys of their native numbers (ADR-0027, #1260). `Class` has the key
 /// 1030 that `cljn_protocol_key` gives class value symbols, which falls back
@@ -49,7 +51,7 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     match typename {
         "java.util.Map" => return Some(1006), // every native map; a record falls back to it (#462)
-        "java.util.Map$Entry" => return Some(1027), // map entries; they fall back to the vector key (#1116)
+        "java.util.Map$Entry" => return Some(1031), // map entries, after the vector key (#1116, #1356)
         "java.math.BigInteger" | "BigInteger" => return Some(1022),
         "java.math.BigDecimal" | "BigDecimal" => return Some(1024),
         _ => {}
@@ -65,7 +67,8 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Fn" | "IFn" | "Function" => 1003,
         "Keyword" => 1004,
         "Vector" | "PersistentVector" | "APersistentVector" | "IPersistentVector" => 1005,
-        "MapEntry" | "AMapEntry" | "IMapEntry" => 1027,
+        "MapEntry" | "AMapEntry" => 1027,
+        "IMapEntry" => 1031,
         "Map" | "PersistentArrayMap" | "PersistentHashMap" | "APersistentMap"
         | "IPersistentMap" => 1006,
         "Set" | "PersistentHashSet" | "APersistentSet" | "IPersistentSet" => 1007,

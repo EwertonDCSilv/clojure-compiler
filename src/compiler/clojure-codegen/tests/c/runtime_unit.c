@@ -2147,7 +2147,8 @@ static int test_protocol_lookup_cache(void) {
 
 /* A map entry (#1116) is a two-item vector with type key 1027 that equals
  * the plain vector [k v]; conj returns a plain vector, and protocol lookup for
- * the entry falls back to the vector implementation. */
+ * the entry falls back to the vector implementation, then to the entry
+ * interfaces' key 1031 (#1356). */
 static int test_map_entry_is_a_marked_vector(void) {
     size_t base = gc_sp;
     Value entry = cljn_map_entry(cljn_kw("a", 1), MK_FIX(1));
@@ -2164,6 +2165,13 @@ static int test_map_entry_is_a_marked_vector(void) {
     cljn_register_method(mid, MK_FIX(1027), MK_FIX(8));
     CHECK(cljn_lookup_protocol(mid, cljn_type_key(entry)) == MK_FIX(8));
     CHECK(cljn_lookup_protocol(mid, cljn_type_key(plain)) == MK_FIX(7));
+    /* The entry interfaces come after the vector classes, as on the JVM (#1356). */
+    Value ifaces = (Value)9104;
+    cljn_register_method(ifaces, MK_FIX(1031), MK_FIX(9));
+    CHECK(cljn_lookup_protocol(ifaces, cljn_type_key(entry)) == MK_FIX(9));
+    CHECK(cljn_lookup_protocol(ifaces, cljn_type_key(plain)) == NIL);
+    cljn_register_method(ifaces, MK_FIX(1005), MK_FIX(10));
+    CHECK(cljn_lookup_protocol(ifaces, cljn_type_key(entry)) == MK_FIX(10));
     cljn_gc_popn((int64_t)(gc_sp - base));
     return 0;
 }
@@ -3658,6 +3666,22 @@ static Value tagged_literal_from(const char *tag, Value form) {
     return literal;
 }
 
+/* #1289: `(symbol v)` of a clojure.lang.Var host object is its qualified name
+ * symbol, slot 0, as Clojure 1.10+ converts a Var; a string still converts.
+ * Another value throws, as test_wrong_receivers_throw_through_the_hooks checks. */
+static int test_symbol_of_a_var_is_its_qualified_name(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_sym("clojure.lang.Var", 16));
+    cljn_gc_set(base + 1, cljn_sym("user/x", 6));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), gc_stack[base + 1]));
+    cljn_gc_set(base + 2, cljn_host_object_new(gc_stack[base], gc_stack[base + 2]));
+    Value converted = cljn_symbol(gc_stack[base + 2]);
+    CHECK(converted == gc_stack[base + 1]);
+    CHECK(obj_type(cljn_symbol(cljn_str_from("a/b", 3))) == T_SYM);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* #752: tagged literals compare and hash by tag and form, print as `#tag form`
  * (the class name for str, without the JVM identity hash), and look up only
  * :tag and :form. */
@@ -4203,6 +4227,7 @@ int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_process_sleep_waits_the_requested_time() == 0);
     CHECK(test_bit_and_on_tagged_fixnums() == 0);
+    CHECK(test_symbol_of_a_var_is_its_qualified_name() == 0);
     CHECK(test_long_bits_cover_the_64_bit_range() == 0);
     CHECK(test_wrapping_arithmetic_wraps_around_64_bits() == 0);
     CHECK(test_long_coercions_follow_clojure_rt() == 0);

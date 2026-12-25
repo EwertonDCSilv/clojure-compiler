@@ -98,3 +98,16 @@ fn sets_hold_their_items_in_the_jvm_hash_order() {
     assert_eq!(printed("'#{1 2 3}"), "#{1 3 2}");
     assert_eq!(printed("(seq (disj #{1 2 3 4} 4))"), "(1 3 2)");
 }
+
+#[test]
+fn runtime_hasheq_operations_rebuild_the_collection_hashes() {
+    let source = "(let [ordered (__cljn-hasheq 1 (__cljn-hasheq 1 1 (hash 1)) (hash 2))
+                        unordered (__cljn-hasheq 2 (__cljn-hasheq 2 0 (hash 1)) (hash 2))
+                        a (atom 1)]
+                    [(= (hash [1 2]) (__cljn-hasheq 3 ordered 2))
+                     (= (hash #{1 2}) (__cljn-hasheq 3 unordered 2))
+                     (= (hash \"a\") (__cljn-hasheq 0 \"a\" nil))
+                     (= (__cljn-hasheq 4 a nil) (__cljn-hasheq 4 a nil))
+                     (__cljn-hasheq 1 -1 0) (__cljn-hasheq 2 2147483647 1)])";
+    assert_eq!(printed(source), "[true true true true -31 -2147483648]");
+}

@@ -42,6 +42,24 @@ fn an_exception_extension_is_more_specific_than_its_ancestors() {
 }
 
 #[test]
+fn collection_superclasses_rank_by_their_place_in_the_class_chain() {
+    // As the JVM walks MapEntry, AMapEntry and APersistentVector before any
+    // interface (#1356).
+    let depth = extension_depth;
+    assert!(depth("clojure.lang.MapEntry") > depth("clojure.lang.AMapEntry"));
+    assert!(depth("AMapEntry") > depth("clojure.lang.APersistentVector"));
+    assert!(depth("APersistentVector") > depth("java.util.Map$Entry"));
+    assert!(depth("clojure.lang.PersistentVector") > depth("APersistentVector"));
+    assert_eq!(
+        depth("clojure.lang.IMapEntry"),
+        depth("clojure.lang.IPersistentVector")
+    );
+    assert!(depth("clojure.lang.APersistentMap") > depth("clojure.lang.IPersistentMap"));
+    let entry = Value::Vector([Value::Int(1), Value::Int(2)].into_iter().collect());
+    assert_eq!(instance("clojure.lang.AMapEntry", &entry), Some(true));
+}
+
+#[test]
 fn a_host_object_is_an_instance_of_the_registered_classes_it_inherits() {
     let channel = Value::Host(std::rc::Rc::new(clojure_value::HostObject::new(
         "clojure.core.async.impl.channels.ManyToManyChannel",
@@ -126,4 +144,25 @@ fn an_array_class_is_its_binary_name() {
     )));
     assert_eq!(instance("[J", &longs), Some(true));
     assert_ne!(instance("[B", &longs), Some(true));
+}
+
+#[test]
+fn comparable_associative_irecord_and_cons_follow_the_compiled_classes() {
+    let vector = Value::Vector([Value::Int(1)].into_iter().collect());
+    for comparable in [
+        Value::Int(1),
+        Value::str("s"),
+        Value::Char('c'),
+        vector.clone(),
+    ] {
+        assert_eq!(instance("Comparable", &comparable), Some(true));
+    }
+    assert_eq!(instance("java.lang.Comparable", &Value::Nil), Some(false));
+    assert_eq!(instance("clojure.lang.Associative", &vector), Some(true));
+    assert_eq!(
+        instance("clojure.lang.Associative", &Value::str("s")),
+        Some(false)
+    );
+    assert_eq!(instance("clojure.lang.IRecord", &vector), Some(false));
+    assert_eq!(instance("clojure.lang.Cons", &Value::str("x")), Some(false));
 }

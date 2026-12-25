@@ -1,24 +1,52 @@
 //! Unit tests for the build-time host natives.
 
-use super::*;
+use crate::test_support::with_core;
+use clojure_value::pr_str;
 
-#[test]
-fn parse_int_reads_signed_digits_in_a_radix() {
-    assert_eq!(parse_int("21", 10), Ok(21));
-    assert_eq!(parse_int("+7", 10), Ok(7));
-    assert_eq!(parse_int("-ff", 16), Ok(-255));
-    assert_eq!(parse_int("z", 36), Ok(35));
-    assert_eq!(parse_int("-2147483648", 10), Ok(-2_147_483_648));
+/// The printed value of `source` in an interpreter with the core.
+fn printed(source: &str) -> String {
+    let mut it = with_core().expect("core deve carregar");
+    pr_str(&it.eval_source("test", source).expect("deve avaliar"))
 }
 
 #[test]
-fn parse_int_rejects_what_java_rejects() {
-    let message = |text: &str| format!("For input string: \"{text}\"");
-    assert_eq!(parse_int("2147483648", 10), Err(message("2147483648")));
-    assert_eq!(parse_int("12a", 10), Err(message("12a")));
-    assert_eq!(parse_int("", 10), Err(message("")));
-    assert_eq!(parse_int("-", 10), Err(message("-")));
-    assert_eq!(parse_int(" 1", 10), Err(message(" 1")));
-    assert!(parse_int("1", 37).unwrap_err().contains("radix"));
-    assert!(parse_int("1", 1).unwrap_err().contains("radix"));
+fn parse_int_reads_signed_digits_in_a_radix() {
+    assert_eq!(
+        printed(
+            "[(Integer/parseInt \"21\") (Integer/parseInt \"+7\") (Integer/parseInt \"-ff\" 16) \
+             (Integer/parseInt \"z\" 36) (Integer/parseInt \"-2147483648\")]"
+        ),
+        "[21 7 -255 35 -2147483648]"
+    );
+}
+
+#[test]
+fn parse_int_throws_a_catchable_number_format_exception() {
+    // The compiled core's member throws it, as on the JVM (#1280).
+    let parse = |text: &str| {
+        printed(&format!(
+            "(try (Integer/parseInt {text:?}) \
+               (catch NumberFormatException e (.getMessage e)))"
+        ))
+    };
+    let message = |text: &str| format!("\"For input string: \\\"{text}\\\"\"");
+    for text in ["2147483648", "12a", "", "-", " 1"] {
+        assert_eq!(parse(text), message(text), "{text:?}");
+    }
+}
+
+#[test]
+fn boolean_value_of_takes_strings_booleans_and_nil() {
+    assert_eq!(
+        printed("[(Boolean/valueOf \"TRUE\") (Boolean/valueOf \"yes\") (Boolean/valueOf nil) (Boolean/valueOf true) (Boolean/valueOf false)]"),
+        "[true false false true false]"
+    );
+}
+
+#[test]
+fn system_properties_take_a_default_and_getenv_gives_the_environment() {
+    assert_eq!(
+        printed("[(System/getProperty \"cljn.surely.unset\" \"fallback\") (System/getProperty \"file.separator\") (= \"\\n\" (System/getProperty \"line.separator\")) (map? (System/getenv))]"),
+        "[\"fallback\" \"/\" true true]"
+    );
 }

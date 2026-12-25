@@ -428,8 +428,10 @@ scanning in O(n); byte lengths remain available through `bytes`.
 Maps and records are sequences of `[k v]` entries (#316) in the order `keys` uses;
 entries are two-item vectors that the runtime marks as map entries (#1116): the
 `VEC_ENTRY_FLAG` in the header hash field gives them type key 1027, class
-`clojure.lang.MapEntry`, and protocol dispatch on `java.util.Map$Entry`,
-`IMapEntry`, `AMapEntry` and `MapEntry` before the vector key. They equal and hash
+`clojure.lang.MapEntry`, and protocol dispatch on `MapEntry` and `AMapEntry`
+before the vector key and on `java.util.Map$Entry` and `IMapEntry` (key 1031)
+after it, as the JVM tries the `APersistentVector` superclass of an entry
+before its interfaces (#1356). They equal and hash
 as the vector `[k v]`; `conj`, `assoc`, `pop` and other updates return plain
 vectors. `key`/`val` read positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
 

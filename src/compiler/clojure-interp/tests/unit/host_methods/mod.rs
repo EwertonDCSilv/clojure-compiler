@@ -38,6 +38,19 @@ fn string_methods_follow_the_jvm() {
         ("(.trim \"   \")", "\"\""),
         ("(.equals \"a\" \"a\")", "true"),
         ("(.equals \"a\" :a)", "false"),
+        ("(.indexOf \"a=b\" (int \\=))", "1"),
+        ("(.lastIndexOf \"a😀\" 0x1F600)", "1"),
+        ("(.indexOf \"abc\" 1)", "-1"),
+        ("(.indexOf \"abcb\" \"b\" 2)", "3"),
+        ("(.indexOf \"abcb\" \"b\" -5)", "1"),
+        ("(.indexOf \"abc\" \"\" 9)", "3"),
+        ("(.indexOf \"abc\" \"c\" 9)", "-1"),
+        ("(.lastIndexOf \"abcb\" \"b\" 2)", "1"),
+        ("(.lastIndexOf \"abcb\" \"b\" -1)", "-1"),
+        ("(.lastIndexOf \"abcb\" \"b\" 99)", "3"),
+        ("(.lastIndexOf \"abc\" \"\" 1)", "1"),
+        ("(.length (doto (StringBuilder.) (.append \"a😀\")))", "3"),
+        ("(.substring (StringBuilder. \"hello\") 1 3)", "\"el\""),
     ];
     for (src, expected) in cases {
         assert_eq!(printed(src), expected, "{src}");
@@ -65,7 +78,17 @@ fn bad_indices_receivers_and_arguments_fail() {
     );
     assert!(eval("(.length 1)").unwrap_err().contains(".length"));
     assert!(eval("(.length)").is_err());
-    assert!(eval("(.indexOf \"abc\" 1)").is_err());
+    assert!(eval("(.indexOf \"abc\" :a)").is_err());
+    assert!(eval("(.indexOf \"abc\" -1)").is_err());
     assert!(eval("(.charAt \"abc\" \"x\")").is_err());
     assert!(eval("(.getMessage \"x\")").is_err());
+}
+
+#[test]
+fn host_values_equal_by_their_class_and_text() {
+    let uuid = "#uuid \"550e8400-e29b-41d4-a716-446655440000\"";
+    assert_eq!(printed(&format!("(.equals {uuid} {uuid})")), "true");
+    let other = "#uuid \"550e8400-e29b-41d4-a716-446655440001\"";
+    assert_eq!(printed(&format!("(.equals {uuid} {other})")), "false");
+    assert_eq!(printed(&format!("(.equals {uuid} \"x\")")), "false");
 }

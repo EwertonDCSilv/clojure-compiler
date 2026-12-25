@@ -224,3 +224,15 @@ fn bigints_equal_longs_by_value_and_print_with_n() {
     assert_eq!(pr_str(&big), "18446744073709551615N");
     assert_eq!(big.type_name(), "bigint");
 }
+
+#[test]
+fn str_of_a_collection_prints_its_items_readably_as_the_jvm_to_string() {
+    let a = Value::str("a");
+    let vector = Value::Vector([Value::Int(1), a.clone()].into_iter().collect());
+    assert_eq!(str_text(&vector), "[1 \"a\"]");
+    let list = Value::List(List::from_vec(vec![Value::Char('x')]));
+    assert_eq!(str_text(&list), "(\\x)");
+    assert_eq!(str_text(&a), "a");
+    assert_eq!(str_text(&Value::Char('x')), "x");
+    assert_eq!(print_str(&vector), "[1 a]");
+}

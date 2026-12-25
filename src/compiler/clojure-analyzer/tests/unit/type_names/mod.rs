@@ -47,9 +47,10 @@ fn dispatch_codes_accept_short_and_native_package_names() {
     assert_eq!(dispatch_code("java.util.Map"), Some(1006));
     assert_eq!(dispatch_code("Object"), Some(1020));
     assert_eq!(dispatch_code("java.lang.Object"), Some(1020));
-    // #1116: the entries a map produces have their own key, 1027.
-    assert_eq!(dispatch_code("java.util.Map$Entry"), Some(1027));
-    assert_eq!(dispatch_code("clojure.lang.IMapEntry"), Some(1027));
+    // #1116: the entries a map produces have their own key, 1027, and the
+    // entry interfaces a key the runtime tries after the vector one (#1356).
+    assert_eq!(dispatch_code("java.util.Map$Entry"), Some(1031));
+    assert_eq!(dispatch_code("clojure.lang.IMapEntry"), Some(1031));
     assert_eq!(dispatch_code("AMapEntry"), Some(1027));
     assert_eq!(dispatch_code("clojure.lang.MapEntry"), Some(1027));
     assert_eq!(dispatch_code("java.util.List"), None);
