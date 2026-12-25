@@ -3,15 +3,22 @@ name: CI
 on:
   push:
     branches: [master, pre-release]
+  # A promotion PR (head pre-release) is covered by the push run on pre-release;
+  # running it on pull_request as well built and tested the same commit twice.
   pull_request:
+    branches: [pre-release]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     name: Format, lint and tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.1
@@ -22,7 +29,7 @@ jobs:
 
   coverage:
     name: Coverage gates
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,7 +43,7 @@ jobs:
 
   benchmarks:
     name: Algorithm benchmark checksums
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: quality
     steps:
       - uses: actions/checkout@v7
@@ -46,7 +53,7 @@ jobs:
 
   conformance:
     name: Clojure A-E conformance
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: quality
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +68,7 @@ jobs:
 
   security:
     name: Runtime sanitizers and HTTP hardening
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: quality
     steps:
       - uses: actions/checkout@v7

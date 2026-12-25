@@ -6,7 +6,7 @@
 //! function as the Var's `:inline` metadata. Neither engine evaluates arbitrary
 //! code while expanding a core macro, but a template is a syntax-quote, which
 //! the reader has turned into calls of `seq`, `concat`, `list`, `apply` of
-//! `vector`, `hash-set` or `hash-map`, `with-meta` and `quote`. [`Template`]
+//! `vector`, `hash-set` or `hash-map`, `with-meta` and `quote`. `Template`
 //! evaluates exactly those calls symbolically, with each parameter standing for
 //! its own symbol, so
 //!
@@ -24,7 +24,7 @@ use clojure_syntax::{Form, SForm};
 
 /// The expansion of `(definline name ...)` with operands `args` at `span`, or
 /// `None` for another macro name, a malformed call or a template outside the
-/// syntax-quote calls [`Template`] evaluates.
+/// syntax-quote calls `Template` evaluates.
 pub fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
     if name != "definline" {
         return None;

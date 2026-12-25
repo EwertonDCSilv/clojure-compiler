@@ -9,6 +9,19 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- CI selects GCC 14 as `cc`/`gcc` on pinned `ubuntu-24.04` runners, the compiler
+  that development machines use. The minimal-executable size budget (#1277) is
+  therefore checked with the toolchain that measured it. The runner's GCC 13 built
+  `(println (+ 20 22))` in 351 424 bytes, against the 333 656-byte budget. CI no
+  longer runs twice on the same commit: `pull_request` covers only pull requests
+  into `pre-release`, and a promotion pull request relies on the `push` run on
+  `pre-release`. A newer push cancels the superseded pull-request run. The image
+  workflow leaves `make pre-push` to CI on pull requests. Nine public rustdoc
+  comments no longer link to private items, and `make docs-check` now denies
+  `rustdoc::private_intra_doc_links`. The compiler image builds again: its build
+  context now includes `config/runtime-inventory.tsv`, which `clojure-codegen`
+  embeds since the modular runtime (#1377).
+
 - The bootstrap interpreter's `even?` and `odd?` accept a `java.lang.Byte` or
   `java.math.BigInteger` object as the integer it boxes, as compiled code does,
   instead of failing with `esperava inteiro` (#1370).
