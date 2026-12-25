@@ -1217,8 +1217,10 @@ tags.
   byte for byte to Clojure 1.12.5 on the JVM: core.unify, data.csv, data.json,
   data.zip, failjure, fipp, inflections, math.combinatorics,
   math.numeric-tower, regal, rewrite-clj, schema, slingshot, test.check and
-  tools.reader. It also lists the first build diagnostic of the other 35
-  projects. It notes that library functions depending on Java classes outside
+  tools.reader, one card each with the namespaces exercised, binary size and
+  upstream commit. It groups the other 35 projects by the cause of their first
+  build diagnostic and lists each diagnostic in full. Its menu and footer are
+  the home page's. It notes that library functions depending on Java classes outside
   the supported interop may not compile. The page is translated into the
   site's seven languages.
 - `reify` of the `clojure.lang` interfaces `Counted`, `ILookup`, `Indexed`,

@@ -42,50 +42,233 @@
         color: var(--lime);
       }
 
-      .libs-hero {
-        position: relative;
-        overflow: hidden;
-        padding: calc(var(--space-section) + 4.5rem) 0 var(--space-section);
-        color: var(--paper);
-        background:
-          radial-gradient(circle at 82% 24%, rgba(101, 210, 122, 0.14), transparent 26%),
-          radial-gradient(circle at 63% 76%, rgba(116, 205, 224, 0.09), transparent 25%),
-          var(--ink);
-      }
-
       .libs-hero h1 {
-        max-width: 900px;
-        font-size: clamp(2.9rem, 6vw, 5.4rem);
+        max-width: 680px;
+        font-size: clamp(2.8rem, 5vw, 4.6rem);
       }
 
-      .libs-hero .section-lead {
-        margin-bottom: 2rem;
+      .libs-hero .terminal-code {
+        font-size: 0.8rem;
       }
 
-      .libs-release {
-        display: inline-block;
-        padding: 0.5625rem 0.875rem;
+      .float-label.upstream {
+        top: 1%;
+        right: -2%;
+      }
+
+      .float-label.upstream::before {
+        background: var(--sky);
+      }
+
+      .float-label.verified {
+        bottom: 6%;
+        left: -5%;
+      }
+
+      .libs-stats-section {
+        padding-bottom: 0;
+      }
+
+      .lib-grid {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 0.875rem;
+      }
+
+      .lib-card {
+        display: flex;
+        grid-column: span 4;
+        flex-direction: column;
+        padding: var(--card-padding);
+        border: 1px solid var(--line-dark);
+        border-radius: var(--radius-lg);
+        background: rgba(255, 255, 255, 0.3);
+        transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+      }
+
+      .lib-card:hover {
+        border-color: rgba(11, 22, 18, 0.32);
+        box-shadow: 0 18px 50px rgba(4, 10, 7, 0.1);
+        transform: translateY(-3px);
+      }
+
+      .lib-card.featured {
+        color: var(--paper);
+        border: 0;
+        background: var(--ink-soft);
+      }
+
+      .lib-card-top {
+        display: flex;
+        gap: 0.75rem;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 1.75rem;
+      }
+
+      .lib-card .card-tag {
+        margin-bottom: 0;
+      }
+
+      .lib-card.featured .card-tag {
         color: var(--lime);
-        border: 1px solid rgba(184, 243, 75, 0.38);
-        border-radius: 999px;
+      }
+
+      .lib-check {
+        display: grid;
+        flex: none;
+        width: 1.75rem;
+        height: 1.75rem;
+        place-items: center;
+        color: var(--ink);
+        border-radius: 50%;
+        background: var(--lime);
+        font-size: 0.85rem;
+        font-weight: 800;
+      }
+
+      .lib-card h3 {
+        margin-bottom: 0.875rem;
+        font-size: clamp(1.3rem, 1.7vw, 1.55rem);
+        line-height: 1.15;
+        letter-spacing: -0.045em;
+      }
+
+      .lib-card h3 a {
+        text-decoration: none;
+      }
+
+      .lib-card h3 a:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+
+      .lib-ns {
+        flex: 1;
+        margin: 0 0 1.5rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .lib-ns code {
+        color: #3f5a4c;
+        font-size: 0.78rem;
+        overflow-wrap: anywhere;
+      }
+
+      .lib-card.featured .lib-ns code {
+        color: rgba(244, 241, 232, 0.72);
+      }
+
+      .lib-meta {
+        display: flex;
+        gap: 1.5rem;
+        margin: 0;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line-dark);
         font-family: var(--mono);
         font-size: var(--text-micro);
       }
 
-      .libs-stats {
-        margin-bottom: var(--space-content);
+      .lib-card.featured .lib-meta {
+        border-top-color: var(--line-light);
+      }
+
+      .lib-meta dt {
+        color: #65786e;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .lib-card.featured .lib-meta dt {
+        color: rgba(244, 241, 232, 0.5);
+      }
+
+      .lib-meta dd {
+        margin: 0.2rem 0 0;
+      }
+
+      .lib-meta a {
+        text-decoration: none;
+      }
+
+      .lib-meta a:hover {
+        text-decoration: underline;
+      }
+
+      .libs-method {
+        margin-top: var(--space-content);
+      }
+
+      .blocker-list {
+        display: grid;
+        gap: 1.25rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .blocker {
+        display: grid;
+        grid-template-columns: minmax(0, 18rem) 3rem minmax(0, 1fr);
+        gap: 0.5rem 1.25rem;
+        align-items: center;
+      }
+
+      .blocker-label {
+        font-weight: 700;
+      }
+
+      .blocker-count {
+        color: var(--lime);
+        font-family: var(--mono);
+        font-size: 1.35rem;
+        text-align: right;
+      }
+
+      .blocker-bar {
+        height: 0.625rem;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--line-light);
+      }
+
+      .blocker-bar span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--rust), var(--lime));
+      }
+
+      .blocker-projects {
+        grid-column: 3;
+        color: rgba(244, 241, 232, 0.55);
+        font-family: var(--mono);
+        font-size: var(--text-micro);
+      }
+
+      .libs-blocked {
+        margin-top: var(--space-content);
+        padding-top: var(--space-content);
+        border-top: 1px solid var(--line-light);
+      }
+
+      .libs-blocked summary {
+        cursor: pointer;
+        margin-bottom: 1.25rem;
+        color: var(--lime);
+        font-weight: 700;
       }
 
       .libs-table-wrap {
         overflow-x: auto;
-        border: 1px solid var(--line-dark);
+        border: 1px solid var(--line-light);
         border-radius: var(--radius-md);
-        background: rgba(255, 255, 255, 0.3);
       }
 
       .libs-table {
         width: 100%;
-        min-width: 760px;
+        min-width: 640px;
         border-collapse: collapse;
         font-size: var(--text-small);
       }
@@ -95,7 +278,7 @@
         padding: 0.875rem 1.125rem;
         text-align: left;
         vertical-align: top;
-        border-bottom: 1px solid var(--line-dark);
+        border-bottom: 1px solid var(--line-light);
       }
 
       .libs-table tbody tr:last-child th,
@@ -104,33 +287,23 @@
       }
 
       .libs-table thead th {
-        color: #52705f;
+        color: var(--lime);
         font-family: var(--mono);
         font-size: var(--text-micro);
         font-weight: 500;
         letter-spacing: 0.1em;
         text-transform: uppercase;
-        white-space: nowrap;
       }
 
-      .libs-table code {
-        font-size: 0.86em;
-      }
-
-      .lib-name {
+      .libs-table a {
         font-weight: 700;
         text-decoration: none;
       }
 
-      .lib-name:hover,
-      .lib-commit:hover {
-        text-decoration: underline;
-        text-underline-offset: 0.22em;
-      }
-
-      .lib-commit {
-        color: #3f5a4c;
-        text-decoration: none;
+      .libs-table td code {
+        color: #f2b89c;
+        font-size: 0.86em;
+        overflow-wrap: anywhere;
       }
 
       .lib-num {
@@ -138,41 +311,57 @@
         white-space: nowrap;
       }
 
-      .lib-badge {
-        display: inline-block;
-        padding: 0.25rem 0.625rem;
-        color: var(--ink);
-        border-radius: 999px;
-        background: var(--lime);
-        font-family: var(--mono);
-        font-size: var(--text-micro);
-        white-space: nowrap;
+      @media (max-width: 980px) {
+        .lib-card,
+        .lib-card.featured {
+          grid-column: span 6;
+        }
+
+        .blocker {
+          grid-template-columns: minmax(0, 1fr) 3rem;
+        }
+
+        .blocker-bar,
+        .blocker-projects {
+          grid-column: 1 / -1;
+        }
       }
 
-      .libs-blocked summary {
-        cursor: pointer;
-        margin-bottom: 1.25rem;
-        font-weight: 700;
+      @media (max-width: 720px) {
+        .libs-hero .hero-visual {
+          min-height: 30rem;
+        }
+
+        .libs-hero .terminal-code {
+          font-size: 0.72rem;
+        }
+
+        .float-label.upstream {
+          top: 0;
+          right: 2%;
+        }
+
+        .float-label.verified {
+          bottom: 0;
+          left: 0;
+        }
       }
 
-      .libs-blocked .libs-table {
-        min-width: 640px;
+      @media (max-width: 620px) {
+        .lib-card,
+        .lib-card.featured {
+          grid-column: 1 / -1;
+        }
       }
 
-      .libs-blocked .libs-table td code {
-        color: #7a3a22;
-        overflow-wrap: anywhere;
-      }
+      @media (prefers-reduced-motion: reduce) {
+        .lib-card {
+          transition: none;
+        }
 
-      .libs-back {
-        display: inline-block;
-        margin-top: var(--space-content);
-        font-weight: 700;
-        text-decoration: none;
-      }
-
-      .libs-back:hover {
-        color: #3f5a4c;
+        .lib-card:hover {
+          transform: none;
+        }
       }
     </style>
   </head>
@@ -188,7 +377,7 @@
       >
         <a
           class="brand"
-          href="./index.html"
+          href="./index.html#inicio"
           aria-label="clojure-native — início"
           data-i18n-aria-label="a11y.home"
         >
@@ -209,8 +398,10 @@
 
         <ul class="nav-links" id="nav-links">
           <li><a href="./index.html#projeto" data-i18n="nav.project">O projeto</a></li>
+          <li><a href="./index.html#pipeline" data-i18n="nav.pipeline">Pipeline</a></li>
           <li><a href="./index.html#recursos" data-i18n="nav.features">Recursos</a></li>
           <li><a href="./index.html#benchmarks" data-i18n="nav.benchmarks">Benchmarks</a></li>
+          <li><a href="./index.html#servidor-http" data-i18n="nav.http">Servidor HTTP</a></li>
           <li><a href="./libraries.html" aria-current="page" data-i18n="nav.libraries">Bibliotecas</a></li>
           <li><a href="./index.html#comecar" data-i18n="nav.start">Começar</a></li>
           <li class="language-item">
@@ -285,7 +476,6 @@
             </div>
           </li>
           <li>
-          <li>
             <a
               class="nav-cta"
               href="https://github.com/EwertonDCSilv/clojure-compiler"
@@ -303,24 +493,80 @@
     </header>
 
     <main id="conteudo">
-      <section class="libs-hero" aria-labelledby="libs-title">
-        <div class="shell">
-          <span class="section-kicker" data-i18n="libs.kicker">Compêndio de bibliotecas externas</span>
-          <h1 id="libs-title" data-i18n-html="libs.titleHtml">
-            Bibliotecas do ecossistema, <span class="accent">compiladas para nativo.</span>
-          </h1>
-          <p class="section-lead" data-i18n="libs.lead">
-            15 bibliotecas de terceiros compilam a partir do código-fonte upstream em executáveis nativos, e o programa smoke de cada uma imprime exatamente a mesma saída que na JVM.
-          </p>
-          <span class="libs-release" data-i18n="libs.release">
-            release v0.0.5 · compilador 12dc182 · medido em 25/12/2026
-          </span>
+      <section class="hero libs-hero" id="inicio">
+        <div class="hero-grid shell">
+          <div>
+            <span class="eyebrow" data-i18n="libs.kicker">Compêndio de bibliotecas externas</span>
+            <h1 data-i18n-html="libs.titleHtml">
+              Bibliotecas do ecossistema, <span class="accent">compiladas para nativo.</span>
+            </h1>
+            <p class="hero-copy" data-i18n="libs.lead">
+              15 bibliotecas de terceiros compilam a partir do código-fonte upstream em executáveis nativos, e o programa smoke de cada uma imprime exatamente a mesma saída que na JVM.
+            </p>
+            <div class="button-row">
+              <a class="button button-primary" href="#suportadas">
+                <span data-i18n="libs.ctaLibraries">Ver as 15 bibliotecas</span>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                  <path d="M10 4v12m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+              <a class="button button-secondary" href="./index.html#comecar">
+                <span data-i18n="hero.primaryCta">Compilar o primeiro programa</span>
+              </a>
+            </div>
+            <a
+              class="snapshot-link"
+              href="https://github.com/EwertonDCSilv/clojure-compiler/commit/12dc18260369f6bf1682c1173e9e51a7c0d862b7"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>Release v0.0.5</span>
+              <code>12dc182</code>
+              <time datetime="2026-12-25">2026-12-25</time>
+            </a>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="orbit">
+              <span class="orbit-dot"></span>
+            </div>
+            <div class="compiler-card">
+              <div class="window-bar">
+                <span class="window-dot"></span>
+                <span class="window-dot"></span>
+                <span class="window-dot"></span>
+                <span class="window-title">smoke.clj · rewrite-clj</span>
+              </div>
+              <pre class="terminal-code"><span class="muted" data-i18n="libs.codeComment">;; smoke da biblioteca</span>
+(<span class="green">require</span> '[rewrite-clj.zip <span class="green">:as</span> z])
+(<span class="green">println</span> (z/root-string
+  (z/edit (z/down (z/of-string <span class="orange">"[1 2]"</span>)) inc)))
+
+<span class="muted">$</span> clojure-native build smoke.clj \
+    --source-path rewrite-clj/src
+<span class="green">✓</span> linked <span class="blue">./smoke</span>
+<span class="muted">$</span> ./smoke
+<span class="orange">[2 2]</span></pre>
+              <div class="compile-status" data-i18n="libs.visualStatus">saída idêntica à JVM · 15 de 15</div>
+            </div>
+            <span class="float-label upstream">UPSTREAM → NATIVE</span>
+            <span class="float-label verified">JVM 1.12.5 ✓</span>
+          </div>
         </div>
       </section>
 
-      <section class="section" aria-labelledby="libs-table-title">
+      <div class="proof-strip">
+        <ul class="proof-list shell">
+          <li><span>01</span><span data-i18n="libs.proofSource">Código-fonte upstream</span></li>
+          <li><span>02</span><span data-i18n="libs.proofBytes">Saída byte a byte</span></li>
+          <li><span>03</span><span data-i18n="libs.proofJvm">Referência JVM 1.12.5</span></li>
+          <li><span>04</span><span data-i18n="libs.proofProjects">50 projetos medidos</span></li>
+        </ul>
+      </div>
+
+      <section class="section libs-stats-section" aria-label="Números do compêndio" data-i18n-aria-label="libs.kicker">
         <div class="shell">
-          <div class="stats-grid libs-stats">
+          <div class="stats-grid">
             <div class="stat">
               <span class="stat-value">15</span>
               <span class="stat-label" data-i18n="libs.statLibs">bibliotecas com saída idêntica à JVM</span>
@@ -334,160 +580,335 @@
               <span class="stat-label" data-i18n="libs.statDiffs">diferenças de saída frente à JVM 1.12.5</span>
             </div>
             <div class="stat">
-              <span class="stat-value">0.0.5</span>
-              <span class="stat-label" data-i18n="libs.statRelease">release desta medição</span>
+              <span class="stat-value">35</span>
+              <span class="stat-label" data-i18n="libs.statBlocked">projetos com o bloqueio mapeado</span>
             </div>
           </div>
+        </div>
+      </section>
 
+      <section class="section" id="suportadas" aria-labelledby="libs-table-title">
+        <div class="shell">
           <span class="section-kicker" data-i18n="libs.tableKicker">Suporte confirmado</span>
           <h2 class="section-title" id="libs-table-title" data-i18n="libs.tableTitle">
             Do código-fonte upstream ao binário nativo.
           </h2>
           <p class="section-lead" data-i18n="libs.tableLead">
-            Cada linha é um programa smoke que requer os namespaces listados e imprime o
+            Cada cartão é um programa smoke que requer os namespaces listados e imprime o
             resultado de chamadas reais à biblioteca. O clojure-native compila o programa
             junto com o código-fonte da biblioteca; a saída do binário é comparada byte a
             byte com a do mesmo programa na JVM.
           </p>
 
-          <div class="libs-table-wrap">
-            <table class="libs-table">
-              <thead>
-                <tr>
-                  <th scope="col" data-i18n="libs.colLibrary">Biblioteca</th>
-                  <th scope="col" data-i18n="libs.colArea">Área</th>
-                  <th scope="col" data-i18n="libs.colNamespaces">Namespaces exercitados</th>
-                  <th scope="col" data-i18n="libs.colCommit">Commit upstream</th>
-                  <th scope="col" data-i18n="libs.colBinary">Binário</th>
-                  <th scope="col" data-i18n="libs.colOutput">Saída</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/core.unify" target="_blank" rel="noreferrer">core.unify</a></th>
-                  <td data-i18n="libs.cat.unify">Unificação</td>
-                  <td><code>clojure.core.unify</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/core.unify/commit/cbcf559" target="_blank" rel="noreferrer"><code>cbcf559</code></a></td>
-                  <td class="lib-num">0.5 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/data.csv" target="_blank" rel="noreferrer">data.csv</a></th>
-                  <td data-i18n="libs.cat.formats">Formatos de dados</td>
-                  <td><code>clojure.data.csv</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/data.csv/commit/179b1c9" target="_blank" rel="noreferrer"><code>179b1c9</code></a></td>
-                  <td class="lib-num">0.6 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/data.json" target="_blank" rel="noreferrer">data.json</a></th>
-                  <td data-i18n="libs.cat.formats">Formatos de dados</td>
-                  <td><code>clojure.data.json</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/data.json/commit/94463ff" target="_blank" rel="noreferrer"><code>94463ff</code></a></td>
-                  <td class="lib-num">0.9 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/data.zip" target="_blank" rel="noreferrer">data.zip</a></th>
-                  <td data-i18n="libs.cat.trees">Árvores e zippers</td>
-                  <td><code>clojure.data.zip</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/data.zip/commit/c4d090b" target="_blank" rel="noreferrer"><code>c4d090b</code></a></td>
-                  <td class="lib-num">0.4 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/adambard/failjure" target="_blank" rel="noreferrer">failjure</a></th>
-                  <td data-i18n="libs.cat.errors">Tratamento de erros</td>
-                  <td><code>failjure.core</code></td>
-                  <td><a class="lib-commit" href="https://github.com/adambard/failjure/commit/878deca" target="_blank" rel="noreferrer"><code>878deca</code></a></td>
-                  <td class="lib-num">0.5 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/brandonbloom/fipp" target="_blank" rel="noreferrer">fipp</a></th>
-                  <td data-i18n="libs.cat.printing">Pretty-printing</td>
-                  <td><code>fipp.edn</code></td>
-                  <td><a class="lib-commit" href="https://github.com/brandonbloom/fipp/commit/255a190" target="_blank" rel="noreferrer"><code>255a190</code></a></td>
-                  <td class="lib-num">1.0 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/r0man/inflections-clj" target="_blank" rel="noreferrer">inflections</a></th>
-                  <td data-i18n="libs.cat.text">Texto e inflexões</td>
-                  <td><code>inflections.core</code></td>
-                  <td><a class="lib-commit" href="https://github.com/r0man/inflections-clj/commit/b23e784" target="_blank" rel="noreferrer"><code>b23e784</code></a></td>
-                  <td class="lib-num">0.5 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/math.combinatorics" target="_blank" rel="noreferrer">math.combinatorics</a></th>
-                  <td data-i18n="libs.cat.math">Matemática</td>
-                  <td><code>clojure.math.combinatorics</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/math.combinatorics/commit/4141cca" target="_blank" rel="noreferrer"><code>4141cca</code></a></td>
-                  <td class="lib-num">0.5 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/math.numeric-tower" target="_blank" rel="noreferrer">math.numeric-tower</a></th>
-                  <td data-i18n="libs.cat.math">Matemática</td>
-                  <td><code>clojure.math.numeric-tower</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/math.numeric-tower/commit/ae6a9e6" target="_blank" rel="noreferrer"><code>ae6a9e6</code></a></td>
-                  <td class="lib-num">0.5 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/lambdaisland/regal" target="_blank" rel="noreferrer">regal</a></th>
-                  <td data-i18n="libs.cat.regex">Expressões regulares</td>
-                  <td><code>lambdaisland.regal</code></td>
-                  <td><a class="lib-commit" href="https://github.com/lambdaisland/regal/commit/32db4c6" target="_blank" rel="noreferrer"><code>32db4c6</code></a></td>
-                  <td class="lib-num">0.7 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clj-commons/rewrite-clj" target="_blank" rel="noreferrer">rewrite-clj</a></th>
-                  <td data-i18n="libs.cat.code">Leitura de código</td>
-                  <td><code>rewrite-clj.node</code><br><code>rewrite-clj.parser</code><br><code>rewrite-clj.zip</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clj-commons/rewrite-clj/commit/d6346fb" target="_blank" rel="noreferrer"><code>d6346fb</code></a></td>
-                  <td class="lib-num">5.9 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/plumatic/schema" target="_blank" rel="noreferrer">schema</a></th>
-                  <td data-i18n="libs.cat.validation">Validação de dados</td>
-                  <td><code>schema.core</code></td>
-                  <td><a class="lib-commit" href="https://github.com/plumatic/schema/commit/13f67b7" target="_blank" rel="noreferrer"><code>13f67b7</code></a></td>
-                  <td class="lib-num">5.1 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/scgilardi/slingshot" target="_blank" rel="noreferrer">slingshot</a></th>
-                  <td data-i18n="libs.cat.errors">Tratamento de erros</td>
-                  <td><code>slingshot.slingshot</code></td>
-                  <td><a class="lib-commit" href="https://github.com/scgilardi/slingshot/commit/b0875f5" target="_blank" rel="noreferrer"><code>b0875f5</code></a></td>
-                  <td class="lib-num">0.6 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/test.check" target="_blank" rel="noreferrer">test.check</a></th>
-                  <td data-i18n="libs.cat.testing">Testes por propriedade</td>
-                  <td><code>clojure.test.check</code><br><code>clojure.test.check.generators</code><br><code>clojure.test.check.properties</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/test.check/commit/5ba3a25" target="_blank" rel="noreferrer"><code>5ba3a25</code></a></td>
-                  <td class="lib-num">3.8 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><a class="lib-name" href="https://github.com/clojure/tools.reader" target="_blank" rel="noreferrer">tools.reader</a></th>
-                  <td data-i18n="libs.cat.code">Leitura de código</td>
-                  <td><code>clojure.tools.reader</code><br><code>clojure.tools.reader.edn</code></td>
-                  <td><a class="lib-commit" href="https://github.com/clojure/tools.reader/commit/2914602" target="_blank" rel="noreferrer"><code>2914602</code></a></td>
-                  <td class="lib-num">4.0 MiB</td>
-                  <td><span class="lib-badge" data-i18n="libs.same">idêntica à JVM</span></td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="lib-grid">
+            <article class="lib-card featured">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.code">Leitura de código</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clj-commons/rewrite-clj" target="_blank" rel="noreferrer">rewrite-clj</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>rewrite-clj.node</code></li>
+                <li><code>rewrite-clj.parser</code></li>
+                <li><code>rewrite-clj.zip</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>5.9 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clj-commons/rewrite-clj/commit/d6346fb" target="_blank" rel="noreferrer">d6346fb</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card featured">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.testing">Testes por propriedade</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/test.check" target="_blank" rel="noreferrer">test.check</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.test.check</code></li>
+                <li><code>clojure.test.check.generators</code></li>
+                <li><code>clojure.test.check.properties</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>3.8 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/test.check/commit/5ba3a25" target="_blank" rel="noreferrer">5ba3a25</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card featured">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.validation">Validação de dados</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/plumatic/schema" target="_blank" rel="noreferrer">schema</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>schema.core</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>5.1 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/plumatic/schema/commit/13f67b7" target="_blank" rel="noreferrer">13f67b7</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.unify">Unificação</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/core.unify" target="_blank" rel="noreferrer">core.unify</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.core.unify</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.5 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/core.unify/commit/cbcf559" target="_blank" rel="noreferrer">cbcf559</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.formats">Formatos de dados</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/data.csv" target="_blank" rel="noreferrer">data.csv</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.data.csv</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.6 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/data.csv/commit/179b1c9" target="_blank" rel="noreferrer">179b1c9</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.formats">Formatos de dados</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/data.json" target="_blank" rel="noreferrer">data.json</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.data.json</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.9 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/data.json/commit/94463ff" target="_blank" rel="noreferrer">94463ff</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.trees">Árvores e zippers</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/data.zip" target="_blank" rel="noreferrer">data.zip</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.data.zip</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.4 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/data.zip/commit/c4d090b" target="_blank" rel="noreferrer">c4d090b</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.errors">Tratamento de erros</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/adambard/failjure" target="_blank" rel="noreferrer">failjure</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>failjure.core</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.5 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/adambard/failjure/commit/878deca" target="_blank" rel="noreferrer">878deca</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.printing">Pretty-printing</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/brandonbloom/fipp" target="_blank" rel="noreferrer">fipp</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>fipp.edn</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>1.0 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/brandonbloom/fipp/commit/255a190" target="_blank" rel="noreferrer">255a190</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.text">Texto e inflexões</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/r0man/inflections-clj" target="_blank" rel="noreferrer">inflections</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>inflections.core</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.5 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/r0man/inflections-clj/commit/b23e784" target="_blank" rel="noreferrer">b23e784</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.math">Matemática</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/math.combinatorics" target="_blank" rel="noreferrer">math.combinatorics</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.math.combinatorics</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.5 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/math.combinatorics/commit/4141cca" target="_blank" rel="noreferrer">4141cca</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.math">Matemática</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/math.numeric-tower" target="_blank" rel="noreferrer">math.numeric-tower</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.math.numeric-tower</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.5 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/math.numeric-tower/commit/ae6a9e6" target="_blank" rel="noreferrer">ae6a9e6</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.regex">Expressões regulares</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/lambdaisland/regal" target="_blank" rel="noreferrer">regal</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>lambdaisland.regal</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.7 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/lambdaisland/regal/commit/32db4c6" target="_blank" rel="noreferrer">32db4c6</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.errors">Tratamento de erros</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/scgilardi/slingshot" target="_blank" rel="noreferrer">slingshot</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>slingshot.slingshot</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>0.6 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/scgilardi/slingshot/commit/b0875f5" target="_blank" rel="noreferrer">b0875f5</a></dd>
+                </div>
+              </dl>
+            </article>
+            <article class="lib-card">
+              <div class="lib-card-top">
+                <span class="card-tag" data-i18n="libs.cat.code">Leitura de código</span>
+                <span class="lib-check" role="img" aria-label="idêntica à JVM" data-i18n-aria-label="libs.same">✓</span>
+              </div>
+              <h3><a href="https://github.com/clojure/tools.reader" target="_blank" rel="noreferrer">tools.reader</a></h3>
+              <ul class="lib-ns" aria-label="Namespaces exercitados" data-i18n-aria-label="libs.colNamespaces">
+                <li><code>clojure.tools.reader</code></li>
+                <li><code>clojure.tools.reader.edn</code></li>
+              </ul>
+              <dl class="lib-meta">
+                <div>
+                  <dt data-i18n="libs.colBinary">Binário</dt>
+                  <dd>4.0 MiB</dd>
+                </div>
+                <div>
+                  <dt data-i18n="libs.colCommit">Commit upstream</dt>
+                  <dd><a href="https://github.com/clojure/tools.reader/commit/2914602" target="_blank" rel="noreferrer">2914602</a></dd>
+                </div>
+              </dl>
+            </article>
           </div>
 
-          <aside class="honesty">
+          <aside class="honesty libs-method">
             <div>
               <span class="honesty-label" data-i18n="libs.methodLabel">Como medimos</span>
               <p data-i18n-html="libs.methodBodyHtml">
@@ -515,11 +936,46 @@
             core ainda ausentes. Os diagnósticos aparecem exatamente como o compilador os
             emite.
           </p>
-        </div>
-      </section>
 
-      <section class="section" aria-label="Ainda não compilam" data-i18n-aria-label="libs.blockedKicker">
-        <div class="shell">
+          <ul class="blocker-list">
+            <li class="blocker">
+              <span class="blocker-label" data-i18n="libs.group.host">Interop com classes e métodos Java</span>
+              <span class="blocker-count">13</span>
+              <span class="blocker-bar" aria-hidden="true"><span style="width: 100%"></span></span>
+              <span class="blocker-projects">cheshire · cljfmt · core.logic · data.priority-map · hasch · jsonista · loom · malli · matcher-combinators · medley · spec.alpha · tools.analyzer · transit-clj</span>
+            </li>
+            <li class="blocker">
+              <span class="blocker-label" data-i18n="libs.group.macro">Expansão de macros em tempo de build</span>
+              <span class="blocker-count">9</span>
+              <span class="blocker-bar" aria-hidden="true"><span style="width: 69%"></span></span>
+              <span class="blocker-projects">core.match · expound · gloss · meander · Midje · specter · state-flow · ubergraph · zprint</span>
+            </li>
+            <li class="blocker">
+              <span class="blocker-label" data-i18n="libs.group.types">Tipos, protocolos e deftype</span>
+              <span class="blocker-count">6</span>
+              <span class="blocker-bar" aria-hidden="true"><span style="width: 46%"></span></span>
+              <span class="blocker-projects">camel-snake-kebab · clj-yaml · data.int-map · data.xml · instaparse · ordered</span>
+            </li>
+            <li class="blocker">
+              <span class="blocker-label" data-i18n="libs.group.core">Funções e símbolos ainda ausentes</span>
+              <span class="blocker-count">3</span>
+              <span class="blocker-bar" aria-hidden="true"><span style="width: 23%"></span></span>
+              <span class="blocker-projects">algo.monads · potemkin · xforms</span>
+            </li>
+            <li class="blocker">
+              <span class="blocker-label" data-i18n="libs.group.reader">Leitor e expressões regulares</span>
+              <span class="blocker-count">2</span>
+              <span class="blocker-bar" aria-hidden="true"><span style="width: 15%"></span></span>
+              <span class="blocker-projects">nippy · puget</span>
+            </li>
+            <li class="blocker">
+              <span class="blocker-label" data-i18n="libs.group.optional">Dependência opcional fora do source-path</span>
+              <span class="blocker-count">2</span>
+              <span class="blocker-bar" aria-hidden="true"><span style="width: 15%"></span></span>
+              <span class="blocker-projects">expectations · kaocha</span>
+            </li>
+          </ul>
+
           <details class="libs-blocked">
             <summary data-i18n="libs.blockedSummary">
               Mostrar os 35 projetos e o primeiro diagnóstico de cada um
@@ -535,177 +991,177 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/algo.monads" target="_blank" rel="noreferrer">algo.monads</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/algo.monads" target="_blank" rel="noreferrer">algo.monads</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0101]: símbolo não resolvido: m-plus-maybe-t</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clj-commons/camel-snake-kebab" target="_blank" rel="noreferrer">camel-snake-kebab</a></th>
+                    <th scope="row"><a href="https://github.com/clj-commons/camel-snake-kebab" target="_blank" rel="noreferrer">camel-snake-kebab</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0100]: tipo desconhecido em extend: Character</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/dakrone/cheshire" target="_blank" rel="noreferrer">cheshire</a></th>
+                    <th scope="row"><a href="https://github.com/dakrone/cheshire" target="_blank" rel="noreferrer">cheshire</a></th>
                     <td class="lib-num">56</td>
                     <td><code>error[E0141]: membro do host não suportado: .streamWriteConstraints com 1 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clj-commons/clj-yaml" target="_blank" rel="noreferrer">clj-yaml</a></th>
+                    <th scope="row"><a href="https://github.com/clj-commons/clj-yaml" target="_blank" rel="noreferrer">clj-yaml</a></th>
                     <td class="lib-num">80</td>
                     <td><code>error[E0100]: método de protocolo desconhecido: disjoin</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/weavejester/cljfmt" target="_blank" rel="noreferrer">cljfmt</a></th>
+                    <th scope="row"><a href="https://github.com/weavejester/cljfmt" target="_blank" rel="noreferrer">cljfmt</a></th>
                     <td class="lib-num">6</td>
                     <td><code>error[E0140]: classe do host não suportada: StringBuffer</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/core.logic" target="_blank" rel="noreferrer">core.logic</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/core.logic" target="_blank" rel="noreferrer">core.logic</a></th>
                     <td class="lib-num">52</td>
                     <td><code>error[E0140]: classe do host não suportada: INonStorable</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/core.match" target="_blank" rel="noreferrer">core.match</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/core.match" target="_blank" rel="noreferrer">core.match</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro match: símbolo não resolvido: regroup-keywords</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/data.int-map" target="_blank" rel="noreferrer">data.int-map</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/data.int-map" target="_blank" rel="noreferrer">data.int-map</a></th>
                     <td class="lib-num">84</td>
                     <td><code>error[E0100]: referência qualificada não resolvida: EMPTY</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/data.priority-map" target="_blank" rel="noreferrer">data.priority-map</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/data.priority-map" target="_blank" rel="noreferrer">data.priority-map</a></th>
                     <td class="lib-num">37</td>
                     <td><code>error[E0141]: membro do host não suportado: .seqFrom com 2 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/data.xml" target="_blank" rel="noreferrer">data.xml</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/data.xml" target="_blank" rel="noreferrer">data.xml</a></th>
                     <td class="lib-num">63</td>
                     <td><code>error[E0100]: tipo desconhecido em extend-type: QName</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure-expectations/clojure-test" target="_blank" rel="noreferrer">expectations</a></th>
+                    <th scope="row"><a href="https://github.com/clojure-expectations/clojure-test" target="_blank" rel="noreferrer">expectations</a></th>
                     <td class="lib-num">—</td>
                     <td><code>namespace não encontrado no source-path: pjstadig.humane-test-output</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/bhb/expound" target="_blank" rel="noreferrer">expound</a></th>
+                    <th scope="row"><a href="https://github.com/bhb/expound" target="_blank" rel="noreferrer">expound</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro def: membro do host não suportado: .name com 0 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clj-commons/gloss" target="_blank" rel="noreferrer">gloss</a></th>
+                    <th scope="row"><a href="https://github.com/clj-commons/gloss" target="_blank" rel="noreferrer">gloss</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro defprotocol+: símbolo não resolvido: Compiler/LOCAL_ENV</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/replikativ/hasch" target="_blank" rel="noreferrer">hasch</a></th>
+                    <th scope="row"><a href="https://github.com/replikativ/hasch" target="_blank" rel="noreferrer">hasch</a></th>
                     <td class="lib-num">16</td>
                     <td><code>error[E0141]: membro do host não suportado: .update com 1 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/Engelberg/instaparse" target="_blank" rel="noreferrer">instaparse</a></th>
+                    <th scope="row"><a href="https://github.com/Engelberg/instaparse" target="_blank" rel="noreferrer">instaparse</a></th>
                     <td class="lib-num">18</td>
                     <td><code>error[E0100]: deftype não suportado: esperava campos com metadados suportados e métodos de protocolo inline</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/metosin/jsonista" target="_blank" rel="noreferrer">jsonista</a></th>
+                    <th scope="row"><a href="https://github.com/metosin/jsonista" target="_blank" rel="noreferrer">jsonista</a></th>
                     <td class="lib-num">39</td>
                     <td><code>error[E0140]: classe do host não suportada: SimpleModule</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/lambdaisland/kaocha" target="_blank" rel="noreferrer">kaocha</a></th>
+                    <th scope="row"><a href="https://github.com/lambdaisland/kaocha" target="_blank" rel="noreferrer">kaocha</a></th>
                     <td class="lib-num">—</td>
                     <td><code>namespace não encontrado no source-path: clojure.test.check.generators</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/aysylu/loom" target="_blank" rel="noreferrer">loom</a></th>
+                    <th scope="row"><a href="https://github.com/aysylu/loom" target="_blank" rel="noreferrer">loom</a></th>
                     <td class="lib-num">37</td>
                     <td><code>error[E0141]: membro do host não suportado: .seqFrom com 2 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/metosin/malli" target="_blank" rel="noreferrer">malli</a></th>
+                    <th scope="row"><a href="https://github.com/metosin/malli" target="_blank" rel="noreferrer">malli</a></th>
                     <td class="lib-num">25</td>
                     <td><code>error[E0140]: classe do host não suportada: LazilyPersistentVector</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/nubank/matcher-combinators" target="_blank" rel="noreferrer">matcher-combinators</a></th>
+                    <th scope="row"><a href="https://github.com/nubank/matcher-combinators" target="_blank" rel="noreferrer">matcher-combinators</a></th>
                     <td class="lib-num">8</td>
                     <td><code>error[E0141]: membro do host não suportado: .abs com 0 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/noprompt/meander" target="_blank" rel="noreferrer">meander</a></th>
+                    <th scope="row"><a href="https://github.com/noprompt/meander" target="_blank" rel="noreferrer">meander</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro find: símbolo não resolvido: cata-node?</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/weavejester/medley" target="_blank" rel="noreferrer">medley</a></th>
+                    <th scope="row"><a href="https://github.com/weavejester/medley" target="_blank" rel="noreferrer">medley</a></th>
                     <td class="lib-num">2</td>
                     <td><code>error[E0141]: membro do host não suportado: .isEmpty com 0 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/marick/Midje" target="_blank" rel="noreferrer">Midje</a></th>
+                    <th scope="row"><a href="https://github.com/marick/Midje" target="_blank" rel="noreferrer">Midje</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro generate-n-of-checkers: símbolo não resolvido: clojure.pprint/cl-format</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/taoensso/nippy" target="_blank" rel="noreferrer">nippy</a></th>
+                    <th scope="row"><a href="https://github.com/taoensso/nippy" target="_blank" rel="noreferrer">nippy</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0032]: reader-eval `#=` é rejeitado: nenhum código é avaliado durante a leitura</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clj-commons/ordered" target="_blank" rel="noreferrer">ordered</a></th>
+                    <th scope="row"><a href="https://github.com/clj-commons/ordered" target="_blank" rel="noreferrer">ordered</a></th>
                     <td class="lib-num">64</td>
                     <td><code>error[E0100]: método de protocolo desconhecido: disjoin</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clj-commons/potemkin" target="_blank" rel="noreferrer">potemkin</a></th>
+                    <th scope="row"><a href="https://github.com/clj-commons/potemkin" target="_blank" rel="noreferrer">potemkin</a></th>
                     <td class="lib-num">21</td>
                     <td><code>error[E0101]: função não resolvida: proxy</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/greglook/puget" target="_blank" rel="noreferrer">puget</a></th>
+                    <th scope="row"><a href="https://github.com/greglook/puget" target="_blank" rel="noreferrer">puget</a></th>
                     <td class="lib-num">5</td>
                     <td><code>error[E0150]: construção regex fora do dialeto suportado: lookaround, grupo nomeado ou atômico perto do índice 2</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/spec.alpha" target="_blank" rel="noreferrer">spec.alpha</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/spec.alpha" target="_blank" rel="noreferrer">spec.alpha</a></th>
                     <td class="lib-num">2</td>
                     <td><code>error[E0141]: membro do host não suportado: .name com 0 argumento(s)</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/redplanetlabs/specter" target="_blank" rel="noreferrer">specter</a></th>
+                    <th scope="row"><a href="https://github.com/redplanetlabs/specter" target="_blank" rel="noreferrer">specter</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro path: símbolo não resolvido: Compiler/LOCAL_ENV</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/nubank/state-flow" target="_blank" rel="noreferrer">state-flow</a></th>
+                    <th scope="row"><a href="https://github.com/nubank/state-flow" target="_blank" rel="noreferrer">state-flow</a></th>
                     <td class="lib-num">1</td>
-                    <td><code>error[E0130]: erro ao registrar defmethod de clojure.pprint/simple-dispatch em build-time: símbolo não resolvido: cats.monad.exception.Failu</code></td>
+                    <td><code>error[E0130]: erro ao registrar defmethod de clojure.pprint/simple-dispatch em build-time: símbolo não resolvido: cats.monad.exception.Failure</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/clojure/tools.analyzer" target="_blank" rel="noreferrer">tools.analyzer</a></th>
+                    <th scope="row"><a href="https://github.com/clojure/tools.analyzer" target="_blank" rel="noreferrer">tools.analyzer</a></th>
                     <td class="lib-num">8</td>
                     <td><code>error[E0140]: classe do host não suportada: IReference</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/cognitect/transit-clj" target="_blank" rel="noreferrer">transit-clj</a></th>
+                    <th scope="row"><a href="https://github.com/cognitect/transit-clj" target="_blank" rel="noreferrer">transit-clj</a></th>
                     <td class="lib-num">17</td>
                     <td><code>error[E0140]: classe do host não suportada: TransitFactory$Format</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/Engelberg/ubergraph" target="_blank" rel="noreferrer">ubergraph</a></th>
+                    <th scope="row"><a href="https://github.com/Engelberg/ubergraph" target="_blank" rel="noreferrer">ubergraph</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro path: símbolo não resolvido: Compiler/LOCAL_ENV</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/cgrand/xforms" target="_blank" rel="noreferrer">xforms</a></th>
+                    <th scope="row"><a href="https://github.com/cgrand/xforms" target="_blank" rel="noreferrer">xforms</a></th>
                     <td class="lib-num">13</td>
                     <td><code>error[E0101]: função não resolvida: double-array</code></td>
                   </tr>
                   <tr>
-                    <th scope="row"><a class="lib-name" href="https://github.com/kkinnear/zprint" target="_blank" rel="noreferrer">zprint</a></th>
+                    <th scope="row"><a href="https://github.com/kkinnear/zprint" target="_blank" rel="noreferrer">zprint</a></th>
                     <td class="lib-num">1</td>
                     <td><code>error[E0130]: erro ao expandir macro copy-var: Var clojure.core/memfn is unbound.</code></td>
                   </tr>
@@ -713,7 +1169,6 @@
               </table>
             </div>
           </details>
-          <a class="libs-back" href="./index.html" data-i18n="libs.back">← Página inicial</a>
         </div>
       </section>
     </main>
@@ -721,7 +1176,7 @@
     <footer class="site-footer">
       <div class="footer-grid shell">
         <div>
-          <a class="brand" href="./index.html">
+          <a class="brand" href="./index.html#inicio">
             <span class="brand-mark" aria-hidden="true">()</span>
             <span>clojure-native</span>
           </a>
@@ -769,7 +1224,7 @@
       </p>
     </footer>
 
-    <script src="./i18n.js?v=354"></script>
+    <script src="./i18n.js?v=355"></script>
     <script>
       const menuButton = document.querySelector(".menu-button");
       const navLinks = document.querySelector("#nav-links");
@@ -795,7 +1250,7 @@
         link.addEventListener("click", () => setMenuOpen(false));
       });
 
-      document.getElementById("year").textContent = new Date().getFullYear();
+      document.querySelector("#year").textContent = new Date().getFullYear();
     </script>
   </body>
 </html>
