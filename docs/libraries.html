@@ -307,11 +307,10 @@
         <div class="shell">
           <span class="section-kicker" data-i18n="libs.kicker">Compêndio de bibliotecas externas</span>
           <h1 id="libs-title" data-i18n-html="libs.titleHtml">
-            Bibliotecas do ecossistema, <span class="accent">compiladas sem JVM.</span>
+            Bibliotecas do ecossistema, <span class="accent">compiladas para nativo.</span>
           </h1>
           <p class="section-lead" data-i18n="libs.lead">
-            15 bibliotecas de terceiros compilam a partir do código-fonte upstream em
-            executáveis nativos autônomos e imprimem exatamente a mesma saída que a JVM.
+            15 bibliotecas de terceiros compilam a partir do código-fonte upstream em executáveis nativos, e o programa smoke de cada uma imprime exatamente a mesma saída que na JVM.
           </p>
           <span class="libs-release" data-i18n="libs.release">
             release v0.0.5 · compilador 12dc182 · medido em 25/12/2026
@@ -496,7 +495,7 @@
                 Cada build tem limite de 2 GiB de memória e 300 s; cada executável, 120 s.
                 A referência é <code>clojure.main</code> na JVM com Clojure 1.12.5. Um smoke
                 exercita a API principal da biblioteca; ele não substitui a suíte de testes
-                completa dela.
+                completa dela. Funções que dependem de classes Java fora do interop suportado podem não compilar.
               </p>
             </div>
             <span class="honesty-status" data-i18n="libs.methodStatus">50 builds · 15 aprovados</span>

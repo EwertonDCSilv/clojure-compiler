@@ -1218,7 +1218,9 @@ tags.
   data.zip, failjure, fipp, inflections, math.combinatorics,
   math.numeric-tower, regal, rewrite-clj, schema, slingshot, test.check and
   tools.reader. It also lists the first build diagnostic of the other 35
-  projects. The page is translated into the site's seven languages.
+  projects. It notes that library functions depending on Java classes outside
+  the supported interop may not compile. The page is translated into the
+  site's seven languages.
 - `reify` of the `clojure.lang` interfaces `Counted`, `ILookup`, `Indexed`,
   `Seqable`, `IFn`, `Fn`, `IDeref` and `IHashEq` and of the `Object` methods
   `toString`, `equals` and `hashCode` works in both engines (#1366): `count`,
