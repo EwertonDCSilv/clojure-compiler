@@ -21,6 +21,7 @@
 mod expand;
 mod extend_maps;
 mod extend_type;
+mod forward_declarations;
 
 pub use expand::expand_all;
 
@@ -66,6 +67,7 @@ mod redefinitions;
 mod refers;
 mod reflection;
 mod regex_dialect;
+mod runtime_macroexpand;
 mod top_level;
 mod top_level_do;
 mod type_names;

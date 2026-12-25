@@ -1,0 +1,11 @@
+id = "b.interop.specter_mutable_cell"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "specter's own Java class com.rpl.specter.MutableCell: the one-argument constructor, .get and the void .set, in a macro body and in compiled code; the JVM oracle needs specter 1.1.4's classes on the classpath (#1299)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1299"

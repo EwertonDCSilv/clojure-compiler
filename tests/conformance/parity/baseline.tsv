@@ -131,10 +131,12 @@ b.interop.object_identity	bootstrap-gap	pass	fail:compare	fail:compare	https://g
 b.interop.pushback_reader_capacity	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
 b.interop.reader_factories	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 b.interop.regex_matcher	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	found for class java.util.regex.Pattern
+b.interop.specter_mutable_cell	agree	pass	pass	pass	-	-
 b.interop.stream_arities	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	símbolo não resolvido: byte
 b.interop.string_builder_char_sequence	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 b.interop.string_builder_edits	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	símbolo não resolvido: __cljn-
 b.interop.string_writer_append	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
+b.interop.synchronized_weak_hash_map	agree	pass	pass	pass	-	-
 b.io.input.stdin_invalid_utf8	both-gap	fail:compare	fail:compare	fail:compare	ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
 b.io_binary.roundtrip_zero_and_ff	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 b.io_dynamic_bindings.flush_on_newline_disabled	agree	pass	pass	pass	-	-
@@ -256,6 +258,7 @@ b.macros.protocol_helpers	agree	pass	pass	pass	-	-
 b.macros.resolve_class_values	agree	pass	pass	pass	-	-
 b.macros.resolve_in_caller_namespace	agree	pass	pass	pass	-	-
 b.macros.resolve_with_environment	agree	pass	pass	pass	-	-
+b.macros.runtime_macroexpand	agree	pass	pass	pass	-	-
 b.macros.source_path_resource	agree	pass	pass	pass	-	-
 b.macros.threading_user_macros	agree	pass	pass	pass	-	-
 b.macros.user_defmacro	agree	pass	pass	pass	-	-
@@ -280,6 +283,7 @@ b.namespaces.require_clojure_core	bootstrap-gap	pass	pass	fail:build	https://git
 b.namespaces.require_clojure_core_refer	agree	pass	pass	pass	-	-
 b.namespaces.require_prefix_lists	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	found for class java.util.regex.Pattern
 b.namespaces.resolve_current_namespace	agree	pass	pass	pass	-	-
+b.namespaces.resolve_with_environment	agree	pass	pass	pass	-	-
 b.namespaces.runtime_require	agree	pass	pass	pass	-	-
 b.namespaces.top_level_alias_calls	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
 b.namespaces.top_level_alias_keywords	bootstrap-gap	pass	pass	fail:build	specs/COMPATIBILITY_SPEC.md	build failed: error[E0024]: alias de namespace desconhecido
@@ -315,10 +319,12 @@ b.records_protocols.protocol_record	agree	pass	pass	pass	-	-
 b.records_protocols.protocol_superclass_dispatch	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
 b.records_protocols.record	bootstrap-gap	pass	fail:compare	fail:compare	specs/COMPATIBILITY_SPEC.md	case=b.records_protocols.record
 b.records_protocols.record_factory_type	agree	pass	pass	pass	-	-
+b.records_protocols.record_field_access	agree	pass	pass	pass	-	-
 b.records_protocols.records_are_maps	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1280	instance?: classe desconhecida no bootstrap: 
 b.records_protocols.reify_star	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.records_protocols.reify_star_boundary	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: reify*
 b.references.atoms_volatiles_delays	agree	pass	pass	pass	-	-
+b.references.core_macro_vars	agree	pass	pass	pass	-	-
 b.references.dynamic_defn_binding	agree	pass	pass	pass	-	-
 b.references.user_dynamic_binding	agree	pass	pass	pass	-	-
 b.references.var_objects	agree	pass	pass	pass	-	-
@@ -329,6 +335,8 @@ b.special-forms.thread_bound_vars	agree	pass	pass	pass	-	-
 b.special-forms.top_level_do_defs	agree	pass	pass	pass	-	-
 b.special-forms.unbound_def_vars	agree	pass	pass	pass	-	-
 b.special-forms.unchecked_math_namespace	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	overflow em
+b.special_forms.assert_var	agree	pass	pass	pass	-	-
+b.special_forms.declared_vars	agree	pass	pass	pass	-	-
 b.special_forms.def_redefinition	agree	pass	pass	pass	-	-
 b.special_forms.shadowed_special_forms	agree	pass	pass	pass	-	-
 b.symbols.literal_identity	agree	pass	pass	pass	-	-

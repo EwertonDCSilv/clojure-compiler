@@ -1,0 +1,11 @@
+id = "b.interop.synchronized_weak_hash_map"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Collections/synchronizedMap over a WeakHashMap with .put, .get and .remove, as schema.utils' class-schema registry uses it (#1300)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1300"

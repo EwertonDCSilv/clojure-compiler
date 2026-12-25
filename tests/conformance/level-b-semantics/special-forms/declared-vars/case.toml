@@ -1,0 +1,11 @@
+id = "b.special_forms.declared_vars"
+level = "B"
+area = "semantics/special-forms"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A name that only declare names interns an unbound Var: #'x, bound?, .isBound, .hasRoot, binding of a ^:dynamic declaration and alter-var-root see it, while a declared name defined later keeps its definition's Var (#1298)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1298"

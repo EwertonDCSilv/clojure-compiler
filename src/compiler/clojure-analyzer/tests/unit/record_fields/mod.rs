@@ -72,3 +72,22 @@ fn a_record_class_constructor_calls_its_positional_factory() {
     assert_eq!(call("my.ns.FooBar").as_deref(), Some("(->FooBar 1 x)"));
     assert_eq!(call("Other"), None);
 }
+
+#[test]
+fn the_field_access_form_names_the_field() {
+    assert_eq!(field_name("-error"), "error");
+    assert_eq!(field_name("error"), "error");
+    assert_eq!(field_name("-"), "");
+}
+
+#[test]
+fn a_dot_form_with_one_symbol_member_names_its_target_and_member() {
+    let forms = clojure_reader::read_all(0, "e -error").expect("reader");
+    let (target, member) = dot_member(&forms).expect("dot member");
+    assert_eq!(target.node.to_string(), "e");
+    assert_eq!(member, "-error");
+    for source in ["e a/error", "e (error)", "e -error 1", "e"] {
+        let forms = clojure_reader::read_all(0, source).expect("reader");
+        assert!(dot_member(&forms).is_none(), "{source}");
+    }
+}

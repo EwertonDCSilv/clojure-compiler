@@ -2,11 +2,11 @@
 //! adapter, which mirror the pinned reference provider slf4j-simple 2.0.17.
 //! The compiled core implements every member (`__cljn-host-*`).
 
-use super::HostClass;
+use super::{static_class, HostClass};
 
 /// `org.slf4j.Logger` (#367): the native slf4j provider's logger, which mirrors
 /// the pinned reference provider slf4j-simple 2.0.17 (see the compiled core).
-pub(super) const SLF4J_LOGGER: HostClass = HostClass {
+const SLF4J_LOGGER: HostClass = HostClass {
     name: "org.slf4j.Logger",
     constructors: &[],
     statics: &[],
@@ -34,7 +34,7 @@ pub(super) const SLF4J_LOGGER: HostClass = HostClass {
 };
 
 /// `org.slf4j.spi.MDCAdapter` (#367): the no-op adapter of slf4j-simple.
-pub(super) const SLF4J_MDC_ADAPTER: HostClass = HostClass {
+const SLF4J_MDC_ADAPTER: HostClass = HostClass {
     name: "org.slf4j.spi.MDCAdapter",
     constructors: &[],
     statics: &[],
@@ -50,3 +50,12 @@ pub(super) const SLF4J_MDC_ADAPTER: HostClass = HostClass {
     superclass: None,
     constructor_family: None,
 };
+
+/// The slf4j classes of the registry: the logger, the MDC adapter and the
+/// static `LoggerFactory` and `MDC` that return them.
+pub(super) static CLASSES: [HostClass; 4] = [
+    SLF4J_LOGGER,
+    SLF4J_MDC_ADAPTER,
+    static_class("org.slf4j.LoggerFactory", &[("getLogger", 1)]),
+    static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
+];

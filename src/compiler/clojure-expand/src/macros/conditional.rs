@@ -316,19 +316,12 @@ impl Builder<'_, '_> {
     }
 
     /// `(declare a b)`: `(do (def a) (def b))`, one definition without a root
-    /// per name, each name carrying the JVM's `{:declared true}` metadata.
+    /// per name, each name carrying the JVM's `{:declared true}` metadata
+    /// merged into its own, so `^:dynamic` survives (#1298).
     fn declare(&self, names: &[SForm]) -> SForm {
-        let defs = names.iter().map(|name| {
-            let flag = (
-                Spanned::new(Form::Keyword(Name::simple("declared")), name.span),
-                Spanned::new(Form::Bool(true), name.span),
-            );
-            let declared = Form::Meta {
-                meta: Box::new(Spanned::new(Form::Map(vec![flag]), name.span)),
-                form: Box::new(name.clone()),
-            };
-            self.list(vec![self.sym("def"), Spanned::new(declared, name.span)])
-        });
+        let defs = names
+            .iter()
+            .map(|name| self.list(vec![self.sym("def"), declared_name(name)]));
         self.list(std::iter::once(self.sym("do")).chain(defs).collect())
     }
 
@@ -361,6 +354,29 @@ impl Builder<'_, '_> {
 /// Whether `form` is the `:>>` marker of a `condp` clause.
 fn is_arrow_marker(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == ">>")
+}
+
+/// Name form `name` with `:declared true` added to its metadata map, as the
+/// JVM's `(vary-meta name assoc :declared true)`: a `^Tag` hint becomes its
+/// `:tag` entry.
+fn declared_name(name: &SForm) -> SForm {
+    let flag = (
+        Spanned::new(Form::Keyword(Name::simple("declared")), name.span),
+        Spanned::new(Form::Bool(true), name.span),
+    );
+    let (mut entries, form) = match &name.node {
+        Form::Meta { meta, form } => match &meta.node {
+            Form::Map(entries) => (entries.clone(), form.clone()),
+            _ => {
+                let tag = Spanned::new(Form::Keyword(Name::simple("tag")), meta.span);
+                (vec![(tag, (**meta).clone())], form.clone())
+            }
+        },
+        _ => (Vec::new(), Box::new(name.clone())),
+    };
+    entries.push(flag);
+    let meta = Box::new(Spanned::new(Form::Map(entries), name.span));
+    Spanned::new(Form::Meta { meta, form }, name.span)
 }
 
 #[cfg(test)]

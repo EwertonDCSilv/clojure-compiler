@@ -199,6 +199,9 @@ impl Expander {
         // Malformed patterns stay unexpanded; the analyzer reports them through
         // the same grammar in `destructure`, so the error is not lost here.
         let mut gensym = |prefix: &str| self.gensym(prefix);
+        if let Some(steps) = crate::runtime_macroexpand::Steps::of(name) {
+            return crate::runtime_macroexpand::fold(steps, args, span, &mut gensym);
+        }
         if let Some(expanded) = clojure_expand::macros::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }

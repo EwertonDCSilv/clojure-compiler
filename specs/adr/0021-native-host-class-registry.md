@@ -149,6 +149,14 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    `CLJN_LOG_LEVEL` environment variable. Only these four slf4j names are
    registered; other third-party classes remain outside the registry.
 
+   *Proposed amendment (#1299), pending maintainer acceptance:* specter 1.1.4
+   ships one Java class in its own sources, `com.rpl.specter.MutableCell`
+   (a one-argument constructor, `get` and a void `set`), which its `:clj`
+   branch imports for the macro `path` and its navigators. The compiler
+   compiles no Java source, so the class is a registry entry whose members the
+   compiled core implements as the `AtomicReference` box, in both engines.
+   Third-party classes from other jars remain outside the registry.
+
 ## Delivery after acceptance
 
 Each slice is an issue of at most 8 story points under #248, with Red differential

@@ -9,6 +9,39 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `#'and`, `(var when)` and `(resolve 'cond)` of a `clojure.core` macro
+  compile outside macro bodies (#1301): they give one interned Var per macro,
+  whose metadata holds `:macro true`, so midje's `(= (resolve f) #'and)`
+  works instead of failing the build with E0100. Natively a macro Var has no
+  value: deref throws ex-info `:kind :unsupported`.
+- Compiled code accepts the four constructs schema's `utils` and `macros`
+  stopped at (#1300): `(.-field r)` and `(. r -field)` of a defrecord, with or
+  without a type hint; `(resolve env sym)` and `(ns-resolve ns env sym)`,
+  which give nil for a symbol the environment map holds; `*assert*`, a
+  dynamic Var true at the root; and `java.util.Collections/synchronizedMap`
+  over an emulated `java.util.WeakHashMap` with `.get`, `.put` and
+  `.remove`, which holds its keys strongly. Under `run`,
+  `ns-resolve` also takes the environment.
+- `com.rpl.specter.MutableCell`, the Java class in specter's own sources, is
+  a registered host class (#1299): `(MutableCell. v)`, `.get` and `.set` work
+  in macro bodies and in compiled code, so specter's `path` macro no longer
+  fails with `classe do host não suportada: MutableCell`. The next specter
+  blocker is `Compiler/LOCAL_ENV` (#1321).
+- In compiled code a name that only `declare` names interns an unbound Var,
+  as on the JVM, so `#'x`, `bound?`, `.isBound`, `.hasRoot`, `binding` and
+  `alter-var-root` work instead of failing the build with E0100 (#1298). A
+  declared name that the namespace or `clojure.core` defines, or a primitive,
+  keeps its definition. `declare` merges `:declared true` into the name's
+  metadata, so `(declare ^:dynamic *x*)` declares a dynamic Var in both
+  engines.
+- `macroexpand-1` and `macroexpand` in compiled code expand a quoted form at
+  build time, as on the JVM, instead of failing the build with E0101 (#1297):
+  the program's own macros and the `clojure.core` macros with a shared
+  expander, such as `when`, `->` and `when-not`, give the JVM's expansion,
+  and a form whose head names no macro is returned `identical?`. A computed
+  form, or a core macro without a shared expander such as `defn`, is returned
+  when its head names no core macro and otherwise throws ex-info
+  `:kind :unsupported`, since a compiled program has no macro expander.
 - Compiled `deftype` fields accept any class tag, such as data.json's
   `^PushbackReader rdr`, and keep the boxed value (#1294). `.subSequence` of a
   String or StringBuilder and `.isNaN` of a Double are registered host

@@ -72,6 +72,15 @@ fn condp_tests_each_clause_and_throws_without_a_default() {
 }
 
 #[test]
+fn declare_merges_the_flag_into_the_name_metadata() {
+    assert_eq!(
+        expanded("(declare ^:dynamic *a* ^String b)").unwrap(),
+        "(do (def ^{:dynamic true, :declared true} *a*) \
+         (def ^{:tag String, :declared true} b))"
+    );
+}
+
+#[test]
 fn declare_marks_each_name_declared_and_malformed_calls_stay_unexpanded() {
     assert_eq!(
         expanded("(declare a b)").unwrap(),

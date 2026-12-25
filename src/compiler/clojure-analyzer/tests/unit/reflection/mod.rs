@@ -113,3 +113,16 @@ fn a_require_call_checks_its_libspecs_against_the_build_namespaces() {
 fn a_require_call_gets_the_namespace_table() {
     assert!(!tables("(ns a) (defn f [s] (require s))").is_empty());
 }
+
+#[test]
+fn a_resolve_with_an_environment_skips_its_symbols() {
+    let [env, sym] = <[SForm; 2]>::try_from(forms("{} 'inc")).expect("two forms");
+    let span = env.span;
+    let form = with_env(&env, &sym, |s| core_call("resolve", vec![s], span), span);
+    assert_eq!(
+        form.node.to_string(),
+        "(let* [__cljn_resolve_env {} __cljn_resolve_sym (quote inc)] \
+         (if (clojure.core/contains? __cljn_resolve_env __cljn_resolve_sym) nil \
+         (clojure.core/resolve __cljn_resolve_sym)))"
+    );
+}

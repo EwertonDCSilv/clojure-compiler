@@ -46,8 +46,8 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `fn` | 551 | 227 | 351 | 207 | 20 | 144 | 180 |
 | `macro` | 79 | 53 | 47 | 42 | 11 | 5 | 21 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
-| `var` | 49 | 8 | 7 | 2 | 6 | 5 | 36 |
-| **all** | 702 | 302 | 427 | 265 | 37 | 162 | 238 |
+| `var` | 49 | 8 | 8 | 3 | 5 | 5 | 36 |
+| **all** | 702 | 302 | 428 | 266 | 36 | 162 | 238 |
 
 ## Names
 
@@ -60,7 +60,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `*3` | var | - | - |
 | `*agent*` | var | - | - |
 | `*allow-unresolved-vars*` | var | - | - |
-| `*assert*` | var | value | - |
+| `*assert*` | var | value | core |
 | `*clojure-version*` | var | value | core |
 | `*command-line-args*` | var | - | - |
 | `*compile-files*` | var | - | - |

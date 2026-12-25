@@ -226,18 +226,26 @@ impl Interp {
     }
 
     /// `(ns-resolve ns sym)`: the Var `sym` names in namespace `ns`, a symbol
-    /// or a namespace object, or nil (see [`crate::vars`]).
+    /// or a namespace object, or nil (see [`crate::vars`]). With an
+    /// environment, `(ns-resolve ns env sym)` is nil when map `env` holds
+    /// `sym`, as on the JVM (#1300).
     ///
     /// # Errors
     ///
     /// Returns an arity error, an error for arguments of other types, or the
     /// failure of an argument.
     fn ns_resolve(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
-        let [ns, sym] = args else {
-            return Err(EvalError::at("ns-resolve requer namespace e símbolo", span).into());
+        let (ns, locals, sym) = match args {
+            [ns, sym] => (ns, None, sym),
+            [ns, locals, sym] => (ns, Some(locals), sym),
+            _ => return Err(EvalError::at("ns-resolve requer namespace e símbolo", span).into()),
         };
         let ns = self.eval(ns, env)?;
+        let locals = locals.map(|form| self.eval(form, env)).transpose()?;
         let sym = self.eval(sym, env)?;
+        if locals.is_some_and(|locals| crate::primitives::contains(&locals, &sym)) {
+            return Ok(Value::Nil);
+        }
         let (Some(ns), Value::Symbol(sym)) = (namespace_name(&ns), sym.unmeta()) else {
             return Err(EvalError::at("ns-resolve requer dois símbolos", span).into());
         };

@@ -1,0 +1,6 @@
+#'clojure.core/and #'clojure.core/when true
+true cond nil
+true false true
+true true
+true nil
+(true false true)

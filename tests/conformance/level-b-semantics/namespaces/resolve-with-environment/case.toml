@@ -1,0 +1,11 @@
+id = "b.namespaces.resolve_with_environment"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "(resolve env sym) and (ns-resolve ns env sym) give nil for a symbol the environment map holds and resolve the Var otherwise, as schema.macros calls resolve with &env (#1300)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1300"

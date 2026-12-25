@@ -13,7 +13,8 @@
 //!   (or `ns`), as `__cljn-resolve-in` looks it up: an unqualified symbol in
 //!   the namespace's `ns-map` (its definitions, refers, renames and
 //!   clojure.core without the excluded names), a qualified one through the
-//!   namespace's aliases; or nil. Nothing is loaded at run time. Core
+//!   namespace's aliases; a `clojure.core` macro the lookup misses gives its
+//!   macro Var (#1301); or nil. Nothing is loaded at run time. Core
 //!   primitives such as `inc` are not vars natively and resolve to nil.
 //! - `(find-ns s)`: the interned `clojure.lang.Namespace` object of `s` when it
 //!   names a program namespace, else nil (#901). `(the-ns x)` returns a Namespace
@@ -191,7 +192,8 @@ fn substitute(template: SForm, arg: &SForm) -> SForm {
 }
 
 impl Analyzer<'_> {
-    /// Lowers `(resolve s)`, `(requiring-resolve s)`, `(find-ns s)`, `(the-ns x)`,
+    /// Lowers `(resolve s)`, `(resolve env s)`, `(ns-resolve ns s)`,
+    /// `(ns-resolve ns env s)`, `(requiring-resolve s)`, `(find-ns s)`, `(the-ns x)`,
     /// `(ns-aliases x)`, a namespace mapping form, `(class? x)` or a run-time
     /// `(require spec...)`.
     ///
@@ -204,9 +206,17 @@ impl Analyzer<'_> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        match name {
-            "ns-resolve" => return self.analyze_ns_resolve(args, span),
-            "require" => return self.analyze(&require_call(args, span), false),
+        match (name, args) {
+            ("resolve", [env, sym]) => {
+                let resolved = with_env(env, sym, |s| core_call("resolve", vec![s], span), span);
+                return self.analyze(&resolved, false);
+            }
+            ("ns-resolve", [ns, env, sym]) => {
+                let call = |s| core_call("ns-resolve", vec![ns.clone(), s], span);
+                return self.analyze(&with_env(env, sym, call, span), false);
+            }
+            ("ns-resolve", _) => return self.analyze_ns_resolve(args, span),
+            ("require", _) => return self.analyze(&require_call(args, span), false),
             _ => {}
         }
         let [arg] = args else {
@@ -218,7 +228,11 @@ impl Analyzer<'_> {
             "ns-aliases" => "(clojure.core/__cljn-ns-aliases-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) (clojure.core/__cljn-ns-alias-table))",
             "ns-interns" | "ns-publics" | "ns-refers" | "ns-map" => mapping_template(name),
             "class?" => "(clojure.core/__cljn-class-value? __cljn_arg (clojure.core/__cljn-record-classes))",
-            _ => return self.analyze_resolve_in(&current_ns_form(&self.cur_ns, span), arg, span),
+            _ => {
+                let ns = current_ns_form(&self.cur_ns, span);
+                let macros = self.current_macro_table(span);
+                return self.analyze_resolve_in(&ns, arg, &macros, span);
+            }
         };
         // INVARIANT: the templates above are fixed, valid forms.
         let form = clojure_reader::read_all(span.source, template)
@@ -239,12 +253,33 @@ impl Analyzer<'_> {
         let [ns, sym] = args else {
             return Err(unsupported("ns-resolve requer namespace e símbolo", span));
         };
-        self.analyze_resolve_in(ns, sym, span)
+        let macros = crate::runtime_macroexpand::macro_resolution_table(
+            &clojure_expand::NsEnv::default(),
+            &[],
+            span,
+        );
+        self.analyze_resolve_in(ns, sym, &macros, span)
+    }
+
+    /// The core macro table of `resolve` in the current namespace, with its
+    /// `:refer-clojure` exclusions and renames (#1301).
+    fn current_macro_table(&self, span: Span) -> SForm {
+        let refers = self.refers.get(&self.cur_ns);
+        let env = refers.map(|r| r.core_env.clone()).unwrap_or_default();
+        let renames: Vec<(&str, &str)> = refers
+            .into_iter()
+            .flat_map(|r| r.renames.iter())
+            .filter(|(_, (ns, _))| ns == "clojure.core")
+            .map(|(new, (_, original))| (new.as_str(), original.as_str()))
+            .collect();
+        crate::runtime_macroexpand::macro_resolution_table(&env, &renames, span)
     }
 
     /// Lowers the resolution of symbol form `sym` in namespace form `ns`, a
     /// Namespace or its symbol, to the compiled-core `__cljn-resolve-in` over
-    /// the mapping and alias tables (#1115).
+    /// the mapping and alias tables (#1115) and the core macro table form
+    /// `macros` (#1301). `ns-resolve` uses the table of a namespace without
+    /// `:refer-clojure` changes, whatever namespace `ns` names.
     ///
     /// # Errors
     ///
@@ -253,16 +288,50 @@ impl Analyzer<'_> {
         &mut self,
         ns: &SForm,
         sym: &SForm,
+        macros: &SForm,
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        let template = "(clojure.core/__cljn-resolve-in (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) __cljn_sym clojure.core/__cljn-ns-mapping-table (clojure.core/__cljn-ns-alias-table))";
+        let template = "(clojure.core/__cljn-resolve-in (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) __cljn_sym clojure.core/__cljn-ns-mapping-table (clojure.core/__cljn-ns-alias-table) __cljn_macros)";
         // INVARIANT: the template above is a fixed, valid form.
         let form = clojure_reader::read_all(span.source, template)
             .expect("ns-resolve template reads")
             .remove(0);
-        let with_sym = substitute_named(form, "__cljn_sym", sym);
+        let with_macros = substitute_named(form, "__cljn_macros", macros);
+        let with_sym = substitute_named(with_macros, "__cljn_sym", sym);
         self.analyze(&substitute(with_sym, ns), false)
     }
+}
+
+/// `(let* [env# env sym# sym] (if (contains? env# sym#) nil (resolve sym#)))`
+/// at `span`, with `resolve` building the call on the symbol local, for the
+/// JVM's `(resolve env sym)` and `(ns-resolve ns env sym)`, which give nil for a
+/// symbol that the local environment `env` holds (#1300). The `env` and `sym`
+/// forms are evaluated once, in order, before the call's other operand, which
+/// differs from the JVM's order for `ns-resolve` only when evaluating `ns` has
+/// side effects.
+fn with_env(env: &SForm, sym: &SForm, resolve: impl FnOnce(SForm) -> SForm, span: Span) -> SForm {
+    let form = |node| Spanned::new(node, span);
+    let env_local = || form(Form::sym("__cljn_resolve_env"));
+    let sym_local = || form(Form::sym("__cljn_resolve_sym"));
+    let bindings = vec![env_local(), env.clone(), sym_local(), sym.clone()];
+    let test = core_call("contains?", vec![env_local(), sym_local()], span);
+    let branch = form(Form::List(vec![
+        form(Form::sym("if")),
+        test,
+        form(Form::Nil),
+        resolve(sym_local()),
+    ]));
+    form(Form::List(vec![
+        form(Form::sym("let*")),
+        form(Form::Vector(bindings)),
+        branch,
+    ]))
+}
+
+/// `(clojure.core/name args...)` at `span`.
+fn core_call(name: &str, args: Vec<SForm>, span: Span) -> SForm {
+    let head = Spanned::new(Form::Symbol(Name::qualified("clojure.core", name)), span);
+    Spanned::new(Form::List([vec![head], args].concat()), span)
 }
 
 /// The form `(quote ns)` naming namespace `ns`, where a `resolve` call is

@@ -27,7 +27,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub const CLASSES: [HostClass; 20] = [
+pub const CLASSES: [HostClass; 22] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -217,6 +217,21 @@ pub const CLASSES: [HostClass; 20] = [
     static_class("java.nio.file.Files", &[("delete", 1)]),
     throwable_class(FILE_SYSTEM_EXCEPTION, "java.io.IOException"),
     throwable_class("java.nio.file.NoSuchFileException", FILE_SYSTEM_EXCEPTION),
+    // schema.utils' class-schema registry (#1300): a WeakHashMap holds its
+    // keys strongly, since the collector has no weak references, and
+    // `synchronizedMap` returns its map, since the runtime has one thread.
+    HostClass {
+        name: "java.util.WeakHashMap",
+        constructors: &[0],
+        statics: &[],
+        fields: &[],
+        // Only members other registered classes already name, so a
+        // `definterface` method such as `size` keeps its own call.
+        methods: &[("get", 1), ("put", 2), ("remove", 1)],
+        superclass: None,
+        constructor_family: None,
+    },
+    static_class("java.util.Collections", &[("synchronizedMap", 1)]),
 ];
 
 /// Constructors of classes outside [`CLASSES`] that are themselves emulated:

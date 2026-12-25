@@ -1497,6 +1497,13 @@
   code can bind it (#990)."
   true)
 
+(def ^:dynamic *assert*
+  "Whether `assert` checks its expression; true at the root, as on the JVM
+  (#1300). Like the JVM's compiler, the build reads no binding of it at run
+  time, and compiled `assert` forms always check: the Var exists so code such
+  as schema's `macros` can read and bind it."
+  true)
+
 (defn- group-digits
   "Returns decimal text `digits` with commas between groups of three digits."
   [digits]
@@ -1736,11 +1743,13 @@
 
 (defn- var-meta
   "Returns the metadata derived from the qualified name of Var `v` (#1096):
-  `:name`, its unqualified symbol, and `:ns`, the interned Namespace object.
+  `:name`, its unqualified symbol, and `:ns`, the interned Namespace object,
+  plus `:macro true` for the Var of a core macro (#1301).
   An anonymous `with-local-vars` Var has no name and gives nil."
   [v]
   (when-let [sym (__cljn-host-object-slot v 0)]
-    {:name (symbol (name sym)) :ns (__cljn-namespace (symbol (namespace sym)))}))
+    (cond-> {:name (symbol (name sym)) :ns (__cljn-namespace (symbol (namespace sym)))}
+      (= :macro (__cljn-host-object-slot v 2)) (assoc :macro true))))
 
 (defn meta
   "Returns the metadata of a native persistent vector, of an array, hash or
@@ -5172,11 +5181,24 @@
   [x]
   (__cljn-host-object 'java.util.concurrent.atomic.AtomicReference [x]))
 
+(defn- mutable-cell?
+  "Whether `x` is a native com.rpl.specter.MutableCell (#1299)."
+  [x]
+  (= 'com.rpl.specter.MutableCell (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-MutableCell-1
+  "`(MutableCell. x)`: specter's mutable box holding `x` (#1299), a host
+  object whose slot 0 is the value, like AtomicReference's."
+  [x]
+  (__cljn-host-object 'com.rpl.specter.MutableCell [x]))
+
 (defn- atomic-cell-value
-  "The value of AtomicLong or AtomicReference `a` for host member `member`;
-  other receivers throw `:unsupported-host-call`."
+  "The value of AtomicLong, AtomicReference or specter MutableCell `a` for host
+  member `member`; other receivers throw `:unsupported-host-call`."
   [a member]
-  (if (atomic-reference? a) (__cljn-host-object-slot a 0) (atomic-value a member)))
+  (if (or (atomic-reference? a) (mutable-cell? a))
+    (__cljn-host-object-slot a 0)
+    (atomic-value a member)))
 
 ;; -- Emulated ThreadLocal (#899) ----------------------------------------------
 ;; java.lang.ThreadLocal behind `build --emulated-jdk-classes` (#893). The
@@ -5224,17 +5246,18 @@
   nil)
 
 (defn __cljn-host-get-0
-  "`(.get a)`: the value of AtomicLong or AtomicReference `a` (#1079), or of
-  ThreadLocal `a` (#899), whose supplier runs at the first `.get` without a
-  value."
+  "`(.get a)`: the value of AtomicLong, AtomicReference (#1079) or specter
+  MutableCell (#1299) `a`, or of ThreadLocal `a` (#899), whose supplier runs
+  at the first `.get` without a value."
   [a]
   (if (thread-local? a)
     (thread-local-get a)
     (atomic-cell-value a "get")))
 
 (defn __cljn-host-set-1
-  "`(.set a n)`: stores `n` in AtomicLong, AtomicReference (#1079) or
-  ThreadLocal `a` (#899); returns nil, as the JVM's void."
+  "`(.set a n)`: stores `n` in AtomicLong, AtomicReference (#1079), specter
+  MutableCell (#1299) or ThreadLocal `a` (#899); returns nil, as the JVM's
+  void."
   [a n]
   (if (thread-local? a)
     (do (__cljn-host-object-set! a 1 n)
@@ -5416,6 +5439,18 @@
         (swap! var-table assoc sym v)
         v)))
 
+(defn __cljn-macro-var
+  "Internal: `(var m)` and `(resolve 'm)` of `clojure.core` macro `m` (#1301),
+  with `sym` its qualified symbol: the interned Var, whose metadata holds
+  `:macro true`. A compiled program has no macro functions, so its setter slot
+  holds `:macro` instead of a function and deref throws ex-info
+  `:kind :unsupported`, where the JVM returns the macro's function."
+  [sym]
+  (__cljn-var sym
+              #(throw (ex-info (str "a Var da macro " sym " não tem valor em código compilado")
+                               {:kind :unsupported :var sym}))
+              :macro))
+
 (defn __cljn-local-var
   "Returns a fresh anonymous Var for `with-local-vars` (#904), unbound until a
   binding or `alter-var-root` stores a value. Its getter and setter share one
@@ -5462,7 +5497,7 @@
   [v]
   (cond
     (not (var? v)) (host-unsupported "with-bindings" v)
-    (__cljn-host-object-slot v 2) (__cljn-host-object-slot v 2)
+    (fn? (__cljn-host-object-slot v 2)) (__cljn-host-object-slot v 2)
     :else (illegal-state (str "Can't dynamically bind non-dynamic var: "
                               (__cljn-host-object-slot v 0)))))
 
@@ -5476,8 +5511,8 @@
     (throw (host-throwable 'java.lang.ClassCastException
                            (str "class " (class v) " cannot be cast to class clojure.lang.Var")
                            nil nil))
-    (__cljn-host-object-slot v 2) (__cljn-host-object-slot v 2)
-    :else (throw (ex-info "alter-var-root: a Var de um defn não pode ser alterada nativamente"
+    (fn? (__cljn-host-object-slot v 2)) (__cljn-host-object-slot v 2)
+    :else (throw (ex-info "alter-var-root: a Var de um defn ou de uma macro não pode ser alterada nativamente"
                           {:kind :unsupported :var (__cljn-host-object-slot v 0)}))))
 
 (defn alter-var-root
@@ -5782,15 +5817,51 @@
   (when-not (= 'org.slf4j.spi.MDCAdapter (__cljn-host-object-class a))
     (host-unsupported member a)))
 
+;; -- Emulated WeakHashMap (#1300) ---------------------------------------------
+;; java.util.WeakHashMap behind `build --emulated-jdk-classes` (#893), as
+;; schema.utils' class-schema registry uses it: a host object whose slot 0 is
+;; a persistent map. The collector has no weak references, so keys are held
+;; strongly; `Collections/synchronizedMap` returns its map, since the runtime
+;; has one thread.
+
+(defn- weak-hash-map?
+  "Whether `x` is an emulated WeakHashMap."
+  [x]
+  (= 'java.util.WeakHashMap (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-WeakHashMap-0
+  "`(WeakHashMap.)`: an empty mutable map that holds its keys strongly."
+  []
+  (__cljn-host-object 'java.util.WeakHashMap [{}]))
+
+(defn __cljn-host-Collections-synchronizedMap-1
+  "`(Collections/synchronizedMap m)`: `m` itself, since the runtime has one
+  thread."
+  [m]
+  m)
+
+(defn- weak-map-update!
+  "Stores `(f entries)` in WeakHashMap `m` and returns the previous value of
+  `k`, as `put` and `remove` do."
+  [m k f]
+  (let [entries (__cljn-host-object-slot m 0)]
+    (__cljn-host-object-set! m 0 (f entries))
+    (get entries k)))
+
 (defn __cljn-host-get-1
-  "`(.get mdc key)`: nil, as the no-op adapter stores nothing."
-  [a _key]
-  (mdc-noop a "get"))
+  "`(.get m k)`: the value of `k` in WeakHashMap `m`, or nil; for the no-op
+  MDC adapter, nil, as it stores nothing."
+  [a k]
+  (if (weak-hash-map? a) (get (__cljn-host-object-slot a 0) k) (mdc-noop a "get")))
 
 (defn __cljn-host-put-2
-  "`(.put mdc key value)`: does nothing; returns nil."
-  [a _key _value]
-  (mdc-noop a "put"))
+  "`(.put m k value)`: maps `k` to `value` in WeakHashMap `m` and returns
+  the previous value or nil; for the no-op MDC adapter, does nothing and
+  returns nil."
+  [a k value]
+  (if (weak-hash-map? a)
+    (weak-map-update! a k #(assoc % k value))
+    (mdc-noop a "put")))
 
 (defn __cljn-host-new-LinkedList-0
   "Returns an empty mutable LinkedList with its elements in an immutable vector."
@@ -5842,12 +5913,14 @@
     value))
 
 (defn __cljn-host-remove-1
-  "Removes and returns a LinkedList element by index. For the no-op MDC adapter,
-  ignores the key and returns nil."
+  "Removes and returns a LinkedList element by index, or the value of a
+  WeakHashMap key (#1300), nil when absent. For the no-op MDC adapter, ignores
+  the key and returns nil."
   [a index-or-key]
-  (if (linked-list? a)
-    (linked-list-remove a index-or-key)
-    (mdc-noop a "remove")))
+  (cond
+    (linked-list? a) (linked-list-remove a index-or-key)
+    (weak-hash-map? a) (weak-map-update! a index-or-key #(dissoc % index-or-key))
+    :else (mdc-noop a "remove")))
 
 (defn __cljn-host-clear-0
   "`(.clear mdc)`: does nothing; returns nil."
@@ -5957,6 +6030,31 @@
                         nil nil)))))
           nil
           (mapcat required-libs specs)))
+
+(defn- core-macro-head
+  "Internal: the head symbol of list `form` when it names a member of `macros`
+  unqualified or as `clojure.core/name`, else nil."
+  [form macros]
+  (when (seq? form)
+    (let [head (first form)]
+      (when (and (symbol? head)
+                 (contains? #{nil "clojure.core"} (namespace head))
+                 (contains? macros (symbol (name head))))
+        head))))
+
+(defn __cljn-macroexpand
+  "Internal: `(macroexpand-1 form)` and `(macroexpand form)` on a form the
+  build does not expand (#1297), with `macros` the set of `clojure.core` macro
+  symbols. Returns `form` itself, `identical?` as on the JVM, when its head names
+  no macro of `macros`. Throws ex-info with `:kind :unsupported` otherwise: a
+  compiled program carries no macro expander, so a computed form or a core macro
+  without a shared expander, such as `defn`, cannot be expanded at run time."
+  [form macros]
+  (if-let [head (core-macro-head form macros)]
+    (throw (ex-info (str "macroexpand em tempo de execução não expande " head
+                         ": o programa compilado não tem expansor de macros")
+                    {:kind :unsupported :macro head}))
+    form))
 
 (defn __cljn-ns-aliases-of
   "Internal: `(ns-aliases n)` (#901): the map from each `require :as` alias of
@@ -6127,17 +6225,23 @@
   `(ns-map n)`, so it gives the namespace's own Var, a referred or renamed
   Var, a clojure.core Var or a class value; a qualified `s` names a Var of
   the namespace its prefix is an alias of in `aliases`, the alias table of
-  every namespace, or of the namespace the prefix names. Returns nil
-  otherwise, also for core primitives such as `inc`, which are not Vars.
+  every namespace, or of the namespace the prefix names. A name the lookup
+  misses that `macros`, the map from each symbol naming a core macro there to
+  that macro, holds, unqualified or with its alias resolved, gives the macro's
+  Var (#1301). Returns nil otherwise,
+  also for core primitives such as `inc`, which are not Vars.
 
   The JVM's `resolve` reads `*ns*` at run time; natively, the namespace is
   fixed where the call is compiled."
-  [n s table-fn aliases]
-  (if-let [prefix (namespace s)]
-    (let [target (get-in aliases [(ns-name n) (symbol prefix)] (symbol prefix))]
-      (get (cached-mapping [:interns target] table-fn #(interns-in % target))
-           (symbol (name s))))
-    (get (__cljn-ns-map-of n table-fn) s)))
+  [n s table-fn aliases macros]
+  (let [prefix (namespace s)
+        target (when prefix (get-in aliases [(ns-name n) (symbol prefix)] (symbol prefix)))
+        local (symbol (name s))]
+    (or (if prefix
+          (get (cached-mapping [:interns target] table-fn #(interns-in % target)) local)
+          (get (__cljn-ns-map-of n table-fn) s))
+        (when-let [m (get macros (if prefix (symbol (str target) (name s)) s))]
+          (__cljn-macro-var (symbol "clojure.core" (name m)))))))
 
 (defn __cljn-class-value?
   "Internal: `(class? x)` (#902): whether `x` is a class value, a symbol such as

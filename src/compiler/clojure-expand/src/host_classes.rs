@@ -584,8 +584,6 @@ pub const REGISTRY: &[HostClass] = &[
     VAR,
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.
     marker_class("clojure.lang.Namespace", None),
-    slf4j::SLF4J_LOGGER,
-    slf4j::SLF4J_MDC_ADAPTER,
     javax_xml::XML_STREAM_CONSTANTS,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
@@ -604,8 +602,6 @@ pub const REGISTRY: &[HostClass] = &[
     marker_class(ASYNC_WRITE_PORT, None),
     marker_class(ASYNC_READ_PORT, Some(ASYNC_WRITE_PORT)),
     marker_class(ASYNC_CHANNEL, Some(ASYNC_READ_PORT)),
-    static_class("org.slf4j.LoggerFactory", &[("getLogger", 1)]),
-    static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
     MATH,
     INTEGER,
     DOUBLE,
@@ -656,10 +652,10 @@ pub const REGISTRY: &[HostClass] = &[
 ];
 
 /// Every registered class: the `java.lang` Throwable family, [`REGISTRY`], the
-/// `java.io` stream views (#413),
-/// the `java.nio` buffers, channels and charsets (#422, #452), the `java.util`
-/// codec classes (#452, #453) and the emulated JDK classes (#893), whatever the
-/// [`JdkEmulation`] of the build.
+/// `java.io` stream views (#413), the `java.nio` buffers, channels and charsets
+/// (#422, #452), the `java.util` codec classes (#452, #453), the emulated JDK
+/// classes (#893), whatever the [`JdkEmulation`] of the build, and the library
+/// classes of slf4j (#367) and specter (#1299).
 pub fn registry() -> impl Iterator<Item = &'static HostClass> {
     throwables::CLASSES
         .iter()
@@ -668,6 +664,8 @@ pub fn registry() -> impl Iterator<Item = &'static HostClass> {
         .chain(java_nio::CLASSES.iter())
         .chain(java_util::CLASSES.iter())
         .chain(emulated_jdk::CLASSES.iter())
+        .chain(slf4j::CLASSES.iter())
+        .chain(specter::CLASSES.iter())
 }
 
 /// The registered classes that resolve under `emulation` (#893).
@@ -791,6 +789,8 @@ mod java_util;
 mod javax_xml;
 #[path = "host_classes/slf4j.rs"]
 mod slf4j;
+#[path = "host_classes/specter.rs"]
+mod specter;
 #[path = "host_classes/throwables.rs"]
 mod throwables;
 use throwables::throwable_class;

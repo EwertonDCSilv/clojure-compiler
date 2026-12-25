@@ -253,3 +253,10 @@ fn map_entries_are_instances_of_the_map_entry_classes() {
         "[true true true false false false]"
     );
 }
+
+#[test]
+fn ns_resolve_with_an_environment_skips_its_symbols() {
+    assert_eq!(printed("(ns-resolve 'user {} 'map)"), "#'clojure.core/map");
+    assert_eq!(printed("(ns-resolve 'user '{map 1} 'map)"), "nil");
+    assert!(eval("(ns-resolve 'user)").is_err());
+}

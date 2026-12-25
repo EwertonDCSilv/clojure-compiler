@@ -45,6 +45,7 @@ mod foreign_methods;
 mod helpers;
 mod namespace;
 mod requires;
+mod runtime_calls;
 mod scoped;
 mod set_macro;
 mod var_tests;
@@ -399,8 +400,9 @@ impl GroupExpander<'_> {
         Ok(Spanned::new(node, span))
     }
 
-    /// Expands list `items`: a macro call, then a core threading macro, expand
-    /// and are expanded again; `quote` and `ns` are kept; any other list has
+    /// Expands list `items`: a `macroexpand` call on a quoted user-macro call
+    /// is folded (see `runtime_calls`); a macro call, then a core threading
+    /// macro, expand and are expanded again; `quote` and `ns` are kept; any other list has
     /// its operands expanded in the scope its head sets up.
     fn expand_list(
         &mut self,
@@ -409,6 +411,9 @@ impl GroupExpander<'_> {
         depth: usize,
         scope: &mut LexicalScope,
     ) -> Result<SForm, Diagnostic> {
+        if let Some(folded) = self.fold_runtime_call(&items, span, depth, scope)? {
+            return Ok(folded);
+        }
         if let Some((owner, name)) = self.resolve(&items, span, scope)? {
             let call = Spanned::new(Form::List(items), span);
             let expanded = self.call(&owner, &name, &call, depth, scope)?;

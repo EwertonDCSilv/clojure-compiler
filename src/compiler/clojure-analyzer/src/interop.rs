@@ -167,6 +167,11 @@ impl Analyzer<'_> {
                 return Some(read);
             }
         }
+        if operator == Operator::Dot {
+            if let Some(read) = self.analyze_record_field_dot(args, span) {
+                return Some(read);
+            }
+        }
         let host = |class: &str| self.host_class(class);
         let java = |class: &str| self.java_class_name(class);
         let bridge = JvmBridge { java: &java };

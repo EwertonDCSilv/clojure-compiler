@@ -16,7 +16,10 @@
 //! For a global `def` the setter is `(fn* [v] (__cljn-set-global! ns/x v))`,
 //! which `with-bindings` and assignment of active bindings use (#380, #846); a `defn` has no setter (nil), so it cannot
 //! be rebound, as a non-dynamic Var on the JVM. Locals and names that are not
-//! top-level definitions, such as primitives, cannot be named by `var`.
+//! top-level definitions, such as primitives, cannot be named by `var`, except
+//! the macros of `clojure.core`: `(var and)` lowers to
+//! `(clojure.core/__cljn-macro-var (quote clojure.core/and))`, a Var marked
+//! `:macro true` whose value cannot be read natively (#1301).
 //!
 //! [`expand`] rewrites the `with-bindings` macro to a call of the compiled-core
 //! `with-bindings*` with a thunk of its body, as Clojure defines it, and
@@ -137,6 +140,23 @@ fn var_form(qualified: Name, setter: SForm, span: Span) -> SForm {
     ]))
 }
 
+/// `(clojure.core/__cljn-macro-var (quote clojure.core/name))`: the Var of
+/// core macro `name`, which the compiled program has no definition of
+/// (#1301).
+fn macro_var_form(name: &str, span: Span) -> SForm {
+    let form = |f: Form| Spanned::new(f, span);
+    form(Form::List(vec![
+        form(Form::Symbol(Name::qualified(
+            "clojure.core",
+            "__cljn-macro-var",
+        ))),
+        form(Form::List(vec![
+            form(Form::sym("quote")),
+            form(Form::Symbol(Name::qualified("clojure.core", name))),
+        ])),
+    ]))
+}
+
 impl Analyzer<'_> {
     /// Whether namespace `ns` defines the top-level name `name`.
     fn defines(&self, ns: &str, name: &str) -> bool {
@@ -177,7 +197,8 @@ impl Analyzer<'_> {
     ///
     /// # Errors
     ///
-    /// E0100 unless the operand is one symbol naming a top-level `def`/`defn`.
+    /// E0100 unless the operand is one symbol naming a top-level `def`/`defn`
+    /// or a `clojure.core` macro.
     pub(crate) fn analyze_var(&mut self, args: &[SForm], span: Span) -> Result<Ast, Diagnostic> {
         let [operand] = args else {
             return Err(unsupported("var requer exatamente um símbolo", span));
@@ -186,6 +207,9 @@ impl Analyzer<'_> {
             return Err(unsupported("var requer um símbolo", operand.span));
         };
         let Some(ns) = self.var_namespace(name) else {
+            if crate::runtime_macroexpand::is_core_macro(name) {
+                return self.analyze(&macro_var_form(&name.name, span), false);
+            }
             return Err(unsupported(
                 format!("var não resolvida: {name} (só defs de nível superior têm Var)"),
                 operand.span,
