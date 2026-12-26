@@ -9,11 +9,23 @@ For every compiled function it counts:
 - `ins`: instructions;
 - `lea_gc`: RIP-relative address materializations of `gc_sp`/`gc_stack`;
 - `spill_after_lea`: such an address stored to the stack by the next instruction;
-- `icall`/`dcall`: indirect (`call *reg`) and direct calls;
-- `check_arity`: direct calls to `cljn_check_arity`;
+- `icall`/`dcall`: register (`call *reg`) and direct calls;
+- `icall_known`: register calls whose register holds a `lea`-materialized
+  symbol, such as a runtime function;
+- `check_arity`: calls to `cljn_check_arity`, direct or through a register;
 - `rsp_ops`: instructions addressing `(%rsp)` (spills, reloads, argv);
 - `frame_bytes`: the `sub $N,%rsp` frame allocation;
-- `tag_tests`: `test`/`and` with the 3-bit tag mask `$0x7`.
+- `tag_tests`: `test`/`and` with the fixnum bit `$0x1` or the 3-bit tag mask
+  `$0x7`;
+- `gc_sp_stores`: `mov` stores through a register holding `gc_sp`;
+- `gc_stack_stores`: `mov` stores through a register holding `gc_stack`, the
+  shadow stack (every root write, not only the `--ir-stats` fixed slots).
+
+Register contents come from a linear scan of each function: a RIP-relative
+`lea` names the symbol its destination holds, any other write to that
+register forgets it, and a call forgets the caller-saved registers. The
+scan ignores control flow, so the counts are x86-64 AT&T heuristics; the
+portable equivalents are the `--ir-stats` counters.
 
 Usage:
 
@@ -36,9 +48,20 @@ FRAME = re.compile(r"sub +\$0x([0-9a-f]+),%rsp")
 LEA_GC = re.compile(r"lea .*<gc_(sp|stack)>")
 STACK_SPILL = re.compile(r"mov +%r\w+,0x[0-9a-f]+\(%rsp\)")
 INDIRECT_CALL = re.compile(r"call +\*")
-TAG_TEST = re.compile(r"(and|test) +\$0x7,")
-COUNTERS = ("ins", "lea_gc", "spill_after_lea", "icall", "dcall", "check_arity",
-            "rsp_ops", "frame_bytes", "tag_tests")
+TAG_TEST = re.compile(r"(and|test) +\$0x[17],")
+COUNTERS = ("ins", "lea_gc", "spill_after_lea", "icall", "icall_known", "dcall",
+            "check_arity", "rsp_ops", "frame_bytes", "tag_tests", "gc_sp_stores",
+            "gc_stack_stores")
+LEA_SYMBOL = re.compile(r"^lea +\S*\(%rip\),%(\w+) +# [0-9a-f]+ <([^>+]+)>")
+REGISTER_CALL = re.compile(r"call +\*%(\w+)$")
+CALLER_SAVED = ("rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11")
+ALIASES = {
+    **{alias: "r" + base for base in ("ax", "bx", "cx", "dx")
+       for alias in ("r" + base, "e" + base, base, base[0] + "l", base[0] + "h")},
+    **{alias: "r" + base for base in ("si", "di", "bp", "sp")
+       for alias in ("r" + base, "e" + base, base, base + "l")},
+}
+STORE_TARGETS = {"gc_sp": "gc_sp_stores", "gc_stack": "gc_stack_stores"}
 
 
 def is_compiled(name):
@@ -50,19 +73,81 @@ def is_compiled(name):
     return "__" in name
 
 
-def count_instruction(counts, line, after_lea):
-    """Add one disassembled instruction line to `counts`; return whether it was a `lea_gc`."""
-    counts["ins"] += 1
-    if LEA_GC.search(line):
-        counts["lea_gc"] += 1
-        return True
-    if after_lea and STACK_SPILL.search(line):
-        counts["spill_after_lea"] += 1
-    if INDIRECT_CALL.search(line):
+def register(name):
+    """The 64-bit register that register operand `name` (without `%`) aliases."""
+    if re.match(r"^r\d+", name):
+        return re.sub(r"[dwb]$", "", name)
+    return ALIASES.get(name, name)
+
+
+def instruction(line):
+    """The instruction text of a disassembled line, without address or comment."""
+    text = line.split("\t", 1)[-1]
+    return text.split("#", 1)[0].strip(), text
+
+
+def destination(text):
+    """The last AT&T operand of instruction `text`, or an empty string."""
+    parts = text.split(None, 1)
+    if len(parts) < 2:
+        return ""
+    depth, start = 0, 0
+    for index, char in enumerate(parts[1]):
+        depth += char == "("
+        depth -= char == ")"
+        if char == "," and depth == 0:
+            start = index + 1
+    return parts[1][start:].strip()
+
+
+def track_registers(registers, text, full):
+    """Update the register-to-symbol map `registers` after instruction `text`."""
+    lea = LEA_SYMBOL.match(full)
+    target = destination(text)
+    if lea:
+        registers[register(lea.group(1))] = lea.group(2)
+    elif target.startswith("%"):
+        registers.pop(register(target[1:]), None)
+    if text.startswith("call"):
+        for name in CALLER_SAVED:
+            registers.pop(name, None)
+
+
+def count_store(counts, registers, text):
+    """Count a `mov` store through a register holding `gc_sp` or `gc_stack`."""
+    target = destination(text)
+    base = re.match(r"^[^(]*\(%(\w+)", target)
+    if text.startswith("mov") and base:
+        counter = STORE_TARGETS.get(registers.get(register(base.group(1))))
+        if counter:
+            counts[counter] += 1
+
+
+def count_call(counts, registers, text):
+    """Count a direct or register call, before the call clobbers registers."""
+    indirect = REGISTER_CALL.match(text)
+    if indirect:
         counts["icall"] += 1
-    elif "call" in line:
+        symbol = registers.get(register(indirect.group(1)))
+        counts["icall_known"] += symbol is not None
+        counts["check_arity"] += symbol == "cljn_check_arity"
+    elif text.startswith("call"):
         counts["dcall"] += 1
-        counts["check_arity"] += "<cljn_check_arity>" in line
+
+
+def count_instruction(counts, line, state):
+    """Add one disassembled instruction line to `counts`, updating the scan
+    `state` (`after_lea` and the `registers` map)."""
+    text, full = instruction(line)
+    counts["ins"] += 1
+    after_lea, state["after_lea"] = state["after_lea"], bool(LEA_GC.search(line))
+    if state["after_lea"]:
+        counts["lea_gc"] += 1
+    elif after_lea and STACK_SPILL.search(line):
+        counts["spill_after_lea"] += 1
+    count_call(counts, state["registers"], text)
+    counts["check_arity"] += text.startswith("call") and "<cljn_check_arity>" in full
+    count_store(counts, state["registers"], text)
     if "(%rsp)" in line:
         counts["rsp_ops"] += 1
     frame = FRAME.search(line)
@@ -70,22 +155,22 @@ def count_instruction(counts, line, after_lea):
         counts["frame_bytes"] += int(frame.group(1), 16)
     if TAG_TEST.search(line):
         counts["tag_tests"] += 1
-    return False
+    track_registers(state["registers"], text, full)
 
 
 def scan_functions(disassembly, exclude_prefixes=()):
     """Map each compiled function in an objdump listing to its pattern counters."""
     functions = {}
-    current, after_lea = None, False
+    current, state = None, {"after_lea": False, "registers": {}}
     for line in disassembly.splitlines():
         symbol = SYMBOL.match(line)
         if symbol:
             name = symbol.group(1)
             keep = is_compiled(name) and not name.startswith(tuple(exclude_prefixes))
             current = functions.setdefault(name, dict.fromkeys(COUNTERS, 0)) if keep else None
-            after_lea = False
+            state = {"after_lea": False, "registers": {}}
         elif current is not None and line.startswith(" "):
-            after_lea = count_instruction(current, line, after_lea)
+            count_instruction(current, line, state)
     return functions
 
 

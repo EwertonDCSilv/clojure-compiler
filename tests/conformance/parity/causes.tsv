@@ -5,6 +5,11 @@
 # last group catches the remaining unresolved clojure.core names.
 # A rule whose text is `case=<id>` names one case, for an output mismatch
 # that no message text identifies. A line that starts with `# ` is a comment.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	case=b.namespaces.namespace_objects
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=b.records_protocols.class_hierarchy_dispatch
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=c.clojure_core.readable_printing
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=c.clojure_core.metadata_sets_and_seqs
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=b.records_protocols.map_entry_protocols
 
 # I/O, environment and process effects (ADR-0030 AD1)
 ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
@@ -39,7 +44,6 @@ ADR-0030 AD1	símbolo não resolvido: PipedInputStream.
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1234	símbolo não resolvido: defmacro
 
 # protocols, records, types, reify and proxy
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1367	case=b.records_protocols.reify_hashed_items
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defprotocol
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: defrecord
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: deftype
@@ -183,19 +187,34 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_prot
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
 
 # missing or divergent clojure.core functions
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=c.clojure_core.format_floating_point
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword como fn requer
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	symbol requer string ou símbolo
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword requer string
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	apply: último argumento deve ser
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	format: conversão
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	read-string
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciável
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	fn: método deve ser
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	true nil 3
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	case=b.collections_transients.use_after_persistent
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	case=c.clojure_core.format_floating_point
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1392	símbolo não resolvido: sorted-
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1392	símbolo não resolvido: sorted?
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: *file*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: *in*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: getenv
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-unmap
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-publics
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-interns
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-map
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-refers
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: print-dup
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: promise
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: agent
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: time
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: re-matcher
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	símbolo não resolvido: 
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	keyword como fn requer
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	conj requer ao menos
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	symbol requer string ou símbolo
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	keyword requer string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	apply: último argumento deve ser
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	format: conversão
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	read-string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	não é sequenciável
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	fn: método deve ser
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	true nil 3
 # cases the bootstrap now runs further since #1292 (host throwables, arrays)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.string_double_value_of
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_interop.arrays_copy_of_range
