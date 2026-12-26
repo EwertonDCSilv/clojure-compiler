@@ -164,6 +164,9 @@ are informative and cannot replace the primary gate.
 - An unknown IR mode is a CLI error.
 - This specification does not permit `safe` to become the default. That change requires
   a superseding ADR and a new benchmark decision.
+  [ADR-0034](adr/0034-ir-migration-promotion-and-direct-path-retirement.md)
+  (**Proposed**) defines that decision, its compile budgets, its HTTP rule, and the
+  retirement of the direct path; no default has changed.
 
 ### 4.3 Diagnostic output
 
@@ -599,7 +602,9 @@ outside `safe` until changed and remeasured.
 ### 13.4 Permanent optional status
 
 Passing this gate permits explicit use of `--ir-opt safe`; it does not permit changing
-the default. This ADR intentionally keeps `none` as the default.
+the default. This ADR intentionally keeps `none` as the default. The conditions for a
+later default change are those of
+[ADR-0034](adr/0034-ir-migration-promotion-and-direct-path-retirement.md) D7.
 
 ## 14. Test matrix
 

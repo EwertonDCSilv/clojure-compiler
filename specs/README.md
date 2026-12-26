@@ -263,6 +263,17 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 - [0032](adr/0032-runtime-minimum-isa-popcnt.md) — **Proposed**: on x86-64 the C
   runtime is compiled with `-mpopcnt`, so a native executable requires POPCNT
   and refuses a CPU without it at start with a diagnostic and status 1 (#1381).
+- [0034](adr/0034-ir-migration-promotion-and-direct-path-retirement.md) —
+  **Proposed**: the whole-function IR is completed behind `--ir-opt safe`,
+  promoted to the default only after a versioned gate and maintainer approval,
+  and the direct path is retired after one release with no open IR-only
+  critical defect (#491):
+  - compile budgets against `--ir-opt none`: compiler instructions ≤ 1.10× in
+    total and ≤ 1.15× per program, RSS ≤ 1.10×, executable and `.text` size
+    ≤ 1.00×;
+  - an HTTP no-regression rule on instructions per response, throughput, P99,
+    and RSS;
+  - after the retirement, `--ir-opt none` selects the IR without optional passes.
 
 ## Resumo das decisões
 

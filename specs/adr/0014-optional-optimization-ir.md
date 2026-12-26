@@ -101,6 +101,9 @@ setting.
 
 This ADR does not permit making IR optimization the default. A future default change
 requires a superseding ADR.
+[ADR-0034](0034-ir-migration-promotion-and-direct-path-retirement.md) (**Proposed**)
+is that decision: it permits the change only after its versioned promotion gate passes
+and the maintainer approves it. Until then `none` remains the default.
 
 ### IR shape
 

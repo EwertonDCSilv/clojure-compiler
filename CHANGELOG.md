@@ -9,6 +9,15 @@ tags.
 ## [Unreleased]
 
 ### Added
+- ADR-0034 (#491, **Proposed**) plans the migration to the optimization IR:
+  complete the whole-function IR behind `--ir-opt safe`, admit each pass by a
+  fixed rule, and change the default only after a versioned gate and maintainer
+  approval. It fixes compile budgets against `--ir-opt none` (compiler
+  instructions ≤ 1.10× in total and ≤ 1.15× per program, RSS ≤ 1.10×, executable
+  size ≤ 1.00×) and an HTTP no-regression rule. The direct path is frozen once the
+  integral IR mode lands, and removed after one release with no open IR-only
+  critical defect. After that, `--ir-opt none` selects the IR without optional
+  passes. No default changes now.
 - `clojure-native build --ir-opt safe --ir-dump ARQUIVO` writes the optimization IR
   of each scalar island folded from a primitive call (#494). Each record shows the
   source function, the input IR and the IR after each safe pass, root planning
