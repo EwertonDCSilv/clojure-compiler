@@ -16,6 +16,7 @@ pub(crate) struct Runtime {
     // Binary (Value, Value) -> Value operations.
     pub(crate) add: FuncId,
     pub(crate) sub: FuncId,
+    pub(crate) neg: FuncId,
     pub(crate) mul: FuncId,
     pub(crate) quot: FuncId,
     pub(crate) mod_: FuncId,
@@ -389,6 +390,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
     Runtime {
         add: f("cljn_add"),
         sub: f("cljn_sub"),
+        neg: f("cljn_neg"),
         mul: f("cljn_mul"),
         quot: f("cljn_quot"),
         mod_: f("cljn_mod"),

@@ -187,11 +187,21 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `agent` | | | ✅ | no value is an agent: `(instance? clojure.lang.Agent x)` is false and `agent-error` throws as the JVM does for a non-agent (#1350) |
 | `core.async` / channels | | | ✅ | requer scheduler/go-blocks; muito pós-MVP |
 
-As marcas nesta tabela descrevem o escopo-alvo original, não o snapshot executável.
-Vars dinâmicas e `binding` já sustentam os caminhos ativos de redirecionamento e
-streams em memória; bindings adicionais dependentes de threads continuam futuros. O
-contrato de implementação, streams, arquivos e reader em runtime está em
-[IO_SPEC](IO_SPEC.md).
+The MVP, Later and Out columns preserve the historical scope. The
+[controlled-state contract](CONTROLLED_STATE_SPEC.md#validation) links the
+current executable cases. Atoms, volatiles and reentrant single-threaded
+bindings have active fixtures. Thread-local isolation remains **Planned**.
+[ADR-0023](adr/0023-single-threaded-core-async-subset.md) describes the active
+single-threaded channel subset that followed the original table.
+
+The native `set!` can change the active binding of a nondynamic compiled
+`def`, since `binding` can bind that Var. Clojure/JVM requires a dynamic
+Var for this use. Compiled `alter-var-root` changes an active binding in
+place and rejects immutable compiled function roots. The JVM instead
+changes the Var root, even when a thread binding is active. Repeating a
+top-level `def` retains Var identity and updates its root, as verified by
+[b.references.var_redefinition_identity](../tests/conformance/level-b-semantics/references/var-redefinition-identity/case.toml).
+See [IO_SPEC](IO_SPEC.md) for dynamic bindings used by streams and readers.
 
 ---
 

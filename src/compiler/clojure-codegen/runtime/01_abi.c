@@ -13,6 +13,7 @@ Value cljn_empty(void);
 int cljn_truthy(Value v);
 Value cljn_add(Value a, Value b);
 Value cljn_sub(Value a, Value b);
+Value cljn_neg(Value a);
 Value cljn_mul(Value a, Value b);
 Value cljn_quot(Value a, Value b);
 Value cljn_mod(Value a, Value b);

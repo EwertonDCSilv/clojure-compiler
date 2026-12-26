@@ -74,6 +74,34 @@ impl Refers {
     }
 }
 
+/// Checks that an alias is unbound or already refers to the requested namespace.
+pub fn check_alias(
+    aliases: &std::collections::HashMap<String, String>,
+    alias: &str,
+    target: &str,
+) -> Result<(), String> {
+    match aliases.get(alias) {
+        Some(current) if current != target => Err(format!(
+            "alias {alias} já vinculado a {current}; recebido {target}"
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Records explicit aliases from the libspecs, rejecting conflicting targets.
+pub fn declared_aliases(
+    specs: &[Libspec],
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let mut aliases = std::collections::HashMap::new();
+    for spec in specs {
+        for alias in &spec.aliases {
+            check_alias(&aliases, &alias.name, &spec.lib)?;
+            aliases.insert(alias.name.clone(), spec.lib.clone());
+        }
+    }
+    Ok(aliases)
+}
+
 /// One parsed libspec.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Libspec {

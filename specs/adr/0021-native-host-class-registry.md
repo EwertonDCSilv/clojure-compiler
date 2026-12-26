@@ -268,6 +268,12 @@ from a UTF-16-sized char input. Invalid argument types use
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 
+The native reference classes support nominal tests and protocol dispatch for
+`clojure.lang.IReference`, `IRef`, `IDeref`, `IBlockingDeref`, and `IPending`
+(#1326). Atoms and Vars implement `IRef` and `IReference`. Namespaces implement
+`IReference`. Volatiles implement `IDeref`, while delays implement `IDeref` and
+`IPending`. Futures implement `IDeref`, `IBlockingDeref`, and `IPending`.
+
 ## Alternatives
 
 - **Keep interop out and patch sources:** invalid evidence for the pinned corpus

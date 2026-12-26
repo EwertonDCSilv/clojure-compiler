@@ -16,6 +16,39 @@ if ! grep -Fq '## [Unreleased]' CHANGELOG.md; then
   exit 1
 fi
 
+echo "Checking controlled-state evidence..."
+state_evidence="specs/CONTROLLED_STATE_SPEC.md"
+state_evidence_rows="$(awk '
+  /^\| Observable contract \| Evidence \|$/ { current = 1; getline; next }
+  current && /^\|/ { print; next }
+  current { exit }
+' "$state_evidence")"
+if [[ -z "$state_evidence_rows" ]]; then
+  echo "missing controlled-state evidence table: $state_evidence" >&2
+  exit 1
+fi
+while IFS= read -r evidence_row; do
+  active_fixture=false
+  while IFS= read -r case_path; do
+    if [[ ! -f "specs/$case_path" ]]; then
+      echo "missing controlled-state fixture: $case_path" >&2
+      exit 1
+    fi
+    if grep -Fxq 'status = "active"' "specs/$case_path"; then
+      active_fixture=true
+    fi
+  done < <(awk '{
+    while (match($0, /\.\.\/tests\/conformance\/[^)]+\/case\.toml/)) {
+      print substr($0, RSTART, RLENGTH)
+      $0 = substr($0, RSTART + RLENGTH)
+    }
+  }' <<< "$evidence_row")
+  if [[ "$active_fixture" != true ]]; then
+    echo "missing active evidence in $state_evidence: $evidence_row" >&2
+    exit 1
+  fi
+done <<< "$state_evidence_rows"
+
 echo "Checking AI contributor instructions..."
 for required_rule in \
   AGENTS.md \

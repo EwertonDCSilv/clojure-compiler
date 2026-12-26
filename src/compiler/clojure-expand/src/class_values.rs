@@ -47,6 +47,9 @@ pub fn type_predicate(full: &str) -> Option<&'static str> {
         // Delays, futures, LazySeqs and Iterates (#1351).
         "clojure.lang.IPending" => "__cljn-pending?",
         "clojure.lang.IDeref" => "__cljn-ideref?",
+        "clojure.lang.IRef" => "__cljn-iref?",
+        "clojure.lang.IReference" => "__cljn-ireference?",
+        "clojure.lang.IBlockingDeref" => "future?",
         "clojure.lang.Atom" => "__cljn-atom-instance?",
         // Struct maps (#1349) and agents (#1350) are not native.
         "clojure.lang.PersistentStructMap" | "clojure.lang.Agent" => "__cljn-no-instance?",

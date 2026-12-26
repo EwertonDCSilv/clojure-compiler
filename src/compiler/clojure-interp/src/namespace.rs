@@ -32,7 +32,8 @@
 use crate::exceptions::exception;
 use crate::{Control, EvalError, Interp, E};
 use clojure_expand::namespace_decl::{
-    core_refers, libspec, libspecs, short_class_name, Clause, Libspec,
+    check_alias, core_refers, declared_aliases, libspec, libspecs, short_class_name, Clause,
+    Libspec,
 };
 use clojure_expand::NsEnv;
 use clojure_span::Span;
@@ -62,17 +63,14 @@ impl Interp {
     ///
     /// Returns the failure of loading a required namespace.
     pub(crate) fn enter_namespace(&mut self, args: &[SForm]) -> Result<(), EvalError> {
+        let specs = libspecs(args.get(1..).unwrap_or_default());
+        let aliases = declared_aliases(&specs).map_err(EvalError::new)?;
         if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta()) {
             let ns = n.name.clone();
             self.set_namespace(&ns);
             self.follow_ns_form();
         }
-        let specs = libspecs(args.get(1..).unwrap_or_default());
-        self.aliases = specs
-            .iter()
-            .filter(|spec| spec.clause == Clause::Require)
-            .filter_map(|spec| Some((spec.first_alias()?.to_owned(), spec.lib.clone())))
-            .collect();
+        self.aliases = aliases;
         let clauses = args.get(1..).unwrap_or_default();
         self.referrals = Referrals {
             core: core_refers(clauses).env(),
@@ -108,6 +106,8 @@ impl Interp {
                 continue;
             };
             if let Some(alias) = spec.first_alias() {
+                check_alias(&self.aliases, alias, &spec.lib)
+                    .map_err(|message| EvalError::at(message, span))?;
                 self.aliases.insert(alias.to_owned(), spec.lib.clone());
             }
             self.referrals.add(&spec);
@@ -136,8 +136,10 @@ impl Interp {
         else {
             return Err(EvalError::at("alias requer dois símbolos", span).into());
         };
-        self.aliases
-            .insert(alias.name.clone(), namespace.to_string());
+        let namespace = namespace.to_string();
+        check_alias(&self.aliases, &alias.name, &namespace)
+            .map_err(|message| EvalError::at(message, span))?;
+        self.aliases.insert(alias.name.clone(), namespace);
         Ok(Value::Nil)
     }
 

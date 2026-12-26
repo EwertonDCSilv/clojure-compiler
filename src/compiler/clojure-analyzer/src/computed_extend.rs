@@ -30,7 +30,17 @@ use clojure_syntax::{Form, Name, SForm};
 const FUNCTION_KEY: i64 = 1003;
 
 /// Class values of native values that [`HIERARCHY_CLASSES`] does not list.
-const OTHER_NATIVE_CLASSES: [&str; 1] = ["java.lang.Character"];
+const OTHER_NATIVE_CLASSES: &[&str] = &[
+    "java.lang.Character",
+    "clojure.lang.Atom",
+    "clojure.lang.Volatile",
+    "clojure.lang.Delay",
+    "clojure.lang.IDeref",
+    "clojure.lang.IRef",
+    "clojure.lang.IReference",
+    "clojure.lang.IPending",
+    "clojure.lang.IBlockingDeref",
+];
 
 /// Whether `target`, the type operand of `extend`, is computed at run time:
 /// a call, such as `(class x)`. A symbol is a type name, as in the bootstrap

@@ -1,0 +1,7 @@
+(prn (- (bigdec "-1E+3")) (abs (bigdec "-1E+3")) (- (bigdec "0E+3")) (- 0.0) (- -0.0))
+(defn negate [x] (- x))
+(prn (- 42) (- -4611686018427387904)
+     (negate 42) (negate -4611686018427387904)
+     (negate 3/4) (negate 7N)
+     (try (negate Long/MIN_VALUE)
+          (catch ArithmeticException _ :overflow)))

@@ -2775,8 +2775,7 @@ impl<'a> FnGen<'a> {
             Prim::Sub => {
                 if args.len() == 1 {
                     let (v, pv) = self.operand(&args[0])?;
-                    let zero = self.konst(1); // MK_FIX(0) is immediate and unrooted.
-                    let r = self.call2(self.rt.sub, zero, v);
+                    let r = self.call1(self.rt.neg, v);
                     self.gc_popn(pv as usize);
                     Ok(r)
                 } else {

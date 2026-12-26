@@ -61,6 +61,41 @@ fn run_calls_main_only_when_requested_and_preserves_output_on_error() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("missing-cli-symbol"));
 }
 
+/// The bootstrap loads reducers from the embedded source without project roots.
+#[test]
+fn run_loads_embedded_reducers_namespace() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("script.clj"),
+        "(ns script (:require [clojure.core.reducers :as r]))\n\
+         (prn (r/reduce + (r/map inc [1 2 3])))",
+    )
+    .unwrap();
+    let output = run(&["run", "script.clj"], root.path());
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"9\n");
+}
+
+/// An alias collision must report the two targets in both frontends.
+#[test]
+fn namespace_alias_collision_is_a_diagnostic() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("script.clj"),
+        "(ns script (:require [clojure.set :as x] [clojure.string :as x]))",
+    )
+    .unwrap();
+    for command in ["run", "build"] {
+        let output = run(&[command, "script.clj"], root.path());
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("alias x já vinculado a clojure.set; recebido clojure.string"),
+            "{command}: {stderr}"
+        );
+    }
+}
+
 #[test]
 fn invalid_dispatch_and_missing_arguments_fail_with_usage() {
     let root = tempfile::tempdir().unwrap();

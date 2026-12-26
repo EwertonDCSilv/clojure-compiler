@@ -1491,7 +1491,8 @@ ADR-0020 (Proposed); routing: #394 → #415 → #416 → #419 → #417; stream v
   hardening tasks. Status: Planned.
 - **Step 8:** Add bounded concurrent HTTP without losing GC, cancellation or
   backpressure guarantees; includes `core.async`. Tracking: #58–#65; refine tasks
-  above 8 SP. Status: Planned.
+  above 8 SP. The [structured task specification](ASYNC_RUNTIME_SPEC.md)
+  defines the planned lifecycle and gates. Status: Planned.
 
 ## Related evidence
 

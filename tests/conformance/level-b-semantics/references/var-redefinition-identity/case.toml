@@ -1,0 +1,11 @@
+id = "b.references.var_redefinition_identity"
+level = "B"
+area = "semantics/references"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Repeating a def preserves Var identity and updates its root; repeated defn and same-target aliases remain valid."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/42"

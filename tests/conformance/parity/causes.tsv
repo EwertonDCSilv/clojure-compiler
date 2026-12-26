@@ -48,7 +48,6 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1224	símbolo não resolvido: extend
 
 # embedded namespaces that `run` does not load
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1250	case=c.clojure_core_reducers.views_and_fold
 
 # numeric contract (specs/NUMERIC_CONTRACT.md, #1200)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	operação requer inteiros

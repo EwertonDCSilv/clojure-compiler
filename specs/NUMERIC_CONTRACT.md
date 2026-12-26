@@ -27,7 +27,9 @@ interpreter's numbers are documented in
 ## Result class of `+`, `-`, `*` and `/`
 
 For two operands, the result class is the wider class of the pair, in this
-order: Long < BigInt < Ratio < BigDecimal < Double. Exceptions to the order:
+order: Long < BigInt < Ratio < BigDecimal < Double. Compiled unary minus
+preserves a BigDecimal’s scale and flips the sign of floating-point zero
+(#959). Exceptions to the promotion order:
 
 - A Double operand makes a Double result, whatever the other operand is.
 - An exact Ratio result that is an integer is a BigInt: `(+ 1/2 1/2)` is

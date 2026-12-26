@@ -17,7 +17,20 @@ tags.
   macro bodies (#1319).
 - Compiled core scalar parsers `parse-double` and `parse-boolean` (#401).
 
+- Document the incremental core.async compatibility gates and planned cancellation contract (#64).
+- Specify planned Linux readiness, structured tasks, and cancellation gates (#58).
+- Document ownership and observable behavior of persistent values and mutable references (#40).
+- Align state and transient documentation with conformance and check active fixture references (#48).
+- Exercise collection ownership through seeded histories under GC stress (#47).
+
 ### Fixed
+
+- Preserve BigDecimal scale and floating-point signed zero in unary negation (#959).
+- Reject conflicting namespace aliases before bootstrap evaluation or AOT reflection (#42).
+- Verify bootstrap loading of the bundled reducers namespace from an empty project (#1250).
+- Reference interface tests and protocol extensions distinguish atoms,
+  volatiles, delays, Vars, namespaces and futures while keeping the dispatch
+  table shared with class introspection (#1326).
 - Invalid lexical assignments and unresolved Var targets in `set!` report
   a dedicated diagnostic at the target (#41).
 - `clojure.java.io/as-file` returns native File objects, which its writer

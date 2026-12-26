@@ -288,6 +288,9 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 Estas specs são vivas. A classificação executável da compatibilidade é sempre baseada
 no código e nas fixtures atuais, não em itens aspiracionais.
 
+The [controlled-state contract](CONTROLLED_STATE_SPEC.md) describes ownership,
+reference updates and known differences from the JVM.
+
 The [reader span contract](READER_SPAN_SPEC.md) (#85) fixes the byte ranges of forms
 that reader macros build.
 

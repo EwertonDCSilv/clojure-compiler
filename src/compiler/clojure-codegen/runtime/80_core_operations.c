@@ -54,6 +54,19 @@ Value cljn_sub(Value a, Value b) {
     if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, -1);
     return mk_float(num_to_double(a,"-") - num_to_double(b,"-"));
 }
+/* Negate a number, preserving the BigDecimal scale and flipping signed zero.
+ * GC: may allocate; the caller roots the operand. */
+Value cljn_neg(Value a) {
+    a = num_unbyte(a);
+    if (IS_FIX(a) && FIX(a) != FIXNUM_MIN) return MK_FIX(-FIX(a));
+    if (num_is_bigdec(a)) {
+        DecTemp t = dec_of(a);
+        t.unscaled.sign = -t.unscaled.sign;
+        return dec_value(t);
+    }
+    if (num_is_exact(a)) return exact_add(MK_FIX(0), a, -1);
+    return mk_float(-num_to_double(a, "-"));
+}
 /* Multiply: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
     a = num_unbyte(a);

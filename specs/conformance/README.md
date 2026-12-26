@@ -79,8 +79,10 @@ multimethods, and transients:
 - multimethods: keyword, numeric, multi-argument, structural, and `:default` dispatch
   are active; invokable-keyword dispatch and `derive`/`isa?` hierarchies remain
   `xfail`;
-- transients: vector, map, and set construction plus bulk GC stress are active;
-  `disj!`/`pop!`, edit tokens, and invalidation after `persistent!` remain `xfail`;
+- transients: vector, map and set construction plus bulk GC stress are active.
+  Vector edit tokens are invalidated by `persistent!`. The JVM comparison for
+  use after freeze remains `xfail` because the native error is fatal. The
+  `disj!` gap remains `xfail`, and native `pop!` remains **Planned**.
 - the level-D exception library case is active and exercises recovery at an API
   boundary.
 
