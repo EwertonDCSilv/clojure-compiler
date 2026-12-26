@@ -1,290 +1,295 @@
 # Runtime ABI (#1209): the single source of the entry points and data objects
 # the code generator imports. `make runtime-abi` generates runtime/01_abi.c from
 # it, and clojure-codegen declares its Cranelift imports from it, in this order.
-# Columns: kind (fn|data), symbol, C type (return type of a function), and the
-# C parameter list of a function or the array suffix of a data object.
-fn	cljn_str_from	Value	const char *p, long len
-fn	cljn_vec_of	Value	const Value *items, int64_t n
-fn	cljn_empty	Value	void
-fn	cljn_truthy	int	Value v
-fn	cljn_add	Value	Value a, Value b
-fn	cljn_sub	Value	Value a, Value b
-fn	cljn_mul	Value	Value a, Value b
-fn	cljn_quot	Value	Value a, Value b
-fn	cljn_mod	Value	Value a, Value b
-fn	cljn_lt	Value	Value a, Value b
-fn	cljn_le	Value	Value a, Value b
-fn	cljn_gt	Value	Value a, Value b
-fn	cljn_ge	Value	Value a, Value b
-fn	cljn_max2	Value	Value a, Value b
-fn	cljn_min2	Value	Value a, Value b
-fn	cljn_eq	Value	Value a, Value b
-fn	cljn_cons	Value	Value h, Value t
-fn	cljn_str_concat	Value	Value a, Value b
-fn	cljn_str_concat3	Value	Value a, Value b, Value c
-fn	cljn_inc	Value	Value a
-fn	cljn_unchecked_inc	Value	Value x
-fn	cljn_dec	Value	Value a
-fn	cljn_not	Value	Value v
-fn	cljn_nilp	Value	Value v
-fn	cljn_emptyp	Value	Value v
-fn	cljn_first	Value	Value v
-fn	cljn_rest	Value	Value v
-fn	cljn_count	Value	Value v
-fn	cljn_to_str	Value	Value v
-fn	cljn_print	void	Value v
-fn	cljn_pr	void	Value v
-fn	cljn_print_space	void	void
-fn	cljn_print_newline	void	void
-fn	cljn_out_check	void	void
-fn	cljn_out_newline	void	void
-fn	cljn_gc_enter	Value	Value nslots
-data	gc_stack	Value	[]
-data	cljn_const_cache	Value	[]
-fn	cljn_const_register	void	Value id, Value v
-data	gc_sp	int64_t	
-fn	cljn_make_fn	Value	Value code, Value arity, Value nfree
-fn	cljn_fn_set_free	void	Value fn, Value i, Value v
-fn	cljn_fn_free	Value	Value fn, Value i
-fn	cljn_fn_code	Value	Value fn
-fn	cljn_as_fn	Value	Value f
-fn	cljn_throw_arity	void	Value argc, Value bytes, Value len
-fn	cljn_collect_rest	Value	Value argc, Value argv, Value nfixed
-fn	cljn_spread_args	Value	Value fixed_argc, Value coll
-fn	cljn_kw	Value	const char *p, long len
-fn	cljn_sym	Value	const char *p, long len
-fn	cljn_symbolp	Value	Value x
-fn	cljn_seqp	Value	Value x
-fn	cljn_str_index_of	Value	Value s, Value sub, Value from
-fn	cljn_str_starts_with	Value	Value s, Value prefix
-fn	cljn_str_ends_with	Value	Value s, Value suffix
-fn	cljn_str_replace	Value	Value s, Value match, Value replacement
-fn	cljn_str_upper	Value	Value s
-fn	cljn_str_lower	Value	Value s
-fn	cljn_str_trim	Value	Value s, Value mode
-fn	cljn_str_sub	Value	Value s, Value start, Value end
-fn	cljn_str_capitalize	Value	Value s
-fn	cljn_str_format_float	Value	Value conversion, Value precision, Value x
-fn	cljn_keyword	Value	Value x
-fn	cljn_keyword2	Value	Value ns, Value name
-fn	cljn_fnp	Value	Value x
-fn	cljn_sortedp	Value	Value x
-fn	cljn_setp	Value	Value x
-fn	cljn_satisfies	Value	Value method_id, Value x
-fn	cljn_identical	Value	Value a, Value b
-fn	cljn_bit_and	Value	Value a, Value b
-fn	cljn_bits	Value	Value op, Value x, Value y
-fn	cljn_long	Value	Value x
-fn	cljn_unchecked_long	Value	Value x
-fn	cljn_unchecked_int	Value	Value x
-fn	cljn_long_from_halves	Value	Value high, Value low
-fn	cljn_bigint_parse	Value	Value text, Value radix, Value java
-fn	cljn_integer_to_string	Value	Value n, Value radix
-fn	cljn_promoting_arith	Value	Value op, Value a, Value b
-fn	cljn_double_to_integer	Value	Value d, Value java
-fn	cljn_math	Value	Value op, Value x, Value y
-fn	cljn_hasheq	Value	Value op, Value x, Value y
-fn	cljn_process_control	Value	Value op, Value a, Value b
-fn	cljn_multi_method	Value	Value mid, Value dv
-fn	cljn_multi_dispatch_fn	Value	Value mid
-fn	cljn_multi_record	Value	Value mid, Value f
-fn	cljn_multi_id	Value	Value f
-fn	cljn_set_multi_isa_hook	Value	Value f
-fn	cljn_ratio_part	Value	Value r, Value part
-fn	cljn_sorted_empty_by	Value	Value kind, Value cmp
-fn	cljn_sorted_comparator	Value	Value coll
-fn	cljn_to_bigdec	Value	Value x
-fn	cljn_bigdec_integer	Value	Value d
-fn	cljn_set_not_fn_hook	Value	Value f
-fn	cljn_set_no_method_hook	Value	Value f
-fn	cljn_set_cast_hook	Value	Value f
-fn	cljn_set_arity_hook	Value	Value f
-fn	cljn_set_stack_overflow_hook	Value	Value f
-fn	cljn_throw_stack_overflow	void	void
-data	cljn_stack_limit	uintptr_t	
-fn	cljn_ref_new	Value	Value kind, Value value
-fn	cljn_ref_get	Value	Value ref
-fn	cljn_ref_put	Value	Value ref, Value kind, Value value
-fn	cljn_ref_kind	Value	Value x
-fn	cljn_ref_meta	Value	Value ref
-fn	cljn_ref_set_meta	Value	Value ref, Value meta
-fn	cljn_ref_watches	Value	Value x
-fn	cljn_ref_set_watches	Value	Value ref, Value watches
-fn	cljn_uuid_parse	Value	Value text
-fn	cljn_sb_new	Value	Value capacity
-fn	cljn_sb_append	Value	Value sb, Value s
-fn	cljn_sb_to_string	Value	Value sb
-fn	cljn_sb_length	Value	Value sb
-fn	cljn_sb_delete	Value	Value sb, Value index
-fn	cljn_sb_resize	Value	Value sb, Value length
-fn	cljn_sb_capacity	Value	Value sb
-fn	cljn_sbp	Value	Value x
-fn	cljn_host_object_new	Value	Value cls, Value fields
-fn	cljn_host_object_class	Value	Value v
-fn	cljn_host_object_slot	Value	Value v, Value index
-fn	cljn_host_object_set	Value	Value v, Value index, Value value
-fn	cljn_jvm	Value	Value opcode, Value subject, Value payload
-fn	cljn_regex_compile	Value	Value source
-fn	cljn_regex_find	Value	Value prog, Value input, Value start
-fn	cljn_regex_matches	Value	Value prog, Value input
-fn	cljn_regex_slice	Value	Value input, Value from, Value to
-fn	cljn_regex_next	Value	Value input, Value pos
-fn	cljn_print_set_hook	Value	Value fn
-fn	cljn_print_native	Value	Value w, Value v
-fn	cljn_gensym_next	Value	void
-fn	cljn_random_uuid	Value	void
-fn	cljn_symbol	Value	Value x
-fn	cljn_symbol2	Value	Value ns, Value name
-fn	cljn_name	Value	Value x
-fn	cljn_namespace	Value	Value x
-fn	cljn_vec_empty	Value	void
-fn	cljn_set_alloc	Value	Value n
-fn	cljn_set_push	void	Value set, Value x
-fn	cljn_set_unique	Value	Value set, Value flags
-fn	cljn_map_unique	Value	Value map, Value flags
-fn	cljn_map_alloc	Value	Value n
-fn	cljn_map_set	void	Value map, Value i, Value k, Value v
-fn	cljn_get	Value	Value coll, Value key
-fn	cljn_get_or	Value	Value coll, Value key, Value nf
-fn	cljn_get_keyword	Value	Value coll, Value key
-fn	cljn_get_keyword_or	Value	Value coll, Value key, Value fallback
-fn	cljn_nth	Value	Value coll, Value idx
-fn	cljn_nth_or	Value	Value coll, Value idx, Value nf
-fn	cljn_assoc	Value	Value coll, Value k, Value v
-fn	cljn_map_dissoc	Value	Value map, Value k
-fn	cljn_contains	Value	Value coll, Value key
-fn	cljn_map_keys	Value	Value map
-fn	cljn_map_vals	Value	Value map
-fn	cljn_conj	Value	Value coll, Value x
-fn	cljn_sorted_map_empty	Value	void
-fn	cljn_sorted_set_empty	Value	void
-fn	cljn_sorted_assoc	Value	Value m, Value k, Value v
-fn	cljn_compare	Value	Value a, Value b
-fn	cljn_try	Value	Value body, Value catch, Value finally
-fn	cljn_throw	Value	Value v
-fn	cljn_multi_register	void	Value mid, Value fn
-fn	cljn_multi_call	Value	Value mid, Value argc, Value argv_
-fn	cljn_slurp	Value	Value path
-fn	cljn_spit	Value	Value path, Value content
-fn	cljn_file_exists	Value	Value path
-fn	cljn_getenv	Value	Value name
-fn	cljn_with_out_str	Value	Value thunk
-fn	cljn_var_get	Value	Value id
-fn	cljn_with_binding	Value	Value id, Value nv, Value thunk
-fn	cljn_read_line	Value	void
-fn	cljn_string_reader	Value	Value s
-fn	cljn_string_writer	Value	void
-fn	cljn_writer_to_string	Value	Value w
-fn	cljn_stream_closed	Value	Value x
-fn	cljn_reader_p	Value	Value x
-fn	cljn_writer_p	Value	Value x
-fn	cljn_read_char_from	Value	Value rv
-fn	cljn_read_line_from	Value	Value rv
-fn	cljn_unread_char_to	Value	Value rv, Value ch
-fn	cljn_write_to	Value	Value wv, Value s
-fn	cljn_flush_writer	Value	Value wv
-fn	cljn_closeable_p	Value	Value x
-fn	cljn_char	Value	Value x
-fn	cljn_int	Value	Value x
-fn	cljn_charp	Value	Value x
-fn	cljn_path_join	Value	Value a, Value b
-fn	cljn_file_name	Value	Value p
-fn	cljn_parent	Value	Value p
-fn	cljn_bytes	Value	Value s
-fn	cljn_bytes_to_string	Value	Value b
-fn	cljn_bget	Value	Value b, Value i
-fn	cljn_bset	Value	Value b, Value i, Value x
-fn	cljn_bytes_of_vec	Value	Value v
-fn	cljn_bytes_to_vec	Value	Value b
-fn	cljn_valid_utf8	Value	Value b
-fn	cljn_byte_input_stream	Value	Value b
-fn	cljn_byte_output_stream	Value	void
-fn	cljn_read_bytes	Value	Value rv, Value nv
-fn	cljn_write_bytes	Value	Value wv, Value b
-fn	cljn_output_bytes	Value	Value wv
-fn	cljn_read_block	Value	Value rv, Value nv
-fn	cljn_byte_input_p	Value	Value x
-fn	cljn_byte_output_p	Value	Value x
-fn	cljn_seek_file	Value	Value rv, Value nv
-fn	cljn_truncate_file	Value	Value wv, Value nv
-fn	cljn_position_file	Value	Value rv
-fn	cljn_file_reader_p	Value	Value x
-fn	cljn_file_writer_p	Value	Value x
-fn	cljn_create_symlink	Value	Value target, Value linkpath
-fn	cljn_read_link	Value	Value path
-fn	cljn_native_symlink_p	Value	Value path
-fn	cljn_path_absolute	Value	Value path
-fn	cljn_path_normalize	Value	Value path
-fn	cljn_real_path	Value	Value path
-fn	cljn_process_cwd	Value	void
-fn	cljn_process_environment	Value	void
-fn	cljn_process_stop_handler	Value	void
-fn	cljn_process_stop_requested	Value	void
-fn	cljn_process_run	Value	Value argv, Value options
-fn	cljn_process_info	Value	void
-fn	cljn_slurp_bytes	Value	Value path
-fn	cljn_spit_bytes	Value	Value path, Value b
-fn	cljn_read_string	Value	Value sv
-fn	cljn_read_from	Value	Value rv
-fn	cljn_read_string_tagged	Value	Value sv, Value tagfn
-fn	cljn_read_from_tagged	Value	Value rv, Value tagfn
-fn	cljn_reader_eof	Value	Value rv
-fn	cljn_set_args	void	int64_t argc, char **argv
-fn	cljn_writer	Value	Value path
-fn	cljn_reader	Value	Value path
-fn	cljn_close	Value	Value x
-fn	cljn_mkdir	Value	Value path
-fn	cljn_mkdirs	Value	Value path
-fn	cljn_list_dir	Value	Value path
-fn	cljn_delete_file	Value	Value path
-fn	cljn_rename	Value	Value from, Value to
-fn	cljn_directoryp	Value	Value path
-fn	cljn_filep	Value	Value path
-fn	cljn_file_size	Value	Value path
-fn	cljn_file_modified	Value	Value path
-fn	cljn_global_get	Value	Value idx
-fn	cljn_global_set	Value	Value idx, Value v
-fn	cljn_div	Value	Value a, Value b
-fn	cljn_floatp	Value	Value x
-fn	cljn_double	Value	Value x
-fn	cljn_unchecked_byte	Value	Value x
-fn	cljn_stringp	Value	Value x
-fn	cljn_intp	Value	Value x
-fn	cljn_keywordp	Value	Value x
-fn	cljn_vec_meta	Value	Value x
-fn	cljn_vec_with_meta	Value	Value x, Value meta
-fn	cljn_vectorp	Value	Value x
-fn	cljn_bytesp	Value	Value x
-fn	cljn_str_split	Value	Value s, Value sep
-fn	cljn_parse_http_request	Value	Value sv
-fn	cljn_serialize_http_response	Value	Value resp
-fn	cljn_http_server_open	Value	Value port_v
-fn	cljn_http_server_open_host	Value	Value port_v, Value host_v
-fn	cljn_http_server_port	Value	Value sv
-fn	cljn_http_server_accept	Value	Value sv
-fn	cljn_http_server_respond	Value	Value sv, Value response
-fn	cljn_http_server_close	Value	Value sv
-fn	cljn_http_server_stop	Value	Value sv
-fn	cljn_float_from_bits	Value	Value bits
-fn	cljn_flush	Value	void
-fn	cljn_read_char	Value	void
-fn	cljn_transient	Value	Value coll
-fn	cljn_persistent_bang	Value	Value t
-fn	cljn_conj_bang	Value	Value t, Value x
-fn	cljn_assoc_bang	Value	Value t, Value k, Value v
-fn	cljn_dissoc_bang	Value	Value t, Value k
-fn	cljn_make_record	Value	Value type_name, Value map
-fn	cljn_type_key	Value	Value v
-fn	cljn_protocol_key	Value	Value v
-fn	cljn_class_code	Value	Value v
-fn	cljn_zerop	Value	Value v
-fn	cljn_seq	Value	Value v
-fn	cljn_lazy_seq	Value	Value body
-fn	cljn_lazy_filter	Value	Value pred, Value coll
-fn	cljn_class_isa	Value	Value child, Value ancestor
-fn	cljn_map_entry	Value	Value k, Value v
-fn	cljn_reader_class	Value	Value r, Value c
-fn	cljn_register_method	void	Value method_id, Value key, Value impl
-fn	cljn_lookup_protocol	Value	Value method_id, Value key
-fn	cljn_no_method	void	Value missing, Value receiver
-fn	cljn_capability	Value	Value v, Value capability
+# Columns: kind (fn|data), symbol, C type (return type of a function), the
+# C parameter list of a function or the array suffix of a data object, and
+# the GC effect (#1263): `alloc` for a function that can allocate on the GC
+# heap or collect, so generated code must root every live heap value across
+# the call; `noalloc` for one that cannot; `-` for a data object.
+# `make runtime-abi-gc` derives the effect from the runtime's call graph and
+# `make runtime-abi` checks it (scripts/runtime-abi-gc.py).
+fn	cljn_str_from	Value	const char *p, long len	alloc
+fn	cljn_vec_of	Value	const Value *items, int64_t n	alloc
+fn	cljn_empty	Value	void	noalloc
+fn	cljn_truthy	int	Value v	noalloc
+fn	cljn_add	Value	Value a, Value b	alloc
+fn	cljn_sub	Value	Value a, Value b	alloc
+fn	cljn_mul	Value	Value a, Value b	alloc
+fn	cljn_quot	Value	Value a, Value b	alloc
+fn	cljn_mod	Value	Value a, Value b	alloc
+fn	cljn_lt	Value	Value a, Value b	alloc
+fn	cljn_le	Value	Value a, Value b	alloc
+fn	cljn_gt	Value	Value a, Value b	alloc
+fn	cljn_ge	Value	Value a, Value b	alloc
+fn	cljn_max2	Value	Value a, Value b	alloc
+fn	cljn_min2	Value	Value a, Value b	alloc
+fn	cljn_eq	Value	Value a, Value b	alloc
+fn	cljn_cons	Value	Value h, Value t	alloc
+fn	cljn_str_concat	Value	Value a, Value b	alloc
+fn	cljn_str_concat3	Value	Value a, Value b, Value c	alloc
+fn	cljn_inc	Value	Value a	alloc
+fn	cljn_unchecked_inc	Value	Value x	alloc
+fn	cljn_dec	Value	Value a	alloc
+fn	cljn_not	Value	Value v	noalloc
+fn	cljn_nilp	Value	Value v	noalloc
+fn	cljn_emptyp	Value	Value v	alloc
+fn	cljn_first	Value	Value v	alloc
+fn	cljn_rest	Value	Value v	alloc
+fn	cljn_count	Value	Value v	alloc
+fn	cljn_to_str	Value	Value v	alloc
+fn	cljn_print	void	Value v	alloc
+fn	cljn_pr	void	Value v	alloc
+fn	cljn_print_space	void	void	alloc
+fn	cljn_print_newline	void	void	alloc
+fn	cljn_out_check	void	void	alloc
+fn	cljn_out_newline	void	void	alloc
+fn	cljn_gc_enter	Value	Value nslots	noalloc
+data	gc_stack	Value	[]	-
+data	cljn_const_cache	Value	[]	-
+fn	cljn_const_register	void	Value id, Value v	noalloc
+data	gc_sp	int64_t		-
+fn	cljn_make_fn	Value	Value code, Value arity, Value nfree	alloc
+fn	cljn_fn_set_free	void	Value fn, Value i, Value v	noalloc
+fn	cljn_fn_free	Value	Value fn, Value i	noalloc
+fn	cljn_fn_code	Value	Value fn	noalloc
+fn	cljn_as_fn	Value	Value f	alloc
+fn	cljn_throw_arity	void	Value argc, Value bytes, Value len	alloc
+fn	cljn_collect_rest	Value	Value argc, Value argv, Value nfixed	alloc
+fn	cljn_spread_args	Value	Value fixed_argc, Value coll	alloc
+fn	cljn_kw	Value	const char *p, long len	alloc
+fn	cljn_sym	Value	const char *p, long len	alloc
+fn	cljn_symbolp	Value	Value x	noalloc
+fn	cljn_seqp	Value	Value x	noalloc
+fn	cljn_str_index_of	Value	Value s, Value sub, Value from	noalloc
+fn	cljn_str_starts_with	Value	Value s, Value prefix	noalloc
+fn	cljn_str_ends_with	Value	Value s, Value suffix	noalloc
+fn	cljn_str_replace	Value	Value s, Value match, Value replacement	alloc
+fn	cljn_str_upper	Value	Value s	alloc
+fn	cljn_str_lower	Value	Value s	alloc
+fn	cljn_str_trim	Value	Value s, Value mode	alloc
+fn	cljn_str_sub	Value	Value s, Value start, Value end	alloc
+fn	cljn_str_capitalize	Value	Value s	alloc
+fn	cljn_str_format_float	Value	Value conversion, Value precision, Value x	alloc
+fn	cljn_keyword	Value	Value x	alloc
+fn	cljn_keyword2	Value	Value ns, Value name	alloc
+fn	cljn_fnp	Value	Value x	noalloc
+fn	cljn_sortedp	Value	Value x	noalloc
+fn	cljn_setp	Value	Value x	noalloc
+fn	cljn_satisfies	Value	Value method_id, Value x	alloc
+fn	cljn_identical	Value	Value a, Value b	alloc
+fn	cljn_bit_and	Value	Value a, Value b	alloc
+fn	cljn_bits	Value	Value op, Value x, Value y	alloc
+fn	cljn_long	Value	Value x	alloc
+fn	cljn_unchecked_long	Value	Value x	alloc
+fn	cljn_unchecked_int	Value	Value x	alloc
+fn	cljn_long_from_halves	Value	Value high, Value low	alloc
+fn	cljn_bigint_parse	Value	Value text, Value radix, Value java	alloc
+fn	cljn_integer_to_string	Value	Value n, Value radix	alloc
+fn	cljn_promoting_arith	Value	Value op, Value a, Value b	alloc
+fn	cljn_double_to_integer	Value	Value d, Value java	alloc
+fn	cljn_math	Value	Value op, Value x, Value y	alloc
+fn	cljn_hasheq	Value	Value op, Value x, Value y	alloc
+fn	cljn_process_control	Value	Value op, Value a, Value b	alloc
+fn	cljn_multi_method	Value	Value mid, Value dv	alloc
+fn	cljn_multi_dispatch_fn	Value	Value mid	noalloc
+fn	cljn_multi_record	Value	Value mid, Value f	noalloc
+fn	cljn_multi_id	Value	Value f	noalloc
+fn	cljn_set_multi_isa_hook	Value	Value f	noalloc
+fn	cljn_ratio_part	Value	Value r, Value part	noalloc
+fn	cljn_sorted_empty_by	Value	Value kind, Value cmp	alloc
+fn	cljn_sorted_comparator	Value	Value coll	noalloc
+fn	cljn_to_bigdec	Value	Value x	alloc
+fn	cljn_bigdec_integer	Value	Value d	alloc
+fn	cljn_set_not_fn_hook	Value	Value f	noalloc
+fn	cljn_set_no_method_hook	Value	Value f	noalloc
+fn	cljn_set_cast_hook	Value	Value f	noalloc
+fn	cljn_set_arity_hook	Value	Value f	noalloc
+fn	cljn_set_stack_overflow_hook	Value	Value f	noalloc
+fn	cljn_throw_stack_overflow	void	void	alloc
+data	cljn_stack_limit	uintptr_t		-
+fn	cljn_ref_new	Value	Value kind, Value value	alloc
+fn	cljn_ref_get	Value	Value ref	noalloc
+fn	cljn_ref_put	Value	Value ref, Value kind, Value value	noalloc
+fn	cljn_ref_kind	Value	Value x	noalloc
+fn	cljn_ref_meta	Value	Value ref	noalloc
+fn	cljn_ref_set_meta	Value	Value ref, Value meta	noalloc
+fn	cljn_ref_watches	Value	Value x	noalloc
+fn	cljn_ref_set_watches	Value	Value ref, Value watches	noalloc
+fn	cljn_uuid_parse	Value	Value text	alloc
+fn	cljn_sb_new	Value	Value capacity	alloc
+fn	cljn_sb_append	Value	Value sb, Value s	noalloc
+fn	cljn_sb_to_string	Value	Value sb	alloc
+fn	cljn_sb_length	Value	Value sb	noalloc
+fn	cljn_sb_delete	Value	Value sb, Value index	noalloc
+fn	cljn_sb_resize	Value	Value sb, Value length	noalloc
+fn	cljn_sb_capacity	Value	Value sb	noalloc
+fn	cljn_sbp	Value	Value x	noalloc
+fn	cljn_host_object_new	Value	Value cls, Value fields	alloc
+fn	cljn_host_object_class	Value	Value v	noalloc
+fn	cljn_host_object_slot	Value	Value v, Value index	noalloc
+fn	cljn_host_object_set	Value	Value v, Value index, Value value	noalloc
+fn	cljn_jvm	Value	Value opcode, Value subject, Value payload	alloc
+fn	cljn_regex_compile	Value	Value source	alloc
+fn	cljn_regex_find	Value	Value prog, Value input, Value start	alloc
+fn	cljn_regex_matches	Value	Value prog, Value input	alloc
+fn	cljn_regex_slice	Value	Value input, Value from, Value to	alloc
+fn	cljn_regex_next	Value	Value input, Value pos	noalloc
+fn	cljn_print_set_hook	Value	Value fn	noalloc
+fn	cljn_print_native	Value	Value w, Value v	alloc
+fn	cljn_gensym_next	Value	void	noalloc
+fn	cljn_random_uuid	Value	void	alloc
+fn	cljn_symbol	Value	Value x	alloc
+fn	cljn_symbol2	Value	Value ns, Value name	alloc
+fn	cljn_name	Value	Value x	alloc
+fn	cljn_namespace	Value	Value x	alloc
+fn	cljn_vec_empty	Value	void	alloc
+fn	cljn_set_alloc	Value	Value n	alloc
+fn	cljn_set_push	void	Value set, Value x	noalloc
+fn	cljn_set_unique	Value	Value set, Value flags	alloc
+fn	cljn_map_unique	Value	Value map, Value flags	alloc
+fn	cljn_map_alloc	Value	Value n	alloc
+fn	cljn_map_set	void	Value map, Value i, Value k, Value v	noalloc
+fn	cljn_get	Value	Value coll, Value key	alloc
+fn	cljn_get_or	Value	Value coll, Value key, Value nf	alloc
+fn	cljn_get_keyword	Value	Value coll, Value key	alloc
+fn	cljn_get_keyword_or	Value	Value coll, Value key, Value fallback	alloc
+fn	cljn_nth	Value	Value coll, Value idx	alloc
+fn	cljn_nth_or	Value	Value coll, Value idx, Value nf	alloc
+fn	cljn_assoc	Value	Value coll, Value k, Value v	alloc
+fn	cljn_map_dissoc	Value	Value map, Value k	alloc
+fn	cljn_contains	Value	Value coll, Value key	alloc
+fn	cljn_map_keys	Value	Value map	alloc
+fn	cljn_map_vals	Value	Value map	alloc
+fn	cljn_conj	Value	Value coll, Value x	alloc
+fn	cljn_sorted_map_empty	Value	void	alloc
+fn	cljn_sorted_set_empty	Value	void	alloc
+fn	cljn_sorted_assoc	Value	Value m, Value k, Value v	alloc
+fn	cljn_compare	Value	Value a, Value b	alloc
+fn	cljn_try	Value	Value body, Value catch, Value finally	alloc
+fn	cljn_throw	Value	Value v	alloc
+fn	cljn_multi_register	void	Value mid, Value fn	alloc
+fn	cljn_multi_call	Value	Value mid, Value argc, Value argv_	alloc
+fn	cljn_slurp	Value	Value path	alloc
+fn	cljn_spit	Value	Value path, Value content	alloc
+fn	cljn_file_exists	Value	Value path	noalloc
+fn	cljn_getenv	Value	Value name	alloc
+fn	cljn_with_out_str	Value	Value thunk	alloc
+fn	cljn_var_get	Value	Value id	alloc
+fn	cljn_with_binding	Value	Value id, Value nv, Value thunk	alloc
+fn	cljn_read_line	Value	void	alloc
+fn	cljn_string_reader	Value	Value s	alloc
+fn	cljn_string_writer	Value	void	alloc
+fn	cljn_writer_to_string	Value	Value w	alloc
+fn	cljn_stream_closed	Value	Value x	noalloc
+fn	cljn_reader_p	Value	Value x	noalloc
+fn	cljn_writer_p	Value	Value x	noalloc
+fn	cljn_read_char_from	Value	Value rv	noalloc
+fn	cljn_read_line_from	Value	Value rv	alloc
+fn	cljn_unread_char_to	Value	Value rv, Value ch	noalloc
+fn	cljn_write_to	Value	Value wv, Value s	noalloc
+fn	cljn_flush_writer	Value	Value wv	noalloc
+fn	cljn_closeable_p	Value	Value x	noalloc
+fn	cljn_char	Value	Value x	alloc
+fn	cljn_int	Value	Value x	alloc
+fn	cljn_charp	Value	Value x	noalloc
+fn	cljn_path_join	Value	Value a, Value b	alloc
+fn	cljn_file_name	Value	Value p	alloc
+fn	cljn_parent	Value	Value p	alloc
+fn	cljn_bytes	Value	Value s	alloc
+fn	cljn_bytes_to_string	Value	Value b	alloc
+fn	cljn_bget	Value	Value b, Value i	noalloc
+fn	cljn_bset	Value	Value b, Value i, Value x	noalloc
+fn	cljn_bytes_of_vec	Value	Value v	alloc
+fn	cljn_bytes_to_vec	Value	Value b	alloc
+fn	cljn_valid_utf8	Value	Value b	noalloc
+fn	cljn_byte_input_stream	Value	Value b	alloc
+fn	cljn_byte_output_stream	Value	void	alloc
+fn	cljn_read_bytes	Value	Value rv, Value nv	alloc
+fn	cljn_write_bytes	Value	Value wv, Value b	noalloc
+fn	cljn_output_bytes	Value	Value wv	alloc
+fn	cljn_read_block	Value	Value rv, Value nv	alloc
+fn	cljn_byte_input_p	Value	Value x	noalloc
+fn	cljn_byte_output_p	Value	Value x	noalloc
+fn	cljn_seek_file	Value	Value rv, Value nv	noalloc
+fn	cljn_truncate_file	Value	Value wv, Value nv	noalloc
+fn	cljn_position_file	Value	Value rv	noalloc
+fn	cljn_file_reader_p	Value	Value x	noalloc
+fn	cljn_file_writer_p	Value	Value x	noalloc
+fn	cljn_create_symlink	Value	Value target, Value linkpath	alloc
+fn	cljn_read_link	Value	Value path	alloc
+fn	cljn_native_symlink_p	Value	Value path	noalloc
+fn	cljn_path_absolute	Value	Value path	noalloc
+fn	cljn_path_normalize	Value	Value path	alloc
+fn	cljn_real_path	Value	Value path	alloc
+fn	cljn_process_cwd	Value	void	alloc
+fn	cljn_process_environment	Value	void	alloc
+fn	cljn_process_stop_handler	Value	void	noalloc
+fn	cljn_process_stop_requested	Value	void	noalloc
+fn	cljn_process_run	Value	Value argv, Value options	alloc
+fn	cljn_process_info	Value	void	alloc
+fn	cljn_slurp_bytes	Value	Value path	alloc
+fn	cljn_spit_bytes	Value	Value path, Value b	alloc
+fn	cljn_read_string	Value	Value sv	alloc
+fn	cljn_read_from	Value	Value rv	alloc
+fn	cljn_read_string_tagged	Value	Value sv, Value tagfn	alloc
+fn	cljn_read_from_tagged	Value	Value rv, Value tagfn	alloc
+fn	cljn_reader_eof	Value	Value rv	noalloc
+fn	cljn_set_args	void	int64_t argc, char **argv	alloc
+fn	cljn_writer	Value	Value path	alloc
+fn	cljn_reader	Value	Value path	alloc
+fn	cljn_close	Value	Value x	alloc
+fn	cljn_mkdir	Value	Value path	alloc
+fn	cljn_mkdirs	Value	Value path	alloc
+fn	cljn_list_dir	Value	Value path	alloc
+fn	cljn_delete_file	Value	Value path	alloc
+fn	cljn_rename	Value	Value from, Value to	alloc
+fn	cljn_directoryp	Value	Value path	noalloc
+fn	cljn_filep	Value	Value path	noalloc
+fn	cljn_file_size	Value	Value path	alloc
+fn	cljn_file_modified	Value	Value path	alloc
+fn	cljn_global_get	Value	Value idx	noalloc
+fn	cljn_global_set	Value	Value idx, Value v	noalloc
+fn	cljn_div	Value	Value a, Value b	alloc
+fn	cljn_floatp	Value	Value x	noalloc
+fn	cljn_double	Value	Value x	alloc
+fn	cljn_unchecked_byte	Value	Value x	alloc
+fn	cljn_stringp	Value	Value x	noalloc
+fn	cljn_intp	Value	Value x	noalloc
+fn	cljn_keywordp	Value	Value x	noalloc
+fn	cljn_vec_meta	Value	Value x	noalloc
+fn	cljn_vec_with_meta	Value	Value x, Value meta	alloc
+fn	cljn_vectorp	Value	Value x	noalloc
+fn	cljn_bytesp	Value	Value x	noalloc
+fn	cljn_str_split	Value	Value s, Value sep	alloc
+fn	cljn_parse_http_request	Value	Value sv	alloc
+fn	cljn_serialize_http_response	Value	Value resp	alloc
+fn	cljn_http_server_open	Value	Value port_v	alloc
+fn	cljn_http_server_open_host	Value	Value port_v, Value host_v	alloc
+fn	cljn_http_server_port	Value	Value sv	alloc
+fn	cljn_http_server_accept	Value	Value sv	alloc
+fn	cljn_http_server_respond	Value	Value sv, Value response	alloc
+fn	cljn_http_server_close	Value	Value sv	noalloc
+fn	cljn_http_server_stop	Value	Value sv	noalloc
+fn	cljn_float_from_bits	Value	Value bits	alloc
+fn	cljn_flush	Value	void	alloc
+fn	cljn_read_char	Value	void	alloc
+fn	cljn_transient	Value	Value coll	alloc
+fn	cljn_persistent_bang	Value	Value t	alloc
+fn	cljn_conj_bang	Value	Value t, Value x	alloc
+fn	cljn_assoc_bang	Value	Value t, Value k, Value v	alloc
+fn	cljn_dissoc_bang	Value	Value t, Value k	alloc
+fn	cljn_make_record	Value	Value type_name, Value map	alloc
+fn	cljn_type_key	Value	Value v	noalloc
+fn	cljn_protocol_key	Value	Value v	noalloc
+fn	cljn_class_code	Value	Value v	noalloc
+fn	cljn_zerop	Value	Value v	noalloc
+fn	cljn_seq	Value	Value v	alloc
+fn	cljn_lazy_seq	Value	Value body	alloc
+fn	cljn_lazy_filter	Value	Value pred, Value coll	alloc
+fn	cljn_class_isa	Value	Value child, Value ancestor	noalloc
+fn	cljn_map_entry	Value	Value k, Value v	alloc
+fn	cljn_reader_class	Value	Value r, Value c	noalloc
+fn	cljn_register_method	void	Value method_id, Value key, Value impl	alloc
+fn	cljn_lookup_protocol	Value	Value method_id, Value key	alloc
+fn	cljn_no_method	void	Value missing, Value receiver	alloc
+fn	cljn_capability	Value	Value v, Value capability	alloc

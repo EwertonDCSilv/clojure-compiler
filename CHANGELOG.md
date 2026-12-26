@@ -8,6 +8,15 @@ tags.
 
 ## [Unreleased]
 
+### Added
+- `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
+  (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
+  an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
+  runtime-abi-gc` derives the column from the runtime's call graph, and `make
+  runtime-abi` and `make runtime-inventory-check` fail when it is stale. Codegen
+  asserts that the calls it emits while values are unrooted (`cljn_set_push`,
+  `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
+
 ### Fixed
 - In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
   `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a

@@ -30,6 +30,18 @@ pub(crate) enum AbiType {
     Pointer,
 }
 
+/// Whether a runtime function can allocate on the GC heap or collect: the
+/// `gc` column of [`ABI_TABLE`], derived from the runtime's call graph and
+/// checked by `make runtime-abi` (#1263).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GcEffect {
+    /// `alloc`: generated code must root every live heap value across a call.
+    Alloc,
+    /// `noalloc`: a call cannot move the collector, so unrooted values that
+    /// are live across it stay valid.
+    NoAlloc,
+}
+
 /// What one table row declares.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum AbiItem {
@@ -58,14 +70,16 @@ pub(crate) struct AbiEntry {
     pub(crate) c_suffix: &'static str,
     /// The declared item.
     pub(crate) item: AbiItem,
+    /// A function's GC effect; `None` for a data object.
+    pub(crate) gc: Option<GcEffect>,
 }
 
 /// The rows of `table`, skipping `#` comments.
 ///
 /// # Errors
 ///
-/// The offending line, when a row has an unknown kind, a missing column or
-/// a C type outside [`AbiType`].
+/// The offending line, when a row has an unknown kind, a missing column, a
+/// C type outside [`AbiType`] or a GC effect that does not fit its kind.
 pub(crate) fn parse(table: &'static str) -> Result<Vec<AbiEntry>, String> {
     table
         .lines()
@@ -76,7 +90,7 @@ pub(crate) fn parse(table: &'static str) -> Result<Vec<AbiEntry>, String> {
 
 /// One table row, or `None` when it is malformed.
 fn parse_row(line: &'static str) -> Option<AbiEntry> {
-    let [kind, symbol, c_type, c_suffix] = line.split('\t').collect::<Vec<_>>()[..] else {
+    let [kind, symbol, c_type, c_suffix, gc] = line.split('\t').collect::<Vec<_>>()[..] else {
         return None;
     };
     let item = match kind {
@@ -92,12 +106,33 @@ fn parse_row(line: &'static str) -> Option<AbiEntry> {
     if matches!(&item, AbiItem::Function { returns: None, .. }) && c_type != "void" {
         return None;
     }
+    let gc = parse_gc_effect(&item, gc)?;
     Some(AbiEntry {
         symbol,
         c_type,
         c_suffix,
         item,
+        gc,
     })
+}
+
+/// The GC effect of column `text` for `item`: `alloc` or `noalloc` for a
+/// function, `-` for a data object; the outer `None` rejects any other.
+fn parse_gc_effect(item: &AbiItem, text: &str) -> Option<Option<GcEffect>> {
+    match (item, text) {
+        (AbiItem::Function { .. }, "alloc") => Some(Some(GcEffect::Alloc)),
+        (AbiItem::Function { .. }, "noalloc") => Some(Some(GcEffect::NoAlloc)),
+        (AbiItem::Data { .. }, "-") => Some(None),
+        _ => None,
+    }
+}
+
+/// The GC effect of runtime function `symbol` in [`ABI_TABLE`], or `None`
+/// for a data object or a symbol the table does not list. Parses the table:
+/// O(rows) per call, for debug assertions and tests.
+pub(crate) fn gc_effect(symbol: &str) -> Option<GcEffect> {
+    let entries = parse(ABI_TABLE).ok()?;
+    entries.into_iter().find(|entry| entry.symbol == symbol)?.gc
 }
 
 /// The classes of a C parameter list such as `const char *p, long len`.
