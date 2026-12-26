@@ -95,6 +95,7 @@ impl FnGen<'_> {
         let Ast::Call {
             callee: Callee::Prim(prim),
             args,
+            ..
         } = test
         else {
             return Ok(None);

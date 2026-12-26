@@ -80,6 +80,11 @@ tags.
   `read-string`, `format`, `apply` and coercion errors (#1396, 11), and the
   remaining causes (#1397, 9), which is now the default for an unresolved symbol.
   Every case keeps its class and engine results.
+- Patterns that match `Ast::Call`, `Ast::CallValue`, `Ast::Apply`,
+  `Ast::MakeFn` or `Ast::DefGlobal` now end in `..`, so a new field on those
+  variants only touches their constructors. This prepares the source spans of
+  #493 and changes no behavior: the 20 lisp-bench executables are byte for byte
+  identical to master's.
 
 ### Fixed
 - `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests

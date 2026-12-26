@@ -14,7 +14,7 @@ fn err(src: &str) -> Diagnostics {
 #[test]
 fn satisfies_lowers_the_protocol_method_id_and_value() {
     let program = prog("(defprotocol P (p [x])) (satisfies? P 7)");
-    let Ast::Call { callee, args } = program.main_body.last().unwrap() else {
+    let Ast::Call { callee, args, .. } = program.main_body.last().unwrap() else {
         panic!("expected protocol query");
     };
     assert!(matches!(
@@ -180,11 +180,11 @@ fn binary_max_and_min_calls_lower_to_primitives() {
     let p = prog("(defn hi [a b] (max a b)) (defn lo [a b] (min a b))");
     assert!(matches!(
         body_of(&p, "user__hi"),
-        Ast::Call { callee: Callee::Prim(Prim::Max), args } if args.len() == 2
+        Ast::Call { callee: Callee::Prim(Prim::Max), args, .. } if args.len() == 2
     ));
     assert!(matches!(
         body_of(&p, "user__lo"),
-        Ast::Call { callee: Callee::Prim(Prim::Min), args } if args.len() == 2
+        Ast::Call { callee: Callee::Prim(Prim::Min), args, .. } if args.len() == 2
     ));
 }
 
@@ -203,11 +203,11 @@ fn core_zero_and_seq_calls_use_native_intrinsics() {
     let p = prog("(defn z [x] (clojure.core/zero? x)) (defn s [x] (seq x))");
     assert!(matches!(
         body_of(&p, "user__z"),
-        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::ZeroP)), args } if args.len() == 1
+        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::ZeroP)), args, .. } if args.len() == 1
     ));
     assert!(matches!(
         body_of(&p, "user__s"),
-        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::Seq)), args } if args.len() == 1
+        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::Seq)), args, .. } if args.len() == 1
     ));
 }
 
@@ -256,7 +256,7 @@ fn http_server_open_accepts_an_optional_host() {
         assert!(
             matches!(
                 prog(src).main_body.last(),
-                Some(Ast::Call { callee: Callee::Prim(Prim::HttpServerOpen), args })
+                Some(Ast::Call { callee: Callee::Prim(Prim::HttpServerOpen), args, .. })
                     if args.len() == argc
             ),
             "{src}"
@@ -276,7 +276,7 @@ fn process_stop_primitives_take_no_arguments() {
         assert!(
             matches!(
                 prog(src).main_body.last(),
-                Some(Ast::Call { callee: Callee::Prim(p), args }) if *p == prim && args.is_empty()
+                Some(Ast::Call { callee: Callee::Prim(p), args, .. }) if *p == prim && args.is_empty()
             ),
             "{src}"
         );
@@ -294,7 +294,7 @@ fn the_empty_list_literal_evaluates_to_the_empty_list() {
         assert!(
             matches!(
                 program.main_body.last(),
-                Some(Ast::Call { callee: Callee::Prim(Prim::List), args }) if args.is_empty()
+                Some(Ast::Call { callee: Callee::Prim(Prim::List), args, .. }) if args.is_empty()
             ),
             "{source}"
         );
@@ -315,7 +315,7 @@ fn integer_literals_outside_the_fixnum_range_build_boxed_longs() {
         assert!(
             matches!(
                 program.main_body.last(),
-                Some(Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)), args })
+                Some(Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)), args, .. })
                     if matches!(args.as_slice(), [Ast::Int(h), Ast::Int(l)] if *h == high && *l == low)
             ),
             "{source}"

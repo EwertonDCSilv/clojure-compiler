@@ -15,6 +15,7 @@ pub(crate) fn s_derived(e: &Ast, s: u32) -> bool {
         Ast::Call {
             callee: Callee::Prim(Prim::Conj | Prim::Assoc),
             args,
+            ..
         } => args.first().is_some_and(|r| s_derived(r, s)),
         _ => false,
     }
@@ -26,6 +27,7 @@ pub(crate) fn is_lin_call(e: &Ast, s: u32, lin: &LinMap) -> bool {
     if let Ast::Call {
         callee: Callee::Fn(name),
         args,
+        ..
     } = e
     {
         if let Some(&j) = lin.get(name) {
@@ -57,8 +59,7 @@ pub(crate) fn linear_ok(e: &Ast, s: u32, pos: usize, tail: bool, lin: &LinMap) -
         | Ast::FnRef(_) => true,
         Ast::Call {
             callee: Callee::Prim(p),
-            args,
-        } if matches!(p, Prim::Conj | Prim::Assoc)
+            args, .. } if matches!(p, Prim::Conj | Prim::Assoc)
             && args.first().is_some_and(|r| s_derived(r, s)) =>
         {
             // A rooted update is valid only in tail position. Remaining
@@ -67,8 +68,7 @@ pub(crate) fn linear_ok(e: &Ast, s: u32, pos: usize, tail: bool, lin: &LinMap) -
         }
         Ast::Call {
             callee: Callee::Prim(p),
-            args,
-        } if matches!(p, Prim::Nth | Prim::Get | Prim::Count | Prim::Contains)
+            args, .. } if matches!(p, Prim::Nth | Prim::Get | Prim::Count | Prim::Contains)
             && args.first().is_some_and(|r| ast_is_local(r, s)) =>
         {
             // Recognized reads may occur in any expression position.
@@ -80,8 +80,7 @@ pub(crate) fn linear_ok(e: &Ast, s: u32, pos: usize, tail: bool, lin: &LinMap) -
         // conj/assoc dispatch threads the transient representation.
         Ast::Call {
             callee: Callee::Fn(name),
-            args,
-        } if lin
+            args, .. } if lin
             .get(name)
             .is_some_and(|&j| args.get(j).is_some_and(|a| ast_is_local(a, s))) =>
         {
@@ -92,11 +91,11 @@ pub(crate) fn linear_ok(e: &Ast, s: u32, pos: usize, tail: bool, lin: &LinMap) -
                 .all(|(i, a)| i == j || linear_ok(a, s, pos, false, lin))
         }
         Ast::Call { args, .. } => args.iter().all(|a| linear_ok(a, s, pos, false, lin)),
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             linear_ok(f, s, pos, false, lin)
                 && args.iter().all(|a| linear_ok(a, s, pos, false, lin))
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             linear_ok(f, s, pos, false, lin)
                 && fixed.iter().all(|a| linear_ok(a, s, pos, false, lin))
                 && linear_ok(coll, s, pos, false, lin)
@@ -163,11 +162,11 @@ pub(crate) fn count_local(e: &Ast, s: u32) -> usize {
                 go(body, s, n);
             }
             Ast::Call { args, .. } => args.iter().for_each(|a| go(a, s, n)),
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 go(f, s, n);
                 args.iter().for_each(|a| go(a, s, n));
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 go(f, s, n);
                 fixed.iter().for_each(|a| go(a, s, n));
                 go(coll, s, n);
@@ -237,6 +236,7 @@ pub(crate) fn rewrite_bang(e: &mut Ast, s: u32) {
     if let Ast::Call {
         callee: Callee::Prim(p),
         args,
+        ..
     } = e
     {
         if matches!(p, Prim::Conj | Prim::Assoc) && args.first().is_some_and(|r| s_derived(r, s)) {
@@ -345,11 +345,11 @@ pub(crate) fn walk_and_linearize(e: &mut Ast, lin: &LinMap) {
             walk_and_linearize(body, lin);
         }
         Ast::Call { args, .. } => args.iter_mut().for_each(|a| walk_and_linearize(a, lin)),
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             walk_and_linearize(f, lin);
             args.iter_mut().for_each(|a| walk_and_linearize(a, lin));
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             walk_and_linearize(f, lin);
             fixed.iter_mut().for_each(|a| walk_and_linearize(a, lin));
             walk_and_linearize(coll, lin);

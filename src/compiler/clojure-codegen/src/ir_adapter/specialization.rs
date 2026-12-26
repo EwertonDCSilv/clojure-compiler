@@ -40,7 +40,7 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
                 })
                 .collect(),
         ),
-        Ast::DefGlobal { index, value } => Ast::DefGlobal {
+        Ast::DefGlobal { index, value, .. } => Ast::DefGlobal {
             index,
             value: Box::new(specialize_fixnums(*value, environment)),
         },
@@ -48,6 +48,7 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
             lambda,
             arity,
             captures,
+            ..
         } => Ast::MakeFn {
             lambda,
             arity,
@@ -103,7 +104,7 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
                 .map(|argument| specialize_fixnums(argument, environment))
                 .collect(),
         ),
-        Ast::Call { callee, args } => {
+        Ast::Call { callee, args, .. } => {
             let args = args
                 .into_iter()
                 .map(|argument| specialize_fixnums(argument, environment))
@@ -122,14 +123,14 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
             };
             Ast::Call { callee, args }
         }
-        Ast::CallValue { f, args } => Ast::CallValue {
+        Ast::CallValue { f, args, .. } => Ast::CallValue {
             f: Box::new(specialize_fixnums(*f, environment)),
             args: args
                 .into_iter()
                 .map(|argument| specialize_fixnums(argument, environment))
                 .collect(),
         },
-        Ast::Apply { f, fixed, coll } => Ast::Apply {
+        Ast::Apply { f, fixed, coll, .. } => Ast::Apply {
             f: Box::new(specialize_fixnums(*f, environment)),
             fixed: fixed
                 .into_iter()
@@ -213,6 +214,7 @@ pub(crate) fn infer_representation(
         Ast::Call {
             callee: Callee::Prim(Prim::Mod) | Callee::ProvenFixnumPrim(Prim::Mod),
             args,
+            ..
         } if args.len() == 2
             && args.iter().all(|arg| {
                 infer_representation(arg, environment) == Representation::FixnumTagged

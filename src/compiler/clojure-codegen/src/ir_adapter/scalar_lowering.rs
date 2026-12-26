@@ -33,7 +33,7 @@ pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
                 .map(|(key, value)| Ok((optimize_ast(key)?, optimize_ast(value)?)))
                 .collect::<Result<_, Diagnostic>>()?,
         ),
-        Ast::DefGlobal { index, value } => Ast::DefGlobal {
+        Ast::DefGlobal { index, value, .. } => Ast::DefGlobal {
             index,
             value: Box::new(optimize_ast(*value)?),
         },
@@ -41,6 +41,7 @@ pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
             lambda,
             arity,
             captures,
+            ..
         } => Ast::MakeFn {
             lambda,
             arity,
@@ -72,15 +73,15 @@ pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
             body: Box::new(optimize_ast(*body)?),
         },
         Ast::Recur(arguments) => Ast::Recur(optimize_many(arguments)?),
-        Ast::Call { callee, args } => Ast::Call {
+        Ast::Call { callee, args, .. } => Ast::Call {
             callee,
             args: optimize_many(args)?,
         },
-        Ast::CallValue { f, args } => Ast::CallValue {
+        Ast::CallValue { f, args, .. } => Ast::CallValue {
             f: Box::new(optimize_ast(*f)?),
             args: optimize_many(args)?,
         },
-        Ast::Apply { f, fixed, coll } => Ast::Apply {
+        Ast::Apply { f, fixed, coll, .. } => Ast::Apply {
             f: Box::new(optimize_ast(*f)?),
             fixed: optimize_many(fixed)?,
             coll: Box::new(optimize_ast(*coll)?),
@@ -180,6 +181,7 @@ fn lower_scalar(ast: &Ast, builder: &mut FunctionBuilder) -> Option<ValueId> {
         Ast::Call {
             callee: Callee::Prim(primitive) | Callee::ProvenFixnumPrim(primitive),
             args,
+            ..
         } => lower_primitive(*primitive, args, builder),
         _ => None,
     }
