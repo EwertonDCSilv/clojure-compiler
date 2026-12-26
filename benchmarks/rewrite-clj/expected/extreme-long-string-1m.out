@@ -1,0 +1,8 @@
+case long-string-1m
+plain roundtrip true
+plain length 1000002
+plain digest [1000002 904113703 "\"aaaaaaaaaaaaaaaaaaa" "aaaaaaaaaaaaaaaaaaa\""]
+escapes roundtrip true
+escapes length 280002
+escapes digest [280002 93048270 "\"\\t\\n\\\"\\\\\\u0041\\t\\n\\" "u0041\\t\\n\\\"\\\\\\u0041\""]
+sexpr-length 1000000

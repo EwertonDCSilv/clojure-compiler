@@ -32,6 +32,18 @@ tags.
   symbol disappears, or when the toolchain, target or build options differ. It
   never rewrites the baseline; `make lisp-structure-baseline` regenerates it
   explicitly.
+- `make rewrite-clj-bench` runs 24 extreme rewrite-clj cases (#1389), as
+  versioned in `benchmarks/rewrite-clj/`. The suite includes the rewrite-clj
+  sources pinned at upstream `d6346fb`, the vendored `clojure.zip` and
+  tools.reader, and the JVM reference output of every case. Each run first checks
+  `manifest.json`, which pins every input, the reference outputs and the four JVM
+  jars. It then requires every case to match its reference byte for byte, and
+  measures wall time, instructions, CPU time and maximum RSS per process; `--jvm`
+  and `--bb` add those engines. `make rewrite-clj-bench-ab` is the A/B of two
+  native builds through the lisp-bench gate. That gate's `--suite` option names
+  the suite in the report title, and the report omits the SBCL and baseline
+  milestone lines when the suite has no such data. The file-hygiene check keeps the
+  original whitespace of the suite's pinned sources and reference outputs.
 - `scripts/asm-patterns.py` counts stores to the `gc_sp` global
   (`gc_sp_stores`) and to the shadow stack (`gc_stack_stores`). It also counts
   register calls whose target symbol is known (`icall_known`), and calls to

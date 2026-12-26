@@ -191,12 +191,15 @@ def case_rows(verdict: Verdict) -> list[str]:
 
 
 def milestone_lines(verdict: Verdict) -> list[str]:
-    """The milestone summary of `verdict`."""
-    lines = [
-        f"- Candidato/SBCL genérico (instruções, linha de base): média geométrica "
-        f"{report.cell(verdict.sbcl_geomean)}, pior caso {report.cell(verdict.sbcl_worst)}.",
-        f"- Candidato/controle (instruções, linha de base): {report.cell(verdict.control_geomean, 3)}.",
-    ]
+    """The milestone summary of `verdict`; each line is omitted when it has no data."""
+    lines = []
+    if verdict.sbcl_geomean is not None:
+        lines.append(
+            f"- Candidato/SBCL genérico (instruções, linha de base): média geométrica "
+            f"{report.cell(verdict.sbcl_geomean)}, pior caso {report.cell(verdict.sbcl_worst)}."
+        )
+    if verdict.control_geomean is not None:
+        lines.append(f"- Candidato/controle (instruções, linha de base): {report.cell(verdict.control_geomean, 3)}.")
     milestone = verdict.milestone
     if milestone is not None:
         target = "não piora" if milestone.geomean is None else f"≤ {milestone.geomean}× / ≤ {milestone.worst}×"
@@ -207,10 +210,10 @@ def milestone_lines(verdict: Verdict) -> list[str]:
     return lines
 
 
-def render(verdict: Verdict, context: dict[str, str], cormen: str | None) -> str:
-    """The Markdown A/B report of `verdict`, with the Cormen report appended."""
+def render(verdict: Verdict, context: dict[str, str], cormen: str | None, suite: str = "lisp-bench") -> str:
+    """The Markdown A/B report of `verdict` for `suite`, with the Cormen report appended."""
     decision = "Aceito" if verdict.accepted else "Rejeitado"
-    lines = [f"# lisp-bench A/B: **{decision}**", ""]
+    lines = [f"# {suite} A/B: **{decision}**", ""]
     lines += [f"- {key}: {value}" for key, value in context.items()]
     lines += [
         "",
@@ -221,7 +224,10 @@ def render(verdict: Verdict, context: dict[str, str], cormen: str | None) -> str
         "| --- | ---: | --- | ---: | --- | --- |",
     ]
     lines += case_rows(verdict)
-    lines += ["", *milestone_lines(verdict), ""]
+    lines.append("")
+    milestones = milestone_lines(verdict)
+    if milestones:
+        lines += [*milestones, ""]
     if cormen:
         lines += [cormen.rstrip(), ""]
     return "\n".join(lines)
@@ -237,12 +243,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--milestone")
     parser.add_argument("--cormen-report", type=Path)
     parser.add_argument("--context", action="append", default=[], metavar="KEY=VALUE")
+    parser.add_argument("--suite", default="lisp-bench", help="suite name in the report title")
     args = parser.parse_args(argv)
     verdict = evaluate(
         read_ab(args.raw), report.read_programs(args.programs), args.milestone, read_milestones(args.milestones)
     )
     cormen = args.cormen_report.read_text(encoding="utf-8") if args.cormen_report else None
-    text = render(verdict, dict(item.split("=", 1) for item in args.context), cormen)
+    text = render(verdict, dict(item.split("=", 1) for item in args.context), cormen, args.suite)
     args.output.write_text(text, encoding="utf-8")
     sys.stdout.write(text)
     return 0 if verdict.accepted else 1

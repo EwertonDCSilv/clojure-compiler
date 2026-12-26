@@ -124,6 +124,12 @@ class GateTest(unittest.TestCase):
         self.assertEqual(verdict.baseline_missing, ["hmap"])
         self.assertIn("não conferido", "\n".join(gate.milestone_lines(verdict)))
 
+    def test_suite_without_sbcl_or_baseline_omits_the_milestone_lines(self):
+        others = [report.Program(p.name, p.has_c, False, p.description) for p in PROGRAMS]
+        samples = {k: v for k, v in self.samples({}).items() if k[1] != "sbcl"}
+        verdict = gate.evaluate(samples, others, None, self.milestones)
+        self.assertEqual(gate.milestone_lines(verdict), [])
+
     def test_unknown_milestone_is_an_error(self):
         with self.assertRaises(KeyError):
             gate.evaluate(self.samples({}), PROGRAMS, "ML9", self.milestones)
@@ -145,6 +151,9 @@ class GateTest(unittest.TestCase):
         self.assertEqual(gate.main([str(equal), *args]), 0)
         self.assertEqual(gate.main([str(slower), *args]), 1)
         self.assertIn("Rejeitado", out.read_text(encoding="utf-8"))
+        self.assertTrue(out.read_text(encoding="utf-8").startswith("# lisp-bench A/B"))
+        gate.main([str(equal), *args, "--suite", "rewrite-clj"])
+        self.assertTrue(out.read_text(encoding="utf-8").startswith("# rewrite-clj A/B: **Aceito**"))
 
 
 class CompareScriptTest(unittest.TestCase):

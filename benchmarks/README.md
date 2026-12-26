@@ -5,7 +5,8 @@
 [Suíte Cracking](cracking/README.md) ·
 [Suíte Cormen/CLRS](cormen/README.md) ·
 [Corpus externo Exercism](exercism/README.md) ·
-[lisp-bench Native × SBCL](lisp/README.md)
+[lisp-bench Native × SBCL](lisp/README.md) ·
+[rewrite-clj extremo](rewrite-clj/README.md)
 
 Catálogo central das cargas de desempenho do `clojure-compiler`.
 
@@ -47,6 +48,11 @@ com SBCL 2.2.9 genérico e tipado e com C `-O2`. Ela é a referência externa do
 de IR (#1157): `make lisp-bench` grava [`lisp/results/report.md`](lisp/results/report.md), e
 `make lisp-bench-ab` é o gate A/B de controle × candidato, que bloqueia regressão de
 instruções por caso (#1159).
+
+A suíte [`rewrite-clj`](rewrite-clj/README.md), também fora do catálogo, roda 24 casos
+extremos de uma biblioteca real, fixada no upstream: aninhamento profundo, coleções
+enormes, tokens longos e entrada malformada. Ela compara Native, JVM e babashka contra
+saídas de referência versionadas (#1389): `make rewrite-clj-bench`.
 
 As implementações Cracking e Cormen são originais. A suíte Exercism preserva oito
 soluções públicas MIT do snapshot documentado e adiciona cargas e checksums. A
