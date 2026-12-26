@@ -85,7 +85,7 @@ impl Interp {
         let Some(operator) = classify(name.ns.as_deref(), &name.name) else {
             return Ok(None);
         };
-        if self.names_value(name, env) {
+        if self.names_value(name, env) && !self.calls_bootstrap_field(name, args) {
             return Ok(None);
         }
         let host = |class: &str| self.host_class(class);
@@ -135,6 +135,19 @@ impl Interp {
         self.globals
             .get(&global)
             .is_some_and(crate::types::is_protocol)
+    }
+
+    /// Whether a registered static field installed as a bootstrap constant is
+    /// written as a zero-argument call. Callable Vars and aliases keep precedence.
+    fn calls_bootstrap_field(&self, name: &Name, args: &[SForm]) -> bool {
+        let Some(class) = name.ns.as_deref().filter(|class| self.names_class(class)) else {
+            return false;
+        };
+        args.is_empty()
+            && self.global(name).is_some_and(|value| !value.is_callable())
+            && self
+                .host_class(class)
+                .is_some_and(|host| host.fields.contains(&name.name.as_str()))
     }
 
     /// Whether `name` is a local of `env` or a global, which an interop

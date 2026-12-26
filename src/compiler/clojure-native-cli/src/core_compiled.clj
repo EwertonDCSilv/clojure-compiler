@@ -5091,16 +5091,40 @@
     (string? x) (__cljn-host-Long-parseLong-1 x)
     :else (host-unsupported "Long." x)))
 
+(defn- require-parse-string
+  "Returns string `s` or throws the IllegalArgumentException of a core parser."
+  [s]
+  (if (string? s)
+    s
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "Expected string, got " (if (nil? s) "nil" (name (class s))))
+                           nil nil))))
+
 (defn parse-long
   "Returns the 64-bit Long of string `s`, an optional sign and decimal digits,
   or nil for any other text or a value outside the Long range, as Clojure 1.11.
   Eager. A non-string throws IllegalArgumentException."
   [s]
-  (if (string? s)
-    (radix-digits-value s 10 -9223372036854775808 9223372036854775807)
-    (throw (host-throwable 'java.lang.IllegalArgumentException
-                           (str "Expected string, got " (if (nil? s) "nil" (name (class s))))
-                           nil nil))))
+  (radix-digits-value (require-parse-string s) 10 -9223372036854775808 9223372036854775807))
+
+(defn parse-double
+  "Returns the double denoted by string `s`, or nil for malformed text.
+  Eager. A non-string throws IllegalArgumentException. The native host parser
+  accepts decimal and special values, with its existing exponent limits."
+  [s]
+  (let [text (require-parse-string s)]
+    (try
+      (__cljn-host-Double-parseDouble-1 text)
+      (catch NumberFormatException _ nil))))
+
+(defn parse-boolean
+  "Returns true for the string `true`, false for `false`, and nil for any
+  other string `s`. Eager. A non-string throws IllegalArgumentException."
+  [s]
+  (case (require-parse-string s)
+    "true" true
+    "false" false
+    nil))
 
 ;; java.net.URLEncoder/URLDecoder with UTF-8 (#327), as io.pedestal.http.route
 ;; encodes and decodes query parts. Both follow the JDK algorithms over the
@@ -5390,6 +5414,16 @@
             (let [digit (- codepoint start)]
               (when (<= 0 digit 9) digit)))
           character-digit-blocks)))
+
+(defn __cljn-host-Character-MIN_RADIX
+  "Returns the smallest radix accepted by Character.digit, 2."
+  []
+  2)
+
+(defn __cljn-host-Character-MAX_RADIX
+  "Returns the largest radix accepted by Character.digit, 36."
+  []
+  36)
 
 (defn __cljn-host-Character-isWhitespace-1
   "JDK 21 Character.isWhitespace for a char or integer code point."
@@ -5683,19 +5717,6 @@
   Native programs load no classes, so it has no members."
   []
   base-loader)
-
-(defn __cljn-host-getName-0
-  "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
-  keyword for a record class), the name of Thread `x`, `main`, the name of
-  slf4j Logger `x` (#367), or the last name of File `x` (#431). Other receivers
-  throw `:unsupported-host-call`."
-  [x]
-  (cond
-    (ident? x) (name x)
-    (thread? x) (__cljn-host-object-slot x 1)
-    (= 'org.slf4j.Logger (__cljn-host-object-class x)) (__cljn-host-object-slot x 0)
-    (file-object? x) (file-last-name x)
-    :else (host-unsupported "getName" x)))
 
 (defn- atomic-long?
   "Whether `x` is a native AtomicLong."
@@ -7079,6 +7100,42 @@
   (if (and (record? r) (contains? r k))
     (get r k)
     (host-unsupported (name k) r)))
+
+(defn __cljn-host-name-0
+  "Returns the name symbol of Namespace `x` or the declared name field of a
+  record. Receivers without a name member throw."
+  [x]
+  (cond
+    (namespace-object? x) (ns-name x)
+    (record? x) (__cljn-record-field x :name)
+    :else (host-unsupported "name" x)))
+
+(defn __cljn-host-getAliases-0
+  "Returns the alias mappings of Namespace `x`.
+  Another receiver throws `:unsupported-host-call`."
+  [x]
+  (if (namespace-object? x) (ns-aliases x) (host-unsupported "getAliases" x)))
+
+(defn __cljn-host-getMappings-0
+  "Returns the symbol mappings of Namespace `x` in compiled programs.
+  Another receiver throws `:unsupported-host-call`."
+  [x]
+  (if (namespace-object? x) (ns-map x) (host-unsupported "getMappings" x)))
+
+(defn __cljn-host-getName-0
+  "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
+  keyword for a record class), the name of Thread `x`, `main`, the name of
+  slf4j Logger `x` (#367), the last name of File `x` (#431), or the name
+  symbol of Namespace `x` (#1322). Other receivers
+  throw `:unsupported-host-call`."
+  [x]
+  (cond
+    (ident? x) (name x)
+    (thread? x) (__cljn-host-object-slot x 1)
+    (namespace-object? x) (ns-name x)
+    (= 'org.slf4j.Logger (__cljn-host-object-class x)) (__cljn-host-object-slot x 0)
+    (file-object? x) (file-last-name x)
+    :else (host-unsupported "getName" x)))
 
 ;; Native stream primitives behind the java.io views (#413).
 (declare bget byte-input? byte-input-stream byte-output? byte-output-stream close

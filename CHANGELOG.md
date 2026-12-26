@@ -8,7 +8,24 @@ tags.
 
 ## [Unreleased]
 
+### Added
+- Conformance coverage for callable keywords and symbols with defaults in
+  macro bodies (#1319).
+- Compiled core scalar parsers `parse-double` and `parse-boolean` (#401).
+
 ### Fixed
+- Native builds isolate link intermediates in per-build temporary directories,
+  so relative output paths and concurrent builds with the same basename work
+  independently (#450).
+- Macros can call helpers defined in top-level lexical forms and retain their
+  captured bindings (#1320).
+- The JVM conformance oracle uses an English (United States) locale in both
+  check and bless modes (#373).
+- Namespace objects expose their name and text in macro bodies and compiled
+  code. Compiled namespace objects also expose their alias and symbol
+  mappings through host members, and `.name` still reads record fields (#1322).
+- Zero-argument calls can read registered static Java fields, including
+  `(Long/MAX_VALUE)` and `(. Math PI)` (#1317).
 - Compiled protocol extensions on `Character` dispatch on native character
   values (#1324).
 

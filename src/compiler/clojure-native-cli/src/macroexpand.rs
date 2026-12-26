@@ -57,8 +57,8 @@ use clojure_interp::{value_to_form_from, Origins};
 use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use definition::{
-    declared_namespace, definition_name, head_is, head_is_unexpanded, macro_arity, parse_defmacro,
-    DEFINITION_HEADS,
+    declared_namespace, definition_name, has_definition, head_is, head_is_unexpanded, macro_arity,
+    parse_defmacro,
 };
 use helpers::Helpers;
 use namespace::NamespaceMacros;
@@ -328,7 +328,7 @@ impl GroupExpander<'_> {
         if head_is(form, &["ns"]) {
             own.enter_namespace(form);
         }
-        if head_is(form, &DEFINITION_HEADS) {
+        if has_definition(form) {
             own.remember(form, definition_name(form));
         }
         if head_is(form, &["defrecord", "deftype"]) {

@@ -126,3 +126,28 @@ fn a_static_field_set_becomes_the_one_argument_static_call() {
         );
     }
 }
+
+#[test]
+fn zero_argument_static_calls_can_read_registered_fields() {
+    let span = Span::point(0, 0);
+    let host = |name: &str| find_class(name, JdkEmulation::Enabled);
+    let lowering = Lowering {
+        host: &host,
+        emulation: JdkEmulation::Enabled,
+        unregistered: &RegistryOnly,
+    };
+    for (source, class, field) in [
+        ("(Long/MAX_VALUE)", "Long", "MAX_VALUE"),
+        ("(. Math PI)", "Math", "PI"),
+    ] {
+        let args = set_args(source);
+        let operator = if args.is_empty() {
+            Operator::Static(class, field)
+        } else {
+            Operator::Dot
+        };
+        let actual = lower(operator, &args, span, &lowering).expect("registered field");
+        let expected = static_field_read((class, field), span, &host).expect("registered field");
+        assert_eq!(actual.node, expected.node, "{source}");
+    }
+}

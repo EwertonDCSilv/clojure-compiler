@@ -365,7 +365,8 @@ CLOJURE_CLASSPATH=/path/to/clojure-1.12.5.jar:/path/to/spec.alpha.jar:/path/to/c
   make compatibility-oracle
 ```
 
-The runner checks the reported Clojure version before executing cases. Reader cases
+The runner checks the reported Clojure version before executing cases.
+Both check and bless pin the JVM locale to English (United States). Reader cases
 compare the forms the JVM reads, build-run cases the program output, and build-error
 cases the rejection itself: the JVM must fail to load `input.clj` in the phase the
 native diagnostic names, a read failure for an `E00xx` reader code and a compile

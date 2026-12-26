@@ -288,8 +288,7 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(Value::Map(PMap::array(pairs_of(a))))
     });
-    // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged;
-    // a namespace object (#1194) gives its name.
+    // Namespace objects give their name; a symbol names itself.
     install_fn(it, "ns-name", |a| match one(a)? {
         Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
         Value::Namespace(ns) => Ok(Value::symbol(clojure_syntax::Name::simple(&*ns.name))),

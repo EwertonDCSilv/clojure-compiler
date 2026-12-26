@@ -236,9 +236,8 @@ pub fn instance_extra_args(method: &str, argc: usize, span: Span) -> Vec<SForm> 
 }
 
 /// The class `target` names when it is a class-like symbol whose registered
-/// class has static `method` with `arity` arguments: `(. Thread currentThread)`
-/// and `(.. Thread currentThread ...)` are static calls, as Clojure resolves a
-/// class target before an instance call (#367).
+/// class has static `method` with `arity` arguments or a zero-argument field
+/// read. Clojure resolves a class target before an instance call (#367).
 fn static_target<'a>(
     target: &'a SForm,
     (method, arity): (&str, usize),
@@ -248,8 +247,7 @@ fn static_target<'a>(
         return None;
     };
     let host = (lowering.host)(name).filter(|_| looks_like_class(name))?;
-    host.statics
-        .contains(&(method, arity))
+    (host.statics.contains(&(method, arity)) || (arity == 0 && host.fields.contains(&method)))
         .then_some(name.as_str())
 }
 
@@ -337,7 +335,7 @@ fn lower_constructor(
     Ok(core_call(function, call_args, span))
 }
 
-/// Lowers a static call `class/member` with `args`.
+/// Lowers a static method call or a zero-argument static field read.
 fn lower_static(
     (class, member): (&str, &str),
     args: &[SForm],
@@ -351,6 +349,13 @@ fn lower_static(
             .ok_or_else(|| unsupported_class(class, span));
     };
     if !host.statics.contains(&(member, args.len())) {
+        if args.is_empty() && host.fields.contains(&member) {
+            return Ok(core_call(
+                static_field_function(host, member),
+                Vec::new(),
+                span,
+            ));
+        }
         return Err(unsupported_member(
             &format!("{class}/{member}"),
             args.len(),

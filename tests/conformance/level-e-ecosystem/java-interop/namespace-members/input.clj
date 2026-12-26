@@ -1,0 +1,8 @@
+(ns test.namespace-members (:require [clojure.string :as text]))
+(defmacro namespace-name [] (list 'quote (.name *ns*)))
+(println (namespace-name))
+(println (.name *ns*) (.getName (the-ns 'clojure.core)) (.toString *ns*))
+(println (= (.getAliases *ns*) (ns-aliases *ns*))
+         (= (.getMappings *ns*) (ns-map *ns*)))
+(defrecord NamedRecord [name])
+(println (.name (->NamedRecord :record-name)))

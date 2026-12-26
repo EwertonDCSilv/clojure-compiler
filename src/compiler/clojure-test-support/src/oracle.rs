@@ -110,7 +110,7 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
                 .chain(case.source_roots.iter().cloned()),
         )
         .map_err(|error| error.to_string())?;
-        let mut command = Command::new(&options.java);
+        let mut command = oracle_java(options);
         command
             .arg("-cp")
             .arg(&classpath)
@@ -195,6 +195,13 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
+/// Starts an oracle JVM with a fixed locale for locale-sensitive fixtures.
+fn oracle_java(options: &OracleOptions) -> Command {
+    let mut command = Command::new(&options.java);
+    command.args(["-Duser.language=en", "-Duser.country=US"]);
+    command
+}
+
 /// Checks that the oracle classpath runs Clojure/JVM 1.12.5.
 ///
 /// # Errors
@@ -202,7 +209,7 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
 /// Returns a message when Java cannot run within ten seconds or reports
 /// another version.
 pub(crate) fn verify_oracle_version(options: &OracleOptions) -> Result<(), String> {
-    let mut command = Command::new(&options.java);
+    let mut command = oracle_java(options);
     command
         .arg("-cp")
         .arg(&options.classpath)

@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 230 | 370 | 212 | 18 | 158 | 163 |
+| `fn` | 551 | 230 | 372 | 212 | 18 | 160 | 161 |
 | `macro` | 79 | 55 | 48 | 43 | 12 | 5 | 19 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 9 | 11 | 4 | 5 | 7 | 33 |
-| **all** | 702 | 308 | 451 | 273 | 35 | 178 | 216 |
+| **all** | 702 | 308 | 453 | 273 | 35 | 180 | 214 |
 
 ## Names
 
@@ -473,8 +473,8 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `odd?` | fn | value | core |
 | `or` | macro | macro | expander |
 | `parents` | fn | - | core |
-| `parse-boolean` | fn | - | - |
-| `parse-double` | fn | - | - |
+| `parse-boolean` | fn | - | core |
+| `parse-double` | fn | - | core |
 | `parse-long` | fn | - | core |
 | `parse-uuid` | fn | - | - |
 | `partial` | fn | value | core |

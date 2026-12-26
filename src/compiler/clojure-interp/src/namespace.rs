@@ -3,8 +3,7 @@
 //! `ns` forms and the CLI's macro expander set the current namespace. As on the
 //! JVM, the expander makes `*ns*` name the namespace being compiled while a macro
 //! expands, so a macro such as `io.pedestal.log/debug` sees its caller.
-//! Interpreter namespaces are names only: `*ns*` is the namespace's symbol rather
-//! than a namespace object, and `ns-name` returns that symbol.
+//! `*ns*` holds the interned namespace object, whose name `ns-name` returns.
 //!
 //! An `ns` form also records its `(:require [lib :as alias])` aliases (#429).
 //! Globals stay in one flat table; a definition is stored under its simple
@@ -46,13 +45,14 @@ use std::rc::Rc;
 pub(crate) const CORE_NS: &str = "clojure.core";
 
 impl Interp {
-    /// Makes `ns` the current namespace: `*ns*` evaluates to its symbol.
+    /// Makes `ns` the current namespace and binds `*ns*` to its object.
     ///
     /// `str`, `name` of `ns-name` and printing give the name as on the JVM.
     pub fn set_namespace(&mut self, ns: &str) {
         self.current_ns = ns.to_string();
         self.enter_code_ns(ns);
-        self.define("*ns*", Value::symbol(Name::simple(ns)));
+        let namespace = self.namespace_object(ns);
+        self.define("*ns*", Value::Namespace(namespace));
     }
 
     /// Evaluates an `ns` form's arguments: the name and its require aliases,
@@ -257,7 +257,7 @@ impl Interp {
 
     /// Whether `qualifier` is a class name rather than a namespace or an alias:
     /// its last segment is capitalized, as `Math` and `java.lang.Math`.
-    fn names_class(&self, qualifier: &str) -> bool {
+    pub(crate) fn names_class(&self, qualifier: &str) -> bool {
         let last = qualifier.rsplit('.').next().unwrap_or(qualifier);
         !self.aliases.contains_key(qualifier) && last.starts_with(|c: char| c.is_ascii_uppercase())
     }

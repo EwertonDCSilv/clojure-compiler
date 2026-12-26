@@ -365,3 +365,16 @@ fn oracle_bless_checks_build_errors_without_writing() {
         .join("level-a-syntax/literals/run/expected.stderr");
     assert!(fs::read_to_string(stderr).unwrap().starts_with("E0044\n"));
 }
+
+#[test]
+fn oracle_pins_english_us_locale_when_checking_and_blessing() {
+    for mode in [OracleMode::Check, OracleMode::Bless] {
+        let (_temp, mut options) =
+            fixture("test \"$1\" = -Duser.language=en && test \"$2\" = -Duser.country=US || exit 7; printf '1\\n'");
+        options.mode = mode;
+        update_checksums(&options.root).unwrap();
+        let report = run_oracle(&options).unwrap();
+        assert!(report.success, "{report:?}");
+        assert_eq!(report.summary.passed, 1);
+    }
+}
