@@ -27,4 +27,6 @@ root_stores	ir	stores	0	stores into fixed local root slots
 raw_fixnum_bindings	ir	bindings	-	locals kept as untagged fixnum payloads; growth is specialization
 runtime_abi_calls	ir	calls	0	calls emitted to imported C runtime symbols
 gc_sp_global_stores	ir	stores	0	stores to the gc_sp global emitted by codegen (ADR-0018 D1 flushes)
+inline_core_calls	ir	calls	-	direct compiled-core calls given an inline fixnum fast path (#1160); growth is inlining
+flag_branches	ir	branches	-	if tests branched on a comparison flag, no boolean materialized (#1161); growth is better branching
 runtime_modules	manifest	modules	0	runtime modules linked (--link-report)

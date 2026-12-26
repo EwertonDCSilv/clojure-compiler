@@ -2671,6 +2671,12 @@ e7ecf63f737a1c981c5707f203eab81af25c416a0c887187b5530f1524c73f01  level-c-stdlib
 ed968dcb6833040bf6bb6e2180af3bcd02a6e4a3c34e2eebfb66f3dba182ce91  level-c-stdlib/clojure-core/filter/case.toml
 adc5be30a95f1c862d9eb5b142654562629bdb81fb1b23ac5b918f66043dfc75  level-c-stdlib/clojure-core/filter/expected.stdout
 962fb81afadc61e08b21db7f7ebd11cdfac7e891becae02d0bfdc18218d3735e  level-c-stdlib/clojure-core/filter/input.clj
+c6751ffe7dbc786160d0298cb43c70037fecbda69484c743dca7e936d6aa283e  level-c-stdlib/clojure-core/fixnum-bit-fast-paths/case.toml
+a05346d5f019f9d7f35a7dba8cc7d9bc7160a81ff30ba67109d0ab0cd0f4235c  level-c-stdlib/clojure-core/fixnum-bit-fast-paths/expected.stdout
+8a4704544b5cf04c7eeef3c7239fe5899941157f225687d845c6b67533553dcc  level-c-stdlib/clojure-core/fixnum-bit-fast-paths/input.clj
+1327aac676e84b2afca4bad0d4a1584f4457250f9e15be3e0a0dba86d6e6f721  level-c-stdlib/clojure-core/fixnum-overflow-flags/case.toml
+0aacf8a69cd8bf17233a36312823a2e59a46069c5d723f83a6dc0c7c9e95cecc  level-c-stdlib/clojure-core/fixnum-overflow-flags/expected.stdout
+33a0c941855ba3cb61b2ca8c6ba216d64443d3b6955c5ac21cb9d459f65ccf6c  level-c-stdlib/clojure-core/fixnum-overflow-flags/input.clj
 bf34fae8d14e33c1becb046ff40953b7d1da378de2cd15483dd1e15f4e754dfe  level-c-stdlib/clojure-core/flatten-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/flatten-invalid-arity/expected.stderr
 9eb38abc7908e1452139f61dde2588dca557c1c297520e191f44ae77a7f6c496  level-c-stdlib/clojure-core/flatten-invalid-arity/input.clj
@@ -2734,6 +2740,9 @@ a9af47e3ff328beeb0a981369c1c0a4a8fb761576d1afb57a11361c58b5624ad  level-c-stdlib
 800fde1d32660950000f231e8e509c75071494ff7cb0dc73a036936e02b86a9f  level-c-stdlib/clojure-core/identity/case.toml
 115600581e43b4bf6a353de2fb539762e1693c1efe6bc5b22a846e2b0c3bcd29  level-c-stdlib/clojure-core/identity/expected.stdout
 57c809d8ad08ae9087ab0b063ad5b35f27427039c3d3d84a4c3aff90c79d51aa  level-c-stdlib/clojure-core/identity/input.clj
+5c83bd395ff2bca8528861fbefe5f585ef4127eecb9329b85538d5f4c538ff91  level-c-stdlib/clojure-core/if-flag-branches/case.toml
+7037e076c12ea4b87c41e5e2d66854b337656b6d6e815e885dbeb5a49f75a997  level-c-stdlib/clojure-core/if-flag-branches/expected.stdout
+b2a593f9acb9b313a18225bd66280679f0b1e5c4ec57a72e493ad729c71436f0  level-c-stdlib/clojure-core/if-flag-branches/input.clj
 768f4a3dade11f8222f050ea4a47acbf318a19f52b41e1c1a043a0aaf9037857  level-c-stdlib/clojure-core/if-let/case.toml
 7bbfc0f35cf0a45f35880de7e48f156be385a239d4d46fb48b210fad54a45f2c  level-c-stdlib/clojure-core/if-let/expected.stdout
 166500dce7dcdec4693b0714bc7d25e8ff14a61f8aae089a498520705a551fde  level-c-stdlib/clojure-core/if-let/input.clj

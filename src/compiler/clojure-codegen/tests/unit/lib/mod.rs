@@ -3,6 +3,8 @@
 use super::*;
 use crate::constants::collect_strings;
 
+mod fixnum_overflow;
+
 #[test]
 fn embedded_runtime_is_the_ordered_concatenation_of_unique_modules() {
     let mut concatenated = String::new();

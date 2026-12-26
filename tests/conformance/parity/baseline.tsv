@@ -567,6 +567,8 @@ c.clojure_core.even_odd_integer_kinds	agree	pass	pass	pass	-	-
 c.clojure_core.even_q	agree	pass	pass	pass	-	-
 c.clojure_core.every_q	agree	pass	pass	pass	-	-
 c.clojure_core.filter	agree	pass	pass	pass	-	-
+c.clojure_core.fixnum_bit_fast_paths	agree	pass	pass	pass	-	-
+c.clojure_core.fixnum_overflow_flags	agree	pass	pass	pass	-	-
 c.clojure_core.flatten	agree	pass	pass	pass	-	-
 c.clojure_core.flush.boundary	agree	pass	pass	pass	-	-
 c.clojure_core.flush.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
@@ -585,6 +587,7 @@ c.clojure_core.hashes_and_disj	bootstrap-gap	pass	fail:run	fail:build	https://gi
 c.clojure_core.hierarchies_multimethod_dispatch	bootstrap-gap	pass	pass	fail:compare	specs/COMPATIBILITY_SPEC.md	case=c.clojure_core.hierarchies_multimethod_dispatch
 c.clojure_core.ident_predicates_array_map_tap	agree	pass	pass	pass	-	-
 c.clojure_core.identity	agree	pass	pass	pass	-	-
+c.clojure_core.if_flag_branches	agree	pass	pass	pass	-	-
 c.clojure_core.if_let	agree	pass	pass	pass	-	-
 c.clojure_core.if_some	agree	pass	pass	pass	-	-
 c.clojure_core.interpose	agree	pass	pass	pass	-	-

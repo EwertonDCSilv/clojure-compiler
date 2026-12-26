@@ -135,6 +135,45 @@ tags.
   results stay fixed afterwards, as the JVM's hash collections assume of their keys.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
+### Performance
+- A direct call to the fixed arities of `bit-and`, `bit-or`, `bit-xor`,
+  `bit-and-not`, `bit-not`, `bit-shift-left`, `bit-shift-right`,
+  `unsigned-bit-shift-right`, `pos?`, `neg?` and `==` computes the result inline
+  when every operand is a fixnum (#1160). The compiled-core call stays only as the
+  slow path, made with the evaluated operands. Boxed Longs, Bytes, BigInts,
+  doubles and non-numbers keep the core's exact results and exceptions, and so
+  does a shift result outside the fixnum range. The lisp-bench `loop` case drops
+  from 335 to 85 instructions per iteration (0.254× instructions, 0.228× time
+  against master `426e9f9e`; 16.3× to 3.7× the generic SBCL). The 9-program
+  baseline mean goes from 5.38× to 4.62× SBCL in instructions; no other
+  lisp-bench, Cormen or rewrite-clj case regresses. `--ir-stats` gains the
+  `inline_core_calls` counter. The fixture
+  `c.clojure_core.fixnum_bit_fast_paths` covers the fixnum-range edges.
+- The test of an `if`, and so of `when` and `cond`, branches on the flag of its
+  comparison instead of materializing `true` or `false` and testing that value
+  for `nil` and `false` again (#1161). This covers `<`, `<=`, `>`, `>=` with
+  their fixnum fast path and the comparisons the IR proved fixnum, `not` (which
+  swaps the branches), `nil?`, `identical?`, the compiled-core `pos?`, `neg?`,
+  `==`, `some?`, `true?` and `false?`, and an `if` or `let` used as a test, which
+  includes the expansion of `and` and `or` over such tests. The runtime or
+  compiled-core call stays the slow path for non-fixnum operands. `--ir-stats`
+  gains the `flag_branches` counter. The fixture `c.clojure_core.if_flag_branches`
+  covers the slow paths and the truthiness of non-boolean values.
+- The fixnum fast paths of `+`, `-`, `*`, `inc`, `dec` and `unchecked-inc` check
+  overflow with the flag of one Cranelift `sadd_overflow`, `ssub_overflow` or
+  `smul_overflow` on the tagged operands, instead of untagging, computing and
+  comparing the result with both fixnum bounds (#1162). A constant fixnum
+  operand is folded into the tag guard and the operation. The promoting `+'`,
+  `-'`, `*'`, `inc'` and `dec'` gain the same fixnum fast path in front of their
+  runtime call. The fixture `c.clojure_core.fixnum_overflow_flags` covers the
+  edges of the fixnum and Long ranges with and without promotion. With the
+  #1160 fast paths, against master `426e9f9e` (7 alternating pairs): lisp-bench
+  `loop` runs 63 instead of 335 instructions per iteration (0.188×, time
+  0.197×), `fib` 90.5 instead of 115 per call (0.787×), `tak` 0.791×; no
+  lisp-bench or rewrite-clj case regresses in instructions; the Cormen
+  aggregate wall time is 0.923×. The 9-program baseline mean falls from 5.38× to
+  4.14× SBCL in instructions.
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed
