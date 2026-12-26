@@ -173,6 +173,13 @@ tags.
   lisp-bench or rewrite-clj case regresses in instructions; the Cormen
   aggregate wall time is 0.923×. The 9-program baseline mean falls from 5.38× to
   4.14× SBCL in instructions.
+- A generated function declares each runtime function and data object it uses
+  once, instead of once per call or per `gc_sp` access (#509). A shadow-stack
+  slot address shifts its index instead of multiplying it, so x86-64 folds it
+  into a scaled addressing mode, and the constant part of the index, such as a
+  frame root's slot or a push depth, becomes the offset of the store. Vector
+  `nth` indexes its nodes the same way. lisp-bench `loop` drops from 63 to 54
+  instructions per iteration and `fib` from 90.5 to 80.5 per call.
 
 ## [0.0.5] - 2026-12-25
 

@@ -70,6 +70,7 @@ mod shadow_stack;
 mod stack_guard;
 mod stats;
 mod strings;
+mod symbol_refs;
 mod symbols;
 mod value;
 mod vector_literal;
@@ -540,6 +541,8 @@ struct FnGen<'a> {
     enable_adr15: bool,
     /// Shared aggregate metrics for every generated entry.
     stats: &'a RefCell<OptimizationStats>,
+    /// This function's declarations of module symbols (#509).
+    refs: symbol_refs::SymbolRefs,
 }
 
 impl<'a> FnGen<'a> {
@@ -578,6 +581,7 @@ impl<'a> FnGen<'a> {
             next_const,
             enable_adr15,
             stats,
+            refs: symbol_refs::SymbolRefs::default(),
         }
     }
 
@@ -987,32 +991,12 @@ impl<'a> FnGen<'a> {
         }
     }
     // -- Direct shadow-stack root stores (ADR-0006 phase 3) ---------------
-    /// Address of the runtime global `gc_sp`. ABI: `gc_sp` in runtime/10_gc.c.
-    fn addr_gc_sp(&mut self) -> CValue {
-        let gv = self
-            .module
-            .declare_data_in_func(self.rt.gc_sp_data, self.builder.func);
-        self.builder.ins().symbol_value(self.ptr, gv)
-    }
-    /// Address of the runtime array `gc_stack`. ABI: `gc_stack` in runtime/10_gc.c.
-    fn addr_gc_stack(&mut self) -> CValue {
-        let gv = self
-            .module
-            .declare_data_in_func(self.rt.gc_stack_data, self.builder.func);
-        self.builder.ins().symbol_value(self.ptr, gv)
-    }
-    /// Computes the address of `gc_stack[idx]`.
-    fn slot_addr(&mut self, idx: CValue) -> CValue {
-        let stack = self.addr_gc_stack();
-        let off = self.builder.ins().imul_imm_s(idx, 8);
-        self.builder.ins().iadd(stack, off)
-    }
     /// Pushes one root: stores `v` at `gc_stack[gc_sp]` and increments the
     /// cached sp.  The global is not written until the next `flush_sp`.
     fn gc_push_val(&mut self, v: CValue) {
         let sp = self.read_sp();
-        let elem = self.slot_addr(sp);
-        self.builder.ins().store(M::trusted(), v, elem, 0);
+        let (elem, offset) = self.slot_ref(sp, 0);
+        self.builder.ins().store(M::trusted(), v, elem, offset);
         let sp1 = self.builder.ins().iadd_imm_s(sp, 1);
         self.write_sp(sp1);
     }
@@ -1039,9 +1023,8 @@ impl<'a> FnGen<'a> {
             .root_slots
             .get(&slot)
             .expect("slot heap-capable precisa de root planejado");
-        let idx = self.builder.ins().iadd_imm_s(base, root_slot as i64);
-        let elem = self.slot_addr(idx);
-        self.builder.ins().store(M::trusted(), v, elem, 0);
+        let (elem, offset) = self.slot_ref(base, root_slot as i64);
+        self.builder.ins().store(M::trusted(), v, elem, offset);
         self.stats.borrow_mut().root_stores += 1;
     }
     /// Binds a heap-capable local and mirrors it into its root slot.
@@ -1384,7 +1367,7 @@ impl<'a> FnGen<'a> {
     fn call1(&mut self, id: FuncId, a: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let c = self.builder.ins().call(r, &[a]);
         self.sync_sp();
         self.builder.inst_results(c)[0]
@@ -1393,7 +1376,7 @@ impl<'a> FnGen<'a> {
     fn call2(&mut self, id: FuncId, a: CValue, b: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let c = self.builder.ins().call(r, &[a, b]);
         self.sync_sp();
         self.builder.inst_results(c)[0]
@@ -1402,7 +1385,7 @@ impl<'a> FnGen<'a> {
     pub(crate) fn call0(&mut self, id: FuncId) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let c = self.builder.ins().call(r, &[]);
         self.sync_sp();
         self.builder.inst_results(c)[0]
@@ -1411,7 +1394,7 @@ impl<'a> FnGen<'a> {
     fn call3(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let call = self.builder.ins().call(r, &[a, b, c]);
         self.sync_sp();
         self.builder.inst_results(call)[0]
@@ -1420,7 +1403,7 @@ impl<'a> FnGen<'a> {
     fn call_void3(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().call(r, &[a, b, c]);
         self.sync_sp();
     }
@@ -1428,20 +1411,20 @@ impl<'a> FnGen<'a> {
     fn call_void4(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue, d: CValue) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().call(r, &[a, b, c, d]);
         self.sync_sp();
     }
     /// Materializes the code address of a declared function.
     fn func_addr(&mut self, id: FuncId) -> CValue {
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().func_addr(self.ptr, r)
     }
     /// Calls a runtime function with any number of arguments for its effect.
     fn call_void(&mut self, id: FuncId, args: &[CValue]) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().call(r, args);
         self.sync_sp();
     }
@@ -1661,9 +1644,7 @@ impl<'a> FnGen<'a> {
     /// A newly constructed vector becomes a permanent GC root. The function
     /// does not push its result, matching `gen_vec`.
     fn gen_const_vec(&mut self, id: u32, items: &[Ast]) -> Result<CValue, Diagnostic> {
-        let gv = self
-            .module
-            .declare_data_in_func(self.rt.const_cache_data, self.builder.func);
+        let gv = self.data_ref(self.rt.const_cache_data);
         let base = self.builder.ins().symbol_value(self.ptr, gv);
         let slot = self.builder.ins().iadd_imm_s(base, (id as i64) * 8);
         let cached = self.builder.ins().load(types::I64, M::trusted(), slot, 0);
@@ -1798,7 +1779,7 @@ impl<'a> FnGen<'a> {
             .ins()
             .load(types::I64, M::trusted(), coll, PV_TAIL);
         let ti = self.builder.ins().isub(i, tailoff);
-        let toff = self.builder.ins().imul_imm_s(ti, 8);
+        let toff = self.builder.ins().ishl_imm_s(ti, 3);
         let taddr = self.builder.ins().iadd(tail, toff);
         let tres = self
             .builder
@@ -1836,7 +1817,7 @@ impl<'a> FnGen<'a> {
         self.builder.seal_block(descend_b);
         let sh = self.builder.ins().sshr(i, level);
         let sub = self.builder.ins().band_imm_s(sh, 31);
-        let soff = self.builder.ins().imul_imm_s(sub, 8);
+        let soff = self.builder.ins().ishl_imm_s(sub, 3);
         let saddr = self.builder.ins().iadd(node, soff);
         let child = self
             .builder
@@ -1852,7 +1833,7 @@ impl<'a> FnGen<'a> {
         self.builder.switch_to_block(leaf_b);
         self.builder.seal_block(leaf_b);
         let slot = self.builder.ins().band_imm_s(i, 31);
-        let loff = self.builder.ins().imul_imm_s(slot, 8);
+        let loff = self.builder.ins().ishl_imm_s(slot, 3);
         let laddr = self.builder.ins().iadd(node, loff);
         let lres = self
             .builder
@@ -2211,9 +2192,7 @@ impl<'a> FnGen<'a> {
                         pushed += roots;
                         raw_arguments.push(raw);
                     }
-                    let function = self
-                        .module
-                        .declare_func_in_func(specialized, self.builder.func);
+                    let function = self.func_ref(specialized);
                     self.flush_sp();
                     let call = self.builder.ins().call(function, &raw_arguments);
                     self.sync_sp();
@@ -2237,7 +2216,7 @@ impl<'a> FnGen<'a> {
                 let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
                 let argv_ptr = self.inline_argv(argc_v);
                 let nil = self.konst(NIL); // Top-level functions have no captures.
-                let fref = self.module.declare_func_in_func(id, self.builder.func);
+                let fref = self.func_ref(id);
                 self.flush_sp();
                 let call = self.builder.ins().call(fref, &[nil, argc_v, argv_ptr]);
                 self.sync_sp();

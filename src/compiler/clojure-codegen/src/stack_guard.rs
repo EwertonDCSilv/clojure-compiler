@@ -15,7 +15,6 @@
 use crate::{CValue, FnGen};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder, MemFlagsData as M};
-use cranelift_module::Module;
 
 impl FnGen<'_> {
     /// Opens the entry block of a generated function entry, followed by the
@@ -40,9 +39,7 @@ impl FnGen<'_> {
     /// every later definition and flush of it.
     fn emit_stack_check(&mut self) {
         let sp = self.builder.ins().get_stack_pointer(self.ptr);
-        let data = self
-            .module
-            .declare_data_in_func(self.rt.stack_limit_data, self.builder.func);
+        let data = self.data_ref(self.rt.stack_limit_data);
         let address = self.builder.ins().symbol_value(self.ptr, data);
         let limit = self
             .builder
@@ -57,9 +54,7 @@ impl FnGen<'_> {
         self.builder.switch_to_block(cold);
         self.builder.seal_block(cold);
         // INVARIANT: cljn_throw_stack_overflow throws or exits; it never returns.
-        let throw = self
-            .module
-            .declare_func_in_func(self.rt.throw_stack_overflow, self.builder.func);
+        let throw = self.func_ref(self.rt.throw_stack_overflow);
         self.builder.ins().call(throw, &[]);
         self.builder.ins().jump(fits, &[]);
 

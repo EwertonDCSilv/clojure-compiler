@@ -10,6 +10,11 @@
 //! - exit stores the frame base to the global `gc_sp`, as `cljn_gc_leave` did;
 //! - `argv` is `&gc_stack[gc_sp - argc]` computed from the cached `gc_sp`.
 //!
+//! A slot address is `gc_stack + (index << 3)`, which x86-64 folds into a
+//! scaled addressing mode, and a constant part of the index, such as the
+//! slot of a frame root or the depth of a push, becomes the immediate offset
+//! of the access (#509).
+//!
 //! GC: the shadow-stack layout, the zeroed-slot invariant and the rule that the
 //! global `gc_sp` is current before any runtime call or generated callee are
 //! unchanged. Every caller of [`FnGen::inline_argv`] flushes `gc_sp` before the
@@ -20,9 +25,73 @@ use crate::constants::{GC_STACK_CAP, NIL};
 use crate::gc_frame::inline_frame_entry;
 use crate::{CValue, FnGen};
 use cranelift_codegen::ir::condcodes::IntCC;
-use cranelift_codegen::ir::{types, InstBuilder, MemFlagsData as M};
+use cranelift_codegen::ir::{
+    types, InstBuilder, InstructionData, MemFlagsData as M, Opcode, ValueDef,
+};
 
 impl FnGen<'_> {
+    /// Address of the runtime global `gc_sp`. ABI: `gc_sp` in runtime/10_gc.c.
+    pub(crate) fn addr_gc_sp(&mut self) -> CValue {
+        let global = self.data_ref(self.rt.gc_sp_data);
+        self.builder.ins().symbol_value(self.ptr, global)
+    }
+
+    /// Address of the runtime array `gc_stack`. ABI: `gc_stack` in runtime/10_gc.c.
+    fn addr_gc_stack(&mut self) -> CValue {
+        let global = self.data_ref(self.rt.gc_stack_data);
+        self.builder.ins().symbol_value(self.ptr, global)
+    }
+
+    /// Computes the address of `gc_stack[index]`.
+    pub(crate) fn slot_addr(&mut self, index: CValue) -> CValue {
+        let stack = self.addr_gc_stack();
+        let offset = self.builder.ins().ishl_imm_s(index, 3);
+        self.builder.ins().iadd(stack, offset)
+    }
+
+    /// The address and immediate offset of slot `gc_stack[index + slot]`.
+    ///
+    /// When `index` is a value plus a constant, the constant moves into the
+    /// offset, so the address is shared by the neighbouring slots.
+    pub(crate) fn slot_ref(&mut self, index: CValue, slot: i64) -> (CValue, i32) {
+        let (variable, constant) = self.constant_offset(index);
+        let offset = constant
+            .checked_add(slot)
+            .and_then(|slots| slots.checked_mul(8))
+            .and_then(|bytes| i32::try_from(bytes).ok());
+        match offset {
+            Some(offset) => (self.slot_addr(variable), offset),
+            None => {
+                let whole = self.builder.ins().iadd_imm_s(index, slot);
+                (self.slot_addr(whole), 0)
+            }
+        }
+    }
+
+    /// Splits `value` into `(variable, constant)` when an `iadd` of an
+    /// `iconst` defines it, or returns `(value, 0)`.
+    ///
+    /// INVARIANT: `variable` is an operand of the instruction that defines
+    /// `value`, so it dominates every point that `value` dominates.
+    fn constant_offset(&self, value: CValue) -> (CValue, i64) {
+        let dfg = &self.builder.func.dfg;
+        let ValueDef::Result(inst, _) = dfg.value_def(value) else {
+            return (value, 0);
+        };
+        let InstructionData::Binary {
+            opcode: Opcode::Iadd,
+            args: [left, right],
+        } = dfg.insts[inst]
+        else {
+            return (value, 0);
+        };
+        match (self.constant_of(left), self.constant_of(right)) {
+            (_, Some(constant)) => (left, constant),
+            (Some(constant), _) => (right, constant),
+            _ => (value, 0),
+        }
+    }
+
     /// Enters a frame of `slots` cleared root slots and returns its base index.
     ///
     /// GC: the cached `gc_sp` must be initialized (entry block) before the call.
@@ -78,7 +147,14 @@ impl FnGen<'_> {
     /// Returns the address of the top `argc` shadow-stack slots.
     pub(crate) fn inline_argv(&mut self, argc: CValue) -> CValue {
         let sp = self.read_sp();
-        let first = self.builder.ins().isub(sp, argc);
-        self.slot_addr(first)
+        let Some(count) = self.constant_of(argc) else {
+            let first = self.builder.ins().isub(sp, argc);
+            return self.slot_addr(first);
+        };
+        let (address, offset) = self.slot_ref(sp, -count);
+        if offset == 0 {
+            return address;
+        }
+        self.builder.ins().iadd_imm_s(address, i64::from(offset))
     }
 }

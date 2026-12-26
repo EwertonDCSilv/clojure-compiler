@@ -29,7 +29,6 @@ use clojure_analyzer::Ast;
 use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder};
-use cranelift_module::Module;
 
 /// A compiled-core function arity with an inline fixnum fast path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -212,7 +211,7 @@ impl FnGen<'_> {
         let argc = self.builder.ins().iconst(types::I64, values.len() as i64);
         let argv = self.inline_argv(argc);
         let nil = self.konst(NIL);
-        let function = self.module.declare_func_in_func(id, self.builder.func);
+        let function = self.func_ref(id);
         self.flush_sp();
         let call = self.builder.ins().call(function, &[nil, argc, argv]);
         self.sync_sp();
