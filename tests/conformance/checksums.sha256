@@ -3260,6 +3260,9 @@ a5a516ff6d822872ec726ec4d8a326f17496e6f11479f558357886b2bf76caaf  level-c-stdlib
 51fb04dc50c2b8ed24d68264bd71d548ef3ad3940849d8cbffe03c17dbcbf88a  level-c-stdlib/clojure-core/string-ascii-index-linear/case.toml
 680c5339a3799b07b5ae09519351aa601aacc67fb43136fd0184dc17a6d678d8  level-c-stdlib/clojure-core/string-ascii-index-linear/expected.stdout
 fb0050a66ac66f0db542f023c6e8aca7c2ebed7ad7b3191356158bc5cf75dabe  level-c-stdlib/clojure-core/string-ascii-index-linear/input.clj
+2701c369581f4b9c6d4221f52c3b950f4af701fc1a705d5337510a43853efb02  level-c-stdlib/clojure-core/string-index-intrinsics/case.toml
+bebbef366d1ce014af218038c28f3876714fd7d45e7d44f1c963390a88592b0e  level-c-stdlib/clojure-core/string-index-intrinsics/expected.stdout
+ddc459aaad80b2c15ad053bb263a8bc51e1b208e3862080243da5aed13d08a5f  level-c-stdlib/clojure-core/string-index-intrinsics/input.clj
 736fb2068438e28d0b952f84928819e19ace93b5679abdc4567964fc606a8248  level-c-stdlib/clojure-core/string-sequences/case.toml
 f6d88c63ce149c70f186d632ce1abb87e975352d5667b3d3808709387942c542  level-c-stdlib/clojure-core/string-sequences/expected.stdout
 45018c9acc53c436ea067b18bbab0fce1401a714aa6f1dcf8be7d48a95204b24  level-c-stdlib/clojure-core/string-sequences/input.clj

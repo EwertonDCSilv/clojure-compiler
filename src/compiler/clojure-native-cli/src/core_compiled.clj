@@ -2196,13 +2196,13 @@
 
 (defn __cljn-host-charAt-1
   "`(.charAt s i)`: UTF-16 unit `i` of string `s` as a char, a surrogate half for a
-  character outside the BMP. An index out of range throws `:index-out-of-bounds`;
-  other receivers throw `:unsupported-host-call`."
+  character outside the BMP, as `(nth s i)`. An index out of range throws
+  StringIndexOutOfBoundsException with the JVM's message (#1386); other
+  receivers throw `:unsupported-host-call`."
   [s i]
-  (cond
-    (not (string? s)) (host-unsupported "charAt" s)
-    (and (>= i 0) (< i (count s))) (nth s i)
-    :else (host-out-of-bounds (str "Index " i " out of bounds") (count s))))
+  (if (string? s)
+    (nth s i)
+    (host-unsupported "charAt" s)))
 
 (defn- host-substring
   "Returns UTF-16 units `begin` to `end` of string `s` for `.substring`, or throws

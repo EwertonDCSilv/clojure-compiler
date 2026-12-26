@@ -69,6 +69,8 @@ static int str_lead_units(unsigned char c) {
 #define STR_UNITS_KNOWN 0x80000000u
 #define STR_UNITS_ASCII 0x40000000u
 #define STR_UNITS_MASK 0x3FFFFFFFu
+/* ABI: generated code tests STR_UNITS_ASCII inline (constants.rs, #1386). */
+_Static_assert(STR_UNITS_ASCII == 0x40000000u, "string ASCII unit flag");
 
 /* Number of UTF-16 units of the characters that start in bytes [0, end) of
  * `data`, ORing every byte into `*bits`. Pure. O(end). */

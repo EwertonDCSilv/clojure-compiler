@@ -128,6 +128,10 @@ tags.
   for byte identical (#1411).
 
 ### Fixed
+
+- `.charAt` of a string out of range throws `StringIndexOutOfBoundsException`
+  with the JVM's message, as `nth` does, instead of an `ExceptionInfo` with
+  `:index-out-of-bounds` (#1386).
 - `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests
   (`test $0x1`) that generated code uses. Before, it only matched the `$0x7` mask,
   and reported 0 for typical fixnum fast paths.
@@ -227,6 +231,12 @@ tags.
   of those, or a core `(long x)` (#1385). Any other value, or a local that
   shadows one of those functions, keeps the coercion and its errors. New
   fixture `deftype-long-field-stores`.
+- `nth` and `.charAt` of an ASCII string with an in-range fixnum index read
+  the byte inline, with no call: `nth` besides its vector path, `.charAt`
+  before its compiled-core call (#1386). Text that is not ASCII, a first read
+  before the unit cache is set, an index out of range and other receivers keep
+  the general call. A loop summing `nth` and `.charAt` over a 1 000 000-character
+  string runs 0.610× the instructions. New fixture `string-index-intrinsics`.
 
 ## [0.0.5] - 2026-12-25
 

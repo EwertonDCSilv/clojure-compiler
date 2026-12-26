@@ -113,6 +113,9 @@ impl FnGen<'_> {
         if let Some((cc, word)) = core_constant_test(name, args.len()) {
             return self.gen_core_constant_test(cc, &args[0], word).map(Some);
         }
+        if let Some(char) = self.gen_char_at(name, args)? {
+            return Ok(Some(char));
+        }
         let Some(op) = core_fast_op(name, args.len()) else {
             return Ok(None);
         };

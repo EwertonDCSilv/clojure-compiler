@@ -1694,7 +1694,8 @@ impl<'a> FnGen<'a> {
     /// Emits the inline fast path for two-argument `(nth vector index)`.
     ///
     /// A persistent or transient vector with an in-range fixnum index reads its
-    /// shared tail/trie layout directly. Other cases call `cljn_nth` for nil,
+    /// shared tail/trie layout directly, and an ASCII string its byte (#1386).
+    /// Other cases call `cljn_nth` for nil,
     /// capabilities, sequences and errors; the fallback can allocate.
     fn gen_nth_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (coll, coll_pushed) = self.operand(&args[0])?;
@@ -1713,14 +1714,7 @@ impl<'a> FnGen<'a> {
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64); // resultado
 
-        // Guard that coll is an aligned non-null pointer and index is a fixnum.
-        let low3 = self.builder.ins().band_imm_s(coll, 7);
-        let aligned = self.builder.ins().icmp_imm_s(IntCC::Equal, low3, 0);
-        let nonzero = self.builder.ins().icmp_imm_s(IntCC::NotEqual, coll, 0);
-        let ptr_ok = self.builder.ins().band(aligned, nonzero);
-        let idxlow = self.builder.ins().band_imm_s(idx, 1);
-        let idx_fix = self.builder.ins().icmp_imm_s(IntCC::NotEqual, idxlow, 0);
-        let pre = self.builder.ins().band(ptr_ok, idx_fix);
+        let pre = self.heap_and_fixnum_guard(coll, idx);
         self.builder.ins().brif(pre, type_b, &[], slow_b, &[]);
 
         // Reading the type byte is safe only after the pointer guard.
@@ -1728,7 +1722,9 @@ impl<'a> FnGen<'a> {
         self.builder.seal_block(type_b);
         let ty = self.builder.ins().load(types::I8, M::trusted(), coll, 0);
         let is_vec = self.vector_layout_guard(ty);
-        self.builder.ins().brif(is_vec, vec_b, &[], slow_b, &[]);
+        let str_b = self.builder.create_block(); // ASCII strings (#1386)
+        self.builder.ins().brif(is_vec, vec_b, &[], str_b, &[]);
+        self.string_index_block(str_b, (coll, idx), slow_b, merge);
 
         // Unbox and bounds-check; the slow arity-2 path throws out of bounds.
         self.builder.switch_to_block(vec_b);

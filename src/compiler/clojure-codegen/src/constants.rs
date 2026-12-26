@@ -29,6 +29,19 @@ pub(crate) const VECTOR_LAYOUT_TYPES: [i64; 2] = [T_VEC, T_TVEC];
 /// ABI: map type tags `T_MAP`, `T_HMAP`, `T_SMAP` and `T_RECORD` in
 /// runtime/00_types.c, the types `cljn_mapp` accepts: records are maps (#1231).
 pub(crate) const MAP_TYPES: [i64; 4] = [6, 10, 15, 8];
+/// Object type tag of a string (`Str`). ABI: `T_STR` in runtime/00_types.c.
+pub(crate) const T_STR: i64 = 1;
+/// Byte offset of `Obj.hash`, the 32-bit header word that a `T_STR` uses as its
+/// UTF-16 unit cache (#1099). ABI: the `Obj` and `Str` layouts in
+/// runtime/00_types.c, checked there by `_Static_assert`.
+pub(crate) const OBJ_HASH: i32 = 4;
+/// Byte offset of `Str.len`, the WTF-8 byte length of the text.
+pub(crate) const STR_LEN: i32 = 16;
+/// Byte offset of `Str.data`, the pointer to the text bytes.
+pub(crate) const STR_DATA: i32 = 24;
+/// Unit cache bit of a `T_STR` whose bytes are all ASCII, so byte `i` is UTF-16
+/// unit `i`. ABI: `STR_UNITS_ASCII` in runtime/95_strings.c.
+pub(crate) const STR_UNITS_ASCII: i64 = 0x4000_0000;
 /// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
 pub(crate) const T_HOST: i64 = 28;
 

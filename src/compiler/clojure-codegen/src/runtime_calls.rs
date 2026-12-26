@@ -18,6 +18,7 @@ mod division;
 mod equality;
 mod extremum;
 mod promoting_arith;
+mod string_index;
 mod type_tests;
 
 pub(crate) use branch_conditions::Targets;
