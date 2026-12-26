@@ -1,14 +1,15 @@
 //! Backend-oriented AST, primitive table, and closure-related structures
-//! produced by [`crate::analyze`]. Only call nodes carry a source span, for the
-//! optimization IR; diagnostics are emitted while `analysis` owns the forms.
+//! produced by [`crate::analyze`]. Calls, `fn` values, `def`s and functions carry
+//! a source span for the optimization IR; diagnostics are emitted while
+//! `analysis` owns the forms.
 
 use clojure_span::Span;
 
 /// Backend-oriented expression in the compilable subset.
 ///
 /// Local and capture names have already been resolved to numeric slots. `Call`,
-/// `CallValue` and `Apply` carry their source span, which the optimization IR
-/// copies to its instructions (#493); spans never affect code generation.
+/// `CallValue`, `Apply`, `MakeFn` and `DefGlobal` carry their source span for
+/// the optimization IR (#493, #1405); spans never affect code generation.
 #[derive(Debug, Clone)]
 pub enum Ast {
     /// Signed 64-bit integer literal.
@@ -39,6 +40,8 @@ pub enum Ast {
         index: u32,
         /// Expression evaluated once to initialize the global slot.
         value: Box<Ast>,
+        /// Source form of the definition; `None` for one the compiler synthesized.
+        span: Option<Span>,
     },
     /// Local slot in the current function or lambda frame.
     Local(u32),
@@ -54,6 +57,8 @@ pub enum Ast {
         arity: usize,
         /// Capture expressions in the lambda's assigned capture-slot order.
         captures: Vec<Ast>,
+        /// Source `fn` form; `None` for a lambda the compiler synthesized.
+        span: Option<Span>,
     },
     /// Conditional expression: test, then branch, else branch.
     If(Box<Ast>, Box<Ast>, Box<Ast>),

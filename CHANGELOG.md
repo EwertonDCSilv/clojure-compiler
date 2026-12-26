@@ -72,6 +72,15 @@ tags.
   other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
 
 ### Changed
+- `Ast::MakeFn`, `Ast::DefGlobal`, `Function` and `FnMethod` carry the span of
+  their source form (#1405). A function takes the span of its `fn`, `defn`,
+  `defrecord`, `defprotocol`, `defmulti`, `defmethod` or `extend-type` form.
+  Each arity of a multi-arity `fn` takes the span of its own `([params] ...)`
+  list, and a single-arity `fn` takes the span of the whole form.
+  Compiler-synthesized lambdas (primitive values) have none. The IR `Function`
+  gains a span (`FunctionBuilder::set_span`), which `print_module` writes in the
+  header as `fn name @source:start..end {`. The generated code does not change:
+  the 20 lisp-bench executables are byte for byte identical to master's.
 - `Ast::Call`, `Ast::CallValue` and `Ast::Apply` carry the span of their
   source form, and the scalar IR lowering copies it to the instruction it emits,
   which used to have no span (#493). Calls that the analyzer lowers from a form

@@ -15,7 +15,7 @@
 //! define its own `list` or `+` (ADR-0028 G2, #982).
 
 use crate::analysis::Analyzer;
-use crate::ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim};
+use crate::ast::{Ast, Callee, FnMethod, Function, Prim};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -173,23 +173,10 @@ impl Analyzer<'_> {
         let body = Ast::call(Callee::Prim(prim), call_args, None);
         let lname = format!("__prim_{}", self.lam);
         self.lam += 1;
-        self.functions.push(Function {
-            name: lname.clone(),
-            methods: vec![FnMethod {
-                params,
-                rest: None,
-                body,
-                optimization: MethodOptimization::default(),
-            }],
-            local_count: arity as u32,
-            is_lambda: true,
-            dispatch: Dispatch::None,
-        });
-        Ast::MakeFn {
-            lambda: lname,
-            arity,
-            captures: vec![],
-        }
+        let method = FnMethod::new(params, None, body, None);
+        let function = Function::of_methods(lname.clone(), vec![method], arity as u32, true, None);
+        self.functions.push(function);
+        Ast::make_fn(lname, arity, vec![], None)
     }
 }
 

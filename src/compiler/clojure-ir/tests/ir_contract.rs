@@ -47,6 +47,27 @@ fn valid_function_verifies_and_prints_deterministically() {
     assert_eq!(print_module(&module), expected);
 }
 
+/// #1405: a function built with a source span prints it in its header, and a
+/// function without one keeps the plain header above.
+#[test]
+fn function_span_prints_in_the_header() {
+    let mut builder = FunctionBuilder::new("answer");
+    builder.set_span(Some(clojure_span::Span::new(1, 4, 30)));
+    let nil = builder.append(
+        InstructionKind::Constant(Constant::Nil),
+        Representation::NilImmediate,
+        Effects::none(),
+        None,
+    );
+    builder.terminate(Terminator::Return(nil));
+    let function = builder.finish();
+    assert_eq!(function.span, Some(clojure_span::Span::new(1, 4, 30)));
+    let module = Module {
+        functions: vec![function],
+    };
+    assert!(print_module(&module).starts_with("fn answer @1:4..30 {\n"));
+}
+
 #[test]
 fn representations_join_conservatively_and_effects_remain_orthogonal() {
     assert_eq!(

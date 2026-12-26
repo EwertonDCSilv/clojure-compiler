@@ -183,8 +183,10 @@ fn leaves_unknown_function_parameters_on_the_guarded_path() {
 fn propagates_fixnum_facts_through_a_direct_function_call() {
     let program = Program {
         functions: vec![Function {
+            span: None,
             name: "bench/add-one".to_owned(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["value".to_owned()],
                 rest: None,
                 body: binary(Prim::Add, Ast::Local(0), Ast::Int(1)),
@@ -234,8 +236,10 @@ fn propagates_fixnum_facts_through_a_direct_function_call() {
 fn specializes_the_abi_of_a_function_returning_mod_by_a_fixnum() {
     let program = Program {
         functions: vec![Function {
+            span: None,
             name: "bench/mod-three".to_owned(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["value".to_owned()],
                 rest: None,
                 body: binary(Prim::Mod, Ast::Local(0), Ast::Int(3)),
@@ -264,8 +268,10 @@ fn specializes_the_abi_of_a_function_returning_mod_by_a_fixnum() {
 fn does_not_specialize_parameters_of_an_escaped_function() {
     let program = Program {
         functions: vec![Function {
+            span: None,
             name: "bench/add-one".to_owned(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["value".to_owned()],
                 rest: None,
                 body: binary(Prim::Add, Ast::Local(0), Ast::Int(1)),
@@ -305,8 +311,10 @@ fn does_not_specialize_parameters_of_an_escaped_function() {
 fn joins_every_direct_call_before_specializing_a_parameter() {
     let program = Program {
         functions: vec![Function {
+            span: None,
             name: "bench/add-one".to_owned(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["value".to_owned()],
                 rest: None,
                 body: binary(Prim::Add, Ast::Local(0), Ast::Int(1)),

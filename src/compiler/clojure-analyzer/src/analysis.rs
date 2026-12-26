@@ -667,7 +667,7 @@ impl<'a> Analyzer<'a> {
         self.frames.push(frame);
         let mut methods = Vec::new();
         let mut variadic_seen = false;
-        for (params, rest, body_forms) in decls {
+        for (params, rest, body_forms, arity_span) in decls {
             if rest.is_some() {
                 if variadic_seen {
                     self.frames.pop();
@@ -697,6 +697,7 @@ impl<'a> Analyzer<'a> {
                     rest: rest.clone(),
                     body,
                     optimization: MethodOptimization::default(),
+                    span: Some(arity_span.unwrap_or(span)),
                 }),
                 Err(d) => {
                     self.frames.pop();
@@ -718,24 +719,15 @@ impl<'a> Analyzer<'a> {
         span: Span,
     ) -> Result<Ast, Diagnostic> {
         let arity = params.len();
-        let decls = vec![(params, None, body)];
+        let decls = vec![(params, None, body, None)];
         let mut frame = Frame::new(true);
         frame.capture_field_cells = true;
         let (methods, lc, captures) = self.analyze_methods_in_frame(&decls, frame, span)?;
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;
-        self.functions.push(Function {
-            name: name.clone(),
-            methods,
-            local_count: lc,
-            is_lambda: true,
-            dispatch: Dispatch::None,
-        });
-        Ok(Ast::MakeFn {
-            lambda: name,
-            arity,
-            captures,
-        })
+        let function = Function::of_methods(name.clone(), methods, lc, true, Some(span));
+        self.functions.push(function);
+        Ok(Ast::make_fn(name, arity, captures, Some(span)))
     }
 
     /// Lowers `try`, its `catch` clauses, and optional `finally` into thunks.
@@ -813,18 +805,9 @@ impl<'a> Analyzer<'a> {
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;
         let arity = methods[0].params.len();
-        self.functions.push(Function {
-            name: name.clone(),
-            methods,
-            local_count: lc,
-            is_lambda: true,
-            dispatch: Dispatch::None,
-        });
-        Ok(Ast::MakeFn {
-            lambda: name,
-            arity,
-            captures,
-        })
+        let function = Function::of_methods(name.clone(), methods, lc, true, Some(span));
+        self.functions.push(function);
+        Ok(Ast::make_fn(name, arity, captures, Some(span)))
     }
 }
 

@@ -1,6 +1,7 @@
-//! Constructors of the backend AST call nodes ([`Ast::Call`], [`Ast::CallValue`]
-//! and [`Ast::Apply`]) with their source span (#493). Split from `ast.rs` to keep
-//! that module within its size limit.
+//! Constructors of the backend AST nodes that carry a source span: calls
+//! ([`Ast::Call`], [`Ast::CallValue`], [`Ast::Apply`], #493), `fn` values
+//! ([`Ast::MakeFn`]) and definitions ([`Ast::DefGlobal`], #1405). Split from
+//! `ast.rs` to keep that module within its size limit.
 
 use super::{Ast, Callee};
 use clojure_span::Span;
@@ -26,6 +27,26 @@ impl Ast {
             f: Box::new(f),
             fixed,
             coll: Box::new(coll),
+            span,
+        }
+    }
+
+    /// A closure over the lambda `lambda` with `captures`, from the `fn` form at
+    /// `span`.
+    pub fn make_fn(lambda: String, arity: usize, captures: Vec<Ast>, span: Option<Span>) -> Ast {
+        Ast::MakeFn {
+            lambda,
+            arity,
+            captures,
+            span,
+        }
+    }
+
+    /// The definition of global slot `index` as `value`, from the form at `span`.
+    pub fn def_global(index: u32, value: Ast, span: Option<Span>) -> Ast {
+        Ast::DefGlobal {
+            index,
+            value: Box::new(value),
             span,
         }
     }

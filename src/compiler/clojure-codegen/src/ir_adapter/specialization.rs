@@ -40,23 +40,15 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
                 })
                 .collect(),
         ),
-        Ast::DefGlobal { index, value, .. } => Ast::DefGlobal {
-            index,
-            value: Box::new(specialize_fixnums(*value, environment)),
-        },
+        Ast::DefGlobal { index, value, span } => {
+            Ast::def_global(index, specialize_fixnums(*value, environment), span)
+        }
         Ast::MakeFn {
             lambda,
             arity,
             captures,
-            ..
-        } => Ast::MakeFn {
-            lambda,
-            arity,
-            captures: captures
-                .into_iter()
-                .map(|capture| specialize_fixnums(capture, environment))
-                .collect(),
-        },
+            span,
+        } => Ast::make_fn(lambda, arity, specialize_many(captures, environment), span),
         Ast::If(test, then, otherwise) => Ast::If(
             Box::new(specialize_fixnums(*test, environment)),
             Box::new(specialize_fixnums(*then, environment)),

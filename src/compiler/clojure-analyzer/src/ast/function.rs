@@ -3,6 +3,7 @@
 //! module within its size limit.
 
 use super::Ast;
+use clojure_span::Span;
 
 /// One fixed or variadic arity of a function.
 #[derive(Debug, Clone)]
@@ -15,6 +16,9 @@ pub struct FnMethod {
     pub body: Ast,
     /// Optimizer-only facts; the analyzer initializes this conservatively.
     pub optimization: MethodOptimization,
+    /// Source arity form, or the whole `fn` form of a single-arity function;
+    /// `None` for a method the compiler synthesized.
+    pub span: Option<Span>,
 }
 
 /// Proven method facts consumed only by optional native optimization.
@@ -33,6 +37,17 @@ pub struct MethodOptimization {
 }
 
 impl FnMethod {
+    /// An arity with conservative optimization facts, from the form at `span`.
+    pub fn new(params: Vec<String>, rest: Option<String>, body: Ast, span: Option<Span>) -> Self {
+        FnMethod {
+            params,
+            rest,
+            body,
+            optimization: MethodOptimization::default(),
+            span,
+        }
+    }
+
     /// Returns the parameter slots occupied by this arity.
     pub fn nslots(&self) -> usize {
         self.params.len() + self.rest.is_some() as usize
@@ -52,6 +67,41 @@ pub struct Function {
     pub is_lambda: bool,
     /// Dispatch strategy; dispatch stubs have no method bodies.
     pub dispatch: Dispatch,
+    /// Source `fn`, `defn` or method form; `None` for a synthesized function.
+    pub span: Option<Span>,
+}
+
+impl Function {
+    /// A function of `methods` without dispatch, from the source form at `span`.
+    pub fn of_methods(
+        name: String,
+        methods: Vec<FnMethod>,
+        local_count: u32,
+        is_lambda: bool,
+        span: Option<Span>,
+    ) -> Self {
+        Function {
+            name,
+            methods,
+            local_count,
+            is_lambda,
+            dispatch: Dispatch::None,
+            span,
+        }
+    }
+
+    /// A body-less top-level stub that dispatches through `dispatch`, from the
+    /// form at `span`.
+    pub fn stub(name: String, dispatch: Dispatch, span: Option<Span>) -> Self {
+        Function {
+            name,
+            methods: Vec::new(),
+            local_count: 0,
+            is_lambda: false,
+            dispatch,
+            span,
+        }
+    }
 }
 
 /// Runtime dispatch strategy for a top-level symbol.

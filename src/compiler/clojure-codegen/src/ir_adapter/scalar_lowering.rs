@@ -34,20 +34,15 @@ pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
                 .map(|(key, value)| Ok((optimize_ast(key)?, optimize_ast(value)?)))
                 .collect::<Result<_, Diagnostic>>()?,
         ),
-        Ast::DefGlobal { index, value, .. } => Ast::DefGlobal {
-            index,
-            value: Box::new(optimize_ast(*value)?),
-        },
+        Ast::DefGlobal { index, value, span } => {
+            Ast::def_global(index, optimize_ast(*value)?, span)
+        }
         Ast::MakeFn {
             lambda,
             arity,
             captures,
-            ..
-        } => Ast::MakeFn {
-            lambda,
-            arity,
-            captures: optimize_many(captures)?,
-        },
+            span,
+        } => Ast::make_fn(lambda, arity, optimize_many(captures)?, span),
         Ast::If(test, then, otherwise) => {
             let test = optimize_ast(*test)?;
             let then = optimize_ast(*then)?;

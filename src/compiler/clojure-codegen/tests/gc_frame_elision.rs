@@ -18,8 +18,10 @@ fn compile_stats(functions: Vec<Function>) -> OptimizationStats {
 
 fn rootless_function(name: &str, body: Ast) -> Function {
     Function {
+        span: None,
         name: name.to_owned(),
         methods: vec![FnMethod {
+            span: None,
             params: vec![],
             rest: None,
             body,
@@ -67,8 +69,10 @@ fn elides_only_the_rootless_function_that_cannot_leave_a_temporary_root() {
 /// fixed root and it enters a shadow-stack frame.
 fn identity_function(name: &str) -> Function {
     Function {
+        span: None,
         name: name.to_owned(),
         methods: vec![FnMethod {
+            span: None,
             params: vec!["x".to_owned()],
             rest: None,
             body: Ast::Local(0),

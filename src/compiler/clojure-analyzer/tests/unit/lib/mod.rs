@@ -462,3 +462,54 @@ fn a_call_inside_a_macro_keeps_its_own_span() {
     };
     assert_eq!(*span, Some(clojure_span::Span::new(0, 14, 21)));
 }
+
+/// The analyzed lambda `Function` that `MakeFn` names.
+fn lambda<'p>(program: &'p Program, ast: &Ast) -> &'p Function {
+    let Ast::MakeFn { lambda, .. } = ast else {
+        panic!("expected a fn value, got {ast:?}");
+    };
+    program
+        .functions
+        .iter()
+        .find(|f| &f.name == lambda)
+        .expect("lambda")
+}
+
+/// #1405: `def`, `fn` values, their functions and each arity carry the span of
+/// their own form, after multi-byte UTF-8 text.
+#[test]
+fn functions_and_defs_carry_the_span_of_their_form() {
+    use clojure_span::Span;
+    let program = prog("\"ção\" (def f (fn [x] x))\n(fn ([y] y) ([y z] z))");
+    let Ast::DefGlobal { value, span, .. } = &program.main_body[1] else {
+        panic!("expected def");
+    };
+    assert_eq!(*span, Some(Span::new(0, 8, 26)));
+    let Ast::MakeFn { span, .. } = value.as_ref() else {
+        panic!("expected fn value");
+    };
+    assert_eq!(*span, Some(Span::new(0, 15, 25)));
+    let single = lambda(&program, value);
+    assert_eq!(single.span, Some(Span::new(0, 15, 25)));
+    assert_eq!(single.methods[0].span, Some(Span::new(0, 15, 25)));
+    let multi = lambda(&program, &program.main_body[2]);
+    assert_eq!(multi.span, Some(Span::new(0, 27, 49)));
+    let arities: Vec<_> = multi.methods.iter().map(|m| m.span).collect();
+    assert_eq!(
+        arities,
+        [Some(Span::new(0, 31, 38)), Some(Span::new(0, 39, 48))]
+    );
+}
+
+/// #1405: a `defn` function carries the span of the `defn` form, in its source.
+#[test]
+fn a_defn_function_carries_the_span_of_its_form() {
+    let forms = expand_all(&clojure_reader::read_all(4, "(defn g [x] x)").expect("lê"));
+    let program = analyze(&forms).expect("analisa");
+    let g = program
+        .functions
+        .iter()
+        .find(|f| !f.is_lambda)
+        .expect("defn g");
+    assert_eq!(g.span, Some(clojure_span::Span::new(4, 0, 14)));
+}
