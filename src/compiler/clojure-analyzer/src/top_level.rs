@@ -87,7 +87,7 @@ pub(crate) fn analyze_expanded(
         deftypes: &deftypes,
         emulation: options.jdk_emulation,
     };
-    let extra = crate::reflection::table_forms(&split, &classes, &unmapped);
+    let extra = crate::reflection::checked_table_forms(&split, &classes, &unmapped)?;
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];
 

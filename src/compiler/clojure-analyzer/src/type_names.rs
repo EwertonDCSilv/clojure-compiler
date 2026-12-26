@@ -80,6 +80,9 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Ratio" => 1023,
         "Character" => 1026,
         "Double" => 1028,
+        "Atom" => 1029,
+        "Volatile" => 1032,
+        "Delay" => 1033,
         // Class values, symbols such as `java.lang.String`, which fall back to
         // the Symbol key (#1349).
         "Class" => 1030,
@@ -94,8 +97,8 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// `typename` (#1260): keywords and symbols for `clojure.lang.Named`, strings
 /// and StringBuilders for `java.lang.CharSequence`, lists and seqs, vectors
 /// (with their map entries) and sets for `java.util.Collection`, and the
-/// atoms, volatiles and delays of the runtime's Ref type for
-/// `clojure.lang.IDeref` (#1346); `None` for any other name. Maps are not
+/// distinct native reference kinds for JVM reference interfaces (#1326).
+/// Returns `None` for other names. Maps are not
 /// Collections, as on the JVM.
 ///
 /// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
@@ -104,14 +107,17 @@ pub(crate) fn interface_codes(typename: &str) -> Option<&'static [i64]> {
         "clojure.lang.Named" | "Named" => Some(&[1004, 1012]),
         "java.lang.CharSequence" | "CharSequence" => Some(&[1001, 1013]),
         "java.util.Collection" | "Collection" => Some(&[1002, 1005, 1007]),
-        "clojure.lang.IDeref" | "IDeref" => Some(&[1029]),
+        "clojure.lang.IDeref" | "IDeref" => Some(&[1029, 1032, 1033]),
+        "clojure.lang.IRef" | "IRef" | "clojure.lang.IReference" | "IReference" => Some(&[1029]),
+        "clojure.lang.IPending" | "IPending" => Some(&[1033]),
+        "clojure.lang.IBlockingDeref" | "IBlockingDeref" => Some(&[]),
         _ => None,
     }
 }
 
 /// The host-object classes that implement JVM interface `typename` beside
-/// the native types of [`interface_codes`]: for `clojure.lang.IDeref`, Vars,
-/// `reduced` values and the futures of `future-call` (#1346).
+/// the native types of [`interface_codes`], including Vars, namespaces,
+/// lazy sequences and futures where their JVM class implements the interface.
 ///
 /// ABI: `cljn_type_key` returns these class name symbols for their instances.
 pub(crate) fn interface_host_classes(typename: &str) -> &'static [&'static str] {
@@ -121,6 +127,14 @@ pub(crate) fn interface_host_classes(typename: &str) -> &'static [&'static str] 
             "clojure.lang.Reduced",
             "clojure.core$future_call$reify",
         ],
+        "clojure.lang.IRef" | "IRef" => &["clojure.lang.Var"],
+        "clojure.lang.IReference" | "IReference" => &["clojure.lang.Var", "clojure.lang.Namespace"],
+        "clojure.lang.IPending" | "IPending" => &[
+            "clojure.lang.LazySeq",
+            "clojure.lang.Iterate",
+            "clojure.core$future_call$reify",
+        ],
+        "clojure.lang.IBlockingDeref" | "IBlockingDeref" => &["clojure.core$future_call$reify"],
         _ => &[],
     }
 }

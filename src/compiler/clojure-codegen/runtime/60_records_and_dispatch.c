@@ -138,10 +138,22 @@ static size_t protocol_cache_slot(Value method_id, Value key) {
     return ((size_t)(mixed >> 55) & (sets - 1)) * PROTOCOL_CACHE_WAYS;
 }
 
+/* Return the native Ref dispatch key without allocating.
+ * ABI: matches clojure-analyzer's type_names::dispatch_code. */
+static Value ref_type_key(const Ref *ref) {
+    switch (ref->kind) {
+        case 0: return MK_FIX(1029); /* Atom */
+        case 1: return MK_FIX(1032); /* Volatile */
+        default: return MK_FIX(1033); /* pending or realized Delay */
+    }
+}
+
 /* Return the stable dispatch key for any Value without allocating or failing.
  * ABI: fixnum keys must match clojure-analyzer's type_names::dispatch_code.
- * GC: no temporary root is needed. */
-Value cljn_type_key(Value v) {
+ * GC: no temporary root is needed.
+ * Keep the tag switch shared with class introspection to avoid a duplicate
+ * dispatch table in executables that use both operations. */
+__attribute__((noinline)) Value cljn_type_key(Value v) {
     if (num_is_int64(v)) return MK_FIX(1000); /* fixnum or boxed Long (ADR-0026) */
     if (IS_BYTE(v)) return MK_FIX(1019); /* java.lang.Byte (#461) */
     if (IS_CHAR(v)) {
@@ -161,7 +173,7 @@ Value cljn_type_key(Value v) {
         case T_RATIO: return MK_FIX(1023); /* clojure.lang.Ratio (#912) */
         case T_BIGDEC: return MK_FIX(1024); /* java.math.BigDecimal (#914) */
         case T_FLOAT: return MK_FIX(1028); /* java.lang.Double (#1260) */
-        case T_REF: return MK_FIX(1029); /* atoms, volatiles, delays: IDeref (#1346) */
+        case T_REF: return ref_type_key((Ref *)v);
         case T_HOST: return ((HostObject *)v)->cls; /* class name symbol (#325) */
         case T_VEC: return MK_FIX(map_entry_p(v) ? 1027 : 1005); /* clojure.lang.MapEntry (#1116) */
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);

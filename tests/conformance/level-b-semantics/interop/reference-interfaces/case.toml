@@ -1,0 +1,11 @@
+id = "b.interop.reference_interfaces"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Imported reference interfaces distinguish atoms, Vars, namespaces, volatiles, delays and futures."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1326"

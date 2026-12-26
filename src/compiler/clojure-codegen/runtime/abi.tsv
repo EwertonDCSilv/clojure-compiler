@@ -9,6 +9,7 @@ fn	cljn_empty	Value	void
 fn	cljn_truthy	int	Value v
 fn	cljn_add	Value	Value a, Value b
 fn	cljn_sub	Value	Value a, Value b
+fn	cljn_neg	Value	Value a
 fn	cljn_mul	Value	Value a, Value b
 fn	cljn_quot	Value	Value a, Value b
 fn	cljn_mod	Value	Value a, Value b

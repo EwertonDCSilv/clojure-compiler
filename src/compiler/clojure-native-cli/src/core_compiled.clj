@@ -1285,6 +1285,16 @@
   [x]
   (or (not= -1 (__cljn-ref-kind x)) (var? x) (reduced? x) (future-object? x)))
 
+(defn __cljn-iref?
+  "Whether `x` implements JVM IRef: native Vars and atoms do."
+  [x]
+  (or (var? x) (__cljn-atom-instance? x)))
+
+(defn __cljn-ireference?
+  "Whether `x` implements JVM IReference: native Vars, atoms and Namespaces do."
+  [x]
+  (or (__cljn-iref? x) (= 'clojure.lang.Namespace (__cljn-host-object-class x))))
+
 (defn __cljn-no-instance?
   "False for every `x`: the `instance?` test of a class without native
   instances, such as clojure.lang.PersistentStructMap, since struct maps are

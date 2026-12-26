@@ -674,6 +674,7 @@ define	60_records_and_dispatch.c	protocol_cache_slot	local
 define	60_records_and_dispatch.c	protocol_fallback_impl	local
 define	60_records_and_dispatch.c	protocol_parent_key	local
 define	60_records_and_dispatch.c	protocol_resolve	local
+define	60_records_and_dispatch.c	ref_type_key	local
 define	60_records_and_dispatch.c	sb_nth	local
 define	60_records_and_dispatch.c	seq_class_key_p	local
 define	60_records_and_dispatch.c	seq_host_classes	local
@@ -721,6 +722,7 @@ define	80_core_operations.c	cljn_mod	export
 define	80_core_operations.c	cljn_mul	export
 define	80_core_operations.c	cljn_name	export
 define	80_core_operations.c	cljn_namespace	export
+define	80_core_operations.c	cljn_neg	export
 define	80_core_operations.c	cljn_nilp	export
 define	80_core_operations.c	cljn_not	export
 define	80_core_operations.c	cljn_quot	export
@@ -1948,6 +1950,7 @@ require	80_core_operations.c	10_gc.c	gc_stack
 require	80_core_operations.c	10_gc.c	obj_alloc
 require	80_core_operations.c	10_gc.c	obj_type
 require	80_core_operations.c	10_gc.c	xalloc
+require	80_core_operations.c	20_values_and_functions.c	arith_exception
 require	80_core_operations.c	20_values_and_functions.c	cljn_cons
 require	80_core_operations.c	20_values_and_functions.c	cljn_kw
 require	80_core_operations.c	20_values_and_functions.c	cljn_str_from
@@ -1956,12 +1959,15 @@ require	80_core_operations.c	20_values_and_functions.c	num_is_int64
 require	80_core_operations.c	20_values_and_functions.c	sym_from_parts
 require	80_core_operations.c	26_bigint_division.c	int_mod
 require	80_core_operations.c	26_bigint_division.c	int_quot
+require	80_core_operations.c	29_bigdec.c	dec_of
+require	80_core_operations.c	29_bigdec.c	dec_value
 require	80_core_operations.c	29_bigdec.c	exact_add
 require	80_core_operations.c	29_bigdec.c	exact_compare
 require	80_core_operations.c	29_bigdec.c	exact_div
 require	80_core_operations.c	29_bigdec.c	exact_equal
 require	80_core_operations.c	29_bigdec.c	exact_mul
 require	80_core_operations.c	29_bigdec.c	exact_to_double
+require	80_core_operations.c	29_bigdec.c	num_is_bigdec
 require	80_core_operations.c	29_bigdec.c	num_is_exact
 require	80_core_operations.c	30_vector.c	pv_nth
 require	80_core_operations.c	40_hash_collections.c	hmap_cons_walk

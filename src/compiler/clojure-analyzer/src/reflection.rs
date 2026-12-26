@@ -137,6 +137,41 @@ fn table_source(forms: &[SForm], unmapped: &BTreeSet<String>) -> String {
     )
 }
 
+/// Validates declarations before synthesizing the namespace reflection tables.
+pub(crate) fn checked_table_forms(
+    forms: &[SForm],
+    classes: &BuildClasses<'_>,
+    unmapped: &BTreeSet<String>,
+) -> Result<Vec<SForm>, Diagnostic> {
+    use clojure_expand::namespace_decl::{check_alias, declared_aliases, libspecs};
+    let mut current = String::from("user");
+    let mut namespaces = BTreeMap::<String, std::collections::HashMap<String, String>>::new();
+    for form in forms {
+        let diagnosed = |message| Diagnostic::error("E0100", message).with_span(form.span);
+        let aliases = if let Some(ns) = form_ns(form) {
+            current = ns;
+            let Form::List(items) = form.node.strip_meta() else {
+                continue;
+            };
+            declared_aliases(&libspecs(&items[2..]))
+                .map_err(diagnosed)?
+                .into_iter()
+                .collect()
+        } else {
+            clojure_reader::top_level_aliases(form)
+        };
+        if aliases.is_empty() {
+            continue;
+        }
+        let known = namespaces.entry(current.clone()).or_default();
+        for (alias, target) in aliases {
+            check_alias(known, &alias, &target).map_err(diagnosed)?;
+            known.insert(alias, target);
+        }
+    }
+    Ok(table_forms(forms, classes, unmapped))
+}
+
 /// The synthesized top-level forms for `forms`, whose `deftype`s and emulated
 /// JDK classes `classes` describes and whose `ns/name` definitions in `unmapped`
 /// are left out, or none when no form uses reflection or `Class/forName`.

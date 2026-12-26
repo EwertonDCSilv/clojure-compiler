@@ -1,0 +1,11 @@
+id = "b.collections.controlled_state_histories"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Seeded histories exercise snapshot isolation, trie thresholds, hash collisions, captured versions, Var roots and independent transients."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/47"

@@ -3278,14 +3278,14 @@ static int test_char_and_short_arrays_are_native_arrays(void) {
     return 0;
 }
 
-/* Atoms, volatiles and delays share the Ref type key 1029 (#1346), which an
- * `extend` of clojure.lang.IDeref registers; their `class` is still Object. */
-static int test_refs_have_the_ideref_type_key(void) {
+/* Atom, Volatile and Delay dispatch separately. Forcing a Delay keeps its key. */
+static int test_reference_type_keys(void) {
+    const int keys[] = {1029, 1032, 1033, 1033};
     Value base = cljn_gc_enter(1);
-    for (int kind = 0; kind < 3; kind++) {
+    for (int kind = 0; kind < 4; kind++) {
         Value ref = cljn_ref_new(MK_FIX(kind), MK_FIX(7));
         cljn_gc_set(base, ref);
-        CHECK(cljn_type_key(ref) == MK_FIX(1029));
+        CHECK(cljn_type_key(ref) == MK_FIX(keys[kind]));
     }
     CHECK(cljn_type_key(MK_FIX(1)) != MK_FIX(1029));
     cljn_gc_leave(base);
@@ -4475,7 +4475,7 @@ int main(void) {
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_char_and_short_arrays_are_native_arrays() == 0);
-    CHECK(test_refs_have_the_ideref_type_key() == 0);
+    CHECK(test_reference_type_keys() == 0);
     CHECK(test_class_symbols_have_the_class_protocol_key() == 0);
     CHECK(test_multi_record_finds_the_number_of_its_function() == 0);
     CHECK(test_string_writer_and_file_values() == 0);

@@ -543,6 +543,9 @@ pub const REGISTRY: &[HostClass] = &[
     SORTED,
     COMPARATOR,
     VAR,
+    marker_class("clojure.lang.IReference", None),
+    marker_class("clojure.lang.IRef", None),
+    marker_class("clojure.lang.IBlockingDeref", None),
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.
     HostClass {
         methods: &[

@@ -245,10 +245,13 @@ de keyword e símbolo; depois dele o codegen volta a construir o valor a cada av
 Mapas e sets promovem automaticamente da representação pequena para HAMT. As operações
 persistentes retornam novos roots e preservam os caminhos não alterados.
 
-O subconjunto transient implementa `transient`, `persistent!`, `conj!`, `assoc!` e
-`dissoc!`. Vetores usam mutação real e crescimento amortizado; mapas e sets atualizam
-uma caixa com o novo valor persistente. Ainda faltam edit tokens, invalidação depois de
-`persistent!`, `disj!`, `pop!` e mutação in-place nos nós HAMT.
+The transient subset implements `transient`, `persistent!`, `conj!`, `assoc!`
+and `dissoc!`. Vectors use edit tokens and amortized growth. Freezing a vector
+invalidates its token. Maps and sets update a box containing a persistent
+collection and do not invalidate the box when frozen. Native `disj!`, `pop!`
+and in-place HAMT editing remain **Planned**. See the
+[controlled-state contract](CONTROLLED_STATE_SPEC.md) for ownership and
+executable evidence.
 
 O core compilado usa esse vetor transient em `mapv` e `into`. O analyzer também o
 seleciona para acumuladores de `loop` comprovadamente lineares, inclusive no primeiro

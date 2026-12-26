@@ -126,6 +126,39 @@ fixture that runs the unchanged `io.pedestal.interceptor.impl/wrap-handler` and
 an asynchronous `io.pedestal.interceptor.chain/execute` to completion. If #369
 exceeds 8 story points, the `go` rewrite (item 4) is split into its own issue.
 
+## Incremental compatibility gates
+
+The [core.async roadmap issue](https://github.com/EwertonDCSilv/clojure-compiler/issues/64)
+tracks the extension of this subset. The boundary is the ability to suspend
+an expression and resume its continuation.
+
+| API family | Implementation boundary | Status and gate |
+| --- | --- | --- |
+| `chan`, `close!`, `put!`, `take!`, `<!!`, `>!!` | Library operations over channel state and the dispatch queue | Active. Verify fixed buffers, unbuffered handoff, callbacks and close in `c.clojure_core_async.channels_and_go`. |
+| `go`, `<!`, `>!` | Shared compiler/bootstrapping CPS rewrite at the positions above | Active. Verify nested suspension, left-to-right operand evaluation, loops and closing the result channel in the same case. |
+| Additional buffer policies and blocking `alts!!` | **Planned** library operations. Selection requires a shared commit point across candidate ports. | Add differential cases for buffer overflow, default selection, a single winning port and cleanup of losing operations. |
+| Parking `alts!` and unsupported `go` positions | **Planned** compiler support. The selected operation resumes the suspended expression. General positions require an expanded continuation transform or a state machine. | Add differential cases for suspension and resumption with live locals, exceptions and cleanup. |
+
+A channel accepts non-nil values. A closed channel rejects new puts. Takes
+can still drain buffered values and previously queued puts, then yield nil.
+Nil is also how a closed result channel reports that a `go` body produced no
+value. Carrying nil as channel data would make those cases indistinguishable.
+
+**Planned** with the structured scheduler in
+[#60](https://github.com/EwertonDCSilv/clojure-compiler/issues/60), cancellation
+withdraws a task's pending registrations. An operation that has committed keeps
+its result. An operation withdrawn first must neither transfer a value nor
+resume the cancelled task. An `alts` selection must withdraw every losing
+registration, even when its enclosing task is cancelled. Closing a shared
+channel is an independent operation owned by its caller. A cancellation test
+must cover both orders of cancellation and commit for pending puts and takes.
+
+The [Pedestal interceptor chain fixture](../../tests/conformance/level-d-pure-libraries/pedestal/interceptor-chain/case.toml)
+runs the pinned, unmodified external library and exercises `go-async`. Run
+`make compatibility` to verify it alongside the channel fixture. The JVM
+comparison uses the oracle dependencies recorded in the fixtures. Future
+capabilities remain **Planned** until their differential cases are active.
+
 ## Alternatives
 
 - **Native threads now.** Faithful, but every collection, atom and the GC would

@@ -71,6 +71,9 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
             matches!(value, V::Atom(_) | V::Var(_) | V::Delay(_))
                 || matches!(value, V::Host(object) if object.class == "clojure.lang.Reduced")
         }
+        "clojure.lang.IRef" => is_iref(value),
+        "clojure.lang.IReference" => is_iref(value) || matches!(value, V::Namespace(_)),
+        "clojure.lang.IBlockingDeref" => matches!(value, V::Delay(cell) if cell.future),
         "clojure.lang.Delay" => matches!(value, V::Delay(cell) if !cell.future),
         // Struct maps (#1349) and agents (#1350) are not native; a record is
         // an IRecord above, and, as in compiled code, no value is a
@@ -105,6 +108,12 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.Fn" => matches!(value, V::Fn(_) | V::Native(_)),
         _ => return collection_instance(class, value),
     })
+}
+
+/// Vars and atoms are the native objects implementing JVM IRef.
+fn is_iref(value: &Value) -> bool {
+    matches!(value, Value::Var(_))
+        || matches!(value, Value::Atom(cell) if cell.kind == CellKind::Atom)
 }
 
 /// Whether `value` is a seq: a list, a lazy seq or a cons cell (#1198).
