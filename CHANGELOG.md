@@ -180,6 +180,11 @@ tags.
   frame root's slot or a push depth, becomes the offset of the store. Vector
   `nth` indexes its nodes the same way. lisp-bench `loop` drops from 63 to 54
   instructions per iteration and `fib` from 90.5 to 80.5 per call.
+- Generated code calls the C runtime with a direct `call rel32`
+  (`R_X86_64_PLT32`) instead of loading the function address and calling
+  through a register (#482). The runtime is linked into the executable, with
+  or without PIE; closure and protocol calls stay indirect. ADR-0018 records
+  the decision.
 
 ## [0.0.5] - 2026-12-25
 

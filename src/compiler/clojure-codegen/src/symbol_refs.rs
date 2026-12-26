@@ -14,10 +14,22 @@
 //! `symbol_value` at each use, so no SSA value is reused outside the block
 //! that defines it, and the contents of a mutable global such as `gc_sp` are
 //! loaded at each use.
+//!
+//! The runtime functions are declared with `Linkage::Import`, which
+//! `cranelift_module` makes non-colocated: under `is_pic` a call loads the
+//! address from the GOT, which the linker relaxes to `lea`, and calls through
+//! a register. [`FnGen::func_ref`] marks them colocated (#482), so a call is a
+//! direct `call rel32` with an `R_X86_64_PLT32` relocation.
+//!
+//! ABI: this requires every called import to be linked into the executable,
+//! as the C runtime is: [`crate::runtime_modules`] links its objects
+//! statically into the program, and there is no shared-library output. A
+//! branch relocation would still reach a function of a shared library
+//! through a PLT entry; addressing such a function with `func_addr` would not.
 
 use crate::FnGen;
 use cranelift_codegen::ir::{FuncRef, GlobalValue};
-use cranelift_module::{DataId, FuncId, Module};
+use cranelift_module::{DataId, FuncId, Linkage, Module};
 use std::collections::HashMap;
 
 /// The references of one generated function to the module's symbols.
@@ -31,11 +43,15 @@ pub(crate) struct SymbolRefs {
 
 impl FnGen<'_> {
     /// The reference of this function to function `id`, declared on first use.
+    /// An imported (runtime) function is colocated, so calls to it are direct.
     pub(crate) fn func_ref(&mut self, id: FuncId) -> FuncRef {
         if let Some(reference) = self.refs.functions.get(&id) {
             return *reference;
         }
         let reference = self.module.declare_func_in_func(id, self.builder.func);
+        if self.module.declarations().get_function_decl(id).linkage == Linkage::Import {
+            self.builder.func.dfg.ext_funcs[reference].colocated = true;
+        }
         self.refs.functions.insert(id, reference);
         reference
     }

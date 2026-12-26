@@ -82,3 +82,64 @@ fn functions_have_independent_declarations() {
     let second = declared_names(&texts[1], "fn");
     assert_eq!(first, second, "{}\n{}", texts[0], texts[1]);
 }
+
+/// #482: a generated function declares the runtime functions it calls as
+/// `colocated`, so Cranelift emits a direct `call rel32` to them.
+#[test]
+fn runtime_functions_are_colocated() {
+    let texts = clif_of(vec![function("user__f", repeated_runtime_calls())]);
+    let clif = &texts[0];
+    let declarations: Vec<&str> = clif
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("fn") && line.contains(" = "))
+        .collect();
+    assert!(!declarations.is_empty(), "{clif}");
+    for declaration in declarations {
+        assert!(declaration.contains("colocated"), "{declaration}");
+    }
+}
+
+/// #482: the object calls `cljn_add` through a PC-relative branch
+/// relocation (`R_X86_64_PLT32`), not through its GOT entry. Each function
+/// has its own `.text.<name>` section.
+#[cfg(all(target_arch = "x86_64", target_os = "linux"))]
+#[test]
+fn runtime_calls_are_direct_branch_relocations() {
+    use cranelift_object::object::elf::{
+        R_X86_64_GOTPCREL, R_X86_64_PLT32, R_X86_64_REX_GOTPCRELX,
+    };
+    use cranelift_object::object::read::elf::ElfFile64;
+    use cranelift_object::object::{
+        Endianness, Object, ObjectSection, ObjectSymbol, RelocationFlags, RelocationTarget,
+    };
+
+    let program = Program {
+        functions: vec![function("user__f", repeated_runtime_calls())],
+        main_body: vec![Ast::Nil],
+        main_local_count: 0,
+        global_count: 0,
+    };
+    let bytes = crate::compile_object(&program).expect("compiles");
+    let file = ElfFile64::<Endianness>::parse(&*bytes).expect("ELF object");
+    let mut types = Vec::new();
+    let text = file
+        .sections()
+        .filter(|section| section.name().is_ok_and(|name| name.starts_with(".text")));
+    for (_, relocation) in text.flat_map(|section| section.relocations()) {
+        let RelocationTarget::Symbol(index) = relocation.target() else {
+            continue;
+        };
+        let symbol = file.symbol_by_index(index).expect("symbol");
+        if symbol.name() != Ok("cljn_add") {
+            continue;
+        }
+        if let RelocationFlags::Elf { r_type } = relocation.flags() {
+            types.push(r_type);
+        }
+    }
+    assert!(types.contains(&R_X86_64_PLT32), "{types:?}");
+    for indirect in [R_X86_64_GOTPCREL, R_X86_64_REX_GOTPCRELX] {
+        assert!(!types.contains(&indirect), "{types:?}");
+    }
+}

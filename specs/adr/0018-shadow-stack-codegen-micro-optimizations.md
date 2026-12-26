@@ -355,3 +355,20 @@ Any future decision that caches runtime-visible state (`gc_sp` or otherwise) in 
 lazily on first use. See
 [CODEGEN_GC_SAFETY_GATES.md](../CODEGEN_GC_SAFETY_GATES.md) for the full gate
 proposal this incident produced.
+
+## 12. Implementation status (IR plan, group 3)
+
+- **D4 (#509).** A slot address is `gc_stack + (index << 3)`, which x86-64
+  folds into a scaled addressing mode; a constant part of the index, such as a
+  frame root's slot or a push depth, becomes the store's immediate offset
+  ([`shadow_stack.rs`](../../src/compiler/clojure-codegen/src/shadow_stack.rs)).
+  Each function declares every symbol it uses once
+  ([`symbol_refs.rs`](../../src/compiler/clojure-codegen/src/symbol_refs.rs)).
+- **D5, runtime calls (#482).** Calls between generated functions were already
+  direct. Calls into the C runtime are now direct too: the runtime functions
+  stay declared `Linkage::Import`, and each function's reference to them is
+  marked `colocated`, so Cranelift emits `call rel32` with an
+  `R_X86_64_PLT32` relocation instead of loading the address from the GOT.
+  This relies on the runtime being linked into the executable, which both
+  link strategies of `runtime_cache` do; executables link with and without
+  PIE. Closure and protocol calls stay indirect.
