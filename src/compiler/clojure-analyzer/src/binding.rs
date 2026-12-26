@@ -201,9 +201,6 @@ impl Analyzer<'_> {
         };
         let index = self.global_index(name, target.span)?;
         let value = self.analyze(value, false)?;
-        Ok(Ast::DefGlobal {
-            index,
-            value: Box::new(value),
-        })
+        Ok(Ast::def_global(index, value, Some(span)))
     }
 }

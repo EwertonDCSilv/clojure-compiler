@@ -18,6 +18,7 @@ fn runtime_symbols(main_body: Vec<Ast>) -> Vec<String> {
 
 fn math_call() -> Ast {
     Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::Query(QueryOp::Math)),
         args: vec![Ast::Int(0), Ast::Float(2.0), Ast::Float(0.0)],
     }

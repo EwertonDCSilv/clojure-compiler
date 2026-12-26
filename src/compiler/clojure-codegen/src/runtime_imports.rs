@@ -73,9 +73,40 @@ pub(crate) fn define(
     ctx: &mut Context,
     imports: &mut RuntimeImports,
 ) -> Result<(), Box<ModuleError>> {
+    #[cfg(test)]
+    record_clif(&ctx.func);
     module.define_function(id, ctx).map_err(Box::new)?;
     imports.record(module, &ctx.func);
     Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The CLIF text of each function [`define`] receives on this thread
+    /// while [`capture_clif`] runs.
+    static CLIF: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Appends the CLIF text of `func`, as emitted before Cranelift optimizes it,
+/// when a [`capture_clif`] is running on this thread.
+#[cfg(test)]
+fn record_clif(func: &Function) {
+    CLIF.with(|clif| {
+        if let Some(texts) = clif.borrow_mut().as_mut() {
+            texts.push(func.display().to_string());
+        }
+    });
+}
+
+/// Runs `compile` and returns its result with the CLIF text of every function
+/// it defined, in definition order (`main` is last), so a test can check the
+/// instructions the code generator emits.
+#[cfg(test)]
+pub(crate) fn capture_clif<T>(compile: impl FnOnce() -> T) -> (T, Vec<String>) {
+    CLIF.with(|clif| *clif.borrow_mut() = Some(Vec::new()));
+    let result = compile();
+    let texts = CLIF.with(|clif| clif.borrow_mut().take());
+    (result, texts.unwrap_or_default())
 }
 
 #[cfg(test)]

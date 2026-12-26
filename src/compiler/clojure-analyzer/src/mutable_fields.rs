@@ -37,10 +37,11 @@ impl BindingValue {
     /// Reads the value represented by this lexical binding.
     fn read(self) -> Ast {
         if self.field.is_some() {
-            Ast::Call {
-                callee: Callee::Prim(Prim::Ref(RefOp::Get)),
-                args: vec![self.storage],
-            }
+            Ast::call(
+                Callee::Prim(Prim::Ref(RefOp::Get)),
+                vec![self.storage],
+                None,
+            )
         } else {
             self.storage
         }
@@ -298,10 +299,11 @@ impl Analyzer<'_> {
             )?,
             None => self.analyze(value, false)?,
         };
-        Ok(Ast::Call {
-            callee: Callee::Prim(Prim::Ref(RefOp::Put)),
-            args: vec![binding.storage, Ast::Int(FIELD_REF_KIND), value],
-        })
+        Ok(Ast::call(
+            Callee::Prim(Prim::Ref(RefOp::Put)),
+            vec![binding.storage, Ast::Int(FIELD_REF_KIND), value],
+            Some(span),
+        ))
     }
 }
 

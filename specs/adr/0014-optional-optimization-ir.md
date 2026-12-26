@@ -26,7 +26,7 @@ through loops and non-escaping direct calls, and removes redundant numeric type 
 before the existing direct Cranelift lowering. Overflow, divide-by-zero, dynamic-type
 slow paths, and evaluation order remain intact. Complete Analyzer AST CFG lowering,
 IR-to-Cranelift lowering, LICM, optimized root emission, and deterministic CLI dumps
-remain open. Consequently, the acceptance checklist at the end of this ADR is not yet
+of whole functions remain open; `--ir-dump` covers the scalar islands only (#494). Consequently, the acceptance checklist at the end of this ADR is not yet
 complete and `none` remains the default.
 
 The current complete harness run used all 30 Cormen cases, scale 25, and seven paired

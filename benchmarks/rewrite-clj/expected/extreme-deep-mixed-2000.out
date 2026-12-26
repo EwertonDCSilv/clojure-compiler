@@ -1,0 +1,6 @@
+case deep-mixed-2000
+mixed roundtrip true
+mixed length 6001
+mixed digest [6001 76534205 "([{:k #{([{:k #{([{:" "}}])}}])}}])}}])}}])"]
+walk 2501
+sexpr-depth 4

@@ -71,5 +71,64 @@ class Counting(unittest.TestCase):
         self.assertIn("<app_core__cell>", lines[1])
 
 
+RUNTIME_LISTING = """
+0000000000002000 <user__fib>:
+    2000:\tlea    0x10(%rip),%rsi        # 9000 <gc_sp>
+    2007:\tmov    (%rsi),%r12
+    200b:\tlea    0x10(%rip),%r11        # 9010 <gc_stack>
+    2012:\tmovq   $0x2,(%r11,%rax,1)
+    201a:\ttest   $0x1,%rax
+    2020:\tlea    0x10(%rip),%rcx        # 9000 <gc_sp>
+    2027:\tmov    %rbx,(%rcx)
+    202a:\tlea    0x10(%rip),%rax        # 3000 <cljn_lt>
+    2031:\tmov    %r13,%rdi
+    2034:\tcall   *%rax
+    2036:\tlea    0x10(%rip),%rcx        # 3100 <cljn_check_arity>
+    203d:\tcall   *%rcx
+    203f:\tmov    %rbx,(%rcx)
+    2042:\tmov    0x8(%rdx),%rax
+    2046:\tcall   *%rax
+    2048:\tret
+"""
+
+
+class RuntimeSentinels(unittest.TestCase):
+    """Stores through `lea`-materialized globals and calls through registers."""
+
+    def setUp(self):
+        self.fib = ASM.scan_functions(RUNTIME_LISTING)["user__fib"]
+
+    def test_gc_sp_and_gc_stack_stores(self):
+        self.assertEqual(self.fib["gc_sp_stores"], 1)
+        self.assertEqual(self.fib["gc_stack_stores"], 1)
+
+    def test_loads_are_not_stores(self):
+        listing = RUNTIME_LISTING.replace("mov    %rbx,(%rcx)", "mov    (%rcx),%rbx")
+        self.assertEqual(ASM.scan_functions(listing)["user__fib"]["gc_sp_stores"], 0)
+
+    def test_calls_clobber_materialized_registers(self):
+        # The store after the call goes through %rcx, which the call clobbered.
+        self.assertEqual(self.fib["gc_sp_stores"], 1)
+
+    def test_known_and_unknown_register_calls(self):
+        self.assertEqual(self.fib["icall"], 3)
+        self.assertEqual(self.fib["icall_known"], 2)
+        self.assertEqual(self.fib["check_arity"], 1)
+
+    def test_register_aliases(self):
+        for alias, full in (("eax", "rax"), ("al", "rax"), ("ax", "rax"), ("esi", "rsi"),
+                            ("sil", "rsi"), ("r8d", "r8"), ("r10", "r10"), ("r11b", "r11"),
+                            ("ebp", "rbp"), ("rsp", "rsp")):
+            self.assertEqual(ASM.register(alias), full)
+
+    def test_fixnum_bit_is_a_tag_test(self):
+        self.assertEqual(self.fib["tag_tests"], 1)
+
+    def test_thirty_two_bit_writes_clear_the_register(self):
+        listing = RUNTIME_LISTING.replace("    2027:\tmov    %rbx,(%rcx)",
+                                          "    2025:\tmov    $0x1,%ecx\n    2027:\tmov    %rbx,(%rcx)")
+        self.assertEqual(ASM.scan_functions(listing)["user__fib"]["gc_sp_stores"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,7 @@ use cranelift_codegen::ir::types;
 use cranelift_module::{DataId, FuncId};
 use cranelift_object::ObjectModule;
 use table::Imports;
+pub(crate) use table::{gc_effect, GcEffect};
 
 /// Cranelift imports for the C runtime ABI.
 pub(crate) struct Runtime {
@@ -672,6 +673,36 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         register_method: f("cljn_register_method"),
         lookup_protocol: f("cljn_lookup_protocol"),
         no_method: f("cljn_no_method"),
+    }
+}
+
+impl Runtime {
+    /// Whether runtime function `id` never calls generated code that could
+    /// call its caller again (#1117).
+    ///
+    /// The arithmetic and comparison operations compute on numbers in C; on
+    /// a non-number, like the arity and stack-overflow throws, they call a
+    /// compiled-core hook only to build the exception they throw. The frame
+    /// entry `cljn_gc_enter` only clears slots or exits.
+    pub(crate) fn cannot_recurse(&self, id: FuncId) -> bool {
+        [
+            self.add,
+            self.sub,
+            self.mul,
+            self.quot,
+            self.mod_,
+            self.inc,
+            self.dec,
+            self.lt,
+            self.le,
+            self.gt,
+            self.ge,
+            self.promoting_arith,
+            self.throw_arity,
+            self.throw_stack_overflow,
+            self.gc_enter,
+        ]
+        .contains(&id)
     }
 }
 
