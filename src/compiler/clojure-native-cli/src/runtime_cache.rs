@@ -29,6 +29,15 @@ const RUNTIME_FLAGS: &[&str] = &["-O3", "-ffunction-sections", "-fdata-sections"
 #[cfg(not(target_os = "linux"))]
 const RUNTIME_FLAGS: &[&str] = &["-O3"];
 
+/// The x86-64 extension every runtime object is compiled for (ADR-0032,
+/// #1381): `__builtin_popcount` of the HAMT bitmaps and the GC becomes the
+/// `popcnt` instruction. A binary refuses to start on a CPU without it.
+#[cfg(target_arch = "x86_64")]
+const ISA_FLAGS: &[&str] = &["-mpopcnt"];
+
+#[cfg(not(target_arch = "x86_64"))]
+const ISA_FLAGS: &[&str] = &[];
+
 /// Optimizer parameters for the cached runtime objects only (#1210).
 ///
 /// GCC bounds inlining by a growth percentage of the translation unit, so the
@@ -46,7 +55,11 @@ const OBJECT_FLAGS: &[&str] = &[];
 
 /// Every flag a cached runtime object is compiled with, as its keys hash them.
 fn object_flags() -> impl Iterator<Item = &'static str> {
-    RUNTIME_FLAGS.iter().chain(OBJECT_FLAGS).copied()
+    RUNTIME_FLAGS
+        .iter()
+        .chain(ISA_FLAGS)
+        .chain(OBJECT_FLAGS)
+        .copied()
 }
 
 /// The inputs of one executable link.
@@ -156,6 +169,7 @@ fn link_input(
         LinkStrategy::CollectedSections => command.args(RUNTIME_FLAGS).arg("-Wl,--gc-sections"),
         LinkStrategy::WholeRuntime => command.arg("-O3"),
     };
+    command.args(ISA_FLAGS);
     command
         .arg(job.object)
         .args(runtime)
@@ -249,9 +263,18 @@ fn toolchain_identity(cc: &str) -> Option<Vec<u8>> {
 
 /// Content key includes a format version, flags, toolchain and effective source.
 fn cache_key(source: &[u8], toolchain: &[u8]) -> String {
+    flagged_key(object_flags(), source, toolchain)
+}
+
+/// The key of an object compiled with `flags` from `source` by `toolchain`.
+fn flagged_key<'a>(
+    flags: impl Iterator<Item = &'a str>,
+    source: &[u8],
+    toolchain: &[u8],
+) -> String {
     let mut hash = Sha256::new();
     hash.update(b"cljn-runtime-object-v2");
-    for flag in object_flags() {
+    for flag in flags {
         hash.update(flag.as_bytes());
         hash.update([0]);
     }
@@ -273,7 +296,11 @@ fn preprocessed_source(
     directory: &Path,
 ) -> Option<(Vec<u8>, Vec<PathBuf>)> {
     let rule = tempfile::NamedTempFile::new_in(directory).ok()?;
-    let mut args: Vec<&OsStr> = RUNTIME_FLAGS.iter().map(OsStr::new).collect();
+    let mut args: Vec<&OsStr> = RUNTIME_FLAGS
+        .iter()
+        .chain(ISA_FLAGS)
+        .map(OsStr::new)
+        .collect();
     args.extend([OsStr::new("-E"), OsStr::new("-P"), OsStr::new("-MD")]);
     args.extend([
         OsStr::new("-MF"),
@@ -352,6 +379,7 @@ fn is_cached_object(path: &Path) -> bool {
 fn compile_object(cc: &str, source: &[u8], object: &Path) -> Option<()> {
     let mut child = Command::new(cc)
         .args(RUNTIME_FLAGS)
+        .args(ISA_FLAGS)
         .args(OBJECT_FLAGS)
         .args(["-x", "cpp-output", "-c", "-", "-o"])
         .arg(object)

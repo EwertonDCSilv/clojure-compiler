@@ -182,13 +182,60 @@ Value cljn_writer_to_string(Value w) {
 Value cljn_var_get(Value id) { return dynvar_get((int)FIX(id)); }
 
 /*
+ * Minimum ISA (ADR-0032, #1381). On x86-64 the runtime is compiled with
+ * `-mpopcnt`, so `__builtin_popcount` is the POPCNT instruction, which raises
+ * SIGILL on a CPU without it. The process entry refuses such a CPU first, with
+ * a diagnostic instead of the signal. Cranelift code uses the baseline ISA.
+ */
+#define CPUID1_ECX_POPCNT (1u << 23)
+
+#if defined(__x86_64__) && defined(__POPCNT__)
+#define ISA_REQUIRED_ECX CPUID1_ECX_POPCNT
+#else
+#define ISA_REQUIRED_ECX 0u
+#endif
+
+/*
+ * Whether the CPUID leaf 1 ECX bits `ecx` hold every bit of `required`: 0
+ * when they do; otherwise writes the refusal to `out` and returns 1.
+ */
+static int isa_check(FILE *out, uint32_t ecx, uint32_t required) {
+    if ((ecx & required) == required) return 0;
+    fputs("erro: este processador não tem a extensão POPCNT, que este binário "
+          "exige (x86-64 com POPCNT, ADR-0032)\n", out);
+    return 1;
+}
+
+/* The ECX bits of CPUID leaf 1, which every x86-64 CPU has; 0 elsewhere. */
+static uint32_t cpuid1_ecx(void) {
+#if defined(__x86_64__)
+    uint32_t eax = 1, ebx, ecx = 0, edx;
+    __asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "+c"(ecx), "=d"(edx));
+    (void)ebx;
+    (void)edx;
+    return ecx;
+#else
+    return 0;
+#endif
+}
+
+/* Exits with status 1 before any POPCNT runs when the CPU lacks it. */
+static void require_isa(void) {
+    if (ISA_REQUIRED_ECX != 0 && isa_check(stderr, cpuid1_ecx(), ISA_REQUIRED_ECX) != 0) {
+        exit(1);
+    }
+}
+
+/*
  * Capture arguments after argv[0] in the *command-line-args* dynamic Var.
  *
- * ABI: called once by generated main with raw argc and argv.
+ * ABI: called once by generated main with raw argc and argv, before any other
+ * runtime entry; it first exits with status 1 on a CPU below the minimum ISA.
  * GC: the bounded no-GC region protects the unrooted partial vector; the final
  * vector becomes reachable from the permanently marked dynamic-Var table.
  */
 void cljn_set_args(int64_t argc, char **argv) {
+    require_isa();
     gc_disabled++;
     Value v = cljn_vec_empty();
     for (int64_t i = 1; i < argc; i++) {

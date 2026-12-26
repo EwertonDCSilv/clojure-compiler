@@ -260,6 +260,9 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   - adoption would need an unsafe boundary, non-LIFO roots, trampolines for
     `longjmp` and `die()`, and a C compiler for `cargo build`, so persistent
     collections in safe Rust (#1279) are adopted instead.
+- [0032](adr/0032-runtime-minimum-isa-popcnt.md) — **Proposed**: on x86-64 the C
+  runtime is compiled with `-mpopcnt`, so a native executable requires POPCNT
+  and refuses a CPU without it at start with a diagnostic and status 1 (#1381).
 
 ## Resumo das decisões
 

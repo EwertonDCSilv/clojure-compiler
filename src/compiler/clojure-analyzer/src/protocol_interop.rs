@@ -64,10 +64,10 @@ impl Analyzer<'_> {
             let message = format!("aridade errada ao chamar {method}: recebeu {}", args.len());
             return Some(Err(Diagnostic::error("E0103", message).with_span(span)));
         }
-        Some(self.analyze_seq(args).map(|args| Ast::Call {
-            callee: Callee::Fn(method.to_string()),
-            args,
-        }))
+        Some(
+            self.analyze_seq(args)
+                .map(|args| Ast::call(Callee::Fn(method.to_string()), args, Some(span))),
+        )
     }
 }
 

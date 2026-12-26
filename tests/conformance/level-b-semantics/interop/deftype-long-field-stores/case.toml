@@ -1,0 +1,11 @@
+id = "b.interop.deftype_long_field_stores"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "set! of a ^long mutable deftype field stores a literal, another ^long field or a core inc, dec, +, - or * of those without the field coercion, also past the fixnum range, and keeps the coercion of a parameter: doubles truncate, BigInts in range convert, and out-of-range doubles, strings and nil still throw (#1385)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1385"

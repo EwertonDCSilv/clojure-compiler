@@ -20,6 +20,10 @@ against `make runtime-inventory`, and `tests/runtime_c.rs` compiles every module
 executable-size contracts of `clojure-native-cli/tests/link_report.rs`; it is the
 promotion gate of the module model and a stage of `make pre-release-check` (#1215).
 
+On x86-64 every runtime object is compiled with `-mpopcnt`, and `cljn_set_args`, the
+first runtime entry of a generated `main`, refuses a CPU without POPCNT with a
+diagnostic and status 1 ([ADR-0032](../../../../specs/adr/0032-runtime-minimum-isa-popcnt.md), #1381).
+
 The order is dependency-sensitive:
 
 | Module | Responsibility |

@@ -1,0 +1,31 @@
+case reader-chains
+meta-500 roundtrip true
+meta-500 length 2001
+meta-500 digest [2001 875280583 "^:m ^:m ^:m ^:m ^:m " ":m ^:m ^:m ^:m ^:m x"]
+meta-500 walk 1001
+meta-500 sexpr [3 42201 "(x)" "(x)"]
+meta-map-200 roundtrip true
+meta-map-200 length 1601
+meta-map-200 digest [1601 461511005 "^{:a 1} ^{:a 1} ^{:a" "1} ^{:a 1} ^{:a 1} y"]
+meta-map-200 walk 801
+meta-map-200 sexpr [3 42232 "(y)" "(y)"]
+uneval-300 roundtrip true
+uneval-300 length 1504
+uneval-300 digest [1504 927916725 "#_ #_ #_ #_ #_ #_ #_" "z z z z z z z z kept"]
+uneval-300 walk 601
+uneval-300 sexpr [6 247102940 "(kept)" "(kept)"]
+quote-500 roundtrip true
+quote-500 length 501
+quote-500 digest [501 119781650 "''''''''''''''''''''" "'''''''''''''''''''q"]
+quote-500 walk 501
+quote-500 sexpr [4003 854264136 "((quote (quote (quot" "))))))))))))))))))))"]
+deref-500 roundtrip true
+deref-500 length 501
+deref-500 digest [501 273487748 "@@@@@@@@@@@@@@@@@@@@" "@@@@@@@@@@@@@@@@@@@a"]
+deref-500 walk 501
+deref-500 sexpr [10503 940231144 "((clojure.core/deref" "))))))))))))))))))))"]
+var-quote roundtrip true
+var-quote length 203
+var-quote digest [203 924217189 "''''''''''''''''''''" "'''''''''''''''''#'v"]
+var-quote walk 202
+var-quote sexpr [1609 377030519 "((quote (quote (quot" "))))))))))))))))))))"]

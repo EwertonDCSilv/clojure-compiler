@@ -8,6 +8,7 @@ license.workspace = true
 clojure-analyzer.workspace = true
 clojure-diagnostics.workspace = true
 clojure-ir.workspace = true
+clojure-span.workspace = true
 cranelift-codegen = "0.138"
 cranelift-frontend = "0.138"
 cranelift-module = "0.138"

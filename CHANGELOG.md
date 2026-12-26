@@ -8,6 +8,242 @@ tags.
 
 ## [Unreleased]
 
+### Added
+- `clojure-native build --ir-opt safe --ir-dump ARQUIVO` writes the optimization IR
+  of each scalar island folded from a primitive call (#494). Each record shows the
+  source function, the input IR and the IR after each safe pass, root planning
+  included. An unchanged pass shows as a header only. `--ir-dump-fn NOME` keeps one
+  function, as `ns/name` or by linkage symbol. The dump is deterministic and the
+  executable is byte-identical with and without it. Without `--ir-opt safe` the
+  build stops with `--ir-dump requer --ir-opt safe`. `clojure_ir` gains
+  `run_safe_pipeline_observed`, and `clojure_codegen` gains
+  `compile_program_with_ir_dump` and `CompiledObject::ir_dump`.
+- `make lisp-bench` measures 20 classic Lisp programs (#1158) against SBCL 2.2.9,
+  generic and typed, and C `-O2`: the 2026-12-23 baseline, six Gabriel benchmarks
+  and four Benchmarks Game programs. Every version must print the same text. The
+  run counts user-space instructions, CPU time and maximum RSS on one fixed CPU, and
+  writes the per-program Native/SBCL ratios and their geometric means to
+  `benchmarks/lisp/results/report.md`. SBCL runs in a Docker image pinned by digest
+  and package version; `make test-lisp-bench` tests the report offline.
+- `make lisp-bench-ab` compares a control and a candidate build on the lisp-bench
+  programs (#1159), in alternated pairs on one CPU. It fails when the outputs
+  differ, when any case regresses in user-space instructions beyond its noise, or
+  when the candidate misses the milestone named by `--milestone`. Milestone
+  targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
+  SBCL generic. Time is reported without failing the run. `--cormen-report`
+  appends the Cormen IR A/B to the same report. Comparing a build with itself
+  under the same options requires `--aa`.
+- `make lisp-structure` checks a structural baseline of the lisp-bench programs
+  (#492), in `benchmarks/lisp/structure/baseline.tsv`. The baseline holds x86-64
+  sentinels per program function, with lambdas and compiled core summed, plus the
+  portable `--ir-stats` counters and the linked runtime modules. The check fails
+  when a row grows beyond its limit in `structure/metrics.tsv`, when a function
+  symbol disappears, or when the toolchain, target or build options differ. It
+  never rewrites the baseline; `make lisp-structure-baseline` regenerates it
+  explicitly.
+- `make rewrite-clj-bench` runs 24 extreme rewrite-clj cases (#1389), as
+  versioned in `benchmarks/rewrite-clj/`. The suite includes the rewrite-clj
+  sources pinned at upstream `d6346fb`, the vendored `clojure.zip` and
+  tools.reader, and the JVM reference output of every case. Each run first checks
+  `manifest.json`, which pins every input, the reference outputs and the four JVM
+  jars. It then requires every case to match its reference byte for byte, and
+  measures wall time, instructions, CPU time and maximum RSS per process; `--jvm`
+  and `--bb` add those engines. `make rewrite-clj-bench-ab` is the A/B of two
+  native builds through the lisp-bench gate. That gate's `--suite` option names
+  the suite in the report title, and the report omits the SBCL and baseline
+  milestone lines when the suite has no such data. The file-hygiene check keeps the
+  original whitespace of the suite's pinned sources and reference outputs.
+- `scripts/asm-patterns.py` counts stores to the `gc_sp` global
+  (`gc_sp_stores`) and to the shadow stack (`gc_stack_stores`). It also counts
+  register calls whose target symbol is known (`icall_known`), and calls to
+  `cljn_check_arity` made through a register.
+- `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
+  (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
+  an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
+  runtime-abi-gc` derives the column from the runtime's call graph, and `make
+  runtime-abi` and `make runtime-inventory-check` fail when it is stale. Codegen
+  asserts that the calls it emits while values are unrooted (`cljn_set_push`,
+  `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
+- The build-time interpreter has sorted maps and sets (#1392): `sorted-map`,
+  `sorted-set`, `sorted?`, and the compiled core's `sorted-map-by` and
+  `sorted-set-by`, ordered by `compare` or by a comparator read as
+  `clojure.lang.AFunction.compare` reads it. They print, hash, compare and
+  iterate in key order; `assoc`, `dissoc`, `conj`, `disj`, `get`,
+  `contains?`, `empty`, `rseq` and `.comparator` keep the order and the
+  metadata, `class` names `PersistentTreeMap` and `PersistentTreeSet`, and
+  `instance?` accepts `clojure.lang.Sorted`. Keys the comparator finds equal
+  are one key, and a key without a value throws the JVM's
+  `IllegalArgumentException`. `disj` keeps a set's metadata, and any
+  function is a `java.util.Comparator`. An update copies the collection in
+  linear time, where the JVM copies O(log n) tree nodes.
+  The parity baseline records 600 agreeing cases (580 before): 20 cases that
+  stopped at `sorted-map` or `sorted-set` agree on the three engines, and the
+  other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
+
+### Changed
+
+- Native executables built on x86-64 require a CPU with POPCNT: on one
+  without it they exit with status 1 and the diagnostic `erro: este processador
+  não tem a extensão POPCNT, que este binário exige (x86-64 com POPCNT,
+  ADR-0032)` instead of running (#1381, ADR-0032).
+- `Ast::MakeFn`, `Ast::DefGlobal`, `Function` and `FnMethod` carry the span of
+  their source form (#1405). A function takes the span of its `fn`, `defn`,
+  `defrecord`, `defprotocol`, `defmulti`, `defmethod` or `extend-type` form.
+  Each arity of a multi-arity `fn` takes the span of its own `([params] ...)`
+  list, and a single-arity `fn` takes the span of the whole form.
+  Compiler-synthesized lambdas (primitive values) have none. The IR `Function`
+  gains a span (`FunctionBuilder::set_span`), which `print_module` writes in the
+  header as `fn name @source:start..end {`. The generated code does not change:
+  the 20 lisp-bench executables are byte for byte identical to master's.
+- `Ast::Call`, `Ast::CallValue` and `Ast::Apply` carry the span of their
+  source form, and the scalar IR lowering copies it to the instruction it emits,
+  which used to have no span (#493). Calls that the analyzer lowers from a form
+  (including `try`, `with-out-str`, `set!`, regex literals and `get-method`) get
+  that form's span. A call inside a macro expansion keeps the span of its own
+  form. Compiler-synthesized calls have none. Rewrites keep the span of the node
+  they rebuild. The generated code does not change: the 20 lisp-bench
+  executables are byte for byte identical to master's.
+- The parity baseline no longer files every unresolved interpreter symbol under
+  #1197, whose compiled-core tranche is delivered. `parity/causes.tsv` sends the
+  73 remaining bootstrap gaps to issues of their own: sorted collections (#1392,
+  28 cases), `*file*`, `*in*` and `getenv` (#1393, 15), namespace introspection
+  (#1394, 4), `promise`, `agent`, `time`, `print-dup` and `re-matcher` (#1395, 6),
+  `read-string`, `format`, `apply` and coercion errors (#1396, 11), and the
+  remaining causes (#1397, 9), which is now the default for an unresolved symbol.
+  Every case keeps its class and engine results.
+- Patterns that match `Ast::Call`, `Ast::CallValue`, `Ast::Apply`,
+  `Ast::MakeFn` or `Ast::DefGlobal` now end in `..`, so a new field on those
+  variants only touches their constructors. The scalar IR lowering takes the
+  primitive-to-operation tables and the result representation out of
+  `lower_primitive` (70 to 42 lines), and `Function`, `FnMethod`, `Dispatch` and
+  `Program` move from `ast.rs` to `ast/function.rs` (789 to 703 lines), keeping
+  their public paths. This prepares the source spans of #493 and #1405 and
+  changes no behavior: the 20 lisp-bench executables are byte for byte identical
+  to master's.
+- `clojure-native build` parses its arguments in `build_args.rs`, which returns
+  the message of the first invalid argument instead of printing it, and writes
+  its reports through `build_reports::write_requested` (`cmd_build` 255 to 149
+  lines). This prepares `--ir-dump` (#494) and changes no behavior: every
+  message, exit code and output of a 20-case argument and report matrix is byte
+  for byte identical (#1411).
+
+### Fixed
+
+- `.charAt` of a string out of range throws `StringIndexOutOfBoundsException`
+  with the JVM's message, as `nth` does, instead of an `ExceptionInfo` with
+  `:index-out-of-bounds` (#1386).
+- `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests
+  (`test $0x1`) that generated code uses. Before, it only matched the `$0x7` mask,
+  and reported 0 for typical fixnum fast paths.
+- In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
+  `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a
+  `reify` that defines `hasheq` or `hashCode` by its methods, as compiled code and
+  the JVM do (#1367). `(count (set [(point 1 2) (point 1 2)]))` is now 1, not 2. The
+  interpreter calls the methods once, when it builds the value. It gives the value
+  the hash identity of an earlier live value that its `equals` accepts, so the
+  results stay fixed afterwards, as the JVM's hash collections assume of their keys.
+  The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
+
+### Performance
+- A direct call to the fixed arities of `bit-and`, `bit-or`, `bit-xor`,
+  `bit-and-not`, `bit-not`, `bit-shift-left`, `bit-shift-right`,
+  `unsigned-bit-shift-right`, `pos?`, `neg?` and `==` computes the result inline
+  when every operand is a fixnum (#1160). The compiled-core call stays only as the
+  slow path, made with the evaluated operands. Boxed Longs, Bytes, BigInts,
+  doubles and non-numbers keep the core's exact results and exceptions, and so
+  does a shift result outside the fixnum range. The lisp-bench `loop` case drops
+  from 335 to 85 instructions per iteration (0.254× instructions, 0.228× time
+  against master `426e9f9e`; 16.3× to 3.7× the generic SBCL). The 9-program
+  baseline mean goes from 5.38× to 4.62× SBCL in instructions; no other
+  lisp-bench, Cormen or rewrite-clj case regresses. `--ir-stats` gains the
+  `inline_core_calls` counter. The fixture
+  `c.clojure_core.fixnum_bit_fast_paths` covers the fixnum-range edges.
+- The test of an `if`, and so of `when` and `cond`, branches on the flag of its
+  comparison instead of materializing `true` or `false` and testing that value
+  for `nil` and `false` again (#1161). This covers `<`, `<=`, `>`, `>=` with
+  their fixnum fast path and the comparisons the IR proved fixnum, `not` (which
+  swaps the branches), `nil?`, `identical?`, the compiled-core `pos?`, `neg?`,
+  `==`, `some?`, `true?` and `false?`, and an `if` or `let` used as a test, which
+  includes the expansion of `and` and `or` over such tests. The runtime or
+  compiled-core call stays the slow path for non-fixnum operands. `--ir-stats`
+  gains the `flag_branches` counter. The fixture `c.clojure_core.if_flag_branches`
+  covers the slow paths and the truthiness of non-boolean values.
+- The fixnum fast paths of `+`, `-`, `*`, `inc`, `dec` and `unchecked-inc` check
+  overflow with the flag of one Cranelift `sadd_overflow`, `ssub_overflow` or
+  `smul_overflow` on the tagged operands, instead of untagging, computing and
+  comparing the result with both fixnum bounds (#1162). A constant fixnum
+  operand is folded into the tag guard and the operation. The promoting `+'`,
+  `-'`, `*'`, `inc'` and `dec'` gain the same fixnum fast path in front of their
+  runtime call. The fixture `c.clojure_core.fixnum_overflow_flags` covers the
+  edges of the fixnum and Long ranges with and without promotion. With the
+  #1160 fast paths, against master `426e9f9e` (7 alternating pairs): lisp-bench
+  `loop` runs 63 instead of 335 instructions per iteration (0.188×, time
+  0.197×), `fib` 90.5 instead of 115 per call (0.787×), `tak` 0.791×; no
+  lisp-bench or rewrite-clj case regresses in instructions; the Cormen
+  aggregate wall time is 0.923×. The 9-program baseline mean falls from 5.38× to
+  4.14× SBCL in instructions.
+- A generated function declares each runtime function and data object it uses
+  once, instead of once per call or per `gc_sp` access (#509). A shadow-stack
+  slot address shifts its index instead of multiplying it, so x86-64 folds it
+  into a scaled addressing mode, and the constant part of the index, such as a
+  frame root's slot or a push depth, becomes the offset of the store. Vector
+  `nth` indexes its nodes the same way. lisp-bench `loop` drops from 63 to 54
+  instructions per iteration and `fib` from 90.5 to 80.5 per call.
+- Generated code calls the C runtime with a direct `call rel32`
+  (`R_X86_64_PLT32`) instead of loading the function address and calling
+  through a register (#482). The runtime is linked into the executable, with
+  or without PIE; closure and protocol calls stay indirect. ADR-0018 records
+  the decision.
+- A call no longer stores `gc_sp` when the global already holds its value in
+  the same block, for example after the reload of a previous call with no net
+  push between them, and a root store of the value its shadow-stack slot
+  already holds since the block's last call is elided (#483). A push followed
+  by its pop folds back into the same value. With #509, lisp-bench `loop` runs
+  52 instead of 63 instructions per iteration and `fib` 79 instead of 90.5 per
+  call. With #482 and #1117 and the group 2 fast paths, against master
+  `426e9f9e` (7 alternating pairs): lisp-bench instructions 0.155× (`loop`) to
+  0.975× (`hmap`), `fib` 0.687×, `tak` 0.650×, `vec` 0.785×, none slower in
+  time; the 9-program baseline mean falls to 3.72× SBCL; Cormen aggregate wall
+  time 0.816× (95% CI 0.813–0.817), no case slower; rewrite-clj instructions
+  0.869× to 0.973×. The structural baseline grows one callee-saved register in
+  eight small loop functions (frame 32 to 48 bytes), a register-allocation
+  shift of the scaled addressing whose programs still run fewer instructions.
+- A function entry whose calls all go to the runtime's numeric operations,
+  comparisons and throws no longer checks the stack limit in its prologue
+  (#1117): it cannot take part in a recursion, so every unbounded recursion
+  still reaches a checked entry and throws the catchable `StackOverflowError`.
+- `zero?`, `even?`, `odd?`, `integer?` and `reduced?` test a fixnum operand
+  inline, as a value and as the test of an `if`, and keep the compiled-core
+  call for any other operand; `some?`, `true?` and `false?` as a value compare
+  their operand with one word and call nothing (#1380). A local that shadows
+  one of them is still called. lisp-bench instructions against group 3:
+  `takl` 0.788×, `vec` 0.819×, `deriv` 0.965×, `hof` 0.981×, none higher;
+  `tak` tests only `not` and `<`, already branch flags. New fixture
+  `core-predicate-intrinsics`.
+- On x86-64 the C runtime is compiled with `-mpopcnt`, so the HAMT, collector
+  and printer bitmaps count bits with the POPCNT instruction instead of
+  libgcc's `__popcountdi2` (#1381). lisp-bench `hmap` runs 0.905× the
+  instructions; the minimal executable is 40 bytes smaller and the build time
+  is unchanged. The flag joins the runtime object cache key.
+- `set!` of a `^long` mutable deftype field stores without the
+  `__cljn-deftype-long` coercion a value that is a Long by construction: an
+  integer literal, another `^long` field, a core `inc`, `dec`, `+`, `-` or `*`
+  of those, or a core `(long x)` (#1385). Any other value, or a local that
+  shadows one of those functions, keeps the coercion and its errors. New
+  fixture `deftype-long-field-stores`.
+- `nth` and `.charAt` of an ASCII string with an in-range fixnum index read
+  the byte inline, with no call: `nth` besides its vector path, `.charAt`
+  before its compiled-core call (#1386). Text that is not ASCII, a first read
+  before the unit cache is set, an index out of range and other receivers keep
+  the general call. A loop summing `nth` and `.charAt` over a 1 000 000-character
+  string runs 0.610× the instructions. New fixture `string-index-intrinsics`.
+  With #1380, #1381 and #1385, against master `426e9f9e` (7 alternating
+  pairs): lisp-bench instructions 0.155× (`loop`) to 0.969× (`float`), `takl`
+  0.667×, `vec` 0.643×, `hmap` 0.883×, none slower in time; the 9-program
+  baseline mean falls to 3.59× SBCL; Cormen aggregate wall time 0.813× (95%
+  CI 0.810–0.821), no case slower; rewrite-clj instructions 0.773×
+  (`extreme-long-string-1m`) to 0.961×, and 0.890× to 0.988× of group 3.
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed

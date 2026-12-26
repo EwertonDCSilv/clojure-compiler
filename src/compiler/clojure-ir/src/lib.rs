@@ -18,6 +18,6 @@ pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
     InstructionKind, Module, Representation, Terminator, UnaryOp, ValueId,
 };
-pub use passes::{run_safe_pipeline, PassReport};
+pub use passes::{run_safe_pipeline, run_safe_pipeline_observed, PassObserver, PassReport};
 pub use print::print_module;
 pub use verify::{verify_function, VerifyError, VerifyOptions};

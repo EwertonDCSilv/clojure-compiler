@@ -48,10 +48,11 @@ fn with_quoted_meta(form: &SForm, value: Ast) -> Result<Ast, Diagnostic> {
     let Form::Meta { meta, .. } = &form.node else {
         return Ok(value);
     };
-    Ok(Ast::Call {
-        callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
-        args: vec![value, quoted(meta)?],
-    })
+    Ok(Ast::call(
+        Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
+        vec![value, quoted(meta)?],
+        None,
+    ))
 }
 
 /// Builds the data denoted by one quoted form, recursively.
@@ -66,20 +67,18 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
         Form::Int(n) => int_literal(*n),
         Form::Float(x) => Ast::Float(*x),
         Form::Str(s) => Ast::Str(s.clone()),
-        Form::Char(c) => Ast::Call {
-            callee: Callee::Prim(Prim::CharOf),
-            args: vec![Ast::Int(*c as u32 as i64)],
-        },
+        Form::Char(c) => Ast::call(
+            Callee::Prim(Prim::CharOf),
+            vec![Ast::Int(*c as u32 as i64)],
+            None,
+        ),
         Form::Keyword(name) => Ast::Keyword(keyword_text(name)),
         Form::Symbol(name) => with_quoted_meta(form, Ast::Symbol(keyword_text(name)))?,
         Form::List(items) => match BigNumber::of(form.node.strip_meta()) {
             Some(number) => big_number(number),
             None => with_quoted_meta(
                 form,
-                Ast::Call {
-                    callee: Callee::Prim(Prim::List),
-                    args: all_quoted(items)?,
-                },
+                Ast::call(Callee::Prim(Prim::List), all_quoted(items)?, None),
             )?,
         },
         Form::Vector(items) => with_quoted_meta(form, Ast::VecLit(all_quoted(items)?))?,
@@ -108,6 +107,7 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
 fn quoted_regex(source: &str, span: Span) -> Result<Ast, Diagnostic> {
     regex_dialect::check_literal(source, span)?;
     Ok(Ast::Call {
+        span: Some(span),
         callee: Callee::Fn(mangle("clojure.core", "__cljn-regex-literal")),
         args: vec![
             Ast::Str(regex_dialect::site_key(span, source)),
@@ -120,6 +120,7 @@ fn quoted_regex(source: &str, span: Span) -> Result<Ast, Diagnostic> {
 /// constructor call it encodes, as the JVM reader already yields the number.
 fn big_number(number: BigNumber<'_>) -> Ast {
     Ast::Call {
+        span: None,
         callee: Callee::Fn(mangle("clojure.core", number.kind.constructor())),
         args: number
             .texts()

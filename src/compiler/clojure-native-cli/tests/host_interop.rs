@@ -76,10 +76,12 @@ fn an_unregistered_member_is_e0141() {
     assert!(stderr.contains("error[E0141]"), "{stderr}");
 }
 
+/// An unsupported receiver throws a catchable host error; `.charAt` out of
+/// range throws the JVM's `StringIndexOutOfBoundsException` (#1386).
 #[test]
 fn an_unsupported_receiver_throws_a_catchable_host_error() {
     let source = "(defn -main []\n  (println (try (.length [1 2]) (catch Exception e (ex-data e))))\n  \
-                  (println (try (.charAt \"ab\" 5) (catch Exception e (:kind (ex-data e))))))\n(-main)\n";
+                  (println (try (.charAt \"ab\" 5) (catch Exception e (.getName (class e))))))\n(-main)\n";
     let (dir, output) = build("receiver", source);
     assert!(
         output.status.success(),
@@ -94,7 +96,7 @@ fn an_unsupported_receiver_throws_a_catchable_host_error() {
     );
     assert_eq!(
         String::from_utf8(run.stdout).unwrap(),
-        "{:kind :unsupported-host-call, :member length, :type clojure.lang.PersistentVector}\n:index-out-of-bounds\n"
+        "{:kind :unsupported-host-call, :member length, :type clojure.lang.PersistentVector}\njava.lang.StringIndexOutOfBoundsException\n"
     );
 }
 

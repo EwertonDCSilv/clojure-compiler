@@ -109,6 +109,10 @@ typedef struct Obj {
  * when the text is at most STR_INLINE_MAX bytes (#479); otherwise it is an owned
  * buffer that the sweep frees. INVARIANT: `data` never changes after creation. */
 typedef struct { Obj h; size_t len; char *data; } Str;
+/* ABI: the inline string indexing of #1386 reads these offsets (constants.rs). */
+_Static_assert(offsetof(Obj, hash) == 4, "Obj hash layout");
+_Static_assert(offsetof(Str, len) == 16, "Str length layout");
+_Static_assert(offsetof(Str, data) == 24, "Str data layout");
 /* A T_SYM carrying metadata (ADR-0028 G7, #987): a Str followed by its metadata
  * map, marked by SYM_META_FLAG in `h.hash`, which symbols do not otherwise use.
  * Inline text follows this struct instead of the Str header. INVARIANT: plain

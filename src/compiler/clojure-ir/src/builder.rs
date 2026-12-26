@@ -16,6 +16,7 @@ pub struct FunctionBuilder {
     next_block: u32,
     next_value: u32,
     representations: BTreeMap<ValueId, Representation>,
+    span: Option<Span>,
 }
 
 impl FunctionBuilder {
@@ -35,7 +36,13 @@ impl FunctionBuilder {
             next_block: 1,
             next_value: 0,
             representations: BTreeMap::new(),
+            span: None,
         }
+    }
+
+    /// Records `span`, the source form of the function, for [`Function::span`].
+    pub fn set_span(&mut self, span: Option<Span>) {
+        self.span = span;
     }
 
     /// Returns the entry block.
@@ -118,6 +125,7 @@ impl FunctionBuilder {
             blocks: self.blocks,
             representations: self.representations,
             root_slots: BTreeMap::new(),
+            span: self.span,
         }
     }
 

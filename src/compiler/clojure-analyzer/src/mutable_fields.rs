@@ -7,6 +7,7 @@
 use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Prim, RefOp};
 use crate::primitives::unsupported;
+use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
 use clojure_expand::interop_call::member_set;
 use clojure_span::{Span, Spanned};
@@ -37,10 +38,11 @@ impl BindingValue {
     /// Reads the value represented by this lexical binding.
     fn read(self) -> Ast {
         if self.field.is_some() {
-            Ast::Call {
-                callee: Callee::Prim(Prim::Ref(RefOp::Get)),
-                args: vec![self.storage],
-            }
+            Ast::call(
+                Callee::Prim(Prim::Ref(RefOp::Get)),
+                vec![self.storage],
+                None,
+            )
         } else {
             self.storage
         }
@@ -289,7 +291,7 @@ impl Analyzer<'_> {
         let kind = binding
             .field
             .ok_or_else(|| unsupported("set! requer campo mutável do método", target.span))?;
-        let value = match kind.coercion() {
+        let value = match kind.coercion().filter(|_| !self.proves_long(value)) {
             Some(name) => self.resolve_call(
                 Some("clojure.core"),
                 name,
@@ -298,10 +300,82 @@ impl Analyzer<'_> {
             )?,
             None => self.analyze(value, false)?,
         };
-        Ok(Ast::Call {
-            callee: Callee::Prim(Prim::Ref(RefOp::Put)),
-            args: vec![binding.storage, Ast::Int(FIELD_REF_KIND), value],
-        })
+        Ok(Ast::call(
+            Callee::Prim(Prim::Ref(RefOp::Put)),
+            vec![binding.storage, Ast::Int(FIELD_REF_KIND), value],
+            Some(span),
+        ))
+    }
+}
+
+/// The core functions whose result is a Long when every argument is one: the
+/// checked arithmetic promotes past the fixnum range to a boxed Long and
+/// throws past the 64-bit one, so it never leaves the Long type.
+const LONG_PRESERVING: &[&str] = &["inc", "dec", "+", "-", "*"];
+
+/// The core coercion that returns a Long for any argument or throws, the
+/// JVM's idiom for assigning a primitive `long` field from an `Object`.
+const LONG_COERCION: &str = "long";
+
+impl Analyzer<'_> {
+    /// Whether `form` evaluates to a Long by construction, so that
+    /// `__cljn-deftype-long` would return it unchanged (#1385): an integer
+    /// literal, a `^long` mutable field, a core [`LONG_PRESERVING`] call of
+    /// such forms, or a core `(long x)` of any `x`. A local or namespace name
+    /// that shadows the core function is not proven. Conservative: `false`
+    /// keeps the coercion.
+    fn proves_long(&self, form: &SForm) -> bool {
+        match form.node.strip_meta() {
+            Form::Int(_) => true,
+            Form::Symbol(name) if name.ns.is_none() => {
+                self.local_field(&name.name) == Some(Some(FieldKind::Long))
+            }
+            Form::List(items) => match items.split_first() {
+                Some((operator, [_])) if self.names_core_fn(operator, &[LONG_COERCION]) => true,
+                Some((operator, args)) if !args.is_empty() => {
+                    self.names_core_fn(operator, LONG_PRESERVING)
+                        && args.iter().all(|arg| self.proves_long(arg))
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// Whether `operator` names one of the `clojure.core` functions `names`,
+    /// unshadowed by a local or a namespace definition.
+    fn names_core_fn(&self, operator: &SForm, names: &[&str]) -> bool {
+        let Form::Symbol(name) = &operator.node else {
+            return false;
+        };
+        let core = mangle("clojure.core", &name.name);
+        match name.ns.as_deref() {
+            Some("clojure.core") => {}
+            None if !self.binds_local(&name.name) => {}
+            _ => return false,
+        }
+        names.contains(&name.name.as_str())
+            && self
+                .resolve_top(name.ns.as_deref(), &name.name)
+                .is_none_or(|symbol| symbol == core)
+    }
+
+    /// The field kind of the innermost visible lexical binding `name`, as
+    /// [`Self::binds_local`] finds it without recording a capture: `None`
+    /// when no local binds it, `Some(None)` for an ordinary local.
+    fn local_field(&self, name: &str) -> Option<Option<FieldKind>> {
+        for frame in self.frames.iter().rev() {
+            if let Some(local) = frame.locals.iter().rev().find(|local| local.name == name) {
+                return Some(local.field);
+            }
+            if let Some((_, field)) = frame.capture_names.iter().find(|(n, _)| n == name) {
+                return Some(*field);
+            }
+            if !frame.is_lambda {
+                return None;
+            }
+        }
+        None
     }
 }
 

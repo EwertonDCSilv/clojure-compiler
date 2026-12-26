@@ -40,6 +40,7 @@ impl FnGen<'_> {
                 lambda,
                 arity,
                 captures,
+                ..
             } if captures.is_empty() && hides_function_argument(callee) => {
                 let value = self.function_constant(lambda, *arity);
                 self.gc_push_val(value);

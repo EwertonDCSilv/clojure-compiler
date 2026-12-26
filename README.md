@@ -169,6 +169,8 @@ only the conformance cases marked `active` are implemented today.
   reports use Java 21; `curl` and network access are needed only to populate the
   first-run artifact cache.
 - A host platform supported by the current Cranelift and native linker setup.
+- On x86-64, native executables require a CPU with POPCNT (any x86-64-v2 CPU) and
+  refuse to start without it ([ADR-0032](specs/adr/0032-runtime-minimum-isa-popcnt.md)).
 
 ## Build the compiler
 

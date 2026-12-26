@@ -15,7 +15,7 @@
 //! define its own `list` or `+` (ADR-0028 G2, #982).
 
 use crate::analysis::Analyzer;
-use crate::ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim};
+use crate::ast::{Ast, Callee, FnMethod, Function, Prim};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -162,10 +162,7 @@ impl Analyzer<'_> {
         };
         let f = self.analyze_prim_value(source, span)?;
         let args = self.analyze_seq(args)?;
-        Ok(Some(Ast::CallValue {
-            f: Box::new(f),
-            args,
-        }))
+        Ok(Some(Ast::call_value(f, args, Some(span))))
     }
 
     /// Returns a closure over a new lambda of `arity` parameters that calls the
@@ -173,29 +170,13 @@ impl Analyzer<'_> {
     pub(crate) fn prim_value_lambda(&mut self, prim: Prim, arity: usize) -> Ast {
         let params: Vec<String> = (0..arity).map(|i| format!("__p{i}")).collect();
         let call_args = (0..arity).map(|i| Ast::Local(i as u32)).collect();
-        let body = Ast::Call {
-            callee: Callee::Prim(prim),
-            args: call_args,
-        };
+        let body = Ast::call(Callee::Prim(prim), call_args, None);
         let lname = format!("__prim_{}", self.lam);
         self.lam += 1;
-        self.functions.push(Function {
-            name: lname.clone(),
-            methods: vec![FnMethod {
-                params,
-                rest: None,
-                body,
-                optimization: MethodOptimization::default(),
-            }],
-            local_count: arity as u32,
-            is_lambda: true,
-            dispatch: Dispatch::None,
-        });
-        Ast::MakeFn {
-            lambda: lname,
-            arity,
-            captures: vec![],
-        }
+        let method = FnMethod::new(params, None, body, None);
+        let function = Function::of_methods(lname.clone(), vec![method], arity as u32, true, None);
+        self.functions.push(function);
+        Ast::make_fn(lname, arity, vec![], None)
     }
 }
 

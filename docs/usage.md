@@ -186,6 +186,14 @@ library	-lm	module	math
 O relatório depende só dos símbolos importados, então o mesmo programa gera o mesmo
 relatório. Builds com `CC` explícito ou com `--jvm-interop` ligam o runtime inteiro.
 
+`--ir-dump ARQUIVO`, que requer `--ir-opt safe`, grava a IR de otimização de cada ilha
+escalar dobrada a partir de uma chamada primitiva (#494). Para cada ilha, o arquivo
+mostra a função de origem, a IR de entrada e o estado depois de cada passe do pipeline
+`safe`. Um passe que não mudou nada aparece só como cabeçalho. `--ir-dump-fn NOME`
+restringe o dump a uma função, como `user/f`. O dump é determinístico e o executável é
+idêntico ao de um build sem ele. O formato está na seção 4.3 de
+[`OPTIMIZATION_IR_SPEC.md`](../specs/OPTIMIZATION_IR_SPEC.md#43-diagnostic-output).
+
 Um programa que não usa regex, rede ou core.async não liga o código deles (#1212,
 #1213, #1214): o motor de regex só entra com `re-*`, `Pattern` ou uma função que os
 use, e o servidor HTTP e os sockets só com o módulo `http`. `(println (+ 20 22))`

@@ -22,6 +22,9 @@ is_exact_fixture_or_external() {
     .lsp/* | \
       benchmarks/exercism/01-practice/* | \
       benchmarks/exercism/02-concept/* | \
+      benchmarks/rewrite-clj/upstream/rewrite-clj/* | \
+      benchmarks/rewrite-clj/vendor/clojure/* | \
+      benchmarks/rewrite-clj/expected/* | \
       tests/upstream/pedestal/*/io/pedestal/*.clj | \
       tests/upstream/pedestal/*/ring/*.clj | \
       tests/upstream/clojure/*/test/clojure/*/*.cljc | \
