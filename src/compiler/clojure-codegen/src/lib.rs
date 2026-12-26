@@ -549,6 +549,8 @@ struct FnGen<'a> {
     stats: &'a RefCell<OptimizationStats>,
     /// This function's declarations of module symbols (#509).
     refs: symbol_refs::SymbolRefs,
+    /// The stack check of a generated entry, until `finalize_entry` (#1117).
+    stack_check: Option<stack_guard::StackCheck>,
 }
 
 impl<'a> FnGen<'a> {
@@ -590,6 +592,7 @@ impl<'a> FnGen<'a> {
             enable_adr15,
             stats,
             refs: symbol_refs::SymbolRefs::default(),
+            stack_check: None,
         }
     }
 
@@ -1110,14 +1113,14 @@ impl<'a> FnGen<'a> {
         match dispatch {
             Dispatch::Protocol { mid, missing } => {
                 self.gen_dispatch(*mid, missing, argc_v, argv_v);
-                self.builder.finalize(self.module.target_config());
+                self.finalize_entry();
                 return Ok(());
             }
             Dispatch::Multi(mid) => {
                 let mid_v = self.builder.ins().iconst(types::I64, *mid);
                 let r = self.call3(self.rt.multi_call, mid_v, argc_v, argv_v);
                 self.builder.ins().return_(&[r]);
-                self.builder.finalize(self.module.target_config());
+                self.finalize_entry();
                 return Ok(());
             }
             Dispatch::None => {}
@@ -1160,7 +1163,7 @@ impl<'a> FnGen<'a> {
         let z = self.konst(NIL);
         self.builder.ins().return_(&[z]);
 
-        self.builder.finalize(self.module.target_config());
+        self.finalize_entry();
         Ok(())
     }
 
@@ -1217,7 +1220,7 @@ impl<'a> FnGen<'a> {
             }
             Flow::Diverged => {}
         }
-        self.builder.finalize(self.module.target_config());
+        self.finalize_entry();
         Ok(())
     }
 

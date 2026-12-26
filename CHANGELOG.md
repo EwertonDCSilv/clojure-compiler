@@ -192,6 +192,10 @@ tags.
   by its pop folds back into the same value. With #509, lisp-bench `loop` runs
   52 instead of 63 instructions per iteration and `fib` 79 instead of 90.5 per
   call.
+- A function entry whose calls all go to the runtime's numeric operations,
+  comparisons and throws no longer checks the stack limit in its prologue
+  (#1117): it cannot take part in a recursion, so every unbounded recursion
+  still reaches a checked entry and throws the catchable `StackOverflowError`.
 
 ## [0.0.5] - 2026-12-25
 

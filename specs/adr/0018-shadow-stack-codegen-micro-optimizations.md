@@ -384,3 +384,17 @@ proposal this incident produced.
   measured more instructions on lisp-bench `fib` (+1 per call) and `loop`.
   A join of control flow starts with no record; the conservative CFG merge
   of these states belongs to the IR (#511).
+- **Stack check of leaf entries (#1117).** The prologue check of #1100 is
+  dropped from an entry whose calls all go to runtime functions that cannot
+  call generated code back: the numeric operations and comparisons, the
+  promoting arithmetic, the arity and stack-overflow throws and
+  `cljn_gc_enter` (`Runtime::cannot_recurse`). Such an entry is in no cycle
+  of unchecked frames, so every unbounded recursion still passes a checked
+  entry in each round. `count`, `nth`, `=` and the other operations that may
+  call a protocol implementation or a callable are excluded: an
+  implementation that is itself a leaf could recurse through them on a
+  cyclic value without a check, turning the catchable `StackOverflowError`
+  into the fatal guard-zone fault. The leaves are few in practice (2 of 87
+  checked entries of the lisp-bench `loop` binary, 2 of 89 in Cormen
+  `naive-string-matching`); loading the limit into the comparison would need
+  load sinking, which Cranelift does not do for this compare.
