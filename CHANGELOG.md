@@ -8,6 +8,10 @@ tags.
 
 ## [Unreleased]
 
+### Fixed
+- Compiled protocol extensions on `Character` dispatch on native character
+  values (#1324).
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed

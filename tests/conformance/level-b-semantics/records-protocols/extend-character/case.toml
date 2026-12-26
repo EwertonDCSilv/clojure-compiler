@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_character"
+level = "B"
+area = "semantics/extend-protocol"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Register and replace protocol implementations for native characters independently of integers."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1324"

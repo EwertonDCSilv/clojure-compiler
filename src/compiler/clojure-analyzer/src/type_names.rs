@@ -78,6 +78,7 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Byte" => 1019,
         "BigInt" => 1021,
         "Ratio" => 1023,
+        "Character" => 1026,
         "Double" => 1028,
         // Class values, symbols such as `java.lang.String`, which fall back to
         // the Symbol key (#1349).

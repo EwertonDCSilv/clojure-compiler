@@ -138,11 +138,15 @@ static size_t protocol_cache_slot(Value method_id, Value key) {
     return ((size_t)(mixed >> 55) & (sets - 1)) * PROTOCOL_CACHE_WAYS;
 }
 
-/* Return the stable dispatch key for a Value.
- * ABI: fixnum keys must match analyzer key_for and core capability IDs. */
+/* Return the stable dispatch key for any Value without allocating or failing.
+ * ABI: fixnum keys must match clojure-analyzer's type_names::dispatch_code.
+ * GC: no temporary root is needed. */
 Value cljn_type_key(Value v) {
     if (num_is_int64(v)) return MK_FIX(1000); /* fixnum or boxed Long (ADR-0026) */
     if (IS_BYTE(v)) return MK_FIX(1019); /* java.lang.Byte (#461) */
+    if (IS_CHAR(v)) {
+        return MK_FIX(1026); /* java.lang.Character (#1324) */
+    }
     if (v == NIL) return MK_FIX(1010);
     if (v == TRUEV || v == FALSEV) return MK_FIX(1011);
     if (v == EMPTY) return MK_FIX(1002);
