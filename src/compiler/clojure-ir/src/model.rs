@@ -398,6 +398,8 @@ pub struct Function {
     pub representations: BTreeMap<ValueId, Representation>,
     /// Fixed root slot assigned to heap-capable values live across safepoints.
     pub root_slots: BTreeMap<ValueId, u32>,
+    /// Source form of the function; `None` for one the compiler synthesized.
+    pub span: Option<Span>,
 }
 
 impl Function {

@@ -81,10 +81,7 @@ pub(crate) fn emit(
         None if first => unbound_value(an, decl.name, span)?,
         None => return Ok(None),
     };
-    Ok(Some(Ast::DefGlobal {
-        index,
-        value: Box::new(value),
-    }))
+    Ok(Some(Ast::def_global(index, value, Some(span))))
 }
 
 /// Builds the unbound marker with the same qualified name the Var will expose.

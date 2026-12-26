@@ -14,10 +14,15 @@ pub fn print_module(module: &Module) -> String {
     output
 }
 
-/// Writes `function`: one `bN(params)` header per block, then its instructions
-/// and terminator.
+/// Writes `function`: a `fn name @source:start..end {` header (the span only when
+/// known), then one `bN(params)` header per block with its instructions and
+/// terminator.
 fn print_function(output: &mut String, function: &Function) {
-    let _ = writeln!(output, "fn {} {{", function.name);
+    let _ = write!(output, "fn {}", function.name);
+    if let Some(span) = function.span {
+        let _ = write!(output, " @{}:{}..{}", span.source, span.start, span.end);
+    }
+    let _ = writeln!(output, " {{");
     for block in &function.blocks {
         let _ = write!(output, "  b{}(", block.id.0);
         for (index, parameter) in block.parameters.iter().enumerate() {

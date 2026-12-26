@@ -61,6 +61,7 @@ mod uuids;
 pub(crate) use clojure_value::in_hash_order;
 pub(crate) use collections::identical;
 use numbers::{as_num, to_f, Num};
+pub(crate) use ordering::compare_values;
 use queues::{queue_items, queue_of};
 
 /// Defines the native `name` in `it`.

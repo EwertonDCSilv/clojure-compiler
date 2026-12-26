@@ -29,7 +29,7 @@
 use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Prim, QueryOp};
 use clojure_diagnostics::Diagnostic;
-use clojure_span::Spanned;
+use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// The class name of multimethods on the JVM.
@@ -55,9 +55,10 @@ impl Analyzer<'_> {
         &mut self,
         name: &str,
         args: &[SForm],
+        span: Span,
     ) -> Option<Result<Ast, Diagnostic>> {
         match name {
-            "get-method" => self.analyze_get_method(args),
+            "get-method" => self.analyze_get_method(args, span),
             _ => self.analyze_prefer_method(args),
         }
     }
@@ -89,14 +90,21 @@ impl Analyzer<'_> {
 
     /// Lowers `(get-method multi dv)` on a named multimethod to the runtime
     /// lookup, or returns `None` for any other call shape.
-    fn analyze_get_method(&mut self, args: &[SForm]) -> Option<Result<Ast, Diagnostic>> {
+    fn analyze_get_method(
+        &mut self,
+        args: &[SForm],
+        span: Span,
+    ) -> Option<Result<Ast, Diagnostic>> {
         let [multi, dispatch] = args else {
             return None;
         };
         let id = self.static_multi(multi)?;
-        Some(self.analyze(dispatch, false).map(|dispatch| Ast::Call {
-            callee: Callee::Prim(Prim::Query(QueryOp::MultiMethod)),
-            args: vec![Ast::Int(id), dispatch],
+        Some(self.analyze(dispatch, false).map(|dispatch| {
+            Ast::call(
+                Callee::Prim(Prim::Query(QueryOp::MultiMethod)),
+                vec![Ast::Int(id), dispatch],
+                Some(span),
+            )
         }))
     }
 
