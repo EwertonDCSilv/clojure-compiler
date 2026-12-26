@@ -7,17 +7,22 @@
 
 mod analysis;
 mod builder;
+mod exceptions;
 mod model;
 mod passes;
 mod print;
 mod print_program;
 mod program;
+mod region_prune;
+mod runtime_table;
 mod verify;
 mod verify_dispatch;
 mod verify_module;
+mod verify_regions;
 
 pub use analysis::{compute_liveness, plan_roots, Liveness};
 pub use builder::FunctionBuilder;
+pub use exceptions::{Invoke, Region, RegionId};
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
     InstructionKind, Representation, Terminator, UnaryOp, ValueId,
@@ -28,5 +33,6 @@ pub use program::{
     Arity, ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, HeapConstant, MethodEntry,
     Module, PoolItem,
 };
+pub use runtime_table::{verify_runtime_calls, RuntimeDescriptor, RuntimeTable};
 pub use verify::{verify_function, VerifyError, VerifyOptions};
 pub use verify_module::verify_module;

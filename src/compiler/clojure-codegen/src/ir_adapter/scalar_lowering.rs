@@ -8,12 +8,13 @@
 use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_diagnostics::Diagnostic;
 use clojure_ir::{
-    run_safe_pipeline, BinaryOp, Constant, Effects, FunctionBuilder, InstructionKind,
-    Representation, Terminator, UnaryOp, ValueId,
+    run_safe_pipeline, verify_runtime_calls, BinaryOp, Constant, Effects, FunctionBuilder,
+    InstructionKind, Representation, Terminator, UnaryOp, ValueId,
 };
 use clojure_span::Span;
 
 use super::dump::IrDump;
+use crate::runtime_abi::AbiRuntimeTable;
 
 /// Constant-folds pure scalar islands and, when a dump is attached, records
 /// each island lowered from a primitive call.
@@ -158,7 +159,8 @@ impl<'a> ScalarFolder<'a> {
         let outcome = match self.dump.as_mut().filter(|_| !is_literal(&ast)) {
             Some((dump, context)) => dump.run_pipeline(context, &mut function),
             None => run_safe_pipeline(&mut function),
-        };
+        }
+        .and_then(|_| verify_runtime_calls(&function, AbiRuntimeTable::shared()));
         outcome.map_err(|error| {
             Diagnostic::error("E0120", format!("IR de otimização inválida: {error}"))
         })?;

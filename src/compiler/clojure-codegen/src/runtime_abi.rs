@@ -4,11 +4,13 @@
 //! ([`table`], #1209), the table that also generates the C prototypes of
 //! `runtime/01_abi.c`, so the two sides cannot disagree.
 
+mod ir_table;
 mod table;
 
 use cranelift_codegen::ir::types;
 use cranelift_module::{DataId, FuncId};
 use cranelift_object::ObjectModule;
+pub(crate) use ir_table::AbiRuntimeTable;
 use table::Imports;
 pub(crate) use table::{gc_effect, GcEffect};
 

@@ -203,3 +203,80 @@ fn malformed_rows_are_rejected() {
         assert!(error.starts_with("linha inválida da ABI"), "{error}");
     }
 }
+
+#[test]
+fn ir_table_descriptors_follow_the_gc_column() {
+    use clojure_ir::{Effects, RuntimeDescriptor, RuntimeTable};
+    let table = super::AbiRuntimeTable::shared();
+    assert_eq!(
+        table.descriptor("cljn_vec_of"),
+        Some(RuntimeDescriptor {
+            arity: 2,
+            minimum: Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
+        })
+    );
+    assert_eq!(
+        table.descriptor("cljn_empty"),
+        Some(RuntimeDescriptor {
+            arity: 0,
+            minimum: Effects::none(),
+        })
+    );
+    assert_eq!(table.descriptor("gc_sp"), None);
+    assert_eq!(table.descriptor("cljn_no_such_symbol"), None);
+}
+
+#[test]
+fn ir_table_describes_every_function_row() {
+    use clojure_ir::RuntimeTable;
+    let table = super::AbiRuntimeTable::from_entries(&entries());
+    for entry in entries() {
+        let described = table.descriptor(entry.symbol);
+        match entry.item {
+            AbiItem::Function { params, .. } => {
+                assert_eq!(
+                    described.map(|d| d.arity),
+                    Some(params.len()),
+                    "{}",
+                    entry.symbol
+                );
+            }
+            AbiItem::Data { .. } => assert_eq!(described, None, "{}", entry.symbol),
+        }
+    }
+}
+
+#[test]
+fn ir_table_rejects_an_allocating_call_declared_pure() {
+    use clojure_ir::{
+        verify_runtime_calls, Effects, FunctionBuilder, InstructionKind, Representation, Terminator,
+    };
+    let call = |effects| {
+        let mut builder = FunctionBuilder::new("calls");
+        let result = builder.append(
+            InstructionKind::RuntimeCall {
+                symbol: "cljn_empty".into(),
+                arguments: Vec::new(),
+            },
+            Representation::UnknownTagged,
+            Effects::none(),
+            None,
+        );
+        let cons = builder.append(
+            InstructionKind::RuntimeCall {
+                symbol: "cljn_cons".into(),
+                arguments: vec![result, result],
+            },
+            Representation::UnknownTagged,
+            effects,
+            None,
+        );
+        builder.terminate(Terminator::Return(cons));
+        verify_runtime_calls(&builder.finish(), super::AbiRuntimeTable::shared())
+    };
+    call(Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT)).unwrap();
+    assert_eq!(
+        call(Effects::none()).unwrap_err().to_string(),
+        "cljn_cons declara efeitos 0x00 sem os mínimos 0x0c"
+    );
+}

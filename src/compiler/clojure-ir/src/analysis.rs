@@ -99,27 +99,13 @@ pub fn compute_liveness(function: &Function) -> Liveness {
 pub fn plan_roots(function: &mut Function) -> Liveness {
     let liveness = compute_liveness(function);
     let mut needs_root = BTreeSet::new();
-    for block in &function.blocks {
-        for (index, instruction) in block.instructions.iter().enumerate() {
-            if !instruction.effects.may_safepoint() {
-                continue;
-            }
-            let mut live = liveness
-                .live_after_instruction
-                .get(&(block.id, index))
-                .cloned()
-                .unwrap_or_default();
-            live.extend(instruction.kind.operands());
-            for value in live {
-                if function
-                    .representations
-                    .get(&value)
-                    .is_some_and(|representation| representation.is_heap_capable())
-                {
-                    needs_root.insert(value);
-                }
-            }
-        }
+    for (_, live) in safepoints(function, &liveness) {
+        needs_root.extend(live.into_iter().filter(|value| {
+            function
+                .representations
+                .get(value)
+                .is_some_and(|representation| representation.is_heap_capable())
+        }));
     }
     function.root_slots = needs_root
         .into_iter()
@@ -127,4 +113,47 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
         .map(|(slot, value)| (value, slot as u32))
         .collect();
     liveness
+}
+
+/// Position of a possible safepoint.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Site {
+    /// Instruction `index` of a block.
+    Instruction(BlockId, usize),
+    /// The block's terminator: an invoke.
+    Terminator(BlockId),
+}
+
+/// Every possible safepoint of `function`, in block order, with the values
+/// that must survive it: those live after it plus its own operands. An
+/// invoke's live set is the block's live-out, so it covers values needed by
+/// the landing as well as by the normal successor.
+pub(crate) fn safepoints(
+    function: &Function,
+    liveness: &Liveness,
+) -> Vec<(Site, BTreeSet<ValueId>)> {
+    let mut sites = Vec::new();
+    for block in &function.blocks {
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            if instruction.effects.may_safepoint() {
+                let mut live = liveness
+                    .live_after_instruction
+                    .get(&(block.id, index))
+                    .cloned()
+                    .unwrap_or_default();
+                live.extend(instruction.kind.operands());
+                sites.push((Site::Instruction(block.id, index), live));
+            }
+        }
+        if block.terminator.effects().may_safepoint() {
+            let mut live = liveness
+                .live_out
+                .get(&block.id)
+                .cloned()
+                .unwrap_or_default();
+            live.extend(block.terminator.operands());
+            sites.push((Site::Terminator(block.id), live));
+        }
+    }
+    sites
 }

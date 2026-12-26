@@ -1,5 +1,6 @@
 //! Structural, dominance, representation, and GC-root verification.
 
+use crate::analysis::{safepoints, Site};
 use crate::{
     compute_liveness, BlockId, Function, FunctionAbi, Instruction, InstructionKind, Representation,
     Terminator, ValueId,
@@ -51,7 +52,6 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
         return Err(VerifyError::new("bloco de entrada inexistente"));
     }
 
-    let mut definitions = BTreeMap::<ValueId, (BlockId, Option<usize>)>::new();
     if function.abi == FunctionAbi::Tagged {
         // INVARIANT: the entry block was found in `blocks` above.
         let entry = &blocks[&function.entry].parameters;
@@ -59,47 +59,8 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
             .iter()
             .try_for_each(|param| require_tagged(function, param.value))?;
     }
-    for block in &function.blocks {
-        for param in &block.parameters {
-            if definitions.insert(param.value, (block.id, None)).is_some() {
-                return Err(VerifyError::new(format!(
-                    "valor v{} definido mais de uma vez",
-                    param.value.0
-                )));
-            }
-            require_representation(function, param.value, param.representation)?;
-        }
-        for (index, instruction) in block.instructions.iter().enumerate() {
-            if instruction.result.is_some() != instruction.representation.is_some() {
-                return Err(VerifyError::new(format!(
-                    "resultado e representação divergentes em b{} i{}",
-                    block.id.0, index
-                )));
-            }
-            if let Some(result) = instruction.result {
-                if definitions
-                    .insert(result, (block.id, Some(index)))
-                    .is_some()
-                {
-                    return Err(VerifyError::new(format!(
-                        "valor v{} definido mais de uma vez",
-                        result.0
-                    )));
-                }
-                require_representation(
-                    function,
-                    result,
-                    instruction.representation.expect("checked above"),
-                )?;
-            }
-            verify_instruction(function, instruction)?;
-        }
-    }
-    if definitions.len() != function.representations.len() {
-        return Err(VerifyError::new(
-            "tabela de representações contém valor sem definição",
-        ));
-    }
+    let definitions = collect_definitions(function)?;
+    crate::verify_regions::verify_regions(function, &blocks)?;
 
     let reachable = reachable_blocks(function, &blocks)?;
     let predecessors = predecessors(function, &blocks)?;
@@ -121,6 +82,54 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
         verify_roots(function)?;
     }
     Ok(())
+}
+
+/// Where each value is defined: its block and instruction index, or `None`
+/// for a block parameter.
+type Definitions = BTreeMap<ValueId, (BlockId, Option<usize>)>;
+
+/// The definition site of every value of `function`, after checking that
+/// each value is defined once with the representation the table records and
+/// that every instruction passes [`verify_instruction`].
+fn collect_definitions(function: &Function) -> Result<Definitions, VerifyError> {
+    let mut definitions = Definitions::new();
+    let mut define = |value: ValueId, site| {
+        if definitions.insert(value, site).is_some() {
+            return Err(VerifyError::new(format!(
+                "valor v{} definido mais de uma vez",
+                value.0
+            )));
+        }
+        Ok(())
+    };
+    for block in &function.blocks {
+        for param in &block.parameters {
+            define(param.value, (block.id, None))?;
+            require_representation(function, param.value, param.representation)?;
+        }
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            match (instruction.result, instruction.representation) {
+                (Some(result), Some(representation)) => {
+                    define(result, (block.id, Some(index)))?;
+                    require_representation(function, result, representation)?;
+                }
+                (None, None) => {}
+                _ => {
+                    return Err(VerifyError::new(format!(
+                        "resultado e representação divergentes em b{} i{}",
+                        block.id.0, index
+                    )))
+                }
+            }
+            verify_instruction(function, instruction)?;
+        }
+    }
+    if definitions.len() != function.representations.len() {
+        return Err(VerifyError::new(
+            "tabela de representações contém valor sem definição",
+        ));
+    }
+    Ok(definitions)
 }
 
 /// Checks the shape of one instruction: a named runtime symbol, a capture index
@@ -151,13 +160,29 @@ fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<
 /// Error when `value` is an unboxed fixnum, which may not cross a tagged ABI
 /// boundary.
 pub(crate) fn require_tagged(function: &Function, value: ValueId) -> Result<(), VerifyError> {
-    if function.representations.get(&value) == Some(&Representation::FixnumUnboxed) {
-        return Err(VerifyError::new(format!(
+    match function.representations.get(&value) {
+        Some(Representation::FixnumUnboxed) => Err(VerifyError::new(format!(
             "v{} cruza ABI tagged ainda unboxed",
             value.0
-        )));
+        ))),
+        Some(Representation::State) => Err(VerifyError::new(format!(
+            "v{} é um estado de região, não um valor",
+            value.0
+        ))),
+        _ => Ok(()),
     }
-    Ok(())
+}
+
+/// Whether a block parameter of `parameter` representation accepts an argument
+/// of `actual`: the same one, or any Clojure value for an unknown-tagged
+/// parameter except an unboxed fixnum.
+pub(crate) fn accepts(parameter: Representation, actual: Representation) -> bool {
+    actual == parameter
+        || (parameter == Representation::UnknownTagged
+            && !matches!(
+                actual,
+                Representation::FixnumUnboxed | Representation::State
+            ))
 }
 
 /// Checks the ABI rules of a terminator: a tagged function returns, and every
@@ -175,6 +200,9 @@ fn verify_terminator(
         }
         Terminator::ArityDispatch(_) | Terminator::ForwardDispatch(_) => {
             crate::verify_dispatch::verify_dispatch(function, block, blocks)
+        }
+        Terminator::Invoke(invoke) => {
+            crate::verify_regions::verify_invoke_edges(function, block.id, invoke, blocks)
         }
         _ => Ok(()),
     }
@@ -292,7 +320,7 @@ fn verify_use(
     value: ValueId,
     use_block: BlockId,
     use_index: Option<usize>,
-    definitions: &BTreeMap<ValueId, (BlockId, Option<usize>)>,
+    definitions: &Definitions,
     dominators: &BTreeMap<BlockId, BTreeSet<BlockId>>,
 ) -> Result<(), VerifyError> {
     let Some((def_block, def_index)) = definitions.get(&value).copied() else {
@@ -349,7 +377,8 @@ fn verify_edges(
         | Terminator::Throw(_)
         | Terminator::Unreachable
         | Terminator::ArityDispatch(_)
-        | Terminator::ForwardDispatch(_) => Vec::new(),
+        | Terminator::ForwardDispatch(_)
+        | Terminator::Invoke(_) => Vec::new(),
     };
     for (target, arguments) in edges {
         let Some(block) = blocks.get(&target) else {
@@ -369,10 +398,7 @@ fn verify_edges(
         }
         for (argument, parameter) in arguments.iter().zip(&block.parameters) {
             let actual = function.representations[argument];
-            let compatible = actual == parameter.representation
-                || (parameter.representation == Representation::UnknownTagged
-                    && actual != Representation::FixnumUnboxed);
-            if !compatible {
+            if !accepts(parameter.representation, actual) {
                 return Err(VerifyError::new(format!(
                     "aresta b{} -> b{} mistura {:?} com {:?}",
                     source.0, target.0, actual, parameter.representation
@@ -406,22 +432,19 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
             )));
         }
     }
-    for block in &function.blocks {
-        for (index, instruction) in block.instructions.iter().enumerate() {
-            if !instruction.effects.may_safepoint() {
-                continue;
-            }
-            let mut live = liveness.live_after_instruction[&(block.id, index)].clone();
-            live.extend(instruction.kind.operands());
-            for value in live {
-                if function.representations[&value].is_heap_capable()
-                    && !function.root_slots.contains_key(&value)
-                {
-                    return Err(VerifyError::new(format!(
-                        "v{} vivo no safepoint b{} i{} sem root",
-                        value.0, block.id.0, index
-                    )));
-                }
+    for (site, live) in safepoints(function, &liveness) {
+        for value in live {
+            if function.representations[&value].is_heap_capable()
+                && !function.root_slots.contains_key(&value)
+            {
+                let place = match site {
+                    Site::Instruction(block, index) => format!("b{} i{index}", block.0),
+                    Site::Terminator(block) => format!("de b{} (invoke)", block.0),
+                };
+                return Err(VerifyError::new(format!(
+                    "v{} vivo no safepoint {place} sem root",
+                    value.0
+                )));
             }
         }
     }

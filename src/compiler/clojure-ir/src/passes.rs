@@ -157,6 +157,7 @@ fn remove_unreachable_blocks(function: &mut Function) -> usize {
     function
         .root_slots
         .retain(|value, _| defined.contains(value));
+    crate::region_prune::prune_regions(function);
     before - function.blocks.len()
 }
 

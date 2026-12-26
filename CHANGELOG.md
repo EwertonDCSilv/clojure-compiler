@@ -9,6 +9,18 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The optimization IR models exceptions with explicit CFG edges (#497).
+  - An `Invoke` terminator wraps a call that can throw and has a normal edge and
+    an unwind edge.
+  - Try regions save the runtime handler state on entry (`SaveState`). Their
+    landing block restores it (`RestoreState`), so a nested `finally` rethrows to
+    the outer landing.
+  - The verifier rejects a throwing instruction or a `Throw` inside a region, an
+    edge into the middle of a region, and a value that is live across an invoke
+    safepoint without a root.
+  - Removing a dead try also removes its region.
+  - Codegen injects a runtime-effect table built from `runtime/abi.tsv` into the
+    IR. An allocating runtime call that is declared pure is rejected.
 - The optimization IR models whole programs (#496). A `Module` now holds the
   heap-constant pool, the number of globals, and the program entry.
   - A Clojure function is one IR function. Its entry ends in `ArityDispatch` over

@@ -2,7 +2,7 @@
 
 use crate::{
     Arity, Block, BlockId, BlockParam, Effects, Function, FunctionAbi, Instruction,
-    InstructionKind, Representation, Terminator, ValueId,
+    InstructionKind, Region, RegionId, Representation, Terminator, ValueId,
 };
 use clojure_span::Span;
 use std::collections::BTreeMap;
@@ -19,6 +19,7 @@ pub struct FunctionBuilder {
     span: Option<Span>,
     abi: FunctionAbi,
     captures: u32,
+    regions: Vec<Region>,
 }
 
 impl FunctionBuilder {
@@ -33,6 +34,7 @@ impl FunctionBuilder {
                 parameters: Vec::new(),
                 instructions: Vec::new(),
                 terminator: Terminator::Unreachable,
+                region: None,
             }],
             current: entry,
             next_block: 1,
@@ -41,6 +43,7 @@ impl FunctionBuilder {
             span: None,
             abi: FunctionAbi::Tagged,
             captures: 0,
+            regions: Vec::new(),
         }
     }
 
@@ -86,6 +89,26 @@ impl FunctionBuilder {
         ])
     }
 
+    /// Declares a `try` region and returns its identifier; declare an outer
+    /// region before the regions nested in it.
+    pub fn add_region(&mut self, region: Region) -> RegionId {
+        self.regions.push(region);
+        RegionId(self.regions.len() as u32 - 1)
+    }
+
+    /// Places `block` in the innermost `region`, or outside every region.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `block` was not created by this builder.
+    pub fn set_block_region(&mut self, block: BlockId, region: Option<RegionId>) {
+        self.blocks
+            .iter_mut()
+            .find(|candidate| candidate.id == block)
+            .expect("unknown block")
+            .region = region;
+    }
+
     /// The parameter values of `block`, in order.
     ///
     /// # Panics
@@ -126,6 +149,7 @@ impl FunctionBuilder {
             parameters,
             instructions: Vec::new(),
             terminator: Terminator::Unreachable,
+            region: None,
         });
         id
     }
@@ -185,6 +209,7 @@ impl FunctionBuilder {
             span: self.span,
             abi: self.abi,
             captures: self.captures,
+            regions: self.regions,
         }
     }
 

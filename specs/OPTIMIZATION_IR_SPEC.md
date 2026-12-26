@@ -63,6 +63,9 @@ The current opt-in slice delivers:
 - the whole-program model of #496 (functions with arity dispatch, calls, closures,
   captures, globals, the heap-constant pool) and `verify_module`, which no lowering
   produces yet;
+- the exception model of #497 (`Invoke` terminators, try regions with saved
+  runtime state, region pruning) and the runtime-effect table that codegen injects
+  from `runtime/abi.tsv`, which no lowering produces yet;
 - active conformance execution in either mode; and
 - `benchmarks/cormen/compare-ir.sh`, which records paired alternating samples and
   calculates median, MAD, and deterministic bootstrap intervals.
@@ -312,6 +315,7 @@ BooleanImmediate
 NilImmediate
 HeapReference
 CallableTagged
+State
 ```
 
 Facts are optimization evidence, not new language types. `UnknownTagged` is the
@@ -321,6 +325,15 @@ operation prevents a stronger proof.
 The public Clojure ABI continues to receive and return tagged `Value`s. An unboxed
 fixnum is legal only inside a function and must be checked and retagged before an ABI
 boundary or a merge that requires `UnknownTagged`.
+
+`State` is the runtime state that `SaveState(region)` captures when a try region is
+entered (#497): today's `Handler` record holds the previous handler, the shadow-stack
+depth, and the GC-disable flag. It is not a Clojure value: no tagged operand, edge
+argument, or `Return` may carry it, and only the region's `RestoreState` reads it.
+Dynamic bindings and `with-open` resources are not part of it. `with-open` expands
+to a `finally` region, so its exceptional path runs the same `close` as the normal
+path. `binding` calls a runtime thunk that restores the Var before the exception
+leaves the call, so in the IR it is an ordinary throwing call.
 
 ### 6.3 Effects
 
@@ -338,6 +351,15 @@ MayPerformIO
 An instruction with no flags is pure. Unknown or indirect calls receive every effect
 that cannot be disproved. Runtime imports use one centralized effect table shared with
 the final lowering.
+
+The table is injected (D39 of #497): `clojure-ir` defines `RuntimeDescriptor`
+(C parameter count and minimum effects) and the `RuntimeTable` trait, and
+`verify_runtime_calls` rejects an unknown symbol, a wrong argument count, or a call
+that declares fewer effects than the minimum. Codegen implements the trait as
+`AbiRuntimeTable`, built once from `runtime/abi.tsv`: an `alloc` row requires
+`MayAllocate | MaySafepoint`, and a `noalloc` row requires nothing. Codegen verifies
+every lowered scalar island against it. `MayThrow`, `MayPerformIO`, and state effects
+are not in the table yet; deriving them is **Planned** in #502.
 
 Effect rules:
 
@@ -409,12 +431,31 @@ Throw(value)
 Unreachable
 ArityDispatch(methods)          generic entry only; no match raises the arity error
 ForwardDispatch(target)         protocol or multimethod stub entry only
+Invoke(call, normal, unwind)    a throwing call inside a try region
 ```
 
-Calls that can throw retain their normal result edge and exception behavior. The
-initial implementation may model the current runtime exception transfer as an effect
-rather than an explicit exceptional CFG edge, but passes must then treat `MayThrow` as
-an ordering barrier.
+Exceptions use explicit CFG edges (D38 of #497). A try body is a region:
+`Region { parent, landing, state }`, where `parent` is the enclosing region and
+`state` is the result of `SaveState(region)` executed before the body. Each block
+names its innermost region, or none.
+
+- Inside a region, no instruction may declare `MayThrow` and `Throw` is rejected:
+  every operation that can throw is an `Invoke`, whose `normal` edge receives the
+  call result first and whose `unwind` edge receives the thrown value first.
+- An `Invoke` lives in a region, has a result, declares `MayThrow`, and unwinds to its
+  region's landing block.
+- A landing block belongs to the parent region, takes the thrown value as an
+  `UnknownTagged` first parameter, and starts with `RestoreState(region, state)`.
+  A `finally` rethrow inside a nested region therefore unwinds to the outer landing.
+- An edge may stay in its region, exit to an enclosing region, or enter a direct
+  child region; it may not enter a region at any other block.
+- An `Invoke` is a safepoint when its effects say so: the values live out of the
+  block and its operands need root slots.
+
+When unreachable-block removal deletes a landing, region pruning deletes that region
+and its `SaveState`/`RestoreState`, moves its blocks to the nearest kept ancestor, and
+renumbers the remaining regions. Lowering `Prim::Try` to regions is **Planned** in
+#503, which keeps `cljn_try` until #1384 lowers `Invoke` to Cranelift.
 
 ## 7. Lowering contracts
 

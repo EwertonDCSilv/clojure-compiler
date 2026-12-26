@@ -4,8 +4,8 @@ use crate::print_program::{
     print_arity_dispatch, print_call, print_forward_dispatch, print_header,
 };
 use crate::{
-    BinaryOp, Constant, Function, FunctionAbi, InstructionKind, Module, Representation, Terminator,
-    UnaryOp,
+    BinaryOp, Constant, Function, FunctionAbi, InstructionKind, Invoke, Module, Representation,
+    Terminator, UnaryOp,
 };
 use std::fmt::Write;
 
@@ -48,7 +48,11 @@ fn print_function(output: &mut String, function: &Function) {
                 representation_name(parameter.representation)
             );
         }
-        output.push_str("):\n");
+        output.push(')');
+        if let Some(region) = block.region {
+            let _ = write!(output, " in r{}", region.0);
+        }
+        output.push_str(":\n");
         for instruction in &block.instructions {
             output.push_str("    ");
             if let Some(result) = instruction.result {
@@ -72,6 +76,7 @@ fn print_function(output: &mut String, function: &Function) {
         print_terminator(output, &block.terminator);
         output.push('\n');
     }
+    print_regions(output, function);
     if !function.root_slots.is_empty() {
         output.push_str("  roots");
         for (value, slot) in &function.root_slots {
@@ -83,72 +88,53 @@ fn print_function(output: &mut String, function: &Function) {
 }
 
 /// Writes one instruction.
-fn print_instruction(output: &mut String, instruction: &InstructionKind) {
+fn print_instruction(out: &mut String, instruction: &InstructionKind) {
+    use InstructionKind as K;
     match instruction {
-        InstructionKind::Constant(Constant::Fixnum(value)) => {
-            emit(output, format_args!("const.fixnum {value}"));
-        }
-        InstructionKind::Constant(Constant::Boolean(value)) => {
-            emit(output, format_args!("const.bool {value}"));
-        }
-        InstructionKind::Constant(Constant::Nil) => output.push_str("const.nil"),
-        InstructionKind::Copy(value) => emit(output, format_args!("copy v{}", value.0)),
-        InstructionKind::Unary { op, value } => {
-            emit(output, format_args!("{} v{}", unary_name(*op), value.0));
-        }
-        InstructionKind::Binary { op, left, right } => {
+        K::Constant(Constant::Fixnum(value)) => emit(out, format_args!("const.fixnum {value}")),
+        K::Constant(Constant::Boolean(value)) => emit(out, format_args!("const.bool {value}")),
+        K::Constant(Constant::Nil) => out.push_str("const.nil"),
+        K::Copy(value) => emit(out, format_args!("copy v{}", value.0)),
+        K::Unary { op, value } => emit(out, format_args!("{} v{}", unary_name(*op), value.0)),
+        K::Binary { op, left, right } => {
             let name = binary_name(*op);
-            emit(output, format_args!("{name} v{}, v{}", left.0, right.0));
+            emit(out, format_args!("{name} v{}, v{}", left.0, right.0));
         }
-        InstructionKind::Guard { kind, value } => {
-            emit(output, format_args!("guard.{kind:?} v{}", value.0));
+        K::Guard { kind, value } => emit(out, format_args!("guard.{kind:?} v{}", value.0)),
+        K::RuntimeCall { symbol, arguments } => {
+            print_call(out, &format!("call {symbol}"), arguments, None);
         }
-        InstructionKind::RuntimeCall { symbol, arguments } => {
-            print_call(output, &format!("call {symbol}"), arguments, None);
-        }
-        InstructionKind::RootStore { value, slot } => {
-            emit(output, format_args!("root.store r{slot}, v{}", value.0));
-        }
-        InstructionKind::LoadConstant(id) => emit(output, format_args!("const.load c{}", id.0)),
-        InstructionKind::GlobalRead(id) => emit(output, format_args!("global.read g{}", id.0)),
-        InstructionKind::GlobalDefine { global, value } => {
+        K::RootStore { value, slot } => emit(out, format_args!("root.store r{slot}, v{}", value.0)),
+        K::LoadConstant(id) => emit(out, format_args!("const.load c{}", id.0)),
+        K::GlobalRead(id) => emit(out, format_args!("global.read g{}", id.0)),
+        K::GlobalDefine { global, value } => {
             emit(
-                output,
+                out,
                 format_args!("global.define g{}, v{}", global.0, value.0),
             );
         }
-        InstructionKind::Capture { closure, index } => {
-            emit(output, format_args!("capture v{}[{index}]", closure.0));
+        K::Capture { closure, index } => emit(out, format_args!("capture v{}[{index}]", closure.0)),
+        K::FunctionRef(id) => emit(out, format_args!("fn.ref f{}", id.0)),
+        K::Call { callee, arguments } => {
+            print_call(out, &format!("call.direct f{}", callee.0), arguments, None);
         }
-        InstructionKind::FunctionRef(id) => emit(output, format_args!("fn.ref f{}", id.0)),
-        InstructionKind::Call { callee, arguments } => {
-            print_call(
-                output,
-                &format!("call.direct f{}", callee.0),
-                arguments,
-                None,
-            );
+        K::CallValue { callee, arguments } => {
+            print_call(out, &format!("call.value v{}", callee.0), arguments, None);
         }
-        InstructionKind::CallValue { callee, arguments } => {
-            print_call(
-                output,
-                &format!("call.value v{}", callee.0),
-                arguments,
-                None,
-            );
-        }
-        InstructionKind::Apply {
+        K::Apply {
             callee,
             fixed,
             sequence,
-        } => print_call(
-            output,
-            &format!("apply v{}", callee.0),
-            fixed,
-            Some(*sequence),
-        ),
-        InstructionKind::MakeClosure { function, captures } => {
-            print_call(output, &format!("closure f{}", function.0), captures, None);
+        } => print_call(out, &format!("apply v{}", callee.0), fixed, Some(*sequence)),
+        K::MakeClosure { function, captures } => {
+            print_call(out, &format!("closure f{}", function.0), captures, None);
+        }
+        K::SaveState(region) => emit(out, format_args!("state.save r{}", region.0)),
+        K::RestoreState { region, state } => {
+            emit(
+                out,
+                format_args!("state.restore r{}, v{}", region.0, state.0),
+            );
         }
     }
 }
@@ -188,7 +174,49 @@ fn print_terminator(output: &mut String, terminator: &Terminator) {
         Terminator::Unreachable => output.push_str("unreachable"),
         Terminator::ArityDispatch(methods) => print_arity_dispatch(output, methods),
         Terminator::ForwardDispatch(target) => print_forward_dispatch(output, target),
+        Terminator::Invoke(invoke) => print_invoke(output, invoke),
     }
+}
+
+/// Writes `invoke:repr <call> effects=0x.. -> bN(args) unwind bM(args)`; the
+/// edge lists omit the result and the thrown value each successor receives
+/// first.
+fn print_invoke(output: &mut String, invoke: &Invoke) {
+    let _ = write!(
+        output,
+        "invoke:{} ",
+        representation_name(invoke.representation)
+    );
+    print_instruction(output, &invoke.call);
+    if !invoke.effects.is_pure() {
+        let _ = write!(output, " effects=0x{:02x}", invoke.effects.bits());
+    }
+    let _ = write!(output, " -> b{}(", invoke.normal.0);
+    print_values(output, &invoke.normal_arguments);
+    let _ = write!(output, ") unwind b{}(", invoke.unwind.0);
+    print_values(output, &invoke.unwind_arguments);
+    output.push(')');
+}
+
+/// Writes `  regions r0(landing=bN, state=vM) r1(parent=r0, ...)` when the
+/// function has regions.
+fn print_regions(output: &mut String, function: &Function) {
+    if function.regions.is_empty() {
+        return;
+    }
+    output.push_str("  regions");
+    for (index, region) in function.regions.iter().enumerate() {
+        let _ = write!(output, " r{index}(");
+        if let Some(parent) = region.parent {
+            let _ = write!(output, "parent=r{}, ", parent.0);
+        }
+        let _ = write!(
+            output,
+            "landing=b{}, state=v{})",
+            region.landing.0, region.state.0
+        );
+    }
+    output.push('\n');
 }
 
 /// Writes value ids as `vN`, separated by commas.
@@ -211,6 +239,7 @@ fn representation_name(representation: Representation) -> &'static str {
         Representation::NilImmediate => "nil",
         Representation::HeapReference => "heap",
         Representation::CallableTagged => "callable",
+        Representation::State => "state",
     }
 }
 

@@ -1,6 +1,9 @@
 //! Core identifiers, effects, values, instructions, and CFG containers.
 
-use crate::{ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, MethodEntry};
+use crate::{
+    ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, Invoke, MethodEntry, Region,
+    RegionId,
+};
 use clojure_span::Span;
 use std::collections::BTreeMap;
 
@@ -29,6 +32,8 @@ pub enum Representation {
     HeapReference,
     /// A tagged callable value.
     CallableTagged,
+    /// The dynamic state saved before a `try` region: never a Clojure value.
+    State,
 }
 
 impl Representation {
@@ -85,6 +90,11 @@ impl Effects {
     /// Returns whether every flag is absent.
     pub const fn is_pure(self) -> bool {
         self.0 == 0
+    }
+
+    /// Returns whether every flag of `other` is present.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
     }
 
     /// Returns whether this instruction can trigger a GC safepoint.
@@ -258,6 +268,15 @@ pub enum InstructionKind {
         /// Sequence spread after them.
         sequence: ValueId,
     },
+    /// Save the dynamic state that the landing of the region restores.
+    SaveState(RegionId),
+    /// Restore the dynamic state saved for `region`, first in its landing.
+    RestoreState {
+        /// Region whose state is restored.
+        region: RegionId,
+        /// The value of the region's `SaveState`.
+        state: ValueId,
+    },
 }
 
 impl InstructionKind {
@@ -267,13 +286,15 @@ impl InstructionKind {
             Self::Constant(_)
             | Self::LoadConstant(_)
             | Self::GlobalRead(_)
-            | Self::FunctionRef(_) => Vec::new(),
+            | Self::FunctionRef(_)
+            | Self::SaveState(_) => Vec::new(),
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
             | Self::RootStore { value, .. }
             | Self::GlobalDefine { value, .. }
-            | Self::Capture { closure: value, .. } => vec![*value],
+            | Self::Capture { closure: value, .. }
+            | Self::RestoreState { state: value, .. } => vec![*value],
             Self::Binary { left, right, .. } => vec![*left, *right],
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
@@ -317,13 +338,15 @@ impl InstructionKind {
             Self::Constant(_)
             | Self::LoadConstant(_)
             | Self::GlobalRead(_)
-            | Self::FunctionRef(_) => Vec::new(),
+            | Self::FunctionRef(_)
+            | Self::SaveState(_) => Vec::new(),
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
             | Self::RootStore { value, .. }
             | Self::GlobalDefine { value, .. }
-            | Self::Capture { closure: value, .. } => vec![value],
+            | Self::Capture { closure: value, .. }
+            | Self::RestoreState { state: value, .. } => vec![value],
             Self::Binary { left, right, .. } => vec![left, right],
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
@@ -406,9 +429,20 @@ pub enum Terminator {
     /// Generic entry of a protocol-method or multimethod stub: forward the
     /// received arguments to the runtime dispatcher and return its result.
     ForwardDispatch(DispatchTarget),
+    /// A call with explicit normal and unwind successors (D38 of #497).
+    Invoke(Box<Invoke>),
 }
 
 impl Terminator {
+    /// Effects of the terminator itself: those of an invoke's call, none for
+    /// any other terminator.
+    pub fn effects(&self) -> Effects {
+        match self {
+            Self::Invoke(invoke) => invoke.effects,
+            _ => Effects::none(),
+        }
+    }
+
     /// Returns successor blocks in deterministic edge order.
     pub fn successors(&self) -> Vec<BlockId> {
         match self {
@@ -419,6 +453,7 @@ impl Terminator {
                 ..
             } => vec![*then_target, *else_target],
             Self::ArityDispatch(methods) => methods.iter().map(|method| method.target).collect(),
+            Self::Invoke(invoke) => vec![invoke.normal, invoke.unwind],
             Self::Return(_) | Self::Throw(_) | Self::Unreachable | Self::ForwardDispatch(_) => {
                 Vec::new()
             }
@@ -441,6 +476,7 @@ impl Terminator {
                 values
             }
             Self::Return(value) | Self::Throw(value) => vec![*value],
+            Self::Invoke(invoke) => invoke.operands(),
             Self::Unreachable | Self::ArityDispatch(_) | Self::ForwardDispatch(_) => Vec::new(),
         }
     }
@@ -474,6 +510,16 @@ impl Terminator {
                 }
             }
             Self::Return(value) | Self::Throw(value) => *value = resolve(*value),
+            Self::Invoke(invoke) => {
+                invoke.call.rewrite_operands(replacements);
+                for value in invoke
+                    .normal_arguments
+                    .iter_mut()
+                    .chain(&mut invoke.unwind_arguments)
+                {
+                    *value = resolve(*value);
+                }
+            }
             Self::Unreachable | Self::ArityDispatch(_) | Self::ForwardDispatch(_) => {}
         }
     }
@@ -490,6 +536,8 @@ pub struct Block {
     pub instructions: Vec<Instruction>,
     /// Required explicit terminator.
     pub terminator: Terminator,
+    /// Innermost `try` region containing the block, if any.
+    pub region: Option<RegionId>,
 }
 
 /// One backend-neutral function CFG.
@@ -511,6 +559,8 @@ pub struct Function {
     pub abi: FunctionAbi,
     /// Number of values a closure of this function captures.
     pub captures: u32,
+    /// `try` regions, outer before inner; [`RegionId`] indexes it.
+    pub regions: Vec<Region>,
 }
 
 impl Function {
