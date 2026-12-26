@@ -191,7 +191,14 @@ tags.
   already holds since the block's last call is elided (#483). A push followed
   by its pop folds back into the same value. With #509, lisp-bench `loop` runs
   52 instead of 63 instructions per iteration and `fib` 79 instead of 90.5 per
-  call.
+  call. With #482 and #1117 and the group 2 fast paths, against master
+  `426e9f9e` (7 alternating pairs): lisp-bench instructions 0.155× (`loop`) to
+  0.975× (`hmap`), `fib` 0.687×, `tak` 0.650×, `vec` 0.785×, none slower in
+  time; the 9-program baseline mean falls to 3.72× SBCL; Cormen aggregate wall
+  time 0.816× (95% CI 0.813–0.817), no case slower; rewrite-clj instructions
+  0.869× to 0.973×. The structural baseline grows one callee-saved register in
+  eight small loop functions (frame 32 to 48 bytes), a register-allocation
+  shift of the scaled addressing whose programs still run fewer instructions.
 - A function entry whose calls all go to the runtime's numeric operations,
   comparisons and throws no longer checks the stack limit in its prologue
   (#1117): it cannot take part in a recursion, so every unbounded recursion
