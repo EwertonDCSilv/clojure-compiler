@@ -136,6 +136,7 @@ pub(crate) fn native_error(native: &str, args: &[Value]) -> Option<NativeError> 
     let first = args.first()?.unmeta();
     match native {
         "__cljn-str-sub" => substring_error(args),
+        "sorted-map" => missing_value_error(args),
         "keys" | "vals" => unless(!is_scalar(first), || no_method(NOT_SEQABLE, first)),
         "dissoc" => unless(matches!(first, Value::Map(_) | Value::Nil), || {
             cast(PERSISTENT_MAP, None, first)
@@ -344,6 +345,21 @@ fn cast(
 fn no_method(missing: &'static str, value: &Value) -> Option<NativeError> {
     let value = value.clone();
     Some(NativeError::NoMethod { missing, value })
+}
+
+/// The `IllegalArgumentException` of `sorted-map` given a key without a
+/// value, the last of an odd number of `args`, named as `String.valueOf`
+/// names it, as `PersistentTreeMap.create` throws (#1392).
+fn missing_value_error(args: &[Value]) -> Option<NativeError> {
+    let key = args.last().filter(|_| args.len() % 2 == 1)?;
+    let text = match key {
+        Value::Nil => "null".to_string(),
+        other => clojure_value::str_text(other),
+    };
+    Some(plain(
+        ILLEGAL_ARGUMENT,
+        format!("No value supplied for key: {text}"),
+    ))
 }
 
 /// `(__cljn-str-sub s start end)`, which `subs` calls with a nil `end` for a

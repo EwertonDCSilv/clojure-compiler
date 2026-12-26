@@ -8,6 +8,101 @@ tags.
 
 ## [Unreleased]
 
+### Added
+- `make lisp-bench` measures 20 classic Lisp programs (#1158) against SBCL 2.2.9,
+  generic and typed, and C `-O2`: the 2026-12-23 baseline, six Gabriel benchmarks
+  and four Benchmarks Game programs. Every version must print the same text. The
+  run counts user-space instructions, CPU time and maximum RSS on one fixed CPU, and
+  writes the per-program Native/SBCL ratios and their geometric means to
+  `benchmarks/lisp/results/report.md`. SBCL runs in a Docker image pinned by digest
+  and package version; `make test-lisp-bench` tests the report offline.
+- `make lisp-bench-ab` compares a control and a candidate build on the lisp-bench
+  programs (#1159), in alternated pairs on one CPU. It fails when the outputs
+  differ, when any case regresses in user-space instructions beyond its noise, or
+  when the candidate misses the milestone named by `--milestone`. Milestone
+  targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
+  SBCL generic. Time is reported without failing the run. `--cormen-report`
+  appends the Cormen IR A/B to the same report. Comparing a build with itself
+  under the same options requires `--aa`.
+- `make lisp-structure` checks a structural baseline of the lisp-bench programs
+  (#492), in `benchmarks/lisp/structure/baseline.tsv`. The baseline holds x86-64
+  sentinels per program function, with lambdas and compiled core summed, plus the
+  portable `--ir-stats` counters and the linked runtime modules. The check fails
+  when a row grows beyond its limit in `structure/metrics.tsv`, when a function
+  symbol disappears, or when the toolchain, target or build options differ. It
+  never rewrites the baseline; `make lisp-structure-baseline` regenerates it
+  explicitly.
+- `make rewrite-clj-bench` runs 24 extreme rewrite-clj cases (#1389), as
+  versioned in `benchmarks/rewrite-clj/`. The suite includes the rewrite-clj
+  sources pinned at upstream `d6346fb`, the vendored `clojure.zip` and
+  tools.reader, and the JVM reference output of every case. Each run first checks
+  `manifest.json`, which pins every input, the reference outputs and the four JVM
+  jars. It then requires every case to match its reference byte for byte, and
+  measures wall time, instructions, CPU time and maximum RSS per process; `--jvm`
+  and `--bb` add those engines. `make rewrite-clj-bench-ab` is the A/B of two
+  native builds through the lisp-bench gate. That gate's `--suite` option names
+  the suite in the report title, and the report omits the SBCL and baseline
+  milestone lines when the suite has no such data. The file-hygiene check keeps the
+  original whitespace of the suite's pinned sources and reference outputs.
+- `scripts/asm-patterns.py` counts stores to the `gc_sp` global
+  (`gc_sp_stores`) and to the shadow stack (`gc_stack_stores`). It also counts
+  register calls whose target symbol is known (`icall_known`), and calls to
+  `cljn_check_arity` made through a register.
+- `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
+  (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
+  an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
+  runtime-abi-gc` derives the column from the runtime's call graph, and `make
+  runtime-abi` and `make runtime-inventory-check` fail when it is stale. Codegen
+  asserts that the calls it emits while values are unrooted (`cljn_set_push`,
+  `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
+- The build-time interpreter has sorted maps and sets (#1392): `sorted-map`,
+  `sorted-set`, `sorted?`, and the compiled core's `sorted-map-by` and
+  `sorted-set-by`, ordered by `compare` or by a comparator read as
+  `clojure.lang.AFunction.compare` reads it. They print, hash, compare and
+  iterate in key order; `assoc`, `dissoc`, `conj`, `disj`, `get`,
+  `contains?`, `empty`, `rseq` and `.comparator` keep the order and the
+  metadata, `class` names `PersistentTreeMap` and `PersistentTreeSet`, and
+  `instance?` accepts `clojure.lang.Sorted`. Keys the comparator finds equal
+  are one key, and a key without a value throws the JVM's
+  `IllegalArgumentException`. `disj` keeps a set's metadata, and any
+  function is a `java.util.Comparator`. An update copies the collection in
+  linear time, where the JVM copies O(log n) tree nodes.
+  The parity baseline records 600 agreeing cases (580 before): 20 cases that
+  stopped at `sorted-map` or `sorted-set` agree on the three engines, and the
+  other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
+
+### Changed
+- The parity baseline no longer files every unresolved interpreter symbol under
+  #1197, whose compiled-core tranche is delivered. `parity/causes.tsv` sends the
+  73 remaining bootstrap gaps to issues of their own: sorted collections (#1392,
+  28 cases), `*file*`, `*in*` and `getenv` (#1393, 15), namespace introspection
+  (#1394, 4), `promise`, `agent`, `time`, `print-dup` and `re-matcher` (#1395, 6),
+  `read-string`, `format`, `apply` and coercion errors (#1396, 11), and the
+  remaining causes (#1397, 9), which is now the default for an unresolved symbol.
+  Every case keeps its class and engine results.
+- Patterns that match `Ast::Call`, `Ast::CallValue`, `Ast::Apply`,
+  `Ast::MakeFn` or `Ast::DefGlobal` now end in `..`, so a new field on those
+  variants only touches their constructors. The scalar IR lowering takes the
+  primitive-to-operation tables and the result representation out of
+  `lower_primitive` (70 to 42 lines), and `Function`, `FnMethod`, `Dispatch` and
+  `Program` move from `ast.rs` to `ast/function.rs` (789 to 703 lines), keeping
+  their public paths. This prepares the source spans of #493 and #1405 and
+  changes no behavior: the 20 lisp-bench executables are byte for byte identical
+  to master's.
+
+### Fixed
+- `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests
+  (`test $0x1`) that generated code uses. Before, it only matched the `$0x7` mask,
+  and reported 0 for typical fixnum fast paths.
+- In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
+  `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a
+  `reify` that defines `hasheq` or `hashCode` by its methods, as compiled code and
+  the JVM do (#1367). `(count (set [(point 1 2) (point 1 2)]))` is now 1, not 2. The
+  interpreter calls the methods once, when it builds the value. It gives the value
+  the hash identity of an earlier live value that its `equals` accepts, so the
+  results stay fixed afterwards, as the JVM's hash collections assume of their keys.
+  The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed

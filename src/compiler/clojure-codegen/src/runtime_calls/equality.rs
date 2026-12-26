@@ -49,6 +49,7 @@ impl FnGen<'_> {
             Ast::Call {
                 callee: Callee::Prim(Prim::Eq),
                 args,
+                ..
             } => self.fixnum_literal_condition(args),
             _ => Ok(None),
         }

@@ -1,0 +1,7 @@
+case deep-list-1000
+deep roundtrip true
+deep length 2001
+deep digest [2001 614457159 "((((((((((((((((((((" "))))))))))))))))))))"]
+zip-depth 1001
+walk 1001
+edit-leaf [2001 972553106 "((((((((((((((((((((" "))))))))))))))))))))"]
