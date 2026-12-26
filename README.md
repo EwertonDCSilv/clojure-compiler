@@ -396,6 +396,7 @@ Listed in pipeline order. Component contracts are indexed by
 | `clojure-interp` | Bootstrap interpreter used by `eval`, `run`, and macro infrastructure |
 | `clojure-analyzer` | Macro expansion, lexical resolution, closures, `recur`, records, protocols, and transient analysis |
 | `clojure-ir` | Optional verified scalar optimization IR (`--ir-opt safe`) |
+| `clojure-ir-lower` | Whole-program AST → IR lowering of values and control flow; not used by builds yet |
 | `clojure-codegen` | Cranelift lowering, GC frames, and object emission; the embedded C runtime lives in `runtime/` |
 | `clojure-native-cli` | `read`, `eval`, `run`, and `build` commands; embeds the compiled `clojure.core` subset (`src/core_compiled.clj`) |
 | `clojure-test-support` | Conformance runner, fixture schema, oracle, checksums, and reports |

@@ -67,6 +67,10 @@ The current opt-in slice delivers:
 - the exception model of #497 (`Invoke` terminators, try regions with saved
   runtime state, region pruning) and the runtime-effect table that codegen injects
   from `runtime/abi.tsv`, which no lowering produces yet;
+- the `clojure-ir-lower` crate (#499), which lowers values and control flow of whole
+  programs (literals and the constant pool, locals, `do`, `let`, `if`, `loop`,
+  `recur`, `throw`, method arity dispatch, and `main`) into a verified `Module`; no
+  build uses it yet;
 - active conformance execution in either mode; and
 - `benchmarks/cormen/compare-ir.sh`, which records paired alternating samples and
   calculates median, MAD, and deterministic bootstrap intervals.
@@ -213,7 +217,8 @@ byte-identical with and without `--ir-dump`.
 
 ## 5. Ownership and crate boundary
 
-**Partially implemented:** the workspace contains a `clojure-ir` crate.
+**Partially implemented:** the workspace contains the `clojure-ir` and `clojure-ir-lower`
+crates.
 
 ```text
 src/compiler/clojure-ir/
@@ -244,6 +249,9 @@ Responsibilities:
   validation.
 - `clojure-ir` owns canonical control flow, facts, effects, verification, liveness, and
   backend-neutral transformations.
+- `clojure-ir-lower` (D42 of #499) owns the whole-program lowering of the analyzer AST
+  into `clojure-ir`. It depends only on those two crates, so it is tested without
+  Cranelift, and `clojure-codegen` and the CLI only consume its `Module`.
 - `clojure-codegen` owns final lowering to Cranelift, ABI calls, object emission, and
   runtime linkage.
 - `clojure-native-cli` owns option parsing and pipeline selection.
@@ -392,28 +400,31 @@ The first model must represent:
 The model may grow only when the verifier, printer, final lowering, effects, and tests
 are updated together.
 
-Analyzer AST to IR map (#496). The model rows are implemented; every lowering is
-**Planned** in the issue named.
+Analyzer AST to IR map (#496). Every model row is implemented. A lowering marked
+**Implemented** is done by the `clojure-ir-lower` crate (#499), which no build uses
+yet. Every other lowering is **Planned** in the issue named. `lower_program` returns an
+error naming that issue for such a construct (D43), and `lowering_owner` exposes the
+map. No construct is silently left in the AST.
 
 | Analyzer construct | IR representation | Lowering |
 | --- | --- | --- |
-| `Program.functions`, `Function` | tagged `Function`, `FunctionId` by order | #501 |
-| `FnMethod` (`params`, `rest`) | method block of `ArityDispatch` | #501 |
+| `Program.functions`, `Function` | tagged `Function`, `FunctionId` by order | **Implemented** (#499) except lambdas: #501 |
+| `FnMethod` (`params`, `rest`) | method block of `ArityDispatch`, then a header that method `recur` re-enters | **Implemented** (#499) |
 | `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | #501 |
 | `FnRef` | `FunctionRef` | #501 |
 | `Dispatch::Protocol`, `Dispatch::Multi` | `ForwardDispatch` | #504 |
 | `MethodOptimization.specialized_fixnum_abi` | private `Function` | #501 |
-| `Program.main_body`, `main_local_count` | `Module.main` | #499 |
+| `Program.main_body`, `main_local_count` | `Module.main` | **Implemented** (#499) |
 | `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | #504 |
-| `Int`, `Bool`, `Nil` | `Constant` | #499 |
-| `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | #499 |
-| `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | #499 |
+| `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
+| `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | **Implemented** (#499) |
+| `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | **Implemented** (#499) |
 | the same with a non-constant item | collection-construction primitive | #500 |
-| `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | #499 |
+| `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
 | `Call` of `Callee::Fn` | `Call` | #501 |
 | `Call` of `Callee::Prim`, `ProvenFixnumPrim` | primitive-table operation | #500 |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | #501 |
-| `Prim::Throw` | `Throw` terminator | #499 |
+| `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | exception regions | #497, #503 |
 | `MakeRecord`, `RegisterMethod`, `RegisterMulti` | primitive-table operations | #500, #504 |
 

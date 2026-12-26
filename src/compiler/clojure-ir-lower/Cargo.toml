@@ -1,0 +1,16 @@
+[package]
+name = "clojure-ir-lower"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clojure-analyzer.workspace = true
+clojure-ir.workspace = true
+clojure-span.workspace = true
+
+[dev-dependencies]
+clojure-reader.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"

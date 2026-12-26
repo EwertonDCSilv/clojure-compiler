@@ -9,6 +9,14 @@ tags.
 ## [Unreleased]
 
 ### Added
+- New crate `clojure-ir-lower` lowers whole analyzer programs into the optimization
+  IR (#499). No build uses it yet.
+  - Lowered: literals (fixnums, booleans and nil as immediates; other literals,
+    including constant collections, through the module constant pool), locals,
+    `do`, `let`, `if`, `loop`, `recur`, `throw`, method parameters with arity
+    dispatch, and `main`.
+  - Any other construct is an error that names the issue owning its lowering. No
+    partial module is returned.
 - The optimization IR proves its GC root plan (#498).
   - Root planning stores each rooted value in its slot right after its
     definition: after the instruction, at the start of the block for a block

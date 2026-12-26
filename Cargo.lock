@@ -113,6 +113,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "clojure-ir-lower"
+version = "0.0.1"
+dependencies = [
+ "clojure-analyzer",
+ "clojure-ir",
+ "clojure-reader",
+ "clojure-span",
+]
+
+[[package]]
 name = "clojure-native-cli"
 version = "0.0.1"
 dependencies = [

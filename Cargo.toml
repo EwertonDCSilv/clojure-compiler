@@ -10,6 +10,7 @@ members = [
     "src/compiler/clojure-interp",
     "src/compiler/clojure-analyzer",
     "src/compiler/clojure-ir",
+    "src/compiler/clojure-ir-lower",
     "src/compiler/clojure-codegen",
     "src/compiler/clojure-native-cli",
     "src/compiler/clojure-test-support",
@@ -31,6 +32,7 @@ clojure-value = { path = "src/compiler/clojure-value" }
 clojure-interp = { path = "src/compiler/clojure-interp" }
 clojure-analyzer = { path = "src/compiler/clojure-analyzer" }
 clojure-ir = { path = "src/compiler/clojure-ir" }
+clojure-ir-lower = { path = "src/compiler/clojure-ir-lower" }
 clojure-codegen = { path = "src/compiler/clojure-codegen" }
 clojure-test-support = { path = "src/compiler/clojure-test-support" }
 
