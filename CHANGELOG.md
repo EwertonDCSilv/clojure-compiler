@@ -16,6 +16,13 @@ tags.
   writes the per-program Native/SBCL ratios and their geometric means to
   `benchmarks/lisp/results/report.md`. SBCL runs in a Docker image pinned by digest
   and package version; `make test-lisp-bench` tests the report offline.
+- `make lisp-bench-ab` compares a control and a candidate build on the lisp-bench
+  programs (#1159), in alternated pairs on one CPU. It fails when the outputs
+  differ, when any case regresses in user-space instructions beyond its noise, or
+  when the candidate misses the milestone named by `--milestone`. Milestone
+  targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
+  SBCL generic. Time is reported without failing the run. `--cormen-report`
+  appends the Cormen IR A/B to the same report.
 - `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
   (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
   an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make

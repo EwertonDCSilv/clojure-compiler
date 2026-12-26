@@ -5,13 +5,10 @@
 # user-space instructions, CPU time and maximum RSS on one fixed CPU; and
 # writes the raw TSV and the Markdown report under --out.
 set -euo pipefail
-# perf prints decimals in the locale; a comma would split its CSV fields.
-export LC_ALL=C
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SUITE="$ROOT/benchmarks/lisp"
+# shellcheck source=benchmarks/lisp/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 NATIVE="${CLJN_NATIVE:-$ROOT/target/release/clojure-native}"
-IMAGE="cljn-lisp-bench-sbcl:2.2.9"
 RUNS=3
 CPU=11
 OUT="$SUITE/results"
@@ -44,28 +41,11 @@ parse_args() {
   done
 }
 
-# Prints `name has_c` for every selected program of programs.tsv.
-programs() {
-  grep -v '^#' "$SUITE/programs.tsv" | while IFS=$'\t' read -r name has_c _; do
-    if [[ -z "$ONLY" || ",$ONLY," == *",$name,"* ]]; then
-      echo "$name $has_c"
-    fi
-  done
-}
-
 build_native() {
   local name="$1"
   "$NATIVE" build "$SUITE/clj/$name.clj" -o "$WORK/native-$name" \
     >"$WORK/native-$name.log" 2>&1 \
     || { echo "falha ao compilar $name (veja $WORK/native-$name.log)" >&2; exit 1; }
-}
-
-build_sbcl() {
-  docker build -q -t "$IMAGE" "$SUITE/sbcl" >/dev/null
-  mkdir -p "$WORK/sbcl"
-  docker run --rm --user "$(id -u):$(id -g)" \
-    -v "$SUITE/cl:/src:ro" -v "$SUITE/sbcl/build.sh:/build.sh:ro" -v "$WORK/sbcl:/out" \
-    "$IMAGE" bash /build.sh "$@"
 }
 
 build_all() {

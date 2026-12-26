@@ -2,7 +2,8 @@
 
 [Central benchmark catalog](../README.md) ·
 [Program catalog](programs.tsv) ·
-[Versioned report](results/report.md)
+[Versioned report](results/report.md) ·
+[A/A qualification](results/aa/ab-report.md)
 
 This suite answers one question: how far is a native executable from a mature
 optimizing Lisp compiler on the same algorithms? It is the external reference for
@@ -37,7 +38,8 @@ describes each one.
 ```bash
 make lisp-bench                                   # every program, 3 runs
 make lisp-bench LISP_BENCH_ARGS='--runs 5 --only fib,tak'
-make test-lisp-bench                              # offline report tests
+make test-lisp-bench                              # offline report and gate tests
+make lisp-bench-ab LISP_BENCH_AB_ARGS='--candidate-compiler /tmp/cand/clojure-native --milestone ML1'
 ```
 
 `run.sh` needs `perf`, `taskset`, GNU `time`, `cc` and Docker. The SBCL image is
@@ -54,6 +56,43 @@ and the `sbcl` package by version. For each program, the script:
 Native/SBCL ratios of instructions and CPU time, plus their geometric means over
 the baseline programs and over all programs. A ratio above 1 means the native
 program is slower.
+
+## A/B gate
+
+[`compare.sh`](compare.sh) compares a control and a candidate build (#1159). The
+two sides may differ by compiler binary (`--control-compiler`,
+`--candidate-compiler`), by build options (`--control-flags`, `--candidate-flags`),
+or by both. The script:
+
+1. builds every selected program on both sides, and stops if their outputs
+   differ;
+2. measures `instructions:u` and `task-clock` in `--pairs` alternated pairs per
+   program (default 7). Odd pairs run the control first, even pairs the
+   candidate;
+3. measures SBCL generic once per program, because its instruction count is
+   deterministic;
+4. writes `ab-raw.tsv` and lets [`gate.py`](gate.py) write `ab-report.md`.
+
+The decision, from D15 and D16 of the IR plan:
+
+- **Regression:** a case regresses when every paired candidate/control
+  instruction ratio exceeds 1 by more than the noise. The noise is the larger of
+  0.5% and the control's own relative spread. One regression rejects the
+  candidate.
+- **Time:** it uses the same rule with a 2% floor, and is only reported.
+- **Milestone:** `--milestone ML` checks a target from
+  [`milestones.tsv`](milestones.tsv), which holds the targets of epic #1157 in
+  candidate/SBCL generic instructions over the nine baseline programs. A
+  milestone without limits (`-`) means no worse than the control in aggregate. A
+  run without every baseline program reports the milestone as not checked, and
+  is rejected.
+- **Cormen:** `--cormen-report` appends the report of
+  [`../cormen/compare-ir.sh`](../cormen/compare-ir.sh). An epic PR then carries a
+  single A/B report.
+
+The script exits with 1 when the candidate is rejected. The A/A qualification in
+[`results/aa/`](results/aa/ab-report.md) runs both sides on the same compiler,
+and records the noise of each case.
 
 ## Interpreting results
 

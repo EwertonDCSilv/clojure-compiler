@@ -44,7 +44,9 @@ catálogo: [`http/protobuf-ui`](http/protobuf-ui/README.md) (epic #333).
 A suíte [`lisp`](lisp/README.md) também fica fora desse catálogo: 20 programas Lisp
 clássicos (Gabriel, Benchmarks Game e a linha de base de 2026-12-23) comparam Native
 com SBCL 2.2.9 genérico e tipado e com C `-O2`. Ela é a referência externa do roteiro
-de IR (#1157): `make lisp-bench` grava [`lisp/results/report.md`](lisp/results/report.md).
+de IR (#1157): `make lisp-bench` grava [`lisp/results/report.md`](lisp/results/report.md), e
+`make lisp-bench-ab` é o gate A/B de controle × candidato, que bloqueia regressão de
+instruções por caso (#1159).
 
 As implementações Cracking e Cormen são originais. A suíte Exercism preserva oito
 soluções públicas MIT do snapshot documentado e adiciona cargas e checksums. A

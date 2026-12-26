@@ -34,6 +34,7 @@ CORMEN_ARGS ?=
 CORMEN_IR_ARGS ?=
 EXERCISM_ARGS ?=
 LISP_BENCH_ARGS ?=
+LISP_BENCH_AB_ARGS ?=
 CRACKING_COMPARE_ARGS ?=
 CORMEN_COMPARE_ARGS ?=
 EXERCISM_COMPARE_ARGS ?=
@@ -52,7 +53,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench lisp-bench coverage \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench lisp-bench lisp-bench-ab coverage \
 	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-abi-gc runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
@@ -113,7 +114,8 @@ help:
 		"  protobuf-watch           Acompanha memória e estado a cada 5 s" \
 		"  protobuf-check           Confere o SHA-256 da resposta Protobuf" \
 		"  lisp-bench               Mede 20 programas Lisp: Native × SBCL 2.2.9 (Docker) × C" \
-		"  test-lisp-bench          Testa o relatório do lisp-bench" \
+		"  lisp-bench-ab            A/B controle × candidato na lisp-bench; falha em regressão de instruções" \
+		"  test-lisp-bench          Testa o relatório e o gate do lisp-bench" \
 		"  exercism-compatibility   Audita 101 práticas, 13 conceitos e 493 arquivos Exercism" \
 		"  pedestal-upstream-check Verifica o corpus Pedestal fixado, sem JVM ou rede" \
 		"  pedestal-upstream-audit Mede os bloqueios nativos das seis entradas originais" \
@@ -150,6 +152,7 @@ help:
 		"  CORMEN_IR_ARGS='--repetitions 7 --scale 25'" \
 		"  EXERCISM_ARGS='--scale 5'" \
 		"  LISP_BENCH_ARGS='--runs 5 --cpu 11 --only fib,tak'" \
+		"  LISP_BENCH_AB_ARGS='--candidate-compiler /tmp/cand --milestone ML1'" \
 		"  CRACKING_COMPARE_ARGS='--chapter 01 --scale 25'" \
 		"  CORMEN_COMPARE_ARGS='--chapter 06 --scale 25'" \
 		"  EXERCISM_COMPARE_ARGS='--scale 5'" \
@@ -319,7 +322,7 @@ test-runtime-inventory:
 	python3 -m unittest discover -s tests/scripts -p runtime_inventory.py -v
 
 test-lisp-bench:
-	python3 -m unittest discover -s tests/scripts -p lisp_bench_report.py -v
+	python3 -m unittest discover -s tests/scripts -p 'lisp_bench_*.py' -v
 
 test-pedestal-upstream-audit:
 	python3 tests/scripts/pedestal-upstream-audit.py
@@ -424,6 +427,9 @@ benchmarks-exercism: release
 
 lisp-bench: release
 	benchmarks/lisp/run.sh $(LISP_BENCH_ARGS)
+
+lisp-bench-ab: release
+	benchmarks/lisp/compare.sh $(LISP_BENCH_AB_ARGS)
 
 benchmarks-list:
 	benchmarks/cracking/run.sh --list $(CRACKING_ARGS)
