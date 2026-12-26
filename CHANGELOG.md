@@ -221,6 +221,12 @@ tags.
   libgcc's `__popcountdi2` (#1381). lisp-bench `hmap` runs 0.905× the
   instructions; the minimal executable is 40 bytes smaller and the build time
   is unchanged. The flag joins the runtime object cache key.
+- `set!` of a `^long` mutable deftype field stores without the
+  `__cljn-deftype-long` coercion a value that is a Long by construction: an
+  integer literal, another `^long` field, a core `inc`, `dec`, `+`, `-` or `*`
+  of those, or a core `(long x)` (#1385). Any other value, or a local that
+  shadows one of those functions, keeps the coercion and its errors. New
+  fixture `deftype-long-field-stores`.
 
 ## [0.0.5] - 2026-12-25
 

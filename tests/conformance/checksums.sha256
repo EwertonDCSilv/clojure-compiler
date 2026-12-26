@@ -1053,6 +1053,9 @@ a78008994fb392ec257250ca8f3349edb42ffd66ec4193e4efb32c0ed11be8e9  level-b-semant
 0ee747d4b62fd0975aa08e882c2ced603eb701c9dfb4cdc9834c192cb5ad84c7  level-b-semantics/interop/deftype-instance/case.toml
 39409fa06f1374cd872f1c4f4de6df6d457aca580c97d4304cc240f9406aaf4a  level-b-semantics/interop/deftype-instance/expected.stdout
 4bf7fffd8f2dadc847abae35570b97eff2425ec1b4cf464b74cb6f60034cf642  level-b-semantics/interop/deftype-instance/input.clj
+5656a678f3d56b9bc14e95732186ddf87a9fc5f9d8b0ab56a55ce7fdd5ccd868  level-b-semantics/interop/deftype-long-field-stores/case.toml
+3832f4b9ead7ad8540841060cc05f3188e1531581afd7d7fdccd032fa0d111d5  level-b-semantics/interop/deftype-long-field-stores/expected.stdout
+c72cb54e0fd8b8404c483f6c393466044506bbd60c277f5e1c1ebbfa4b656192  level-b-semantics/interop/deftype-long-field-stores/input.clj
 25ffa0b5389d9d17fd9f8efb933c8644b5628fa70b3c08729204217492ea85f2  level-b-semantics/interop/deftype-reader-fields/case.toml
 e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semantics/interop/deftype-reader-fields/expected.stdout
 77a1dbd172f9a4f31200fd4b7053a039d541436677823109c42878bdd1a84842  level-b-semantics/interop/deftype-reader-fields/input.clj

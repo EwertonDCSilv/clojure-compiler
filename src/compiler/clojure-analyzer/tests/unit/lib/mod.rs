@@ -513,3 +513,60 @@ fn a_defn_function_carries_the_span_of_its_form() {
         .expect("defn g");
     assert_eq!(g.span, Some(clojure_span::Span::new(4, 0, 14)));
 }
+
+/// The body of the method of `(deftype T [^long pos ^long other] R (step [_ x]
+/// body))`, after the compiled-core stand-in of `__cljn-deftype-long`.
+fn long_field_method(body: &str) -> String {
+    let program = prog(&format!(
+        "(ns clojure.core) (defn __cljn-deftype-long [v] v) (defn __cljn-bigint-literal [s] s) (ns user)
+         (defprotocol R (step [r x]))
+         (deftype T [^:unsynchronized-mutable ^long pos
+                     ^:unsynchronized-mutable ^long other]
+           R (step [_ x] {body}))"
+    ));
+    let method = program
+        .functions
+        .iter()
+        .find(|function| function.name.starts_with("__impl"))
+        .expect("the method of step");
+    format!("{method:?}")
+}
+
+/// #1385: `set!` of a `^long` field stores a value that is a Long by
+/// construction without `__cljn-deftype-long`: a literal, a `^long` field,
+/// a core `inc`, `dec`, `+`, `-` or `*` of those, or a core `(long x)`.
+#[test]
+fn a_proven_long_is_stored_without_the_field_coercion() {
+    for value in [
+        "(inc pos)",
+        "(dec pos)",
+        "(+ pos 1)",
+        "(- pos other)",
+        "(* 2 (inc other))",
+        "other",
+        "7",
+        "(long x)",
+    ] {
+        let method = long_field_method(&format!("(set! pos {value})"));
+        assert!(!method.contains("__cljn-deftype-long"), "{value}: {method}");
+    }
+}
+
+/// #1385: a value that is not a Long by construction keeps the coercion: a
+/// parameter, a double, a BigInt literal, a quotient, an unknown operand and a
+/// local that shadows a core arithmetic function.
+#[test]
+fn an_unproven_value_keeps_the_field_coercion() {
+    for body in [
+        "(set! pos x)",
+        "(set! pos 2.5)",
+        "(set! pos 12345678901234567890)",
+        "(set! pos (/ pos 2))",
+        "(set! pos (inc x))",
+        "(let [inc (fn [v] v)] (set! pos (inc pos)))",
+        "(let [long (fn [v] v)] (set! pos (long x)))",
+    ] {
+        let method = long_field_method(body);
+        assert!(method.contains("__cljn-deftype-long"), "{body}: {method}");
+    }
+}
