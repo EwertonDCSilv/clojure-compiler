@@ -11,6 +11,7 @@ use clojure_ir::{
     run_safe_pipeline, BinaryOp, Constant, Effects, FunctionBuilder, InstructionKind,
     Representation, Terminator, UnaryOp, ValueId,
 };
+use clojure_span::Span;
 
 /// Constant-folds every pure scalar sub-expression of `ast` and returns the
 /// rewritten tree.
@@ -73,19 +74,19 @@ pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
             body: Box::new(optimize_ast(*body)?),
         },
         Ast::Recur(arguments) => Ast::Recur(optimize_many(arguments)?),
-        Ast::Call { callee, args, .. } => Ast::Call {
-            callee,
-            args: optimize_many(args)?,
-        },
-        Ast::CallValue { f, args, .. } => Ast::CallValue {
-            f: Box::new(optimize_ast(*f)?),
-            args: optimize_many(args)?,
-        },
-        Ast::Apply { f, fixed, coll, .. } => Ast::Apply {
-            f: Box::new(optimize_ast(*f)?),
-            fixed: optimize_many(fixed)?,
-            coll: Box::new(optimize_ast(*coll)?),
-        },
+        Ast::Call { callee, args, span } => Ast::call(callee, optimize_many(args)?, span),
+        Ast::CallValue { f, args, span } => {
+            Ast::call_value(optimize_ast(*f)?, optimize_many(args)?, span)
+        }
+        Ast::Apply {
+            f,
+            fixed,
+            coll,
+            span,
+        } => {
+            let f = optimize_ast(*f)?;
+            Ast::apply(f, optimize_many(fixed)?, optimize_ast(*coll)?, span)
+        }
         Ast::MakeRecord { type_name, fields } => Ast::MakeRecord {
             type_name,
             fields: fields
@@ -181,18 +182,20 @@ fn lower_scalar(ast: &Ast, builder: &mut FunctionBuilder) -> Option<ValueId> {
         Ast::Call {
             callee: Callee::Prim(primitive) | Callee::ProvenFixnumPrim(primitive),
             args,
-            ..
-        } => lower_primitive(*primitive, args, builder),
+            span,
+        } => lower_primitive(*primitive, args, *span, builder),
         _ => None,
     }
 }
 
 /// Lowers `inc`, `dec`, `not` and the binary arithmetic and comparison
 /// primitives to IR unary or binary instructions with their result
-/// representation. Returns `None` for other primitives or arities.
+/// representation and the `span` of the call. Returns `None` for other
+/// primitives or arities.
 fn lower_primitive(
     primitive: Prim,
     arguments: &[Ast],
+    span: Option<Span>,
     builder: &mut FunctionBuilder,
 ) -> Option<ValueId> {
     if let Some(operation) = unary_operation(primitive) {
@@ -212,7 +215,7 @@ fn lower_primitive(
             },
             representation,
             Effects::MAY_THROW,
-            None,
+            span,
         ));
     }
     let operation = binary_operation(primitive)?;
@@ -229,7 +232,7 @@ fn lower_primitive(
         },
         binary_representation(operation),
         Effects::MAY_THROW,
-        None,
+        span,
     ))
 }
 
@@ -276,3 +279,7 @@ fn binary_representation(operation: BinaryOp) -> Representation {
         Representation::FixnumTagged
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/ir_adapter/scalar_lowering/mod.rs"]
+mod tests;

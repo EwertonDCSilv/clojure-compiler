@@ -72,6 +72,14 @@ tags.
   other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
 
 ### Changed
+- `Ast::Call`, `Ast::CallValue` and `Ast::Apply` carry the span of their
+  source form, and the scalar IR lowering copies it to the instruction it emits,
+  which used to have no span (#493). Calls that the analyzer lowers from a form
+  (including `try`, `with-out-str`, `set!`, regex literals and `get-method`) get
+  that form's span. A call inside a macro expansion keeps the span of its own
+  form. Compiler-synthesized calls have none. Rewrites keep the span of the node
+  they rebuild. The generated code does not change: the 20 lisp-bench
+  executables are byte for byte identical to master's.
 - The parity baseline no longer files every unresolved interpreter symbol under
   #1197, whose compiled-core tranche is delivered. `parity/causes.tsv` sends the
   73 remaining bootstrap gaps to issues of their own: sorted collections (#1392,

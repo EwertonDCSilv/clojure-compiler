@@ -104,11 +104,8 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
                 .map(|argument| specialize_fixnums(argument, environment))
                 .collect(),
         ),
-        Ast::Call { callee, args, .. } => {
-            let args = args
-                .into_iter()
-                .map(|argument| specialize_fixnums(argument, environment))
-                .collect::<Vec<_>>();
+        Ast::Call { callee, args, span } => {
+            let args = specialize_many(args, environment);
             let callee = match callee {
                 Callee::Prim(primitive)
                     if fixnum_specializable(primitive, &args)
@@ -121,23 +118,24 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
                 }
                 other => other,
             };
-            Ast::Call { callee, args }
+            Ast::Call { callee, args, span }
         }
-        Ast::CallValue { f, args, .. } => Ast::CallValue {
-            f: Box::new(specialize_fixnums(*f, environment)),
-            args: args
-                .into_iter()
-                .map(|argument| specialize_fixnums(argument, environment))
-                .collect(),
-        },
-        Ast::Apply { f, fixed, coll, .. } => Ast::Apply {
-            f: Box::new(specialize_fixnums(*f, environment)),
-            fixed: fixed
-                .into_iter()
-                .map(|argument| specialize_fixnums(argument, environment))
-                .collect(),
-            coll: Box::new(specialize_fixnums(*coll, environment)),
-        },
+        Ast::CallValue { f, args, span } => Ast::call_value(
+            specialize_fixnums(*f, environment),
+            specialize_many(args, environment),
+            span,
+        ),
+        Ast::Apply {
+            f,
+            fixed,
+            coll,
+            span,
+        } => Ast::apply(
+            specialize_fixnums(*f, environment),
+            specialize_many(fixed, environment),
+            specialize_fixnums(*coll, environment),
+            span,
+        ),
         Ast::MakeRecord { type_name, fields } => Ast::MakeRecord {
             type_name,
             fields: fields
@@ -163,6 +161,14 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
         },
         scalar => scalar,
     }
+}
+
+/// `specialize_fixnums` over each of `items`, in order.
+fn specialize_many(items: Vec<Ast>, environment: &HashMap<u32, Representation>) -> Vec<Ast> {
+    items
+        .into_iter()
+        .map(|item| specialize_fixnums(item, environment))
+        .collect()
 }
 
 /// Returns the representation `ast` is guaranteed to produce under

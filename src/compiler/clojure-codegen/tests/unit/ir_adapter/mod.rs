@@ -5,6 +5,7 @@ use clojure_analyzer::{FnMethod, Function};
 
 fn binary(primitive: Prim, left: Ast, right: Ast) -> Ast {
     Ast::Call {
+        span: None,
         callee: Callee::Prim(primitive),
         args: vec![left, right],
     }
@@ -138,6 +139,7 @@ fn keeps_a_loop_counter_advanced_by_inc_on_the_guarded_path() {
     // `inc` past 2^62 - 1 returns a boxed Long (ADR-0026), so the slot it feeds
     // is not a proven fixnum and neither is the comparison that reads it.
     let step = Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::Inc),
         args: vec![Ast::Local(0)],
     };
@@ -193,6 +195,7 @@ fn propagates_fixnum_facts_through_a_direct_function_call() {
             dispatch: Dispatch::None,
         }],
         main_body: vec![Ast::Call {
+            span: None,
             callee: Callee::Fn("bench/add-one".to_owned()),
             args: vec![Ast::Int(41)],
         }],
@@ -243,6 +246,7 @@ fn specializes_the_abi_of_a_function_returning_mod_by_a_fixnum() {
             dispatch: Dispatch::None,
         }],
         main_body: vec![Ast::Call {
+            span: None,
             callee: Callee::Fn("bench/mod-three".to_owned()),
             args: vec![Ast::Int(41)],
         }],
@@ -274,6 +278,7 @@ fn does_not_specialize_parameters_of_an_escaped_function() {
         main_body: vec![
             Ast::FnRef("bench/add-one".to_owned()),
             Ast::Call {
+                span: None,
                 callee: Callee::Fn("bench/add-one".to_owned()),
                 args: vec![Ast::Int(41)],
             },
@@ -313,10 +318,12 @@ fn joins_every_direct_call_before_specializing_a_parameter() {
         }],
         main_body: vec![
             Ast::Call {
+                span: None,
                 callee: Callee::Fn("bench/add-one".to_owned()),
                 args: vec![Ast::Int(41)],
             },
             Ast::Call {
+                span: None,
                 callee: Callee::Fn("bench/add-one".to_owned()),
                 args: vec![Ast::Float(1.5)],
             },
@@ -340,6 +347,7 @@ fn uses_intrinsic_fixnum_results_to_remove_downstream_guards() {
         Prim::Lt,
         Ast::Int(0),
         Ast::Call {
+            span: None,
             callee: Callee::Prim(Prim::Count),
             args: vec![Ast::Local(0)],
         },

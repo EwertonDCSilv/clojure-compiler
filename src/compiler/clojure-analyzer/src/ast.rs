@@ -1,12 +1,14 @@
 //! Backend-oriented AST, primitive table, and closure-related structures
-//! produced by [`crate::analyze`]. Contains no source spans; user-facing
-//! diagnostics are emitted while `analysis` still owns the spanned forms.
+//! produced by [`crate::analyze`]. Only call nodes carry a source span, for the
+//! optimization IR; diagnostics are emitted while `analysis` owns the forms.
+
+use clojure_span::Span;
 
 /// Backend-oriented expression in the compilable subset.
 ///
-/// Local and capture names have already been resolved to numeric slots. The AST
-/// intentionally contains no source spans; all user-facing errors are emitted
-/// while analysis still owns the spanned source forms.
+/// Local and capture names have already been resolved to numeric slots. `Call`,
+/// `CallValue` and `Apply` carry their source span, which the optimization IR
+/// copies to its instructions (#493); spans never affect code generation.
 #[derive(Debug, Clone)]
 pub enum Ast {
     /// Signed 64-bit integer literal.
@@ -79,6 +81,8 @@ pub enum Ast {
         callee: Callee,
         /// Eager argument expressions in call order.
         args: Vec<Ast>,
+        /// Source form of the call; `None` for a call the compiler synthesized.
+        span: Option<Span>,
     },
     /// Indirect invocation of a first-class callable value.
     CallValue {
@@ -86,6 +90,8 @@ pub enum Ast {
         f: Box<Ast>,
         /// Eager argument expressions.
         args: Vec<Ast>,
+        /// Source form of the call; `None` for a call the compiler synthesized.
+        span: Option<Span>,
     },
     /// `(apply f a b ... coll)` with explicit fixed and spread arguments.
     Apply {
@@ -95,6 +101,8 @@ pub enum Ast {
         fixed: Vec<Ast>,
         /// Collection whose elements complete the argument vector.
         coll: Box<Ast>,
+        /// Source form of the `apply`; `None` for one the compiler synthesized.
+        span: Option<Span>,
     },
     /// Record construction from a type name and field expressions.
     MakeRecord {
@@ -783,6 +791,8 @@ impl StringOp {
 #[path = "ast/query_op.rs"]
 mod query_op;
 pub use query_op::QueryOp;
+#[path = "ast/constructors.rs"]
+mod constructors;
 
 #[cfg(test)]
 #[path = "../tests/unit/ast/mod.rs"]

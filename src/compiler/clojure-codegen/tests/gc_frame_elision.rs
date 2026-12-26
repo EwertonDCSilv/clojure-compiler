@@ -38,6 +38,7 @@ fn elides_only_the_rootless_function_that_cannot_leave_a_temporary_root() {
     let balanced_allocation = compile_stats(vec![rootless_function(
         "test/balanced-allocation",
         Ast::Call {
+            span: None,
             callee: Callee::Prim(Prim::Eq),
             args: vec![Ast::Str("same".to_owned()), Ast::Str("same".to_owned())],
         },
@@ -87,6 +88,7 @@ fn frame_entry_exit_and_direct_call_argv_are_inline() {
         rootless_function(
             "test/caller",
             Ast::Call {
+                span: None,
                 callee: Callee::Fn("test/id".to_owned()),
                 args: vec![Ast::Int(7)],
             },

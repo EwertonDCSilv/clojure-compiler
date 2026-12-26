@@ -289,10 +289,7 @@ pub(crate) fn transform_body(e: &mut Ast, s: u32, pos: usize, tail: bool, lin: &
         other if tail && transient_producing(other, s, lin) => {
             let mut inner = std::mem::replace(other, Ast::Nil);
             rewrite_bang(&mut inner, s);
-            *other = Ast::Call {
-                callee: Callee::Prim(Prim::PersistentBang),
-                args: vec![inner],
-            };
+            *other = Ast::call(Callee::Prim(Prim::PersistentBang), vec![inner], None);
         }
         _ => {}
     }
@@ -313,10 +310,7 @@ pub(crate) fn linearize_loop(slots: &mut [(u32, Ast)], body: &mut Ast, lin: &Lin
     for pos in eligible {
         let s = slots[pos].0;
         let init = std::mem::replace(&mut slots[pos].1, Ast::Nil);
-        slots[pos].1 = Ast::Call {
-            callee: Callee::Prim(Prim::Transient),
-            args: vec![init],
-        };
+        slots[pos].1 = Ast::call(Callee::Prim(Prim::Transient), vec![init], None);
         transform_body(body, s, pos, true, lin);
     }
 }

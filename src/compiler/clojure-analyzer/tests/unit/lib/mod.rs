@@ -396,3 +396,69 @@ fn an_if_whose_test_is_not_a_literal_keeps_both_branches() {
     assert!(matches!(body_of(&p, "user__f"), Ast::If(..)));
     assert!(matches!(body_of(&p, "user__g"), Ast::If(..)));
 }
+
+/// The call `(+ a 1)` at each position of `src` read as source `source`.
+fn call_spans(source: clojure_span::SourceId, src: &str) -> Vec<Option<clojure_span::Span>> {
+    let forms = clojure_reader::read_all(source, src).expect("lê");
+    let program = analyze(&forms).expect("analisa");
+    program
+        .main_body
+        .iter()
+        .filter_map(|ast| match ast {
+            Ast::Call { span, .. } | Ast::CallValue { span, .. } | Ast::Apply { span, .. } => {
+                Some(*span)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// #493: each call keeps the byte range and source of its own form, also after
+/// multi-byte UTF-8 text and in a second source.
+#[test]
+fn calls_carry_the_span_of_their_form() {
+    let src = "\"ção\" (+ 1 2)\n(+ 1 2)";
+    assert_eq!(
+        call_spans(0, src),
+        [
+            Some(clojure_span::Span::new(0, 8, 15)),
+            Some(clojure_span::Span::new(0, 16, 23)),
+        ]
+    );
+    assert_eq!(
+        call_spans(3, "(+ 1 2)"),
+        [Some(clojure_span::Span::new(3, 0, 7))]
+    );
+}
+
+/// #493: indirect calls and `apply` carry their form's span too.
+#[test]
+fn value_calls_and_apply_carry_the_span_of_their_form() {
+    let src = "(def g inc) (g 1) (apply g [1])";
+    assert_eq!(
+        call_spans(0, src),
+        [
+            Some(clojure_span::Span::new(0, 12, 17)),
+            Some(clojure_span::Span::new(0, 18, 31)),
+        ]
+    );
+}
+
+/// #493: a call written inside a macro keeps the span of its own form, not the
+/// span of the macro call that expanded around it.
+#[test]
+fn a_call_inside_a_macro_keeps_its_own_span() {
+    let forms = expand_all(&clojure_reader::read_all(0, "(when (< 0 1) (+ 1 2))").expect("lê"));
+    let program = analyze(&forms).expect("analisa");
+    let Some(Ast::If(_, then, _)) = program.main_body.last() else {
+        panic!("expected when to expand to if");
+    };
+    let call = match then.as_ref() {
+        Ast::Do(items) => items.last().expect("when body"),
+        other => other,
+    };
+    let Ast::Call { span, .. } = call else {
+        panic!("expected the call in the then branch");
+    };
+    assert_eq!(*span, Some(clojure_span::Span::new(0, 14, 21)));
+}
