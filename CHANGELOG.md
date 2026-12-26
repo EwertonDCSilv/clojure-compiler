@@ -82,9 +82,11 @@ tags.
   Every case keeps its class and engine results.
 - Patterns that match `Ast::Call`, `Ast::CallValue`, `Ast::Apply`,
   `Ast::MakeFn` or `Ast::DefGlobal` now end in `..`, so a new field on those
-  variants only touches their constructors. This prepares the source spans of
-  #493 and changes no behavior: the 20 lisp-bench executables are byte for byte
-  identical to master's.
+  variants only touches their constructors. The scalar IR lowering takes the
+  primitive-to-operation tables and the result representation out of
+  `lower_primitive` (70 to 42 lines). This prepares the source spans of #493 and
+  changes no behavior: the 20 lisp-bench executables are byte for byte identical
+  to master's.
 
 ### Fixed
 - `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests

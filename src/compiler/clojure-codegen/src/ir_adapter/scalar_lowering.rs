@@ -195,13 +195,7 @@ fn lower_primitive(
     arguments: &[Ast],
     builder: &mut FunctionBuilder,
 ) -> Option<ValueId> {
-    let unary = match primitive {
-        Prim::Inc => Some(UnaryOp::Inc),
-        Prim::Dec => Some(UnaryOp::Dec),
-        Prim::Not => Some(UnaryOp::Not),
-        _ => None,
-    };
-    if let Some(operation) = unary {
+    if let Some(operation) = unary_operation(primitive) {
         let [argument] = arguments else {
             return None;
         };
@@ -221,23 +215,55 @@ fn lower_primitive(
             None,
         ));
     }
-    let operation = match primitive {
-        Prim::Add => BinaryOp::Add,
-        Prim::Sub => BinaryOp::Sub,
-        Prim::Mul => BinaryOp::Mul,
-        Prim::Eq => BinaryOp::Equal,
-        Prim::Lt => BinaryOp::LessThan,
-        Prim::Le => BinaryOp::LessThanOrEqual,
-        Prim::Gt => BinaryOp::GreaterThan,
-        Prim::Ge => BinaryOp::GreaterThanOrEqual,
-        _ => return None,
-    };
+    let operation = binary_operation(primitive)?;
     let [left, right] = arguments else {
         return None;
     };
     let left = lower_scalar(left, builder)?;
     let right = lower_scalar(right, builder)?;
-    let representation = if matches!(
+    Some(builder.append(
+        InstructionKind::Binary {
+            op: operation,
+            left,
+            right,
+        },
+        binary_representation(operation),
+        Effects::MAY_THROW,
+        None,
+    ))
+}
+
+/// The IR operation of the unary primitives `inc`, `dec` and `not`; `None` for
+/// any other primitive.
+fn unary_operation(primitive: Prim) -> Option<UnaryOp> {
+    match primitive {
+        Prim::Inc => Some(UnaryOp::Inc),
+        Prim::Dec => Some(UnaryOp::Dec),
+        Prim::Not => Some(UnaryOp::Not),
+        _ => None,
+    }
+}
+
+/// The IR operation of the binary arithmetic and comparison primitives; `None`
+/// for any other primitive.
+fn binary_operation(primitive: Prim) -> Option<BinaryOp> {
+    match primitive {
+        Prim::Add => Some(BinaryOp::Add),
+        Prim::Sub => Some(BinaryOp::Sub),
+        Prim::Mul => Some(BinaryOp::Mul),
+        Prim::Eq => Some(BinaryOp::Equal),
+        Prim::Lt => Some(BinaryOp::LessThan),
+        Prim::Le => Some(BinaryOp::LessThanOrEqual),
+        Prim::Gt => Some(BinaryOp::GreaterThan),
+        Prim::Ge => Some(BinaryOp::GreaterThanOrEqual),
+        _ => None,
+    }
+}
+
+/// The result representation of `operation`: a boolean immediate for the
+/// comparisons, a tagged fixnum for the arithmetic.
+fn binary_representation(operation: BinaryOp) -> Representation {
+    if matches!(
         operation,
         BinaryOp::Equal
             | BinaryOp::LessThan
@@ -248,15 +274,5 @@ fn lower_primitive(
         Representation::BooleanImmediate
     } else {
         Representation::FixnumTagged
-    };
-    Some(builder.append(
-        InstructionKind::Binary {
-            op: operation,
-            left,
-            right,
-        },
-        representation,
-        Effects::MAY_THROW,
-        None,
-    ))
+    }
 }
