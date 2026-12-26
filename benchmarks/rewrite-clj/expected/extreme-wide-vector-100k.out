@@ -1,0 +1,7 @@
+case wide-vector-100k
+wide roundtrip true
+wide length 588891
+wide digest [588891 750548475 "[0 1 2 3 4 5 6 7 8 9" "6 99997 99998 99999]"]
+children 199999
+sum 4999950000
+edit-every-1000 [588804 451620993 "[:hit 1 2 3 4 5 6 7 " "6 99997 99998 99999]"]

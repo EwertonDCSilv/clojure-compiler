@@ -215,6 +215,8 @@ pub struct CompiledObject {
     /// The sorted runtime symbols the object imports, the input of
     /// [`runtime_modules::link_plan`].
     pub runtime_symbols: Vec<String>,
+    /// The optimization-IR dump, only from [`compile_program_with_ir_dump`].
+    pub ir_dump: Option<String>,
 }
 
 /// Compiles `program` into an object, its metrics and its runtime imports.
@@ -226,25 +228,38 @@ pub fn compile_program(
     program: &Program,
     options: CodegenOptions,
 ) -> Result<CompiledObject, Diagnostics> {
-    if options.ir_experiment != IrExperiment::None
-        && options.ir_optimization != IrOptimizationMode::Safe
-    {
-        return Err(single(
-            "experimentos de IR requerem `--ir-opt safe`".to_owned(),
-        ));
-    }
-    let optimized_program;
-    let program = match options.ir_optimization {
-        IrOptimizationMode::None => program,
-        IrOptimizationMode::Safe => {
-            optimized_program = ir_adapter::optimize_program(program).map_err(|diagnostic| {
-                let mut diagnostics = Diagnostics::new();
-                diagnostics.push(diagnostic);
-                diagnostics
-            })?;
-            &optimized_program
-        }
-    };
+    compile_with_dump(program, options, None)
+}
+
+/// [`compile_program`], also returning in [`CompiledObject::ir_dump`] a text
+/// dump of the optimization IR: each scalar island lowered from a primitive
+/// call, before the safe pipeline and after each pass (format v1, starting
+/// with `;; clojure-native ir-dump v1`). `function` keeps only the islands of
+/// one function, named by linkage (`user__f`) or as `ns/name` (`user/f`).
+///
+/// The object is the same as [`compile_program`] produces for the same
+/// inputs, and the dump is the same on every run.
+///
+/// # Errors
+///
+/// As [`compile_program`], and when `options` does not select
+/// [`IrOptimizationMode::Safe`].
+pub fn compile_program_with_ir_dump(
+    program: &Program,
+    options: CodegenOptions,
+    function: Option<&str>,
+) -> Result<CompiledObject, Diagnostics> {
+    compile_with_dump(program, options, Some(ir_adapter::IrDump::new(function)))
+}
+
+/// Compiles `program`, recording the optimization IR in `ir_dump` when given.
+fn compile_with_dump(
+    program: &Program,
+    options: CodegenOptions,
+    mut ir_dump: Option<ir_adapter::IrDump>,
+) -> Result<CompiledObject, Diagnostics> {
+    let optimized = ir_adapter::optimize_for(program, options, ir_dump.as_mut())?;
+    let program = optimized.as_ref().unwrap_or(program);
     let mut flags = settings::builder();
     for (name, value) in options.cranelift_settings() {
         flags
@@ -462,6 +477,7 @@ pub fn compile_program(
         object,
         stats: stats.into_inner(),
         runtime_symbols: imports.into_sorted(),
+        ir_dump: ir_dump.map(ir_adapter::IrDump::finish),
     })
 }
 
@@ -803,13 +819,13 @@ impl<'a> FnGen<'a> {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in args {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in fixed {
                     self.collect_bound_roots(argument, environment, rooted);
@@ -896,6 +912,7 @@ impl<'a> FnGen<'a> {
             Ast::Call {
                 callee: Callee::ProvenFixnumPrim(Prim::Mod),
                 args,
+                ..
             } => self.gen_raw_fixnum_prim(Prim::Mod, args),
             _ => {
                 let (tagged, pushed) = self.operand(ast)?;
@@ -1469,7 +1486,7 @@ impl<'a> FnGen<'a> {
                 Flow::Val(v)
             }
             // Initialize a top-level def global once, in source order; yields nil.
-            Ast::DefGlobal { index, value } => {
+            Ast::DefGlobal { index, value, .. } => {
                 let (v, pushed) = self.operand(value)?;
                 let i = self.builder.ins().iconst(types::I64, *index as i64);
                 self.call2(self.rt.global_set, i, v); // store; now a permanent root
@@ -1532,7 +1549,7 @@ impl<'a> FnGen<'a> {
             Ast::If(test, then, els) => self.gen_if(test, then, els)?,
             Ast::Loop { slots, body } => self.gen_loop(slots, body)?,
             Ast::Recur(args) => self.gen_recur(args)?,
-            Ast::Call { callee, args } => {
+            Ast::Call { callee, args, .. } => {
                 let v = self.gen_call(callee, args)?; // Net-zero; result is not pushed.
                                                       // Immediate results need no root.
                 if self.kind_of(ast, &HashMap::new()) == VKind::Heap {
@@ -1540,12 +1557,12 @@ impl<'a> FnGen<'a> {
                 }
                 Flow::Val(v)
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 let v = self.gen_call_value(f, args)?; // net-0
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 let v = self.gen_apply(f, fixed, coll)?; // net-0
                 self.gc_push_val(v);
                 Flow::Val(v)
@@ -1589,6 +1606,7 @@ impl<'a> FnGen<'a> {
                 lambda,
                 arity,
                 captures,
+                ..
             } => self.gen_make_fn(lambda, *arity, captures)?,
             Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Keyword)),
             Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Symbol)),

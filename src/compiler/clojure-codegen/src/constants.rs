@@ -296,11 +296,11 @@ pub(crate) fn collect_strings(ast: &Ast, out: &mut Vec<String>) {
         Ast::Do(v) => v.iter().for_each(|a| collect_strings(a, out)),
         Ast::Recur(v) => v.iter().for_each(|a| collect_strings(a, out)),
         Ast::MakeFn { captures, .. } => captures.iter().for_each(|a| collect_strings(a, out)),
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             collect_strings(f, out);
             args.iter().for_each(|a| collect_strings(a, out));
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             collect_strings(f, out);
             fixed.iter().for_each(|a| collect_strings(a, out));
             collect_strings(coll, out);

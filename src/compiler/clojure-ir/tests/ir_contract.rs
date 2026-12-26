@@ -1,9 +1,9 @@
 //! Public model, verifier, optimizer, printer, and GC-plan contracts.
 
 use clojure_ir::{
-    print_module, run_safe_pipeline, verify_function, BinaryOp, BlockId, Constant, Effects,
-    FunctionBuilder, InstructionKind, Module, Representation, Terminator, UnaryOp, ValueId,
-    VerifyOptions,
+    print_module, run_safe_pipeline, run_safe_pipeline_observed, verify_function, BinaryOp,
+    BlockId, Constant, Effects, FunctionBuilder, InstructionKind, Module, Representation,
+    Terminator, UnaryOp, ValueId, VerifyOptions,
 };
 use std::collections::BTreeMap;
 
@@ -45,6 +45,27 @@ fn valid_function_verifies_and_prints_deterministically() {
     let expected = "fn answer {\n  b0():\n    v0:fixnum = const.fixnum 20\n    v1:fixnum = const.fixnum 22\n    v2:fixnum = add.checked v0, v1\n    return v2\n}\n";
     assert_eq!(print_module(&module), expected);
     assert_eq!(print_module(&module), expected);
+}
+
+/// #1405: a function built with a source span prints it in its header, and a
+/// function without one keeps the plain header above.
+#[test]
+fn function_span_prints_in_the_header() {
+    let mut builder = FunctionBuilder::new("answer");
+    builder.set_span(Some(clojure_span::Span::new(1, 4, 30)));
+    let nil = builder.append(
+        InstructionKind::Constant(Constant::Nil),
+        Representation::NilImmediate,
+        Effects::none(),
+        None,
+    );
+    builder.terminate(Terminator::Return(nil));
+    let function = builder.finish();
+    assert_eq!(function.span, Some(clojure_span::Span::new(1, 4, 30)));
+    let module = Module {
+        functions: vec![function],
+    };
+    assert!(print_module(&module).starts_with("fn answer @1:4..30 {\n"));
 }
 
 #[test]
@@ -171,6 +192,45 @@ fn safe_pipeline_folds_constants_and_is_idempotent() {
 
     let second = run_safe_pipeline(&mut function).unwrap();
     assert!(second.changed_passes.is_empty());
+}
+
+/// #494: the observed pipeline reports every boundary in order, unchanged
+/// passes and root planning included, with the function after each pass, and
+/// leaves the same function and report as `run_safe_pipeline`.
+#[test]
+fn observed_pipeline_reports_every_pass_boundary() {
+    let print = |function: &clojure_ir::Function| {
+        print_module(&Module {
+            functions: vec![function.clone()],
+        })
+    };
+    let (mut observed, mut plain) = (scalar_add(), scalar_add());
+    let mut events = Vec::new();
+    let report = run_safe_pipeline_observed(&mut observed, &mut |pass, changed, function| {
+        events.push((pass, changed, print(function)));
+    })
+    .unwrap();
+    assert_eq!(report, run_safe_pipeline(&mut plain).unwrap());
+    assert_eq!(print(&observed), print(&plain));
+    let passes: Vec<_> = events.iter().map(|(pass, ..)| *pass).collect();
+    assert_eq!(
+        passes,
+        [
+            "simplify-cfg",
+            "checked-constant-folding",
+            "copy-propagation",
+            "local-cse",
+            "branch-simplification",
+            "effect-aware-dce",
+            "root-planning",
+        ]
+    );
+    for (pass, changed, _) in &events[..6] {
+        assert_eq!(*changed, report.changed_passes.contains(pass), "{pass}");
+    }
+    assert!(!events[6].1, "nothing heap-capable to root");
+    assert!(events[1].2.contains("const.fixnum 42"));
+    assert_eq!(events[6].2, print(&observed));
 }
 
 #[test]
