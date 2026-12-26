@@ -448,7 +448,9 @@ impl Interp {
         // A short name an `:import` names stands for its class (#1247).
         let class = self
             .imported_class(&class)
-            .map_or(class.clone(), str::to_owned);
+            .map(str::to_owned)
+            .or_else(|| self.local_interface_class(&class, span))
+            .unwrap_or(class);
         if class == CLOSEABLE {
             return self.eval(&closeable_test(value, span), env);
         }
@@ -456,6 +458,7 @@ impl Interp {
         // A record or type a namespace declares is a class too (#1267).
         crate::reified::instance(&value, &class)
             .or_else(|| classes::instance(&class, &value))
+            .or_else(|| crate::reified::implements_protocol(&value, &class).then_some(true))
             .or_else(|| self.protocol_instance(&classes::class_name(&value), &class))
             .or_else(|| (class == "clojure.lang.IType").then(|| self.is_type_instance(&value)))
             .or_else(|| self.declares_class(&class).then_some(false))

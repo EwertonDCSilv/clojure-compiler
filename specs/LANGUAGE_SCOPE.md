@@ -175,7 +175,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `deref`/`@` | ✅ | | | |
 | `volatile!` | ✅ | | | |
 | `delay` / `force` | ✅ | | | |
-| `binding` / dynamic Vars | ✅ | | | thread-local; base de macros de I/O. `with-bindings`/`with-bindings*` sobre mapas de Vars montados em tempo de execução (#380); nativamente qualquer `def` pode ser vinculada, e uma Var de `defn` lança IllegalStateException |
+| `binding` / dynamic Vars | ✅ | | | Reentrant scopes in the single-threaded runtime save and restore previous values and binding flags on normal return or exception (#45). Future thread-local storage must isolate those frames per thread. `with-bindings`/`with-bindings*` sobre mapas de Vars montados em tempo de execução (#380); nativamente qualquer `def` pode ser vinculada, e uma Var de `defn` lança IllegalStateException |
 | `promise` / `deliver` | | ✅ | | precisa de threads/bloqueio |
 | `future` / `future-call` | ✅ | | | single-threaded (#432, ADR-0023 runtime): the body runs on the calling thread before `future` returns; `deref` returns its value or throws `java.util.concurrent.ExecutionException` over what it threw; `future?`, `future-done?`, `realized?`, no-op `shutdown-agents`; no `future-cancel` or timed `deref` |
 | `def` sem inicializador e `bound?` | ✅ | | | Declara uma Var sem root, distinta de uma root nil. Uma declaração posterior preserva a root, e uma única definição inicializada pode suceder à declaração (#847). A name that only `declare` names is such a Var in compiled code (#1298); `declare` of a name that the namespace or `clojure.core` defines, or of a primitive, interns nothing and leaves that definition. |

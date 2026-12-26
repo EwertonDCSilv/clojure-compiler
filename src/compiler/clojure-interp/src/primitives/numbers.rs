@@ -196,10 +196,14 @@ fn mul(a: Num, b: Num) -> Result<Num, String> {
 /// A BigInt operand keeps the quotient a BigInt.
 fn div(a: Num, b: Num) -> Result<Num, String> {
     let (Some(x), Some(y)) = (wide(a), wide(b)) else {
-        return Ok(Num::F(to_f(a) / to_f(b)));
+        let (x, y) = (to_f(a), to_f(b));
+        if y == 0.0 && !x.is_nan() {
+            return Err(crate::native_errors::DIVIDE_BY_ZERO.into());
+        }
+        return Ok(Num::F(x / y));
     };
     if y == 0 {
-        return Err("divisão por zero".into());
+        return Err(crate::native_errors::DIVIDE_BY_ZERO.into());
     }
     if x % y != 0 {
         return Err(format!(

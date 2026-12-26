@@ -1,0 +1,11 @@
+id = "b.macro_body.collection_helpers"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Macro helpers resolve mapcat on multiple collections and vary-meta under simple and qualified names."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/928"

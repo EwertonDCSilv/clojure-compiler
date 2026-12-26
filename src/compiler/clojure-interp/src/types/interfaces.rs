@@ -76,6 +76,14 @@ impl Interp {
         self.eval(&form, env)
     }
 
+    /// Qualifies a short interface name in the current code namespace.
+    pub(crate) fn local_interface_class(&self, name: &str, span: Span) -> Option<String> {
+        let form = Spanned::new(Form::sym(name), span);
+        let interface = self.types.1.named(&form)?;
+        (name == interface.name && interface.ns == self.code_ns())
+            .then(|| format!("{}.{}", interface.ns.replace('-', "_"), name))
+    }
+
     /// The call `(.method target args)` lowers to when an interface
     /// declares `method` with the arity of `args`: the call of its method
     /// function, chosen by the hint of `target`, else the only such one.

@@ -55,6 +55,8 @@ const ILLEGAL_ARGUMENT: &str = "java.lang.IllegalArgumentException";
 const OUT_OF_BOUNDS: &str = "java.lang.IndexOutOfBoundsException";
 const STRING_OUT_OF_BOUNDS: &str = "java.lang.StringIndexOutOfBoundsException";
 const ARRAY_OUT_OF_BOUNDS: &str = "java.lang.ArrayIndexOutOfBoundsException";
+/// Message shared by the division primitive and its JVM exception adapter.
+pub(crate) const DIVIDE_BY_ZERO: &str = "Divide by zero";
 const INT_OVERFLOW: &str = "integer overflow";
 
 /// The natives whose arguments are cast to `Number`.
@@ -127,6 +129,11 @@ impl NativeError {
             NativeError::Plain { class, message } => Throw::Exception(class, message),
         }
     }
+}
+
+/// The exception signaled by a failing division rather than its argument types.
+pub(crate) fn division_error(native: &str, message: &str) -> Option<NativeError> {
+    (native == "/" && message == DIVIDE_BY_ZERO).then(|| plain(ARITHMETIC, DIVIDE_BY_ZERO))
 }
 
 /// The JVM type error of the failed call of native `native` with `args`, or

@@ -159,7 +159,11 @@ impl Analyzer<'_> {
             return Err(unsupported("set! requer uma Var global", target.span));
         };
         if self.global_index(name, target.span).is_err() {
-            return self.resolve_call(None, "set!", &[target.clone(), value.clone()], span);
+            return Err(
+                Diagnostic::error("E0160", "set!: Var de destino não resolvida")
+                    .with_span(target.span)
+                    .with_help("declare e vincule uma Var dinâmica antes de atribuir a ela"),
+            );
         }
         let var = Spanned::new(
             Form::List(vec![

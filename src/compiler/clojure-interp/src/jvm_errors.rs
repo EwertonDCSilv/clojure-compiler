@@ -71,7 +71,9 @@ impl Interp {
         args: &[Value],
         error: EvalError,
     ) -> Control {
-        match native_error(native, args).map(NativeError::throw) {
+        let failure = crate::native_errors::division_error(native, &error.msg)
+            .or_else(|| native_error(native, args));
+        match failure.map(NativeError::throw) {
             Some(Throw::Call(hook, hook_args)) => self.typed_failure(error, hook, hook_args),
             Some(Throw::Exception(class, message)) => Control::Typed(
                 error,

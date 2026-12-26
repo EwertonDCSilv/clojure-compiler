@@ -1,7 +1,7 @@
 ;; Compiler-owned native clojure.java.io bridge (issue #232).
 ;;
 ;; Required namespaces and qualified references load this module offline.
-;; as-file keeps path strings, while file constructs a native File host object.
+;; as-file and file construct or preserve native File host objects.
 ;; Existing native writer/output handles keep their identity and ownership.
 ;; The caller or with-open closes a writer; construction never closes one.
 ;; Invalid arguments throw :invalid-input. Writer options throw :unsupported; no
@@ -31,23 +31,28 @@
        (= :cljn-path (nth value 0))
        (string? (nth value 1))))
 
-(defn as-file
-  "Returns a path string for `value`, or nil for nil, without filesystem I/O.
-
-  Accepts one string or native cljn.io/path value; other types throw :invalid-input.
-  Unlike JVM java.io.File coercion, the result is a string and keeps spelling
-  verbatim: no normalization, URL decoding or Java object support is provided."
+(defn- input-path
+  "Returns the string path of a File, string or native path. Nil stays nil."
   [value]
   (cond
     (nil? value) nil
+    (instance? java.io.File value) (.getPath value)
     (string? value) value
     (native-path? value) (nth value 1)
     :else (invalid-input :as-file)))
 
+(defn as-file
+  "Returns a File for a string or native path, or the original File or nil.
+  Performs no filesystem I/O. Other values throw :invalid-input."
+  [value]
+  (if (instance? java.io.File value)
+    value
+    (when-let [path (input-path value)] (java.io.File. path))))
+
 (defn- file-child
   "Returns a native File for a relative child of parent."
   [parent child]
-  (let [path (if (instance? java.io.File child) (.getPath child) (as-file child))]
+  (let [path (input-path child)]
     (when (or (nil? path) (text/starts-with? path "/"))
       (invalid-input :file))
     (java.io.File. parent path)))
@@ -55,10 +60,7 @@
 (defn file
   "Returns a native File from a path or File. Nil stays nil. Additional
   arguments are relative children, resolved in order without filesystem I/O."
-  ([value]
-   (if (instance? java.io.File value)
-     value
-     (when-let [path (as-file value)] (java.io.File. path))))
+  ([value] (as-file value))
   ([parent child & children]
    (reduce file-child (file-child (file parent) child) children)))
 
@@ -85,7 +87,7 @@
     (__cljn-reader-class! (java.io.InputStreamReader. value "UTF-8") 'java.io.BufferedReader)
     (or (reader? value) (instance? java.io.Reader value)) value
     :else
-    (let [path (if (instance? java.io.File value) (.getPath value) (as-file value))]
+    (let [path (input-path value)]
       (if (and (string? path) (not (text/includes? path "\u0000")))
         (native/reader path)
         (invalid-input :reader)))))
@@ -95,14 +97,14 @@
 
   New handles truncate and write UTF-8. The caller or with-open owns explicit close;
   no wrapper/extra buffering is introduced for an existing output handle. Accepts
-  a string or native path; nil/NUL paths and bad types throw :invalid-input. Unlike
+  a File, string or native path; nil/NUL paths and bad types throw :invalid-input. Unlike
   JVM writer, every trailing option throws :unsupported before opening/truncation.
   Resource, URL, URI, socket and classloader coercions are not implemented."
   [value & options]
   (when-not (empty? options) (unsupported :writer))
   (if (writer? value)
     value
-    (let [path (as-file value)]
+    (let [path (input-path value)]
       (if (and (string? path) (not (text/includes? path "\u0000")))
         (native/writer path)
         (invalid-input :writer)))))

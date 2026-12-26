@@ -9,11 +9,24 @@ tags.
 ## [Unreleased]
 
 ### Added
+- Conformance cases for scoped dynamic Vars, core-function shadowing and
+  macro-body collection helpers (#45, #467, #928).
+
+### Added
 - Conformance coverage for callable keywords and symbols with defaults in
   macro bodies (#1319).
 - Compiled core scalar parsers `parse-double` and `parse-boolean` (#401).
 
 ### Fixed
+- Invalid lexical assignments and unresolved Var targets in `set!` report
+  a dedicated diagnostic at the target (#41).
+- `clojure.java.io/as-file` returns native File objects, which its writer
+  accepts alongside strings and native paths (#455).
+- Division by double zero throws a catchable ArithmeticException in both
+  engines, with NaN propagation matching the JVM. Direct and macro-body
+  bootstrap calls also catch integer division by zero (#958).
+- Nominal instance tests recognize declared marker interfaces, including
+  imported interfaces and anonymous implementations (#1325).
 - Native builds isolate link intermediates in per-build temporary directories,
   so relative output paths and concurrent builds with the same basename work
   independently (#450).

@@ -57,7 +57,7 @@ fn set_rejects_immutable_fields_and_locals_shadowing_mutable_fields() {
         assert_eq!(built.status.code(), Some(1));
         let stderr = String::from_utf8_lossy(&built.stderr);
         assert!(
-            stderr.contains("E0100") && stderr.contains("set! requer campo mutável"),
+            stderr.contains("E0160") && stderr.contains("binding léxico imutável"),
             "{stderr}"
         );
         assert!(stderr.contains("main.clj:2:"), "{stderr}");

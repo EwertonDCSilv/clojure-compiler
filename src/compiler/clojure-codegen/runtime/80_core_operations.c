@@ -61,15 +61,19 @@ Value cljn_mul(Value a, Value b) {
     if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
-/* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
- * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
+/* Divide numbers exactly or as a double. A NaN dividend propagates even when
+ * the double divisor is zero. Other divisions by zero throw ArithmeticException.
+ * GC: may allocate the result or exception. */
 Value cljn_div(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_div(a, b);
+    double x = num_to_double(a, "/");
     double y = num_to_double(b, "/");
-    if (y == 0.0) die("divisão por zero");
-    return mk_float(num_to_double(a, "/") / y);
+    if (y == 0.0 && x == x) {
+        arith_exception("Divide by zero");
+    }
+    return mk_float(x / y);
 }
 /* `(quot a b)`: int_quot (26_bigint_division.c). GC: may allocate. */
 Value cljn_quot(Value a, Value b) { return int_quot(a, b); }

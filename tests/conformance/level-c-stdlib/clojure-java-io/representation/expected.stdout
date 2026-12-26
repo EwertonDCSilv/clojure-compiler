@@ -1,1 +1,4 @@
-true
+true true true
+true "writer"
+true "spit"
+"parent/child/leaf"

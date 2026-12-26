@@ -88,6 +88,8 @@ impl Protocols {
                 facts
                     .records
                     .extend(items.get(1).and_then(symbol_names).map(|n| n.1));
+            } else if let Some(items) = headed(form, "deftype*") {
+                facts.add_inline_type(items);
             } else if let Some(items) = headed(form, "deftype") {
                 let class = |name: &str| format!("{}.{name}", package(&ns));
                 facts.add_implementor(items, class);
@@ -124,6 +126,27 @@ impl Protocols {
                 .entry(protocol)
                 .or_default()
                 .insert(class(&name));
+        }
+    }
+
+    /// Records the declared interfaces of an internal type, including reify.
+    fn add_inline_type(&mut self, items: &[SForm]) {
+        let [_, _, class, _, option, interfaces, ..] = items else {
+            return;
+        };
+        if !matches!(option.node.strip_meta(), Form::Keyword(key) if key.name == "implements") {
+            return;
+        }
+        let (Some((class, _)), Form::Vector(interfaces)) =
+            (symbol_names(class), interfaces.node.strip_meta())
+        else {
+            return;
+        };
+        for (_, protocol) in interfaces.iter().filter_map(symbol_names) {
+            self.implementors
+                .entry(protocol)
+                .or_default()
+                .insert(class.clone());
         }
     }
 
