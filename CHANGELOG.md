@@ -17,6 +17,16 @@ tags.
   asserts that the calls it emits while values are unrooted (`cljn_set_push`,
   `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
 
+### Changed
+- The parity baseline no longer files every unresolved interpreter symbol under
+  #1197, whose compiled-core tranche is delivered. `parity/causes.tsv` sends the
+  73 remaining bootstrap gaps to issues of their own: sorted collections (#1392,
+  28 cases), `*file*`, `*in*` and `getenv` (#1393, 15), namespace introspection
+  (#1394, 4), `promise`, `agent`, `time`, `print-dup` and `re-matcher` (#1395, 6),
+  `read-string`, `format`, `apply` and coercion errors (#1396, 11), and the
+  remaining causes (#1397, 9), which is now the default for an unresolved symbol.
+  Every case keeps its class and engine results.
+
 ### Fixed
 - In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
   `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a

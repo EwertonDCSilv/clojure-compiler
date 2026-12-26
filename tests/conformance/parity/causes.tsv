@@ -182,19 +182,34 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/876	case=b.records_prot
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1281	ponte JVM indisponível
 
 # missing or divergent clojure.core functions
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=b.collections_transients.use_after_persistent
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	case=c.clojure_core.format_floating_point
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	símbolo não resolvido: 
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword como fn requer
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	conj requer ao menos
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	symbol requer string ou símbolo
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	keyword requer string
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	apply: último argumento deve ser
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	format: conversão
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	read-string
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	não é sequenciável
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	fn: método deve ser
-https://github.com/EwertonDCSilv/clojure-compiler/issues/1197	true nil 3
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	case=b.collections_transients.use_after_persistent
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	case=c.clojure_core.format_floating_point
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1392	símbolo não resolvido: sorted-
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1392	símbolo não resolvido: sorted?
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: *file*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: *in*
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: getenv
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-unmap
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-publics
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-interns
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-map
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	símbolo não resolvido: ns-refers
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: print-dup
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: promise
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: agent
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: time
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: re-matcher
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	símbolo não resolvido: 
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	keyword como fn requer
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	conj requer ao menos
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	symbol requer string ou símbolo
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	keyword requer string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	apply: último argumento deve ser
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	format: conversão
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	read-string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	não é sequenciável
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	fn: método deve ser
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	true nil 3
 # cases the bootstrap now runs further since #1292 (host throwables, arrays)
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1291	case=e.java_interop.string_double_value_of
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_interop.arrays_copy_of_range
