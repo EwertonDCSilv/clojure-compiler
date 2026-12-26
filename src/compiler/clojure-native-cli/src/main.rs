@@ -336,19 +336,10 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let (obj, optimization_stats) = (&compiled.object, &compiled.stats);
-    if let Some(path) = ir_stats_path {
-        let stats = optimization_stats.to_json();
-        if build_reports::write(&path, &stats, "otimização").is_err() {
-            return ExitCode::FAILURE;
-        }
-    }
-    if let Some(path) = link_report_path {
-        let report = clojure_codegen::runtime_modules::link_report(&compiled.runtime_symbols)
-            .unwrap_or_else(|error| format!("# {error}\n"));
-        if build_reports::write(&path, &report, "link").is_err() {
-            return ExitCode::FAILURE;
-        }
+    let obj = &compiled.object;
+    let reports = (ir_stats_path.as_deref(), link_report_path.as_deref());
+    if build_reports::write_requested(&compiled, reports.0, reports.1).is_err() {
+        return ExitCode::FAILURE;
     }
 
     // Stage 4: materialize the object and amalgamated runtime, then ask the host

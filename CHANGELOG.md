@@ -107,10 +107,11 @@ tags.
   changes no behavior: the 20 lisp-bench executables are byte for byte identical
   to master's.
 - `clojure-native build` parses its arguments in `build_args.rs`, which returns
-  the message of the first invalid argument instead of printing it
-  (`cmd_build` 255 to 158 lines). This prepares `--ir-dump` (#494) and changes
-  no behavior: every message, exit code and output of a 17-case argument matrix
-  is byte for byte identical (#1411).
+  the message of the first invalid argument instead of printing it, and writes
+  its reports through `build_reports::write_requested` (`cmd_build` 255 to 149
+  lines). This prepares `--ir-dump` (#494) and changes no behavior: every
+  message, exit code and output of a 20-case argument and report matrix is byte
+  for byte identical (#1411).
 
 ### Fixed
 - `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests
