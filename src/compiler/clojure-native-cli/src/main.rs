@@ -14,6 +14,7 @@ use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod build_args;
 mod build_reports;
 mod command_thread;
 mod data_readers;
@@ -63,6 +64,7 @@ fn print_usage() {
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
          \x20                                              [--source-path dir]...\n\
          \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo] [--link-report arquivo]\n\
+         \x20                                              [--ir-dump arquivo [--ir-dump-fn nome]]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
          \x20                                              [--emulated-jdk-classes | --no-emulated-jdk-classes]\n\
@@ -77,7 +79,9 @@ fn print_usage() {
          \x20 Padrão: none; safe executa passes verificados e especialização de fixnum\n\
          \x20 --ir-experiment adr15 ativa o bundle isolado de valores/roots/ABI\n\
          \x20 --ir-stats ARQUIVO grava métricas estruturais determinísticas\n\
-         \x20 --link-report ARQUIVO grava os módulos do runtime ligados e o motivo\n",
+         \x20 --link-report ARQUIVO grava os módulos do runtime ligados e o motivo\n\
+         \x20 --ir-dump ARQUIVO grava a IR de cada ilha escalar antes e depois de cada passe\n\
+         \x20   (requer --ir-opt safe); --ir-dump-fn NOME restringe a uma função (ns/nome)\n",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -247,108 +251,21 @@ fn cmd_build(args: &[String]) -> ExitCode {
         }
     };
     let (args, jdk_emulation) = jdk_emulation::take_option(&args, jvm.enabled);
-    // The first positional argument is the source file; flags configure the
-    // output path and Cranelift optimization level.
-    let mut path = None;
-    let mut output = None;
-    let mut optimization_level = None;
-    let mut ir_optimization = None;
-    let mut ir_experiment = None;
-    let mut ir_stats_path = None;
-    let mut link_report_path = None;
-    let mut source_paths: Vec<std::path::PathBuf> = Vec::new();
-    let mut resource_roots: Vec<std::path::PathBuf> = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "-o" | "--output" => {
-                output = args.get(i + 1).cloned();
-                i += 2;
-            }
-            flag @ ("--source-path" | "--resource-path") => {
-                let Some(value) = args.get(i + 1) else {
-                    eprintln!("{flag} requer um diretório");
-                    return ExitCode::FAILURE;
-                };
-                let roots = match flag {
-                    "--source-path" => &mut source_paths,
-                    _ => &mut resource_roots,
-                };
-                roots.push(std::path::PathBuf::from(value));
-                i += 2;
-            }
-            "--opt-level" => {
-                let Some(value) = args.get(i + 1) else {
-                    eprintln!("--opt-level requer um valor: none, speed ou speed-and-size");
-                    return ExitCode::FAILURE;
-                };
-                match value.parse::<clojure_codegen::OptimizationLevel>() {
-                    Ok(level) => optimization_level = Some(level),
-                    Err(message) => {
-                        eprintln!("nível de otimização inválido `{value}`; {message}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-                i += 2;
-            }
-            "--ir-opt" => {
-                let Some(value) = args.get(i + 1) else {
-                    eprintln!("--ir-opt requer um valor: none ou safe");
-                    return ExitCode::FAILURE;
-                };
-                match value.parse::<clojure_codegen::IrOptimizationMode>() {
-                    Ok(mode) => ir_optimization = Some(mode),
-                    Err(message) => {
-                        eprintln!("modo de IR inválido `{value}`; {message}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-                i += 2;
-            }
-            "--ir-experiment" => {
-                let Some(value) = args.get(i + 1) else {
-                    eprintln!("--ir-experiment requer um valor: none ou adr15");
-                    return ExitCode::FAILURE;
-                };
-                match value.parse::<clojure_codegen::IrExperiment>() {
-                    Ok(experiment) => ir_experiment = Some(experiment),
-                    Err(message) => {
-                        eprintln!("experimento de IR inválido `{value}`; {message}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-                i += 2;
-            }
-            flag @ ("--ir-stats" | "--link-report") => {
-                let Some(value) = args.get(i + 1) else {
-                    eprintln!("{flag} requer um caminho de saída");
-                    return ExitCode::FAILURE;
-                };
-                let report = match flag {
-                    "--ir-stats" => &mut ir_stats_path,
-                    _ => &mut link_report_path,
-                };
-                *report = Some(std::path::PathBuf::from(value));
-                i += 2;
-            }
-            option if option.starts_with('-') => {
-                eprintln!("opção de build desconhecida: {option}");
-                return ExitCode::FAILURE;
-            }
-            other => {
-                if path.is_none() {
-                    path = Some(other.to_string());
-                } else {
-                    eprintln!("argumento inesperado no build: {other}");
-                    return ExitCode::FAILURE;
-                }
-                i += 1;
-            }
+    let build_args::BuildArgs {
+        path,
+        output,
+        optimization_level,
+        ir_optimization,
+        ir_experiment,
+        reports,
+        mut source_paths,
+        resource_roots,
+    } = match build_args::parse(&args) {
+        Ok(build) => build,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::FAILURE;
         }
-    }
-    let Some(path) = path else {
-        eprintln!("uso: clojure-native build <arquivo.clj> [-o saída]");
-        return ExitCode::FAILURE;
     };
     let text = match read_file(&path) {
         Ok(t) => t,
@@ -414,26 +331,16 @@ fn cmd_build(args: &[String]) -> ExitCode {
         ir_optimization: ir_optimization.unwrap_or(clojure_codegen::IrOptimizationMode::None),
         ir_experiment: ir_experiment.unwrap_or(clojure_codegen::IrExperiment::None),
     };
-    let compiled = match clojure_codegen::compile_program(&program, codegen_options) {
+    let compiled = match build_reports::compile(&program, codegen_options, &reports) {
         Ok(compiled) => compiled,
         Err(d) => {
             eprintln!("{}", d.render(&sm));
             return ExitCode::FAILURE;
         }
     };
-    let (obj, optimization_stats) = (&compiled.object, &compiled.stats);
-    if let Some(path) = ir_stats_path {
-        let stats = optimization_stats.to_json();
-        if build_reports::write(&path, &stats, "otimização").is_err() {
-            return ExitCode::FAILURE;
-        }
-    }
-    if let Some(path) = link_report_path {
-        let report = clojure_codegen::runtime_modules::link_report(&compiled.runtime_symbols)
-            .unwrap_or_else(|error| format!("# {error}\n"));
-        if build_reports::write(&path, &report, "link").is_err() {
-            return ExitCode::FAILURE;
-        }
+    let obj = &compiled.object;
+    if build_reports::write_requested(&compiled, &reports).is_err() {
+        return ExitCode::FAILURE;
     }
 
     // Stage 4: materialize the object and amalgamated runtime, then ask the host

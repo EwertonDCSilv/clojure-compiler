@@ -80,7 +80,7 @@ fn referenced_functions(ast: &Ast, out: &mut Vec<String>) {
             out.push(lambda.clone());
             each(captures, out);
         }
-        Ast::Call { callee, args } => {
+        Ast::Call { callee, args, .. } => {
             if let Callee::Fn(name) = callee {
                 out.push(name.clone());
             }
@@ -105,11 +105,11 @@ fn referenced_functions(ast: &Ast, out: &mut Vec<String>) {
                 .for_each(|(_, init)| referenced_functions(init, out));
             referenced_functions(body, out);
         }
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             referenced_functions(f, out);
             each(args, out);
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             referenced_functions(f, out);
             each(fixed, out);
             referenced_functions(coll, out);

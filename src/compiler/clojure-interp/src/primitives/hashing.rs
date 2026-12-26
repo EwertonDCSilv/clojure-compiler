@@ -24,9 +24,12 @@ const MIX: i64 = 3;
 /// `__cljn-hasheq` operation: `System/identityHashCode` of `x`.
 const IDENTITY: i64 = 4;
 
-/// Installs `hash` and `__cljn-hasheq`.
+/// Installs `hash`, `__cljn-hasheq` and `__reify-identity`.
 pub(super) fn install(it: &mut Interp) {
     install_fn(it, "hash", |a| Ok(Value::Int(i64::from(hasheq(one(a)?)))));
+    // `__reify` passes each reified map here; the call site gives it its hash
+    // identity (`reify_identity.rs`, #1367). Called directly, it is identity.
+    install_fn(it, "__reify-identity", |a| one(a).cloned());
     install_fn(it, "__cljn-hasheq", |a| match a {
         [Value::Int(op), x, y] => runtime_hasheq(*op, x, y).map(|h| Value::Int(i64::from(h))),
         _ => Err("hasheq: código de operação não-inteiro".to_string()),

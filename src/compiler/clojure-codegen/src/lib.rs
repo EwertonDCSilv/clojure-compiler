@@ -41,7 +41,9 @@ use clojure_diagnostics::{Diagnostic, Diagnostics};
 use collection_literals::{DuplicateKeys, MapLayout};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::MemFlagsData as M;
-use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, Value as CValue};
+use cranelift_codegen::ir::{
+    types, AbiParam, Block, InstBuilder, InstructionData, Opcode, Value as CValue, ValueDef,
+};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_codegen::{isa, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
@@ -82,6 +84,7 @@ use constants::{
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
+use runtime_calls::Targets;
 use runtime_imports::RuntimeImports;
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
@@ -215,6 +218,8 @@ pub struct CompiledObject {
     /// The sorted runtime symbols the object imports, the input of
     /// [`runtime_modules::link_plan`].
     pub runtime_symbols: Vec<String>,
+    /// The optimization-IR dump, only from [`compile_program_with_ir_dump`].
+    pub ir_dump: Option<String>,
 }
 
 /// Compiles `program` into an object, its metrics and its runtime imports.
@@ -226,25 +231,38 @@ pub fn compile_program(
     program: &Program,
     options: CodegenOptions,
 ) -> Result<CompiledObject, Diagnostics> {
-    if options.ir_experiment != IrExperiment::None
-        && options.ir_optimization != IrOptimizationMode::Safe
-    {
-        return Err(single(
-            "experimentos de IR requerem `--ir-opt safe`".to_owned(),
-        ));
-    }
-    let optimized_program;
-    let program = match options.ir_optimization {
-        IrOptimizationMode::None => program,
-        IrOptimizationMode::Safe => {
-            optimized_program = ir_adapter::optimize_program(program).map_err(|diagnostic| {
-                let mut diagnostics = Diagnostics::new();
-                diagnostics.push(diagnostic);
-                diagnostics
-            })?;
-            &optimized_program
-        }
-    };
+    compile_with_dump(program, options, None)
+}
+
+/// [`compile_program`], also returning in [`CompiledObject::ir_dump`] a text
+/// dump of the optimization IR: each scalar island lowered from a primitive
+/// call, before the safe pipeline and after each pass (format v1, starting
+/// with `;; clojure-native ir-dump v1`). `function` keeps only the islands of
+/// one function, named by linkage (`user__f`) or as `ns/name` (`user/f`).
+///
+/// The object is the same as [`compile_program`] produces for the same
+/// inputs, and the dump is the same on every run.
+///
+/// # Errors
+///
+/// As [`compile_program`], and when `options` does not select
+/// [`IrOptimizationMode::Safe`].
+pub fn compile_program_with_ir_dump(
+    program: &Program,
+    options: CodegenOptions,
+    function: Option<&str>,
+) -> Result<CompiledObject, Diagnostics> {
+    compile_with_dump(program, options, Some(ir_adapter::IrDump::new(function)))
+}
+
+/// Compiles `program`, recording the optimization IR in `ir_dump` when given.
+fn compile_with_dump(
+    program: &Program,
+    options: CodegenOptions,
+    mut ir_dump: Option<ir_adapter::IrDump>,
+) -> Result<CompiledObject, Diagnostics> {
+    let optimized = ir_adapter::optimize_for(program, options, ir_dump.as_mut())?;
+    let program = optimized.as_ref().unwrap_or(program);
     let mut flags = settings::builder();
     for (name, value) in options.cranelift_settings() {
         flags
@@ -462,6 +480,7 @@ pub fn compile_program(
         object,
         stats: stats.into_inner(),
         runtime_symbols: imports.into_sorted(),
+        ir_dump: ir_dump.map(ir_adapter::IrDump::finish),
     })
 }
 
@@ -803,13 +822,13 @@ impl<'a> FnGen<'a> {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in args {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in fixed {
                     self.collect_bound_roots(argument, environment, rooted);
@@ -896,6 +915,7 @@ impl<'a> FnGen<'a> {
             Ast::Call {
                 callee: Callee::ProvenFixnumPrim(Prim::Mod),
                 args,
+                ..
             } => self.gen_raw_fixnum_prim(Prim::Mod, args),
             _ => {
                 let (tagged, pushed) = self.operand(ast)?;
@@ -1439,6 +1459,27 @@ impl<'a> FnGen<'a> {
         }
     }
 
+    /// Binds the slots of a `let` in order, each to its initializer: a proven
+    /// fixnum as a raw payload under ADR-0015, any other value rooted in its
+    /// frame slot only when heap-capable. Net-zero temporary roots.
+    fn bind_let_slots(&mut self, slots: &[(u32, Ast)]) -> Result<(), Diagnostic> {
+        for (slot, init) in slots {
+            let kind = self.kind_of(init, &HashMap::new());
+            if self.enable_adr15 && kind == VKind::Fixnum {
+                let (raw, pushed) = self.raw_fixnum_operand(init)?;
+                self.bind_raw_fixnum(*slot, raw);
+                self.gc_popn(pushed);
+            } else {
+                let (val, pushed) = self.operand(init)?;
+                self.bind_local_kind(*slot, val, kind); // Root only heap values.
+                if pushed {
+                    self.gc_popn(1); // The frame slot now owns the heap root.
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Lowers an expression while preserving the root-stack invariant.
     ///
     /// INVARIANT: on `Flow::Val(v)`, `v` is at the shadow-stack top exactly when
@@ -1469,7 +1510,7 @@ impl<'a> FnGen<'a> {
                 Flow::Val(v)
             }
             // Initialize a top-level def global once, in source order; yields nil.
-            Ast::DefGlobal { index, value } => {
+            Ast::DefGlobal { index, value, .. } => {
                 let (v, pushed) = self.operand(value)?;
                 let i = self.builder.ins().iconst(types::I64, *index as i64);
                 self.call2(self.rt.global_set, i, v); // store; now a permanent root
@@ -1513,26 +1554,13 @@ impl<'a> FnGen<'a> {
                 self.expr(&stmts[last])?
             }
             Ast::Let { slots, body } => {
-                for (slot, init) in slots {
-                    let kind = self.kind_of(init, &HashMap::new());
-                    if self.enable_adr15 && kind == VKind::Fixnum {
-                        let (raw, pushed) = self.raw_fixnum_operand(init)?;
-                        self.bind_raw_fixnum(*slot, raw);
-                        self.gc_popn(pushed);
-                    } else {
-                        let (val, pushed) = self.operand(init)?;
-                        self.bind_local_kind(*slot, val, kind); // Root only heap values.
-                        if pushed {
-                            self.gc_popn(1); // The frame slot now owns the heap root.
-                        }
-                    }
-                }
+                self.bind_let_slots(slots)?;
                 self.expr(body)?
             }
             Ast::If(test, then, els) => self.gen_if(test, then, els)?,
             Ast::Loop { slots, body } => self.gen_loop(slots, body)?,
             Ast::Recur(args) => self.gen_recur(args)?,
-            Ast::Call { callee, args } => {
+            Ast::Call { callee, args, .. } => {
                 let v = self.gen_call(callee, args)?; // Net-zero; result is not pushed.
                                                       // Immediate results need no root.
                 if self.kind_of(ast, &HashMap::new()) == VKind::Heap {
@@ -1540,12 +1568,12 @@ impl<'a> FnGen<'a> {
                 }
                 Flow::Val(v)
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 let v = self.gen_call_value(f, args)?; // net-0
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 let v = self.gen_apply(f, fixed, coll)?; // net-0
                 self.gc_push_val(v);
                 Flow::Val(v)
@@ -1589,6 +1617,7 @@ impl<'a> FnGen<'a> {
                 lambda,
                 arity,
                 captures,
+                ..
             } => self.gen_make_fn(lambda, *arity, captures)?,
             Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Keyword)),
             Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Symbol)),
@@ -2014,7 +2043,8 @@ impl<'a> FnGen<'a> {
     }
 
     /// Lowers `if`: branches on the truthiness of `test` (everything except `nil`
-    /// and `false`) and merges the values of the branches that fall through.
+    /// and `false`), on a comparison flag when [`FnGen::branch_on`] covers the
+    /// test (#1161), and merges the values of the branches that fall through.
     ///
     /// When the merged value may be a heap pointer, both branches leave the same
     /// number of pushed roots, so the merge block sees a consistent shadow stack. The
@@ -2025,11 +2055,13 @@ impl<'a> FnGen<'a> {
         let then_pushes = self.expr_pushes(then, &empty);
         let els_pushes = self.expr_pushes(els, &empty);
 
-        let cond = self.if_condition(test)?;
-
         let then_b = self.builder.create_block();
         let else_b = self.builder.create_block();
-        self.builder.ins().brif(cond, then_b, &[], else_b, &[]);
+        let targets = Targets {
+            then: then_b,
+            otherwise: else_b,
+        };
+        self.branch_on(test, targets)?;
 
         // Create the merge lazily only when a branch reaches fall-through.
         let mut merge: Option<Block> = None;
@@ -2189,6 +2221,9 @@ impl<'a> FnGen<'a> {
                     self.gc_popn(pushed);
                     return Ok(self.fix_retag(raw_result));
                 }
+                if let Some(result) = self.gen_core_fast_call(name, args)? {
+                    return Ok(result);
+                }
                 let (id, _) = self.fn_ids[name];
                 {
                     let mut stats = self.stats.borrow_mut();
@@ -2214,8 +2249,30 @@ impl<'a> FnGen<'a> {
     }
 
     // -- Fixnum fast paths (ADR-0006) ------------------------------------
-    /// Tests whether both operands are fixnums with `(a & b & 1) != 0`.
+    /// The immediate of `value` when an `iconst` of this function defines it,
+    /// so a fast path can fold a constant operand (#1162).
+    fn constant_of(&self, value: CValue) -> Option<i64> {
+        let dfg = &self.builder.func.dfg;
+        let ValueDef::Result(inst, _) = dfg.value_def(value) else {
+            return None;
+        };
+        match dfg.insts[inst] {
+            InstructionData::UnaryImm {
+                opcode: Opcode::Iconst,
+                imm,
+            } => Some(imm.bits()),
+            _ => None,
+        }
+    }
+
+    /// Tests whether both operands are fixnums with `(a & b & 1) != 0`, or
+    /// only the other operand when one is a constant fixnum.
     fn fix_both_guard(&mut self, a: CValue, b: CValue) -> CValue {
+        match (self.constant_of(a), self.constant_of(b)) {
+            (Some(constant), _) if constant & 1 == 1 => return self.fix_guard(b),
+            (_, Some(constant)) if constant & 1 == 1 => return self.fix_guard(a),
+            _ => {}
+        }
         let ab = self.builder.ins().band(a, b);
         let m = self.builder.ins().band_imm_s(ab, 1);
         self.builder.ins().icmp_imm_s(IntCC::NotEqual, m, 0)
@@ -2262,20 +2319,10 @@ impl<'a> FnGen<'a> {
             self.builder.switch_to_block(fast_b);
             self.builder.seal_block(fast_b);
         }
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let br = self.builder.ins().sshr_imm_s(b, 1);
-        let rr = if add {
-            self.builder.ins().iadd(ar, br)
-        } else {
-            self.builder.ins().isub(ar, br)
-        };
-        let inr = self.fix_in_range(rr);
-        let ok_b = self.builder.create_block();
-        self.builder.ins().brif(inr, ok_b, &[], slow_b, &[]);
-        self.builder.switch_to_block(ok_b);
-        self.builder.seal_block(ok_b);
-        let tagged = self.fix_retag(rr);
-        self.builder.ins().jump(merge, &[tagged.into()]);
+        let (tagged, overflow) = self.fix_add_overflow(a, b, add);
+        self.builder
+            .ins()
+            .brif(overflow, slow_b, &[], merge, &[tagged.into()]);
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
@@ -2287,10 +2334,74 @@ impl<'a> FnGen<'a> {
         self.builder.block_params(merge)[0]
     }
 
+    /// The tagged sum (`add`) or difference of tagged fixnums `a` and `b`,
+    /// with the overflow flag of the one tagged operation (#1162).
+    ///
+    /// INVARIANT: `((x << 1) | 1) ± (y << 1)` is `((x ± y) << 1) | 1`, which
+    /// overflows 64 bits exactly when `x ± y` leaves the 63-bit fixnum range.
+    fn fix_add_overflow(&mut self, a: CValue, b: CValue, add: bool) -> (CValue, CValue) {
+        // Addition commutes: untag the constant operand, which folds.
+        let (a, b) = if add && self.constant_of(a).is_some() {
+            (b, a)
+        } else {
+            (a, b)
+        };
+        let shifted = self.untagged(b);
+        if add {
+            self.builder.ins().sadd_overflow(a, shifted)
+        } else {
+            self.builder.ins().ssub_overflow(a, shifted)
+        }
+    }
+
+    /// Tagged fixnum `value` with its tag bit cleared, `x << 1` for `x`;
+    /// folded when `value` is a constant.
+    fn untagged(&mut self, value: CValue) -> CValue {
+        match self.constant_of(value) {
+            Some(constant) => self.builder.ins().iconst(types::I64, constant & !1),
+            None => self.builder.ins().band_imm_s(value, -2),
+        }
+    }
+
+    /// The product `(x * y) << 1` of tagged fixnums `a` and `b`, still
+    /// without its tag bit, with the overflow flag of the one multiplication
+    /// (#1162); [`FnGen::branch_on_mul_overflow`] tags it.
+    ///
+    /// INVARIANT: `(x << 1) * y` is `(x * y) << 1`, which overflows 64 bits
+    /// exactly when `x * y` leaves the 63-bit fixnum range; setting the tag
+    /// bit then tags the product.
+    fn fix_mul_overflow(&mut self, a: CValue, b: CValue) -> (CValue, CValue) {
+        let doubled = self.untagged(a);
+        let factor = match self.constant_of(b) {
+            Some(constant) => self.builder.ins().iconst(types::I64, constant >> 1),
+            None => self.builder.ins().sshr_imm_s(b, 1),
+        };
+        self.builder.ins().smul_overflow(doubled, factor)
+    }
+
+    /// Branches to `slow` on the `overflow` of the untagged `product` of
+    /// [`FnGen::fix_mul_overflow`], otherwise tags it and jumps to `merge`.
+    /// The tag is set after the branch: an `or` between the multiplication
+    /// and the branch clobbers the flags, and Cranelift then multiplies twice.
+    fn branch_on_mul_overflow(
+        &mut self,
+        product: CValue,
+        overflow: CValue,
+        slow: Block,
+        merge: Block,
+    ) {
+        let tag = self.builder.create_block();
+        self.builder.ins().brif(overflow, slow, &[], tag, &[]);
+        self.builder.switch_to_block(tag);
+        self.builder.seal_block(tag);
+        let tagged = self.builder.ins().bor_imm_s(product, 1);
+        self.builder.ins().jump(merge, &[tagged.into()]);
+    }
+
     /// Emits guarded inline multiplication with runtime fallback.
     ///
-    /// The fast path uses low/high signed products to detect i64 overflow,
-    /// checks the narrower fixnum range, and retags the result.
+    /// The fast path multiplies the tagged operands once and takes the slow
+    /// path on the overflow flag ([`FnGen::fix_mul_overflow`]).
     fn gen_fix_mul(&mut self, a: CValue, b: CValue, slow: FuncId, guard_types: bool) -> CValue {
         let slow_b = self.builder.create_block();
         let merge = self.builder.create_block();
@@ -2302,20 +2413,8 @@ impl<'a> FnGen<'a> {
             self.builder.switch_to_block(fast_b);
             self.builder.seal_block(fast_b);
         }
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let br = self.builder.ins().sshr_imm_s(b, 1);
-        let lo = self.builder.ins().imul(ar, br);
-        let hi = self.builder.ins().smulhi(ar, br);
-        let exp = self.builder.ins().sshr_imm_s(lo, 63); // extensão de sinal de lo
-        let no_ovf = self.builder.ins().icmp(IntCC::Equal, hi, exp);
-        let inr = self.fix_in_range(lo);
-        let ok = self.builder.ins().band(no_ovf, inr);
-        let ok_b = self.builder.create_block();
-        self.builder.ins().brif(ok, ok_b, &[], slow_b, &[]);
-        self.builder.switch_to_block(ok_b);
-        self.builder.seal_block(ok_b);
-        let tagged = self.fix_retag(lo);
-        self.builder.ins().jump(merge, &[tagged.into()]);
+        let (product, overflow) = self.fix_mul_overflow(a, b);
+        self.branch_on_mul_overflow(product, overflow, slow_b, merge);
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
@@ -2339,15 +2438,17 @@ impl<'a> FnGen<'a> {
             self.builder.switch_to_block(fast_b);
             self.builder.seal_block(fast_b);
         }
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let rr = self.builder.ins().iadd_imm_s(ar, delta);
-        let inr = self.fix_in_range(rr);
-        let ok_b = self.builder.create_block();
-        self.builder.ins().brif(inr, ok_b, &[], slow_b, &[]);
-        self.builder.switch_to_block(ok_b);
-        self.builder.seal_block(ok_b);
-        let tagged = self.fix_retag(rr);
-        self.builder.ins().jump(merge, &[tagged.into()]);
+        // The tagged step `2 * |delta|` overflows exactly when the result
+        // leaves the fixnum range, as in [`FnGen::fix_add_overflow`].
+        let step = self.builder.ins().iconst(types::I64, 2 * delta.abs());
+        let (tagged, overflow) = if delta > 0 {
+            self.builder.ins().sadd_overflow(a, step)
+        } else {
+            self.builder.ins().ssub_overflow(a, step)
+        };
+        self.builder
+            .ins()
+            .brif(overflow, slow_b, &[], merge, &[tagged.into()]);
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);

@@ -1,0 +1,32 @@
+# The structural metrics of the lisp-bench baseline (#492). origin: asm is an
+# x86-64 AT&T sentinel of scripts/asm-patterns.py, per program function (fn)
+# and summed over lambdas and clojure_* core; ir is a portable --ir-stats
+# counter of the whole object; manifest comes from --link-report. limit: the
+# allowed relative increase per row (0 = must not grow); - = informational.
+# metric	origin	unit	limit	definition
+ins	asm	instructions	0.02	static instructions of the function
+lea_gc	asm	instructions	0	RIP-relative lea of gc_sp or gc_stack
+spill_after_lea	asm	instructions	0	gc_sp/gc_stack address stored to the stack by the next instruction
+icall	asm	calls	0	register calls (call *reg)
+icall_known	asm	calls	0	register calls through a lea-materialized symbol, mostly runtime functions
+dcall	asm	calls	-	direct calls; devirtualization and inlining move them both ways
+check_arity	asm	calls	0	calls to cljn_check_arity
+rsp_ops	asm	instructions	0.05	instructions addressing (%rsp): spills, reloads, argv
+frame_bytes	asm	bytes	0.10	sub $N,%rsp frame allocation
+tag_tests	asm	instructions	0	test/and with the fixnum bit 0x1 or the tag mask 0x7
+gc_sp_stores	asm	stores	0	mov stores through a register holding gc_sp
+gc_stack_stores	asm	stores	0	mov stores through a register holding gc_stack (every shadow-stack write)
+generic_entries	ir	entries	-	generic callable entries emitted
+specialized_entries	ir	entries	-	raw-fixnum internal entries emitted; growth is specialization
+generic_direct_calls	ir	calls	-	direct calls through the generic callable ABI
+specialized_direct_calls	ir	calls	-	direct calls through the raw-fixnum ABI; growth is specialization
+generic_argv_spills	ir	stores	0	arguments spilled solely to form a generic argv
+root_slots	ir	slots	0	compact fixed root slots reserved
+root_frame_entries	ir	entries	0	shadow-stack frame entries emitted
+root_stores	ir	stores	0	stores into fixed local root slots
+raw_fixnum_bindings	ir	bindings	-	locals kept as untagged fixnum payloads; growth is specialization
+runtime_abi_calls	ir	calls	0	calls emitted to imported C runtime symbols
+gc_sp_global_stores	ir	stores	0	stores to the gc_sp global emitted by codegen (ADR-0018 D1 flushes)
+inline_core_calls	ir	calls	-	direct compiled-core calls given an inline fixnum fast path (#1160); growth is inlining
+flag_branches	ir	branches	-	if tests branched on a comparison flag, no boolean materialized (#1161); growth is better branching
+runtime_modules	manifest	modules	0	runtime modules linked (--link-report)
