@@ -101,7 +101,9 @@ fragmentos, dependências, versão de ABI e bibliotecas de plataforma.
 
 - **Fonte única da ABI.** `runtime/abi.tsv` declara as funções e os dados que o código
   gerado importa (#1209). `make runtime-abi` gera `runtime/01_abi.c` a partir dela, e o
-  codegen declara as importações pela mesma tabela.
+  codegen declara as importações pela mesma tabela. A quinta coluna registra o efeito de
+  GC de cada função (`alloc`/`noalloc`, #1263), derivado e verificado pelo grafo de
+  chamadas do runtime (`make runtime-abi-gc`).
 - **Seleção.** O codegen registra os símbolos do runtime que o objeto importa. O
   `link_plan` os mapeia, pelo inventário `config/runtime-inventory.tsv`, para módulos e
   bibliotecas (#1207). `core` entra sempre. Os demais entram por símbolo ou por

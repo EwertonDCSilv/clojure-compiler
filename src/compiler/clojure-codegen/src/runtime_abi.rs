@@ -10,6 +10,7 @@ use cranelift_codegen::ir::types;
 use cranelift_module::{DataId, FuncId};
 use cranelift_object::ObjectModule;
 use table::Imports;
+pub(crate) use table::{gc_effect, GcEffect};
 
 /// Cranelift imports for the C runtime ABI.
 pub(crate) struct Runtime {

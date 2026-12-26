@@ -162,10 +162,7 @@ impl Analyzer<'_> {
         };
         let f = self.analyze_prim_value(source, span)?;
         let args = self.analyze_seq(args)?;
-        Ok(Some(Ast::CallValue {
-            f: Box::new(f),
-            args,
-        }))
+        Ok(Some(Ast::call_value(f, args, Some(span))))
     }
 
     /// Returns a closure over a new lambda of `arity` parameters that calls the
@@ -173,10 +170,7 @@ impl Analyzer<'_> {
     pub(crate) fn prim_value_lambda(&mut self, prim: Prim, arity: usize) -> Ast {
         let params: Vec<String> = (0..arity).map(|i| format!("__p{i}")).collect();
         let call_args = (0..arity).map(|i| Ast::Local(i as u32)).collect();
-        let body = Ast::Call {
-            callee: Callee::Prim(prim),
-            args: call_args,
-        };
+        let body = Ast::call(Callee::Prim(prim), call_args, None);
         let lname = format!("__prim_{}", self.lam);
         self.lam += 1;
         self.functions.push(Function {

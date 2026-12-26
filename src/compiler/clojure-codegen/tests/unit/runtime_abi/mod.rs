@@ -1,7 +1,7 @@
 //! Unit tests for runtime_abi.rs and runtime_abi/table.rs: the declared
 //! imports are the ABI table, and the C prototypes are generated from it.
 
-use super::table::{parse, AbiEntry, AbiItem, AbiType, ABI_TABLE};
+use super::table::{parse, AbiEntry, AbiItem, AbiType, GcEffect, ABI_TABLE};
 use super::*;
 use cranelift_codegen::settings;
 use cranelift_module::Module;
@@ -127,10 +127,10 @@ fn declare_runtime_declares_the_table_in_order_with_its_signatures() {
 fn rows_map_c_types_to_abi_classes() {
     let rows = parse(
         "# comment\n\
-         fn\tcljn_str_from\tValue\tconst char *p, long len\n\
-         fn\tcljn_truthy\tint\tValue v\n\
-         fn\tcljn_print_space\tvoid\tvoid\n\
-         data\tcljn_table\tconst Value\t[]\n",
+         fn\tcljn_str_from\tValue\tconst char *p, long len\talloc\n\
+         fn\tcljn_truthy\tint\tValue v\tnoalloc\n\
+         fn\tcljn_print_space\tvoid\tvoid\talloc\n\
+         data\tcljn_table\tconst Value\t[]\t-\n",
     )
     .unwrap();
     assert_eq!(
@@ -155,15 +155,49 @@ fn rows_map_c_types_to_abi_classes() {
         }
     );
     assert_eq!(rows[3].item, AbiItem::Data { writable: false });
+    let effects: Vec<_> = rows.iter().map(|row| row.gc).collect();
+    assert_eq!(
+        effects,
+        [
+            Some(GcEffect::Alloc),
+            Some(GcEffect::NoAlloc),
+            Some(GcEffect::Alloc),
+            None
+        ]
+    );
+}
+
+#[test]
+fn the_calls_codegen_keeps_unrooted_values_across_do_not_allocate() {
+    // GC: collection literals, closures and int? rely on these (#1263).
+    for symbol in [
+        "cljn_set_push",
+        "cljn_map_set",
+        "cljn_fn_set_free",
+        "cljn_intp",
+    ] {
+        assert_eq!(
+            super::gc_effect(symbol),
+            Some(GcEffect::NoAlloc),
+            "{symbol}"
+        );
+    }
+    assert_eq!(super::gc_effect("cljn_cons"), Some(GcEffect::Alloc));
+    assert_eq!(super::gc_effect("gc_sp"), None);
+    assert_eq!(super::gc_effect("cljn_no_such_symbol"), None);
 }
 
 #[test]
 fn malformed_rows_are_rejected() {
     for row in [
-        "fn\tcljn_x\tValue\n",
-        "proc\tcljn_x\tValue\tValue a\n",
-        "fn\tcljn_x\tdouble\tValue a\n",
-        "fn\tcljn_x\tValue\tfloat a\n",
+        "fn\tcljn_x\tValue\talloc\n",
+        "proc\tcljn_x\tValue\tValue a\talloc\n",
+        "fn\tcljn_x\tdouble\tValue a\talloc\n",
+        "fn\tcljn_x\tValue\tfloat a\talloc\n",
+        "fn\tcljn_x\tValue\tValue a\n",
+        "fn\tcljn_x\tValue\tValue a\tmaybe\n",
+        "fn\tcljn_x\tValue\tValue a\t-\n",
+        "data\tcljn_t\tValue\t[]\talloc\n",
     ] {
         let error = parse(row).unwrap_err();
         assert!(error.starts_with("linha inválida da ABI"), "{error}");

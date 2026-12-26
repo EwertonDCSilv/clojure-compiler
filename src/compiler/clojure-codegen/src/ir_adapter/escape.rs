@@ -67,13 +67,13 @@ fn collect_escaped_functions(ast: &Ast, escaped: &mut HashSet<String>) {
                 collect_escaped_functions(argument, escaped);
             }
         }
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             collect_escaped_functions(f, escaped);
             for argument in args {
                 collect_escaped_functions(argument, escaped);
             }
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             collect_escaped_functions(f, escaped);
             for argument in fixed {
                 collect_escaped_functions(argument, escaped);

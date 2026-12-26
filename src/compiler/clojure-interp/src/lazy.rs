@@ -172,6 +172,9 @@ impl Interp {
             return result;
         }
         let name = native.name.as_str();
+        if let Some(result) = self.sorted_native(name, &args, span) {
+            return result;
+        }
         if name == "count"
             && args
                 .first()

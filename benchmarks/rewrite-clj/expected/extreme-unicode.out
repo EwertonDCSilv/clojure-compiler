@@ -1,0 +1,26 @@
+case unicode
+string roundtrip true
+string length 19
+string digest [19 723440872 "\"héllo 世界 🎉 é 𝄞\"" "\"héllo 世界 🎉 é 𝄞\""]
+string lengths [19]
+string sexprs ("héllo 世界 🎉 é 𝄞")
+symbols roundtrip true
+symbols length 20
+symbols digest [20 404183413 "(λ → ∀x ñandú 変数 🎉)" "(λ → ∀x ñandú 変数 🎉)"]
+symbols lengths [20]
+symbols sexprs ((λ → ∀x ñandú 変数 🎉))
+keywords roundtrip true
+keywords length 12
+keywords digest [12 230759444 ":ñ :世界/界 :🎉" ":ñ :世界/界 :🎉"]
+keywords lengths [2 1 5 1 3]
+keywords sexprs (:ñ :世界/界 :🎉)
+chars roundtrip [:threw]
+chars length [:threw]
+chars digest [:threw]
+chars lengths [:threw]
+chars sexprs [:threw]
+comment roundtrip true
+comment length 11
+comment digest [11 274865827 "; 注释 🎉\n(x)" "; 注释 🎉\n(x)"]
+comment lengths [8 3]
+comment sexprs ((x))
