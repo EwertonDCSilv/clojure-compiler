@@ -663,3 +663,29 @@ fn an_outer_region_without_a_reachable_invoke_is_pruned_and_inner_renumbered() {
     assert!(text.contains("  b4(v3:tagged):\n"), "{text}");
     assert!(!text.contains("  b5("), "{text}");
 }
+
+#[test]
+fn the_landing_stores_the_thrown_value_after_restoring_state() {
+    let mut function = try_catch();
+    plan_roots(&mut function);
+    verify_function(
+        &function,
+        VerifyOptions {
+            require_root_plan: true,
+        },
+    )
+    .unwrap();
+    let landing = &function.blocks[3].instructions;
+    assert!(matches!(
+        landing[0].kind,
+        InstructionKind::RestoreState { .. }
+    ));
+    let slot = function.root_slots[&ValueId(4)];
+    assert_eq!(
+        landing[1].kind,
+        InstructionKind::RootStore {
+            value: ValueId(4),
+            slot
+        }
+    );
+}

@@ -91,12 +91,16 @@ pub fn compute_liveness(function: &Function) -> Liveness {
     }
 }
 
-/// Assigns deterministic root slots to heap-capable values crossing safepoints.
+/// Assigns deterministic root slots to heap-capable values crossing safepoints
+/// and stores each rooted value in its slot right after its definition (D40).
+/// Earlier root stores are replaced, so planning again changes nothing.
 ///
 /// GC: unknown tagged values are heap-capable. Slots are unique in this initial
 /// implementation; later interval coloring may reuse them without changing the
-/// public root-visibility invariant.
+/// public root-visibility invariant. The returned liveness is that of the
+/// function before the stores are inserted.
 pub fn plan_roots(function: &mut Function) -> Liveness {
+    crate::root_stores::strip_root_stores(function);
     let liveness = compute_liveness(function);
     let mut needs_root = BTreeSet::new();
     for (_, live) in safepoints(function, &liveness) {
@@ -112,6 +116,7 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
         .enumerate()
         .map(|(slot, value)| (value, slot as u32))
         .collect();
+    crate::root_stores::insert_root_stores(function);
     liveness
 }
 
@@ -124,8 +129,19 @@ pub(crate) enum Site {
     Terminator(BlockId),
 }
 
+impl Site {
+    /// The site as diagnostics name it: `bN iK`, or `de bN (invoke)`.
+    pub(crate) fn name(self) -> String {
+        match self {
+            Self::Instruction(block, index) => format!("b{} i{index}", block.0),
+            Self::Terminator(block) => format!("de b{} (invoke)", block.0),
+        }
+    }
+}
+
 /// Every possible safepoint of `function`, in block order, with the values
 /// that must survive it: those live after it plus its own operands. An
+/// instruction's own result exists only after it, so it is excluded. An
 /// invoke's live set is the block's live-out, so it covers values needed by
 /// the landing as well as by the normal successor.
 pub(crate) fn safepoints(
@@ -141,6 +157,9 @@ pub(crate) fn safepoints(
                     .get(&(block.id, index))
                     .cloned()
                     .unwrap_or_default();
+                if let Some(result) = instruction.result {
+                    live.remove(&result);
+                }
                 live.extend(instruction.kind.operands());
                 sites.push((Site::Instruction(block.id, index), live));
             }

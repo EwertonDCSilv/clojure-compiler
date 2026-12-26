@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The optimization IR proves its GC root plan (#498).
+  - Root planning stores each rooted value in its slot right after its
+    definition: after the instruction, at the start of the block for a block
+    parameter, and after the landing's state restore for a thrown value.
+  - The strict verifier rejects a value live across a safepoint whose slot may
+    not hold it on some path, unwind edges included. It also rejects a store into
+    another value's slot.
+  - The result of a call no longer needs a root for the call itself.
+  - A deterministic generator checks 300 random functions with branches and
+    loops that carry heap values.
 - The optimization IR models exceptions with explicit CFG edges (#497).
   - An `Invoke` terminator wraps a call that can throw and has a normal edge and
     an unwind edge.

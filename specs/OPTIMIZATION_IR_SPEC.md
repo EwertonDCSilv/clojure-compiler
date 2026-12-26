@@ -49,7 +49,8 @@ The current opt-in slice delivers:
 
 - the backend-neutral `clojure-ir` workspace crate;
 - deterministic values, blocks, CFG terminators, effects, representations, printer,
-  verifier, liveness, and conservative root-slot planning;
+  verifier, liveness, and conservative root-slot planning, with root stores that the
+  strict verifier proves on every path (#498);
 - checked folding, CFG cleanup, copy propagation, local CSE, branch simplification,
   and effect-aware DCE, with verifier checks around transformations;
 - `--ir-opt none|safe`, with `none` remaining the default;
@@ -582,8 +583,32 @@ The optimization IR adopts the ADR-0006 invariant:
 > is stored in a root slot visible to the collector.
 
 The IR keeps `MaySafepoint` explicit. Liveness runs after transformations and assigns
-fixed, reusable root slots. Final lowering flushes dirty live roots immediately before
-a safepoint and may clear dead roots before a later safepoint.
+fixed root slots. Slots are not reused yet; interval coloring needs its own proof and
+issue. Final lowering may clear dead roots before a later safepoint.
+
+Root stores are explicit (D40 of #498). `plan_roots` replaces any earlier stores, then
+stores each rooted value with `RootStore` right after its definition:
+
+- after the instruction that produces it;
+- at the start of the block whose parameter it is, for a block parameter;
+- after the leading `RestoreState` of a landing block, for the thrown value.
+
+The collector does not move objects and slots are not reused, so a slot keeps its
+value from that store until the function returns. The strict verifier
+(`require_root_plan`) checks this instead of trusting it:
+
+| Invariant | Holds where | Checked by |
+| --- | --- | --- |
+| Root assigned | every heap-capable value in the live set of a safepoint has a slot; slots are distinct and hold no immediate | `verify_roots` |
+| Store emitted | each `RootStore` writes its value's own slot | `prove_root_stores` |
+| Slot initialized | just before each reachable safepoint, the slot of every heap-capable live value certainly holds that value on every incoming path, unwind edges included | forward *must* dataflow in `prove_root_stores` |
+| Lifetime | a value is live across a safepoint when it is live after it or is its operand; an instruction's own result exists only after it and is excluded, and an invoke's result reaches only its normal successor | `analysis::safepoints` |
+
+The dataflow starts with no slot known at the entry, applies each `RootStore`, and
+keeps at a join only the slots that hold the same value on every predecessor. The
+iteration terminates because a block's contents only shrink after its first visit.
+Unreachable blocks have no safepoint to prove. After the dataflow, checking the
+safepoints costs O(instructions + total live-set size).
 
 `GC:` a pass may not remove, duplicate, or move a safepoint until it proves that
 allocation, exception, and root visibility remain equivalent.

@@ -1,6 +1,6 @@
 //! Structural, dominance, representation, and GC-root verification.
 
-use crate::analysis::{safepoints, Site};
+use crate::analysis::safepoints;
 use crate::{
     compute_liveness, BlockId, Function, FunctionAbi, Instruction, InstructionKind, Representation,
     Terminator, ValueId,
@@ -409,8 +409,9 @@ fn verify_edges(
     Ok(())
 }
 
-/// Checks the root plan: slots are distinct and hold heap-capable values, and
-/// every heap-capable value live across a possible safepoint has a slot.
+/// Checks the root plan: slots are distinct and hold heap-capable values,
+/// every heap-capable value live across a possible safepoint has a slot, and
+/// the root stores put it there on every path (D40).
 fn verify_roots(function: &Function) -> Result<(), VerifyError> {
     let liveness = compute_liveness(function);
     let mut used_slots = BTreeMap::<u32, ValueId>::new();
@@ -432,21 +433,19 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
             )));
         }
     }
-    for (site, live) in safepoints(function, &liveness) {
+    let sites = safepoints(function, &liveness);
+    for (site, live) in &sites {
         for value in live {
-            if function.representations[&value].is_heap_capable()
-                && !function.root_slots.contains_key(&value)
+            if function.representations[value].is_heap_capable()
+                && !function.root_slots.contains_key(value)
             {
-                let place = match site {
-                    Site::Instruction(block, index) => format!("b{} i{index}", block.0),
-                    Site::Terminator(block) => format!("de b{} (invoke)", block.0),
-                };
                 return Err(VerifyError::new(format!(
-                    "v{} vivo no safepoint {place} sem root",
-                    value.0
+                    "v{} vivo no safepoint {} sem root",
+                    value.0,
+                    site.name()
                 )));
             }
         }
     }
-    Ok(())
+    crate::root_stores::prove_root_stores(function, &sites)
 }
