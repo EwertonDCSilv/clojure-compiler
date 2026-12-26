@@ -681,14 +681,6 @@
 
 ;; Set, partition and tree helpers that macros call while they expand (#1221).
 
-(defn disj
-  "The set `s` without the keys `ks`; `(disj nil k)` is nil. Interpreter sets
-  keep the JVM hash order (#1201)."
-  ([s] s)
-  ([s & ks]
-   (when s
-     (let [gone (set ks)] (set (remove #(contains? gone %) s))))))
-
 (defn partition-by
   "A list of lists, one per run of consecutive items of `coll` for which `f`
   returns the same value. Eager, unlike the JVM's lazy sequence (#1221); a

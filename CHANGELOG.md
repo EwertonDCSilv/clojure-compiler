@@ -16,6 +16,21 @@ tags.
   runtime-abi` and `make runtime-inventory-check` fail when it is stale. Codegen
   asserts that the calls it emits while values are unrooted (`cljn_set_push`,
   `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
+- The build-time interpreter has sorted maps and sets (#1392): `sorted-map`,
+  `sorted-set`, `sorted?`, and the compiled core's `sorted-map-by` and
+  `sorted-set-by`, ordered by `compare` or by a comparator read as
+  `clojure.lang.AFunction.compare` reads it. They print, hash, compare and
+  iterate in key order; `assoc`, `dissoc`, `conj`, `disj`, `get`,
+  `contains?`, `empty`, `rseq` and `.comparator` keep the order and the
+  metadata, `class` names `PersistentTreeMap` and `PersistentTreeSet`, and
+  `instance?` accepts `clojure.lang.Sorted`. Keys the comparator finds equal
+  are one key, and a key without a value throws the JVM's
+  `IllegalArgumentException`. `disj` keeps a set's metadata, and any
+  function is a `java.util.Comparator`. An update copies the collection in
+  linear time, where the JVM copies O(log n) tree nodes.
+  The parity baseline records 600 agreeing cases (580 before): 20 cases that
+  stopped at `sorted-map` or `sorted-set` agree on the three engines, and the
+  other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
 
 ### Changed
 - The parity baseline no longer files every unresolved interpreter symbol under

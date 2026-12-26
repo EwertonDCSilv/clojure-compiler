@@ -5,10 +5,12 @@
 //! insertion order, and a hash map over the [`Hamt`] in hash order. A map
 //! literal or an `assoc` past [`ARRAY_MAP_MAX`] pairs gives a hash map, which
 //! stays one when keys are removed; `hash-map` always gives one. [`PSet`] is
-//! always hashed, as `PersistentHashSet`. Both iterate in the order the
-//! compiled program prints them.
+//! hashed, as `PersistentHashSet`. Both also have the sorted form of
+//! `sorted-map` and `sorted-set` (#1392, [`crate::sorted`]). All iterate in
+//! the order the compiled program prints them.
 
 use crate::hamt::{self, Hamt};
+use crate::sorted::{Items, Order};
 use crate::Value;
 use std::fmt;
 use std::rc::Rc;
@@ -29,6 +31,8 @@ enum Repr {
     Array(Rc<Vec<(Value, Value)>>),
     /// A hash trie.
     Hash(Hamt),
+    /// Pairs ascending by key, as `sorted-map` builds them.
+    Sorted(Items<(Value, Value)>),
 }
 
 impl Default for PMap {
@@ -79,7 +83,26 @@ impl PMap {
         match &self.0 {
             Repr::Array(pairs) => pairs.len(),
             Repr::Hash(trie) => trie.len(),
+            Repr::Sorted(pairs) => pairs.len(),
         }
+    }
+
+    /// The empty sorted map in `order`, as `sorted-map-by` starts it.
+    pub fn sorted(order: Order) -> PMap {
+        PMap(Repr::Sorted(Items::empty(order)))
+    }
+
+    /// The pairs of a sorted map, or `None` for a map of another form.
+    pub fn sorted_pairs(&self) -> Option<&Items<(Value, Value)>> {
+        match &self.0 {
+            Repr::Sorted(pairs) => Some(pairs),
+            _ => None,
+        }
+    }
+
+    /// The sorted map of `pairs`.
+    pub fn from_sorted(pairs: Items<(Value, Value)>) -> PMap {
+        PMap(Repr::Sorted(pairs))
     }
 
     /// Whether the map has no pairs.
@@ -102,6 +125,7 @@ impl PMap {
         match &self.0 {
             Repr::Array(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(k, v)| (k, v)),
             Repr::Hash(trie) => trie.entry(key),
+            Repr::Sorted(pairs) => pairs.get(key).map(|(k, v)| (k, v)),
         }
     }
 
@@ -116,6 +140,7 @@ impl PMap {
         match &self.0 {
             Repr::Array(pairs) => array_assoc(pairs, key, value),
             Repr::Hash(trie) => PMap(Repr::Hash(trie.assoc(key, value))),
+            Repr::Sorted(pairs) => PMap(Repr::Sorted(pairs.insert((key, value)))),
         }
     }
 
@@ -127,6 +152,7 @@ impl PMap {
                 PMap(Repr::Array(Rc::new(kept)))
             }
             Repr::Hash(trie) => PMap(Repr::Hash(trie.dissoc(key))),
+            Repr::Sorted(pairs) => PMap(Repr::Sorted(pairs.without(key))),
         }
     }
 
@@ -135,6 +161,7 @@ impl PMap {
         match &self.0 {
             Repr::Array(pairs) => MapIter(Walk::Array(pairs.iter())),
             Repr::Hash(trie) => MapIter(Walk::Hash(trie.iter())),
+            Repr::Sorted(pairs) => MapIter(Walk::Array(pairs.items.iter())),
         }
     }
 
@@ -163,6 +190,7 @@ impl PMap {
         match &self.0 {
             Repr::Array(_) => PMap::new(),
             Repr::Hash(_) => PMap(Repr::Hash(Hamt::default())),
+            Repr::Sorted(pairs) => PMap(Repr::Sorted(pairs.empty_like())),
         }
     }
 
@@ -171,6 +199,7 @@ impl PMap {
         match &self.0 {
             Repr::Array(pairs) => (Rc::as_ptr(pairs) as usize, 0),
             Repr::Hash(trie) => trie.identity(),
+            Repr::Sorted(pairs) => (Rc::as_ptr(&pairs.items) as usize, 1),
         }
     }
 
@@ -179,6 +208,7 @@ impl PMap {
         match (&self.0, &other.0) {
             (Repr::Array(a), Repr::Array(b)) => Rc::ptr_eq(a, b),
             (Repr::Hash(a), Repr::Hash(b)) => a.ptr_eq(b),
+            (Repr::Sorted(a), Repr::Sorted(b)) => Rc::ptr_eq(&a.items, &b.items),
             _ => false,
         }
     }
@@ -238,34 +268,76 @@ impl fmt::Debug for PMap {
     }
 }
 
-/// An immutable hash set in the JVM's iteration order.
-#[derive(Clone, Default)]
-pub struct PSet(Hamt);
+/// An immutable set: hashed, in the JVM's iteration order, or sorted.
+#[derive(Clone)]
+pub struct PSet(SetRepr);
+
+/// The two forms of a [`PSet`].
+#[derive(Clone)]
+enum SetRepr {
+    /// A hash trie whose keys are the members.
+    Hash(Hamt),
+    /// Members ascending, as `sorted-set` builds them.
+    Sorted(Items<Value>),
+}
+
+impl Default for PSet {
+    fn default() -> Self {
+        PSet::new()
+    }
+}
 
 impl PSet {
     /// The empty set.
     pub fn new() -> PSet {
-        PSet(Hamt::default())
+        PSet(SetRepr::Hash(Hamt::default()))
+    }
+
+    /// The empty sorted set in `order`, as `sorted-set-by` starts it.
+    pub fn sorted(order: Order) -> PSet {
+        PSet(SetRepr::Sorted(Items::empty(order)))
+    }
+
+    /// The members of a sorted set, or `None` for a hashed set.
+    pub fn sorted_items(&self) -> Option<&Items<Value>> {
+        match &self.0 {
+            SetRepr::Sorted(items) => Some(items),
+            SetRepr::Hash(_) => None,
+        }
+    }
+
+    /// The sorted set of `items`.
+    pub fn from_sorted(items: Items<Value>) -> PSet {
+        PSet(SetRepr::Sorted(items))
     }
 
     /// The number of items.
     pub fn len(&self) -> usize {
-        self.0.len()
+        match &self.0 {
+            SetRepr::Hash(trie) => trie.len(),
+            SetRepr::Sorted(items) => items.len(),
+        }
     }
 
     /// Whether the set has no items.
     pub fn is_empty(&self) -> bool {
-        self.0.len() == 0
+        self.len() == 0
     }
 
     /// Whether `item` is a member.
     pub fn contains(&self, item: &Value) -> bool {
-        self.0.get(item).is_some()
+        match &self.0 {
+            SetRepr::Hash(trie) => trie.get(item).is_some(),
+            SetRepr::Sorted(items) => items.get(item).is_some(),
+        }
     }
 
     /// The stored member equal to `item`, if present.
     pub fn get(&self, item: &Value) -> Option<&Value> {
-        self.0.entry(item).map(|(k, _)| k)
+        match &self.0 {
+            SetRepr::Hash(trie) => trie.entry(item).map(|(k, _)| k),
+            SetRepr::Sorted(items) => items.get(item),
+        }
     }
 
     /// `conj`: the set with `item`; an existing member keeps its place.
@@ -273,17 +345,34 @@ impl PSet {
         if self.contains(&item) {
             return self.clone();
         }
-        PSet(self.0.assoc(item, Value::Nil))
+        match &self.0 {
+            SetRepr::Hash(trie) => PSet(SetRepr::Hash(trie.assoc(item, Value::Nil))),
+            SetRepr::Sorted(items) => PSet(SetRepr::Sorted(items.insert(item))),
+        }
     }
 
     /// `disj`: the set without `item`.
     pub fn remove(&self, item: &Value) -> PSet {
-        PSet(self.0.dissoc(item))
+        match &self.0 {
+            SetRepr::Hash(trie) => PSet(SetRepr::Hash(trie.dissoc(item))),
+            SetRepr::Sorted(items) => PSet(SetRepr::Sorted(items.without(item))),
+        }
+    }
+
+    /// The empty set of the same form, as `empty` returns it.
+    pub fn empty_like(&self) -> PSet {
+        match &self.0 {
+            SetRepr::Hash(_) => PSet::new(),
+            SetRepr::Sorted(items) => PSet(SetRepr::Sorted(items.empty_like())),
+        }
     }
 
     /// The items in iteration order.
     pub fn iter(&self) -> impl Iterator<Item = &Value> + Clone {
-        SetIter(self.0.iter())
+        match &self.0 {
+            SetRepr::Hash(trie) => SetIter::Hash(trie.iter()),
+            SetRepr::Sorted(items) => SetIter::Sorted(items.items.iter()),
+        }
     }
 
     /// The items as a new `Vec`, in iteration order.
@@ -298,29 +387,39 @@ impl PSet {
 
     /// The addresses of the shared storage, as [`crate::PVec::identity`].
     pub fn identity(&self) -> (usize, usize) {
-        self.0.identity()
+        match &self.0 {
+            SetRepr::Hash(trie) => trie.identity(),
+            SetRepr::Sorted(items) => (Rc::as_ptr(&items.items) as usize, 1),
+        }
     }
 
     /// Whether `self` and `other` are the same allocation.
     pub fn ptr_eq(&self, other: &PSet) -> bool {
-        self.0.ptr_eq(&other.0)
+        match (&self.0, &other.0) {
+            (SetRepr::Hash(a), SetRepr::Hash(b)) => a.ptr_eq(b),
+            (SetRepr::Sorted(a), SetRepr::Sorted(b)) => Rc::ptr_eq(&a.items, &b.items),
+            _ => false,
+        }
     }
 }
 
 /// The iterator of [`PSet::iter`].
-struct SetIter<'a>(hamt::Iter<'a>);
-
-impl Clone for SetIter<'_> {
-    fn clone(&self) -> Self {
-        SetIter(self.0.clone())
-    }
+#[derive(Clone)]
+enum SetIter<'a> {
+    /// Over a hashed set's trie.
+    Hash(hamt::Iter<'a>),
+    /// Over a sorted set's members.
+    Sorted(std::slice::Iter<'a, Value>),
 }
 
 impl<'a> Iterator for SetIter<'a> {
     type Item = &'a Value;
 
     fn next(&mut self) -> Option<&'a Value> {
-        self.0.next().map(|(k, _)| k)
+        match self {
+            SetIter::Hash(trie) => trie.next().map(|(k, _)| k),
+            SetIter::Sorted(items) => items.next(),
+        }
     }
 }
 

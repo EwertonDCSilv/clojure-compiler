@@ -49,6 +49,7 @@ mod reified;
 mod reify_identity;
 mod resources;
 mod shared_macros;
+mod sorted;
 mod stack_guard;
 mod strings;
 mod to_form;
@@ -208,6 +209,7 @@ impl Interp {
             reify_identities: reify_identity::Registry::default(),
         };
         primitives::install(&mut it);
+        sorted::install(&mut it);
         host::install_natives(&mut it);
         host_methods::install(&mut it);
         host_interop::install(&mut it);

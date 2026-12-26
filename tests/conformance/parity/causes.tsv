@@ -5,6 +5,11 @@
 # last group catches the remaining unresolved clojure.core names.
 # A rule whose text is `case=<id>` names one case, for an output mismatch
 # that no message text identifies. A line that starts with `# ` is a comment.
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1394	case=b.namespaces.namespace_objects
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=b.records_protocols.class_hierarchy_dispatch
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=c.clojure_core.readable_printing
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=c.clojure_core.metadata_sets_and_seqs
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1397	case=b.records_protocols.map_entry_protocols
 
 # I/O, environment and process effects (ADR-0030 AD1)
 ADR-0030 AD1	case=b.io.input.stdin_invalid_utf8
