@@ -23,6 +23,18 @@ tags.
   targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
   SBCL generic. Time is reported without failing the run. `--cormen-report`
   appends the Cormen IR A/B to the same report.
+- `make lisp-structure` checks a structural baseline of the lisp-bench programs
+  (#492), in `benchmarks/lisp/structure/baseline.tsv`. The baseline holds x86-64
+  sentinels per program function, with lambdas and compiled core summed, plus the
+  portable `--ir-stats` counters and the linked runtime modules. The check fails
+  when a row grows beyond its limit in `structure/metrics.tsv`, when a function
+  symbol disappears, or when the toolchain, target or build options differ. It
+  never rewrites the baseline; `make lisp-structure-baseline` regenerates it
+  explicitly.
+- `scripts/asm-patterns.py` counts stores to the `gc_sp` global
+  (`gc_sp_stores`) and to the shadow stack (`gc_stack_stores`). It also counts
+  register calls whose target symbol is known (`icall_known`), and calls to
+  `cljn_check_arity` made through a register.
 - `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
   (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
   an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
@@ -57,6 +69,9 @@ tags.
   Every case keeps its class and engine results.
 
 ### Fixed
+- `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests
+  (`test $0x1`) that generated code uses. Before, it only matched the `$0x7` mask,
+  and reported 0 for typical fixnum fast paths.
 - In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
   `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a
   `reify` that defines `hasheq` or `hashCode` by its methods, as compiled code and

@@ -35,6 +35,7 @@ CORMEN_IR_ARGS ?=
 EXERCISM_ARGS ?=
 LISP_BENCH_ARGS ?=
 LISP_BENCH_AB_ARGS ?=
+LISP_STRUCTURE_ARGS ?=
 CRACKING_COMPARE_ARGS ?=
 CORMEN_COMPARE_ARGS ?=
 EXERCISM_COMPARE_ARGS ?=
@@ -53,7 +54,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench lisp-bench lisp-bench-ab coverage \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench lisp-bench lisp-bench-ab lisp-structure lisp-structure-baseline coverage \
 	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-abi-gc runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
@@ -115,7 +116,9 @@ help:
 		"  protobuf-check           Confere o SHA-256 da resposta Protobuf" \
 		"  lisp-bench               Mede 20 programas Lisp: Native × SBCL 2.2.9 (Docker) × C" \
 		"  lisp-bench-ab            A/B controle × candidato na lisp-bench; falha em regressão de instruções" \
-		"  test-lisp-bench          Testa o relatório e o gate do lisp-bench" \
+		"  lisp-structure           Confere a baseline estrutural (assembly, IR, módulos) da lisp-bench" \
+		"  lisp-structure-baseline  Regrava benchmarks/lisp/structure/baseline.tsv (explícito)" \
+		"  test-lisp-bench          Testa o relatório, o gate A/B e a baseline estrutural" \
 		"  exercism-compatibility   Audita 101 práticas, 13 conceitos e 493 arquivos Exercism" \
 		"  pedestal-upstream-check Verifica o corpus Pedestal fixado, sem JVM ou rede" \
 		"  pedestal-upstream-audit Mede os bloqueios nativos das seis entradas originais" \
@@ -430,6 +433,12 @@ lisp-bench: release
 
 lisp-bench-ab: release
 	benchmarks/lisp/compare.sh $(LISP_BENCH_AB_ARGS)
+
+lisp-structure: release
+	benchmarks/lisp/structure.sh $(LISP_STRUCTURE_ARGS)
+
+lisp-structure-baseline: release
+	benchmarks/lisp/structure.sh --write-baseline $(LISP_STRUCTURE_ARGS)
 
 benchmarks-list:
 	benchmarks/cracking/run.sh --list $(CRACKING_ARGS)

@@ -3,7 +3,8 @@
 [Central benchmark catalog](../README.md) ·
 [Program catalog](programs.tsv) ·
 [Versioned report](results/report.md) ·
-[A/A qualification](results/aa/ab-report.md)
+[A/A qualification](results/aa/ab-report.md) ·
+[Structural metrics](structure/metrics.tsv)
 
 This suite answers one question: how far is a native executable from a mature
 optimizing Lisp compiler on the same algorithms? It is the external reference for
@@ -93,6 +94,53 @@ The decision, from D15 and D16 of the IR plan:
 The script exits with 1 when the candidate is rejected. The A/A qualification in
 [`results/aa/`](results/aa/ab-report.md) runs both sides on the same compiler,
 and records the noise of each case.
+
+## Structural baseline
+
+[`structure.sh`](structure.sh) builds every program with `--ir-stats` and
+`--link-report` (#492). [`structure.py`](structure.py) then collects one row per
+program, scope, function and metric into
+[`structure/baseline.tsv`](structure/baseline.tsv):
+
+| Scope | Rows | Origin |
+| --- | --- | --- |
+| `fn` | each compiled function of the program itself | x86-64 sentinels of [`scripts/asm-patterns.py`](../../scripts/asm-patterns.py) |
+| `lambda` | the sum over `__lambda_N`, whose numbering is not stable | x86-64 sentinels |
+| `core` | the sum over compiled `clojure_*` namespaces | x86-64 sentinels |
+| `ir` | the whole object | portable `--ir-stats` counters |
+| `manifest` | runtime modules linked | `--link-report` |
+
+[`structure/metrics.tsv`](structure/metrics.tsv) defines each metric, its unit,
+origin and limit. The limit is the allowed relative increase per row: `0` means
+the row must not grow, and `-` marks an informational metric, whose changes are
+reported and never reject. Specialization counters are informational, for
+example, because their growth is the goal.
+
+`make lisp-structure` checks a fresh collection against the baseline. It rejects
+the run in three cases:
+
+- a row grows beyond its limit;
+- a baseline row is missing, such as a lost function symbol;
+- the toolchain, Cranelift version, target, build options or objdump version
+  differ from the baseline header.
+
+The check never writes the baseline. Regenerating it is the explicit `make
+lisp-structure-baseline`, and its diff belongs in the PR that changes the
+generated code. To compare a candidate with a control compiler, write a
+baseline with `CLJN_NATIVE=<control> benchmarks/lisp/structure.sh
+--write-baseline --baseline /tmp/control.tsv`. Then check the candidate with
+`--baseline /tmp/control.tsv`.
+
+The x86 sentinels are heuristics over AT&T `objdump` text. A linear scan tracks
+which registers hold a `lea`-materialized symbol, and ignores control flow.
+They count what remains after Cranelift, so they differ from the portable
+counters by design. For example, `gc_sp_stores` counts the stores to the
+`gc_sp` global left in the code, while `--ir-stats` `gc_sp_global_stores` counts
+what codegen emits. Likewise, `gc_stack_stores` counts every shadow-stack write,
+while `root_stores` counts only the fixed local slots. Neither kind sets a
+universal target, such as one `lea` per function or zero register calls.
+Static counts are structural evidence, not time: the A/B gate measures
+execution.
 
 ## Interpreting results
 
