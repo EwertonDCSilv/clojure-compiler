@@ -4,6 +4,7 @@ use super::*;
 use crate::constants::collect_strings;
 
 mod fixnum_overflow;
+mod gc_sp_state;
 mod root_addressing;
 
 #[test]

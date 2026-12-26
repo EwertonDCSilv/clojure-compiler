@@ -87,6 +87,7 @@ use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
 use runtime_calls::Targets;
 use runtime_imports::RuntimeImports;
+use shadow_stack::SlotKind;
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
 /// Embeds the C runtime fragments, in the listed order, as the single
@@ -531,6 +532,11 @@ struct FnGen<'a> {
     /// before every call that may trigger GC; reloaded after calls that modify
     /// the global (e.g. `cljn_spread_args`).
     gc_sp_var: Option<Variable>,
+    /// The block and value of `gc_sp_var` that the global `gc_sp` is known
+    /// to hold, after a load or flush in that block (#483).
+    sp_global: Option<(Block, CValue)>,
+    /// The root slot stores of the current block since its last call (#483).
+    slot_stores: shadow_stack::SlotStores,
     /// Compact source-local to shadow-stack slot mapping.
     root_slots: HashMap<u32, u32>,
     /// Current closure `self`, used to read capture slots.
@@ -576,6 +582,8 @@ impl<'a> FnGen<'a> {
             recur_targets: Vec::new(),
             frame_base: None,
             gc_sp_var: None,
+            sp_global: None,
+            slot_stores: shadow_stack::SlotStores::default(),
             root_slots: HashMap::new(),
             self_var: None,
             next_const,
@@ -955,6 +963,7 @@ impl<'a> FnGen<'a> {
             .load(types::I64, M::trusted(), sp_addr, 0);
         self.builder.def_var(v, sp);
         self.gc_sp_var = Some(v);
+        self.record_global_sp(sp);
         v
     }
     /// Reads the cached shadow-stack pointer, loading it from `gc_sp` on first use.
@@ -968,36 +977,12 @@ impl<'a> FnGen<'a> {
         let v = self.ensure_sp_var();
         self.builder.def_var(v, val);
     }
-    /// Stores the cached `gc_sp` to the global so that GC or callee functions
-    /// see the current root depth.  Called before every runtime call.
-    fn flush_sp(&mut self) {
-        if let Some(v) = self.gc_sp_var {
-            let sp_addr = self.addr_gc_sp();
-            let sp = self.builder.use_var(v);
-            self.builder.ins().store(M::trusted(), sp, sp_addr, 0);
-            self.stats.borrow_mut().gc_sp_global_stores += 1;
-        }
-    }
-    /// Reloads `gc_sp` from the global into the cache.  Called after calls
-    /// that may modify the global (e.g. `cljn_spread_args`).
-    fn sync_sp(&mut self) {
-        if let Some(v) = self.gc_sp_var {
-            let sp_addr = self.addr_gc_sp();
-            let sp = self
-                .builder
-                .ins()
-                .load(types::I64, M::trusted(), sp_addr, 0);
-            self.builder.def_var(v, sp);
-        }
-    }
-    // -- Direct shadow-stack root stores (ADR-0006 phase 3) ---------------
     /// Pushes one root: stores `v` at `gc_stack[gc_sp]` and increments the
     /// cached sp.  The global is not written until the next `flush_sp`.
     fn gc_push_val(&mut self, v: CValue) {
         let sp = self.read_sp();
-        let (elem, offset) = self.slot_ref(sp, 0);
-        self.builder.ins().store(M::trusted(), v, elem, offset);
-        let sp1 = self.builder.ins().iadd_imm_s(sp, 1);
+        self.store_slot(SlotKind::Push, (sp, 0), v);
+        let sp1 = self.offset_sp(sp, 1);
         self.write_sp(sp1);
     }
     /// Pops `n` roots pushed by this function by lowering the cached pointer; no
@@ -1005,7 +990,7 @@ impl<'a> FnGen<'a> {
     fn gc_popn(&mut self, n: usize) {
         if n > 0 {
             let sp = self.read_sp();
-            let sp2 = self.builder.ins().iadd_imm_s(sp, -(n as i64));
+            let sp2 = self.offset_sp(sp, -(n as i64));
             self.write_sp(sp2);
         }
     }
@@ -1023,9 +1008,9 @@ impl<'a> FnGen<'a> {
             .root_slots
             .get(&slot)
             .expect("slot heap-capable precisa de root planejado");
-        let (elem, offset) = self.slot_ref(base, root_slot as i64);
-        self.builder.ins().store(M::trusted(), v, elem, offset);
-        self.stats.borrow_mut().root_stores += 1;
+        if self.store_slot(SlotKind::Frame, (base, i64::from(root_slot)), v) {
+            self.stats.borrow_mut().root_stores += 1;
+        }
     }
     /// Binds a heap-capable local and mirrors it into its root slot.
     fn bind_local(&mut self, slot: u32, v: CValue) {

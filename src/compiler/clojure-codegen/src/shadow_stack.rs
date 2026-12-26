@@ -15,6 +15,25 @@
 //! slot of a frame root or the depth of a push, becomes the immediate offset
 //! of the access (#509).
 //!
+//! The global `gc_sp` is written by a flush before each call and reloaded
+//! after it (#483). `FnGen::sp_global` records the value the global holds,
+//! valid only in the block where it was loaded or flushed, and a flush of
+//! that same value in that block is elided: two calls with no push or pop
+//! between them store `gc_sp` once. A push and its pop fold back into the
+//! same SSA value. The reload is kept: skipping it after a call that leaves
+//! `gc_sp` unchanged keeps the pre-call value live across the call, which
+//! costs a callee-saved register and measured more instructions than the
+//! reload on lisp-bench `fib` and `loop`.
+//!
+//! A root store that writes the value a slot already holds is elided as
+//! well (#483): [`SlotStores`] keeps the values the frame and push stores of
+//! the current block wrote since its last call. A call forgets them, since a
+//! callee writes the slots above `gc_sp`, which include popped push slots.
+//!
+//! INVARIANT: the record is per block, so control flow from another block,
+//! a loop header or an exception handler never inherits it, and the next
+//! call there flushes.
+//!
 //! GC: the shadow-stack layout, the zeroed-slot invariant and the rule that the
 //! global `gc_sp` is current before any runtime call or generated callee are
 //! unchanged. Every caller of [`FnGen::inline_argv`] flushes `gc_sp` before the
@@ -25,11 +44,163 @@ use crate::constants::{GC_STACK_CAP, NIL};
 use crate::gc_frame::inline_frame_entry;
 use crate::{CValue, FnGen};
 use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::Block;
 use cranelift_codegen::ir::{
     types, InstBuilder, InstructionData, MemFlagsData as M, Opcode, ValueDef,
 };
 
+/// Which shadow-stack slots a root store writes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SlotKind {
+    /// A root slot of the function's frame, indexed from the frame base.
+    Frame,
+    /// A temporary pushed above the frame, indexed from the cached `gc_sp`.
+    Push,
+}
+
+/// The values one kind of slot store wrote, by slot offset from one base.
+#[derive(Debug, Default)]
+struct SlotTable {
+    /// The index value the offsets are relative to.
+    base: Option<CValue>,
+    /// The value last stored at each offset.
+    values: Vec<(i64, CValue)>,
+}
+
+impl SlotTable {
+    /// Whether the slot at `offset` from `base` holds `value`.
+    fn holds(&self, base: CValue, offset: i64, value: CValue) -> bool {
+        self.base == Some(base) && self.values.contains(&(offset, value))
+    }
+
+    /// Records that `value` was stored at `offset` from `base`. A store from
+    /// another base may alias any recorded slot, so it forgets them.
+    fn record(&mut self, base: CValue, offset: i64, value: CValue) {
+        if self.base != Some(base) {
+            self.base = Some(base);
+            self.values.clear();
+        }
+        self.values.retain(|(recorded, _)| *recorded != offset);
+        self.values.push((offset, value));
+    }
+}
+
+/// The root slot stores of the current block since its last call (#483).
+///
+/// INVARIANT: frame slots lie below the first push slot, so the two tables
+/// never describe the same slot.
+#[derive(Debug, Default)]
+pub(crate) struct SlotStores {
+    /// The block the tables describe.
+    block: Option<Block>,
+    frame: SlotTable,
+    pushes: SlotTable,
+}
+
+impl SlotStores {
+    /// The table of `kind` for `block`, emptied when `block` changed.
+    fn table(&mut self, block: Option<Block>, kind: SlotKind) -> &mut SlotTable {
+        if self.block != block {
+            self.forget();
+            self.block = block;
+        }
+        match kind {
+            SlotKind::Frame => &mut self.frame,
+            SlotKind::Push => &mut self.pushes,
+        }
+    }
+
+    /// Forgets every recorded store, at a call.
+    pub(crate) fn forget(&mut self) {
+        self.frame = SlotTable::default();
+        self.pushes = SlotTable::default();
+    }
+}
+
 impl FnGen<'_> {
+    /// Stores `value` at `gc_stack[index + slot]` unless this block already
+    /// stored it there since its last call, and returns whether it stored.
+    pub(crate) fn store_slot(
+        &mut self,
+        kind: SlotKind,
+        (index, slot): (CValue, i64),
+        value: CValue,
+    ) -> bool {
+        let (base, constant) = self.constant_offset(index);
+        let offset = constant.saturating_add(slot);
+        let block = self.builder.current_block();
+        if self
+            .slot_stores
+            .table(block, kind)
+            .holds(base, offset, value)
+        {
+            return false;
+        }
+        let (address, immediate) = self.slot_ref(index, slot);
+        self.builder
+            .ins()
+            .store(M::trusted(), value, address, immediate);
+        self.slot_stores
+            .table(block, kind)
+            .record(base, offset, value);
+        true
+    }
+
+    /// Stores the cached `gc_sp` to the global so that GC or callee functions
+    /// see the current root depth. Called before every call; elided when the
+    /// global already holds the cached value in this block (#483).
+    pub(crate) fn flush_sp(&mut self) {
+        let Some(variable) = self.gc_sp_var else {
+            return;
+        };
+        self.slot_stores.forget();
+        let sp = self.builder.use_var(variable);
+        if self.global_sp_is(sp) {
+            return;
+        }
+        let address = self.addr_gc_sp();
+        self.builder.ins().store(M::trusted(), sp, address, 0);
+        self.stats.borrow_mut().gc_sp_global_stores += 1;
+        self.record_global_sp(sp);
+    }
+
+    /// Reloads `gc_sp` from the global into the cache after a call.
+    pub(crate) fn sync_sp(&mut self) {
+        let Some(variable) = self.gc_sp_var else {
+            return;
+        };
+        self.slot_stores.forget();
+        let address = self.addr_gc_sp();
+        let sp = self
+            .builder
+            .ins()
+            .load(types::I64, M::trusted(), address, 0);
+        self.builder.def_var(variable, sp);
+        self.record_global_sp(sp);
+    }
+
+    /// Records that the global `gc_sp` holds `sp` in the current block.
+    pub(crate) fn record_global_sp(&mut self, sp: CValue) {
+        self.sp_global = self.builder.current_block().map(|block| (block, sp));
+    }
+
+    /// Whether the global `gc_sp` is known to hold `sp` in the current block.
+    fn global_sp_is(&self, sp: CValue) -> bool {
+        let current = self.builder.current_block();
+        current.is_some() && self.sp_global == current.map(|block| (block, sp))
+    }
+
+    /// `sp + delta`, folded into the constant of `sp` when an `iadd` of an
+    /// `iconst` defines it, so a push followed by its pop yields `sp` itself.
+    pub(crate) fn offset_sp(&mut self, sp: CValue, delta: i64) -> CValue {
+        let (variable, constant) = self.constant_offset(sp);
+        match constant.checked_add(delta) {
+            Some(0) => variable,
+            Some(total) => self.builder.ins().iadd_imm_s(variable, total),
+            None => self.builder.ins().iadd_imm_s(sp, delta),
+        }
+    }
+
     /// Address of the runtime global `gc_sp`. ABI: `gc_sp` in runtime/10_gc.c.
     pub(crate) fn addr_gc_sp(&mut self) -> CValue {
         let global = self.data_ref(self.rt.gc_sp_data);

@@ -372,3 +372,15 @@ proposal this incident produced.
   This relies on the runtime being linked into the executable, which both
   link strategies of `runtime_cache` do; executables link with and without
   PIE. Closure and protocol calls stay indirect.
+- **Redundant `gc_sp` flushes and root stores (#483).** `FnGen` records the
+  value the global `gc_sp` holds after a load or flush, valid only in that
+  block, and elides a flush of the same value there; a push and its pop fold
+  back into the same SSA value, so two calls with no net push between them
+  store `gc_sp` once. A root store of the value its slot already holds since
+  the block's last call is elided too; a call forgets the recorded stores,
+  since a callee writes the slots above `gc_sp`. The reload after each call
+  is kept: skipping it for callees that leave `gc_sp` unchanged kept the
+  pre-call value live across the call in a callee-saved register and
+  measured more instructions on lisp-bench `fib` (+1 per call) and `loop`.
+  A join of control flow starts with no record; the conservative CFG merge
+  of these states belongs to the IR (#511).

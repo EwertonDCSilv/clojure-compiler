@@ -185,6 +185,13 @@ tags.
   through a register (#482). The runtime is linked into the executable, with
   or without PIE; closure and protocol calls stay indirect. ADR-0018 records
   the decision.
+- A call no longer stores `gc_sp` when the global already holds its value in
+  the same block, for example after the reload of a previous call with no net
+  push between them, and a root store of the value its shadow-stack slot
+  already holds since the block's last call is elided (#483). A push followed
+  by its pop folds back into the same value. With #509, lisp-bench `loop` runs
+  52 instead of 63 instructions per iteration and `fib` 79 instead of 90.5 per
+  call.
 
 ## [0.0.5] - 2026-12-25
 
