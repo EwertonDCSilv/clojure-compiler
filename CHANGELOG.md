@@ -92,7 +92,9 @@ tags.
   `Ast::MakeFn` or `Ast::DefGlobal` now end in `..`, so a new field on those
   variants only touches their constructors. The scalar IR lowering takes the
   primitive-to-operation tables and the result representation out of
-  `lower_primitive` (70 to 42 lines). This prepares the source spans of #493 and
+  `lower_primitive` (70 to 42 lines), and `Function`, `FnMethod`, `Dispatch` and
+  `Program` move from `ast.rs` to `ast/function.rs` (789 to 703 lines), keeping
+  their public paths. This prepares the source spans of #493 and #1405 and
   changes no behavior: the 20 lisp-bench executables are byte for byte identical
   to master's.
 
