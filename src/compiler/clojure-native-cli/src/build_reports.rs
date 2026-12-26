@@ -2,6 +2,7 @@
 //! lowering metrics (`--ir-stats`) and the runtime link report
 //! (`--link-report`, #1211).
 
+use clojure_codegen::CompiledObject;
 use std::path::Path;
 
 /// Writes report `contents` to `path`, creating its parent directory.
@@ -31,4 +32,27 @@ pub(crate) fn write(path: &Path, contents: &str, what: &str) -> Result<(), ()> {
             path.display()
         );
     })
+}
+
+/// Writes the reports a build asked for from `compiled`: the structural metrics
+/// to `ir_stats`, then the runtime link report to `link_report`. A link plan
+/// that cannot be computed is written as a `# message` line.
+///
+/// # Errors
+///
+/// As [`write()`], stopping at the first report that cannot be written.
+pub(crate) fn write_requested(
+    compiled: &CompiledObject,
+    ir_stats: Option<&Path>,
+    link_report: Option<&Path>,
+) -> Result<(), ()> {
+    if let Some(path) = ir_stats {
+        write(path, &compiled.stats.to_json(), "otimização")?;
+    }
+    if let Some(path) = link_report {
+        let report = clojure_codegen::runtime_modules::link_report(&compiled.runtime_symbols)
+            .unwrap_or_else(|error| format!("# {error}\n"));
+        write(path, &report, "link")?;
+    }
+    Ok(())
 }

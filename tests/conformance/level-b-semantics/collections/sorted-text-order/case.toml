@@ -11,8 +11,3 @@ timeout_ms = 10000
 gc_stress = false
 reason = "sort, sorted-set and sorted-map order text as the JVM's compareTo: strings by UTF-16 unit (U+FFFF after U+1F600), keywords and symbols by namespace and then name, chars by code point; compare keeps the magnitude through vectors (#1243)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1243"
-
-[expectations.bootstrap]
-status = "xfail"
-reason = "The bootstrap interpreter stops at `símbolo não resolvido: sorted-set`: sorted collections are runtime primitives it does not provide."
-tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1281"

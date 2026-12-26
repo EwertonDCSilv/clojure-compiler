@@ -133,11 +133,12 @@ impl<'a> Analyzer<'a> {
             Form::Int(n) => Ok(int_literal(*n)),
             Form::Float(x) => Ok(Ast::Float(*x)),
             Form::Str(s) => Ok(Ast::Str(s.clone())),
-            Form::Char(c) => Ok(Ast::Call {
-                // Character literals lower through `char` to an immediate code point.
-                callee: Callee::Prim(Prim::CharOf),
-                args: vec![Ast::Int(*c as u32 as i64)],
-            }),
+            // Character literals lower through `char` to an immediate code point.
+            Form::Char(c) => Ok(Ast::call(
+                Callee::Prim(Prim::CharOf),
+                vec![Ast::Int(*c as u32 as i64)],
+                Some(f.span),
+            )),
             // A namespaced keyword is a keyword whose name contains a slash, e.g.
             // `:cljn.error/domain` -> keyword text `cljn.error/domain` (ADR-0013 §7).
             Form::Keyword(n) => Ok(Ast::Keyword(keyword_text(n))),
@@ -172,10 +173,8 @@ impl<'a> Analyzer<'a> {
             }
             if let Some(id) = dyn_var_id(name) {
                 // A dynamic Var in value position lowers to `(var-get id)`.
-                return Ok(Ast::Call {
-                    callee: Callee::Prim(Prim::VarGet),
-                    args: vec![Ast::Int(id)],
-                });
+                let var_get = Callee::Prim(Prim::VarGet);
+                return Ok(Ast::call(var_get, vec![Ast::Int(id)], Some(span)));
             }
         }
         // Top-level reference: resolve per-namespace to a mangled symbol.
@@ -243,20 +242,18 @@ impl<'a> Analyzer<'a> {
     ) -> Result<Ast, Diagnostic> {
         let Some((head, args)) = items.split_first() else {
             // `()` is self-evaluating: it builds the empty list, as `'()` does.
-            return Ok(Ast::Call {
-                callee: Callee::Prim(Prim::List),
-                args: Vec::new(),
-            });
+            return Ok(Ast::call(Callee::Prim(Prim::List), Vec::new(), Some(span)));
         };
 
         // `(:kw coll)` → (get coll :kw); supports namespaced keywords too.
         if let Form::Keyword(n) = head.node.strip_meta() {
             if args.len() == 1 {
                 let coll = self.analyze(&args[0], false)?;
-                return Ok(Ast::Call {
-                    callee: Callee::Prim(Prim::Get),
-                    args: vec![coll, Ast::Keyword(keyword_text(n))],
-                });
+                return Ok(Ast::call(
+                    Callee::Prim(Prim::Get),
+                    vec![coll, Ast::Keyword(keyword_text(n))],
+                    Some(span),
+                ));
             }
         }
 
@@ -264,10 +261,7 @@ impl<'a> Analyzer<'a> {
         let Form::Symbol(op) = head.node.strip_meta() else {
             let f = self.analyze(head, false)?;
             let a = self.analyze_seq(args)?;
-            return Ok(Ast::CallValue {
-                f: Box::new(f),
-                args: a,
-            });
+            return Ok(Ast::call_value(f, a, Some(span)));
         };
         // A qualified operator (`alias/fn`) is never a special form; resolve it
         // per-namespace (ADR-0013).
@@ -320,10 +314,11 @@ impl<'a> Analyzer<'a> {
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.
                 let body_fn = self.make_lambda(vec![], args.to_vec(), span)?;
-                Ok(Ast::Call {
-                    callee: Callee::Prim(Prim::WithOutStr),
-                    args: vec![body_fn],
-                })
+                Ok(Ast::call(
+                    Callee::Prim(Prim::WithOutStr),
+                    vec![body_fn],
+                    Some(span),
+                ))
             }
             "binding" => self.analyze_binding(args, span),
             n if crate::lexical_extend::is_registration(n) => self.register(n, args, span),
@@ -335,25 +330,21 @@ impl<'a> Analyzer<'a> {
                     return Err(unsupported("with-in-str requer a string de entrada", span));
                 }
                 let s = self.analyze(&args[0], false)?;
-                let reader = Ast::Call {
-                    callee: Callee::Prim(Prim::StringReader),
-                    args: vec![s],
-                };
+                let reader = Ast::call(Callee::Prim(Prim::StringReader), vec![s], Some(span));
                 let body_fn = self.make_lambda(vec![], args[1..].to_vec(), span)?;
-                Ok(Ast::Call {
-                    callee: Callee::Prim(Prim::WithBinding),
-                    args: vec![Ast::Int(3), reader, body_fn], // 3 = *in*
-                })
+                let args = vec![Ast::Int(3), reader, body_fn]; // 3 = *in*
+                Ok(Ast::call(Callee::Prim(Prim::WithBinding), args, Some(span)))
             }
             "__cljn-with-binding" => {
                 // Internal binding form produced by desugaring: `(id value thunk)`.
                 let id = self.analyze(&args[0], false)?;
                 let val = self.analyze(&args[1], false)?;
                 let thunk = self.analyze(&args[2], false)?;
-                Ok(Ast::Call {
-                    callee: Callee::Prim(Prim::WithBinding),
-                    args: vec![id, val, thunk],
-                })
+                Ok(Ast::call(
+                    Callee::Prim(Prim::WithBinding),
+                    vec![id, val, thunk],
+                    Some(span),
+                ))
             }
             "apply" => {
                 if args.len() < 2 {
@@ -362,18 +353,16 @@ impl<'a> Analyzer<'a> {
                 let f = self.analyze(&args[0], false)?;
                 let coll = self.analyze(&args[args.len() - 1], false)?;
                 let fixed = self.analyze_seq(&args[1..args.len() - 1])?;
-                Ok(Ast::Apply {
-                    f: Box::new(f),
-                    fixed,
-                    coll: Box::new(coll),
-                })
+                Ok(Ast::apply(f, fixed, coll, Some(span)))
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
-            "get-method" | "prefer-method" => match self.analyze_multi_query(&op.name, args) {
-                Some(lowered) => lowered,
-                None => self.resolve_call(op.ns.as_deref(), &op.name, args, span),
-            },
+            "get-method" | "prefer-method" => {
+                match self.analyze_multi_query(&op.name, args, span) {
+                    Some(lowered) => lowered,
+                    None => self.resolve_call(op.ns.as_deref(), &op.name, args, span),
+                }
+            }
             "instance?" => match self
                 .analyze_multi_fn_instance(args)
                 .or_else(|| self.analyze_instance(args, span))
@@ -448,6 +437,7 @@ impl<'a> Analyzer<'a> {
         ns: Option<&str>,
         name: &str,
         args: &[SForm],
+        span: Span,
     ) -> Result<Option<Ast>, Diagnostic> {
         let Some(prim) = core_intrinsic(name, args.len()) else {
             return Ok(None);
@@ -459,10 +449,7 @@ impl<'a> Analyzer<'a> {
             return Ok(None);
         }
         let args = self.analyze_seq(args)?;
-        Ok(Some(Ast::Call {
-            callee: Callee::Prim(prim),
-            args,
-        }))
+        Ok(Some(Ast::call(Callee::Prim(prim), args, Some(span))))
     }
 
     /// Resolves calls to locals, namespace bindings, or core primitives.
@@ -475,14 +462,11 @@ impl<'a> Analyzer<'a> {
         span: Span,
     ) -> Result<Ast, Diagnostic> {
         if ns.is_none() || is_core(ns) {
-            if let Some(call) = self.core_intrinsic_call(ns, name, args)? {
+            if let Some(call) = self.core_intrinsic_call(ns, name, args, span)? {
                 return Ok(call);
             }
             if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
-                return Ok(Ast::CallValue {
-                    f: Box::new(ast),
-                    args: self.analyze_seq(args)?,
-                });
+                return Ok(Ast::call_value(ast, self.analyze_seq(args)?, Some(span)));
             }
             if let Some(prim) = prim_of(name).filter(|_| {
                 ns.is_some()
@@ -500,20 +484,18 @@ impl<'a> Analyzer<'a> {
                     return Ok(call);
                 }
                 check_prim_arity(prim, args.len(), span)?;
-                return Ok(Ast::Call {
-                    callee: Callee::Prim(prim),
-                    args: self.analyze_seq(args)?,
-                });
+                return Ok(Ast::call(
+                    Callee::Prim(prim),
+                    self.analyze_seq(args)?,
+                    Some(span),
+                ));
             }
         }
         if let Some(sym) = self.resolve_top(ns, name) {
             if let Some(&idx) = self.globals.get(&sym) {
                 // A global holding a callable value is invoked indirectly.
                 let a = self.analyze_seq(args)?;
-                return Ok(Ast::CallValue {
-                    f: Box::new(Ast::GlobalRef(idx)),
-                    args: a,
-                });
+                return Ok(Ast::call_value(Ast::GlobalRef(idx), a, Some(span)));
             }
             if let Some(arities) = self.sigs.get(&sym) {
                 if !arity_accepts(arities, args.len()) {
@@ -524,10 +506,7 @@ impl<'a> Analyzer<'a> {
                     .with_span(span));
                 }
                 let a = self.analyze_seq(args)?;
-                return Ok(Ast::Call {
-                    callee: Callee::Fn(sym),
-                    args: a,
-                });
+                return Ok(Ast::call(Callee::Fn(sym), a, Some(span)));
             }
         }
         if let Some(lowered) = self.analyze_interop(ns, name, args, span) {
@@ -688,7 +667,7 @@ impl<'a> Analyzer<'a> {
         self.frames.push(frame);
         let mut methods = Vec::new();
         let mut variadic_seen = false;
-        for (params, rest, body_forms) in decls {
+        for (params, rest, body_forms, arity_span) in decls {
             if rest.is_some() {
                 if variadic_seen {
                     self.frames.pop();
@@ -718,6 +697,7 @@ impl<'a> Analyzer<'a> {
                     rest: rest.clone(),
                     body,
                     optimization: MethodOptimization::default(),
+                    span: Some(arity_span.unwrap_or(span)),
                 }),
                 Err(d) => {
                     self.frames.pop();
@@ -739,24 +719,15 @@ impl<'a> Analyzer<'a> {
         span: Span,
     ) -> Result<Ast, Diagnostic> {
         let arity = params.len();
-        let decls = vec![(params, None, body)];
+        let decls = vec![(params, None, body, None)];
         let mut frame = Frame::new(true);
         frame.capture_field_cells = true;
         let (methods, lc, captures) = self.analyze_methods_in_frame(&decls, frame, span)?;
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;
-        self.functions.push(Function {
-            name: name.clone(),
-            methods,
-            local_count: lc,
-            is_lambda: true,
-            dispatch: Dispatch::None,
-        });
-        Ok(Ast::MakeFn {
-            lambda: name,
-            arity,
-            captures,
-        })
+        let function = Function::of_methods(name.clone(), methods, lc, true, Some(span));
+        self.functions.push(function);
+        Ok(Ast::make_fn(name, arity, captures, Some(span)))
     }
 
     /// Lowers `try`, its `catch` clauses, and optional `finally` into thunks.
@@ -785,10 +756,11 @@ impl<'a> Analyzer<'a> {
             Some(forms) => self.make_lambda(vec![], forms, span)?,
             None => Ast::Nil,
         };
-        Ok(Ast::Call {
-            callee: Callee::Prim(Prim::Try),
-            args: vec![body_fn, catch_fn, finally_fn],
-        })
+        Ok(Ast::call(
+            Callee::Prim(Prim::Try),
+            vec![body_fn, catch_fn, finally_fn],
+            Some(span),
+        ))
     }
 
     /// Lowers `with-open` to nested bindings and `try/finally` cleanup with
@@ -833,18 +805,9 @@ impl<'a> Analyzer<'a> {
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;
         let arity = methods[0].params.len();
-        self.functions.push(Function {
-            name: name.clone(),
-            methods,
-            local_count: lc,
-            is_lambda: true,
-            dispatch: Dispatch::None,
-        });
-        Ok(Ast::MakeFn {
-            lambda: name,
-            arity,
-            captures,
-        })
+        let function = Function::of_methods(name.clone(), methods, lc, true, Some(span));
+        self.functions.push(function);
+        Ok(Ast::make_fn(name, arity, captures, Some(span)))
     }
 }
 

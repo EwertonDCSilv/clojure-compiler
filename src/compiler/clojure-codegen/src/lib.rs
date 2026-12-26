@@ -803,13 +803,13 @@ impl<'a> FnGen<'a> {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in args {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in fixed {
                     self.collect_bound_roots(argument, environment, rooted);
@@ -896,6 +896,7 @@ impl<'a> FnGen<'a> {
             Ast::Call {
                 callee: Callee::ProvenFixnumPrim(Prim::Mod),
                 args,
+                ..
             } => self.gen_raw_fixnum_prim(Prim::Mod, args),
             _ => {
                 let (tagged, pushed) = self.operand(ast)?;
@@ -1469,7 +1470,7 @@ impl<'a> FnGen<'a> {
                 Flow::Val(v)
             }
             // Initialize a top-level def global once, in source order; yields nil.
-            Ast::DefGlobal { index, value } => {
+            Ast::DefGlobal { index, value, .. } => {
                 let (v, pushed) = self.operand(value)?;
                 let i = self.builder.ins().iconst(types::I64, *index as i64);
                 self.call2(self.rt.global_set, i, v); // store; now a permanent root
@@ -1532,7 +1533,7 @@ impl<'a> FnGen<'a> {
             Ast::If(test, then, els) => self.gen_if(test, then, els)?,
             Ast::Loop { slots, body } => self.gen_loop(slots, body)?,
             Ast::Recur(args) => self.gen_recur(args)?,
-            Ast::Call { callee, args } => {
+            Ast::Call { callee, args, .. } => {
                 let v = self.gen_call(callee, args)?; // Net-zero; result is not pushed.
                                                       // Immediate results need no root.
                 if self.kind_of(ast, &HashMap::new()) == VKind::Heap {
@@ -1540,12 +1541,12 @@ impl<'a> FnGen<'a> {
                 }
                 Flow::Val(v)
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 let v = self.gen_call_value(f, args)?; // net-0
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 let v = self.gen_apply(f, fixed, coll)?; // net-0
                 self.gc_push_val(v);
                 Flow::Val(v)
@@ -1589,6 +1590,7 @@ impl<'a> FnGen<'a> {
                 lambda,
                 arity,
                 captures,
+                ..
             } => self.gen_make_fn(lambda, *arity, captures)?,
             Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Keyword)),
             Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Symbol)),

@@ -30,15 +30,18 @@ fn collects_strings_from_every_nested_ast_container() {
         ),
         Ast::Recur(vec![Ast::Str("recur".into())]),
         Ast::MakeFn {
+            span: None,
             lambda: "lambda".into(),
             arity: 1,
             captures: vec![Ast::Str("capture".into())],
         },
         Ast::CallValue {
+            span: None,
             f: Box::new(Ast::Str("callable".into())),
             args: vec![Ast::Str("argument".into())],
         },
         Ast::Apply {
+            span: None,
             f: Box::new(Ast::Str("apply".into())),
             fixed: vec![Ast::Str("fixed".into())],
             coll: Box::new(Ast::Str("collection".into())),
@@ -61,6 +64,7 @@ fn collects_strings_from_every_nested_ast_container() {
             body: Box::new(Ast::Str("let-body".into())),
         },
         Ast::Call {
+            span: None,
             callee: Callee::Prim(Prim::Print),
             args: vec![Ast::Str("call-arg".into())],
         },
@@ -140,12 +144,15 @@ fn adr15_reports_a_specialized_call_without_generic_argv_spills() {
     let function_name = "test/add".to_string();
     let program = Program {
         functions: vec![clojure_analyzer::Function {
+            span: None,
             name: function_name.clone(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["left".into(), "right".into()],
                 rest: None,
                 // `mod` keeps a proven fixnum return; `+` may box (ADR-0026).
                 body: Ast::Call {
+                    span: None,
                     callee: Callee::Prim(Prim::Mod),
                     args: vec![Ast::Local(0), Ast::Local(1)],
                 },
@@ -156,6 +163,7 @@ fn adr15_reports_a_specialized_call_without_generic_argv_spills() {
             dispatch: Dispatch::None,
         }],
         main_body: vec![Ast::Call {
+            span: None,
             callee: Callee::Fn(function_name),
             args: vec![Ast::Int(20), Ast::Int(22)],
         }],
@@ -188,8 +196,10 @@ fn adr15_compacts_fixnum_locals_but_keeps_an_escaped_generic_boundary() {
     let function_name = "test/escaped".to_string();
     let program = Program {
         functions: vec![clojure_analyzer::Function {
+            span: None,
             name: function_name.clone(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["unknown".into()],
                 rest: None,
                 body: Ast::Let {
@@ -232,6 +242,7 @@ fn adr15_compacts_fixnum_locals_but_keeps_an_escaped_generic_boundary() {
 #[test]
 fn adr15_compiles_every_proven_fixnum_operation_and_raw_mod() {
     let call = |primitive, args| Ast::Call {
+        span: None,
         callee: Callee::Prim(primitive),
         args,
     };
@@ -270,8 +281,10 @@ fn adr15_compiles_every_proven_fixnum_operation_and_raw_mod() {
     let function_name = "test/raw-operations".to_string();
     let program = Program {
         functions: vec![clojure_analyzer::Function {
+            span: None,
             name: function_name.clone(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["left".into(), "right".into()],
                 rest: None,
                 body,
@@ -282,6 +295,7 @@ fn adr15_compiles_every_proven_fixnum_operation_and_raw_mod() {
             dispatch: Dispatch::None,
         }],
         main_body: vec![Ast::Call {
+            span: None,
             callee: Callee::Fn(function_name),
             args: vec![Ast::Int(4), Ast::Int(9)],
         }],
@@ -326,11 +340,14 @@ fn adr18_d1_gc_sp_flushed_once_per_call_not_per_push() {
     let function_name = "test/three-arg-assoc".to_string();
     let program = Program {
         functions: vec![clojure_analyzer::Function {
+            span: None,
             name: function_name.clone(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["coll".into(), "k".into(), "v".into()],
                 rest: None,
                 body: Ast::Call {
+                    span: None,
                     callee: Callee::Prim(Prim::Assoc),
                     args: vec![Ast::Local(0), Ast::Local(1), Ast::Local(2)],
                 },
@@ -341,6 +358,7 @@ fn adr18_d1_gc_sp_flushed_once_per_call_not_per_push() {
             dispatch: Dispatch::None,
         }],
         main_body: vec![Ast::Call {
+            span: None,
             callee: Callee::Fn(function_name),
             args: vec![Ast::Str("key".into()), Ast::Int(1), Ast::Int(2)],
         }],
@@ -381,8 +399,10 @@ fn codegen_diagnostics_use_stable_code() {
 fn runtime_calls_for_unary_body(body: Ast) -> u64 {
     let program = Program {
         functions: vec![clojure_analyzer::Function {
+            span: None,
             name: "test/unary".to_string(),
             methods: vec![FnMethod {
+                span: None,
                 params: vec!["x".into()],
                 rest: None,
                 body,
@@ -403,6 +423,7 @@ fn runtime_calls_for_unary_body(body: Ast) -> u64 {
 
 fn char_of(arg: Ast) -> Ast {
     Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::CharOf),
         args: vec![arg],
     }
@@ -438,6 +459,7 @@ fn persistent_vector_test_is_inline() {
     // it inline.
     let baseline = runtime_calls_for_unary_body(Ast::Int(0));
     let test = Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::Query(clojure_analyzer::QueryOp::PersistentVectorP)),
         args: vec![Ast::Local(0)],
     };
@@ -451,6 +473,7 @@ fn map_test_is_inline() {
     // #484: `map?` is a type-byte check like `cljn_mapp`, not a runtime call.
     let baseline = runtime_calls_for_unary_body(Ast::Int(0));
     let test = Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::MapP),
         args: vec![Ast::Local(0)],
     };
@@ -462,6 +485,7 @@ fn host_object_test_is_inline() {
     // #484: `reduce` checks for a reified IReduceInit with this type-byte test.
     let baseline = runtime_calls_for_unary_body(Ast::Int(0));
     let test = Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::HostObject(clojure_analyzer::HostObjectOp::IsHost)),
         args: vec![Ast::Local(0)],
     };
@@ -472,8 +496,10 @@ fn host_object_test_is_inline() {
 /// `function` and two immediates; `__lambda_0` is a capture-free binary lambda.
 fn runtime_calls_for_call_with(callee: &str, function: Ast) -> u64 {
     let binary = |name: &str, is_lambda: bool| clojure_analyzer::Function {
+        span: None,
         name: name.to_string(),
         methods: vec![FnMethod {
+            span: None,
             params: vec!["a".into(), "b".into()],
             rest: None,
             body: Ast::Local(0),
@@ -484,8 +510,10 @@ fn runtime_calls_for_call_with(callee: &str, function: Ast) -> u64 {
         dispatch: Dispatch::None,
     };
     let ternary = clojure_analyzer::Function {
+        span: None,
         name: callee.to_string(),
         methods: vec![FnMethod {
+            span: None,
             params: vec!["f".into(), "init".into(), "coll".into()],
             rest: None,
             body: Ast::Local(1),
@@ -502,6 +530,7 @@ fn runtime_calls_for_call_with(callee: &str, function: Ast) -> u64 {
             ternary,
         ],
         main_body: vec![Ast::Call {
+            span: None,
             callee: Callee::Fn(callee.to_string()),
             args: vec![function, Ast::Int(0), Ast::Nil],
         }],
@@ -515,6 +544,7 @@ fn runtime_calls_for_call_with(callee: &str, function: Ast) -> u64 {
 
 fn lambda_with(captures: Vec<Ast>) -> Ast {
     Ast::MakeFn {
+        span: None,
         lambda: "__lambda_0".into(),
         arity: 2,
         captures,
@@ -551,6 +581,7 @@ fn function_values_become_constants_where_identity_is_unobservable() {
 
 fn equality(left: Ast, right: Ast) -> Ast {
     Ast::Call {
+        span: None,
         callee: Callee::Prim(Prim::Eq),
         args: vec![left, right],
     }

@@ -18,8 +18,13 @@ The entry points and data objects that generated code imports are rows of
 `runtime/abi.tsv` (#1209), with their C types, in declaration order. `make
 runtime-abi` generates their prototypes into `runtime/01_abi.c`, which the C compiler
 checks against each definition; `clojure-codegen` declares its Cranelift imports from
-the same table. A signature that changes on one side only fails to compile. GC effects
-are not part of the table yet (**Planned**, #1263).
+the same table. A signature that changes on one side only fails to compile. The fifth
+column states each function's GC effect (#1263): `alloc` when the function can reach
+`obj_alloc` or `gc_collect` in the runtime's call graph, or makes an indirect call,
+and `noalloc` otherwise. `make runtime-abi-gc` derives the column from the relocations
+of the runtime compiled with one section per function; `make runtime-abi` and `make
+runtime-inventory-check` fail when the table disagrees with the graph. Codegen reads
+the effect to assert that the calls it emits with unrooted live values are `noalloc`.
 
 O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 
