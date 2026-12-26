@@ -1,6 +1,9 @@
 //! Structural, dominance, representation, and GC-root verification.
 
-use crate::{compute_liveness, BlockId, Function, Representation, Terminator, ValueId};
+use crate::{
+    compute_liveness, BlockId, Function, FunctionAbi, Instruction, InstructionKind, Representation,
+    Terminator, ValueId,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -19,7 +22,7 @@ pub struct VerifyError {
 
 impl VerifyError {
     /// A verification error with `message`.
-    fn new(message: impl Into<String>) -> Self {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
@@ -49,6 +52,13 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
     }
 
     let mut definitions = BTreeMap::<ValueId, (BlockId, Option<usize>)>::new();
+    if function.abi == FunctionAbi::Tagged {
+        // INVARIANT: the entry block was found in `blocks` above.
+        let entry = &blocks[&function.entry].parameters;
+        entry
+            .iter()
+            .try_for_each(|param| require_tagged(function, param.value))?;
+    }
     for block in &function.blocks {
         for param in &block.parameters {
             if definitions.insert(param.value, (block.id, None)).is_some() {
@@ -82,11 +92,7 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
                     instruction.representation.expect("checked above"),
                 )?;
             }
-            if let crate::InstructionKind::RuntimeCall { symbol, .. } = &instruction.kind {
-                if symbol.is_empty() {
-                    return Err(VerifyError::new("runtime call sem símbolo"));
-                }
-            }
+            verify_instruction(function, instruction)?;
         }
     }
     if definitions.len() != function.representations.len() {
@@ -108,23 +114,70 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
             verify_use(operand, block.id, None, &definitions, &dominators)?;
         }
         verify_edges(function, block.id, &block.terminator, &blocks)?;
-        match &block.terminator {
-            Terminator::Return(value) | Terminator::Throw(value)
-                if function.representations[value] == Representation::FixnumUnboxed =>
-            {
-                return Err(VerifyError::new(format!(
-                    "v{} cruza ABI tagged ainda unboxed",
-                    value.0
-                )));
-            }
-            _ => {}
-        }
+        verify_terminator(function, block, &blocks)?;
     }
 
     if options.require_root_plan {
         verify_roots(function)?;
     }
     Ok(())
+}
+
+/// Checks the shape of one instruction: a named runtime symbol, a capture index
+/// below the function's captures, and tagged operands at a tagged call or
+/// definition boundary.
+fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<(), VerifyError> {
+    let tagged = match &instruction.kind {
+        InstructionKind::RuntimeCall { symbol, .. } if symbol.is_empty() => {
+            return Err(VerifyError::new("runtime call sem símbolo"));
+        }
+        InstructionKind::Capture { index, .. } if *index >= function.captures => {
+            return Err(VerifyError::new(format!(
+                "captura {index} fora das {} capturas da função",
+                function.captures
+            )));
+        }
+        InstructionKind::CallValue { .. }
+        | InstructionKind::Apply { .. }
+        | InstructionKind::MakeClosure { .. }
+        | InstructionKind::GlobalDefine { .. } => instruction.kind.operands(),
+        _ => Vec::new(),
+    };
+    tagged
+        .into_iter()
+        .try_for_each(|value| require_tagged(function, value))
+}
+
+/// Error when `value` is an unboxed fixnum, which may not cross a tagged ABI
+/// boundary.
+pub(crate) fn require_tagged(function: &Function, value: ValueId) -> Result<(), VerifyError> {
+    if function.representations.get(&value) == Some(&Representation::FixnumUnboxed) {
+        return Err(VerifyError::new(format!(
+            "v{} cruza ABI tagged ainda unboxed",
+            value.0
+        )));
+    }
+    Ok(())
+}
+
+/// Checks the ABI rules of a terminator: a tagged function returns, and every
+/// function throws, a tagged value; dispatch terminators follow
+/// [`crate::verify_dispatch::verify_dispatch`].
+fn verify_terminator(
+    function: &Function,
+    block: &crate::Block,
+    blocks: &BTreeMap<BlockId, &crate::Block>,
+) -> Result<(), VerifyError> {
+    match &block.terminator {
+        Terminator::Throw(value) => require_tagged(function, *value),
+        Terminator::Return(value) if function.abi == FunctionAbi::Tagged => {
+            require_tagged(function, *value)
+        }
+        Terminator::ArityDispatch(_) | Terminator::ForwardDispatch(_) => {
+            crate::verify_dispatch::verify_dispatch(function, block, blocks)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Error unless `value` has the `expected` representation.
@@ -292,7 +345,11 @@ fn verify_edges(
             (*then_target, then_arguments),
             (*else_target, else_arguments),
         ],
-        Terminator::Return(_) | Terminator::Throw(_) | Terminator::Unreachable => Vec::new(),
+        Terminator::Return(_)
+        | Terminator::Throw(_)
+        | Terminator::Unreachable
+        | Terminator::ArityDispatch(_)
+        | Terminator::ForwardDispatch(_) => Vec::new(),
     };
     for (target, arguments) in edges {
         let Some(block) = blocks.get(&target) else {

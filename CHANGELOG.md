@@ -9,6 +9,18 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The optimization IR models whole programs (#496). A `Module` now holds the
+  heap-constant pool, the number of globals, and the program entry.
+  - A Clojure function is one IR function. Its entry ends in `ArityDispatch` over
+    one block per method, or in `ForwardDispatch` for a protocol or multimethod
+    stub.
+  - New instructions: `Call`, `CallValue`, `Apply`, `MakeClosure`, `Capture`,
+    `FunctionRef`, `GlobalRead`, `GlobalDefine`, and `LoadConstant`.
+  - A private ADR-0015 entry is a separate function, reachable only by a direct
+    call.
+  - `verify_module` checks every function, constant, and global reference, the
+    JVM arity rules, and that no unboxed value crosses a tagged boundary.
+  - No AST lowering uses the new model yet, so the generated code is unchanged.
 - ADR-0034 (#491, **Proposed**) plans the migration to the optimization IR:
   complete the whole-function IR behind `--ir-opt safe`, admit each pass by a
   fixed rule, and change the default only after a versioned gate and maintainer

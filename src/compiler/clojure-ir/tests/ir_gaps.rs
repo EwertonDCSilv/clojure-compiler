@@ -303,6 +303,7 @@ fn branch_simplification_folds_a_true_constant_condition_to_the_then_edge() {
     assert_eq!(function.blocks.len(), 2);
     let text = print_module(&Module {
         functions: vec![function.clone()],
+        ..Module::default()
     });
     assert!(text.contains("const.fixnum 1"));
     assert!(!text.contains("const.fixnum 2"));
@@ -316,6 +317,7 @@ fn branch_simplification_folds_a_false_constant_condition_to_the_else_edge() {
     assert_eq!(function.blocks.len(), 2);
     let text = print_module(&Module {
         functions: vec![function.clone()],
+        ..Module::default()
     });
     assert!(text.contains("const.fixnum 2"));
     assert!(!text.contains("const.fixnum 1"));
@@ -829,7 +831,8 @@ fn printer_renders_every_instruction_kind_deterministically() {
 }\n";
     assert_eq!(
         print_module(&Module {
-            functions: vec![function.clone()]
+            functions: vec![function.clone()],
+            ..Module::default()
         }),
         expected
     );
@@ -848,6 +851,7 @@ fn printer_renders_a_throw_terminator() {
     builder.terminate(Terminator::Throw(value));
     let module = Module {
         functions: vec![builder.finish()],
+        ..Module::default()
     };
     let expected = "fn thrown {\n  b0():\n    v0:nil = const.nil\n    throw v0\n}\n";
     assert_eq!(print_module(&module), expected);
@@ -858,6 +862,7 @@ fn printer_renders_an_unreachable_terminator_by_default() {
     let builder = FunctionBuilder::new("stub");
     let module = Module {
         functions: vec![builder.finish()],
+        ..Module::default()
     };
     let expected = "fn stub {\n  b0():\n    unreachable\n}\n";
     assert_eq!(print_module(&module), expected);
@@ -880,7 +885,8 @@ fn printer_renders_block_parameters_and_a_branch_join() {
 }\n";
     assert_eq!(
         print_module(&Module {
-            functions: vec![function]
+            functions: vec![function],
+            ..Module::default()
         }),
         expected
     );
@@ -908,6 +914,7 @@ fn printer_concatenates_multiple_functions_in_module_order() {
 
     let module = Module {
         functions: vec![first.finish(), second.finish()],
+        ..Module::default()
     };
     let expected = "fn first {\n  b0():\n    v0:fixnum = const.fixnum 1\n    return v0\n}\n\
 fn second {\n  b0():\n    v0:nil = const.nil\n    return v0\n}\n";

@@ -1,8 +1,8 @@
 //! Deterministic construction helpers for valid-by-construction identifiers.
 
 use crate::{
-    Block, BlockId, BlockParam, Effects, Function, Instruction, InstructionKind, Representation,
-    Terminator, ValueId,
+    Arity, Block, BlockId, BlockParam, Effects, Function, FunctionAbi, Instruction,
+    InstructionKind, Representation, Terminator, ValueId,
 };
 use clojure_span::Span;
 use std::collections::BTreeMap;
@@ -17,6 +17,8 @@ pub struct FunctionBuilder {
     next_value: u32,
     representations: BTreeMap<ValueId, Representation>,
     span: Option<Span>,
+    abi: FunctionAbi,
+    captures: u32,
 }
 
 impl FunctionBuilder {
@@ -37,12 +39,67 @@ impl FunctionBuilder {
             next_value: 0,
             representations: BTreeMap::new(),
             span: None,
+            abi: FunctionAbi::Tagged,
+            captures: 0,
         }
     }
 
     /// Records `span`, the source form of the function, for [`Function::span`].
     pub fn set_span(&mut self, span: Option<Span>) {
         self.span = span;
+    }
+
+    /// Sets the calling convention; a new function is [`FunctionAbi::Tagged`].
+    pub fn set_abi(&mut self, abi: FunctionAbi) {
+        self.abi = abi;
+    }
+
+    /// Sets how many values a closure of the function captures.
+    pub fn set_captures(&mut self, captures: u32) {
+        self.captures = captures;
+    }
+
+    /// Appends a parameter of `representation` to the entry block: `self` of a
+    /// generic entry, or a parameter of a private entry.
+    pub fn add_entry_parameter(&mut self, representation: Representation) -> ValueId {
+        let value = self.allocate_value(representation);
+        let entry = self.entry;
+        // INVARIANT: `new` creates the entry block and no method removes a block.
+        self.blocks
+            .iter_mut()
+            .find(|block| block.id == entry)
+            .expect("entry block exists")
+            .parameters
+            .push(BlockParam {
+                value,
+                representation,
+            });
+        value
+    }
+
+    /// Creates the entry block of a method of `arity`: one tagged parameter per
+    /// positional parameter, then one for the rest sequence.
+    pub fn create_method_block(&mut self, arity: Arity) -> BlockId {
+        self.create_block(&vec![
+            Representation::UnknownTagged;
+            arity.parameter_count()
+        ])
+    }
+
+    /// The parameter values of `block`, in order.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `block` was not created by this builder.
+    pub fn parameters(&self, block: BlockId) -> Vec<ValueId> {
+        self.blocks
+            .iter()
+            .find(|candidate| candidate.id == block)
+            .expect("unknown block")
+            .parameters
+            .iter()
+            .map(|parameter| parameter.value)
+            .collect()
     }
 
     /// Returns the entry block.
@@ -126,6 +183,8 @@ impl FunctionBuilder {
             representations: self.representations,
             root_slots: BTreeMap::new(),
             span: self.span,
+            abi: self.abi,
+            captures: self.captures,
         }
     }
 

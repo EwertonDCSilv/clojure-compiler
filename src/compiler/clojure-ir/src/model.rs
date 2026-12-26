@@ -1,5 +1,6 @@
 //! Core identifiers, effects, values, instructions, and CFG containers.
 
+use crate::{ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, MethodEntry};
 use clojure_span::Span;
 use std::collections::BTreeMap;
 
@@ -204,18 +205,93 @@ pub enum InstructionKind {
         /// Fixed function-local root slot.
         slot: u32,
     },
+    /// Materialize a heap constant of the module pool.
+    LoadConstant(ConstId),
+    /// Read a top-level `def` global.
+    GlobalRead(GlobalId),
+    /// Initialize a top-level `def` global with a tagged value.
+    GlobalDefine {
+        /// Global being defined.
+        global: GlobalId,
+        /// Its tagged value.
+        value: ValueId,
+    },
+    /// Read capture `index` of the running closure `closure` (the `self` entry
+    /// parameter).
+    Capture {
+        /// The closure whose captures are read.
+        closure: ValueId,
+        /// Zero-based capture index, below the function's `captures`.
+        index: u32,
+    },
+    /// The function value of a tagged function without captures.
+    FunctionRef(FunctionId),
+    /// Allocate a closure of a tagged `function` over `captures`, one per
+    /// declared capture.
+    MakeClosure {
+        /// Function whose generic entry the closure calls.
+        function: FunctionId,
+        /// Captured tagged values, in capture order.
+        captures: Vec<ValueId>,
+    },
+    /// Direct call: the generic entry of a tagged function, whose arity check
+    /// stays at run time, or the exact parameters of a private entry.
+    Call {
+        /// Called function.
+        callee: FunctionId,
+        /// Arguments in evaluation order.
+        arguments: Vec<ValueId>,
+    },
+    /// Indirect call of a tagged value through the generic callable ABI.
+    CallValue {
+        /// Called value.
+        callee: ValueId,
+        /// Tagged arguments in evaluation order.
+        arguments: Vec<ValueId>,
+    },
+    /// `apply`: call `callee` with `fixed` followed by the elements of `sequence`.
+    Apply {
+        /// Called value.
+        callee: ValueId,
+        /// Leading tagged arguments.
+        fixed: Vec<ValueId>,
+        /// Sequence spread after them.
+        sequence: ValueId,
+    },
 }
 
 impl InstructionKind {
     /// Visits every operand in deterministic source order.
     pub fn operands(&self) -> Vec<ValueId> {
         match self {
-            Self::Constant(_) => Vec::new(),
-            Self::Copy(value) => vec![*value],
-            Self::Unary { value, .. } | Self::Guard { value, .. } => vec![*value],
+            Self::Constant(_)
+            | Self::LoadConstant(_)
+            | Self::GlobalRead(_)
+            | Self::FunctionRef(_) => Vec::new(),
+            Self::Copy(value)
+            | Self::Unary { value, .. }
+            | Self::Guard { value, .. }
+            | Self::RootStore { value, .. }
+            | Self::GlobalDefine { value, .. }
+            | Self::Capture { closure: value, .. } => vec![*value],
             Self::Binary { left, right, .. } => vec![*left, *right],
-            Self::RuntimeCall { arguments, .. } => arguments.clone(),
-            Self::RootStore { value, .. } => vec![*value],
+            Self::RuntimeCall { arguments, .. }
+            | Self::Call { arguments, .. }
+            | Self::MakeClosure {
+                captures: arguments,
+                ..
+            } => arguments.clone(),
+            Self::CallValue { callee, arguments } => std::iter::once(*callee)
+                .chain(arguments.iter().copied())
+                .collect(),
+            Self::Apply {
+                callee,
+                fixed,
+                sequence,
+            } => std::iter::once(*callee)
+                .chain(fixed.iter().copied())
+                .chain(std::iter::once(*sequence))
+                .collect(),
         }
     }
 
@@ -230,21 +306,42 @@ impl InstructionKind {
             }
             value
         };
+        for value in self.operands_mut() {
+            *value = resolve(*value);
+        }
+    }
+
+    /// Every operand slot, in the order of [`Self::operands`].
+    fn operands_mut(&mut self) -> Vec<&mut ValueId> {
         match self {
-            Self::Constant(_) => {}
-            Self::Copy(value) | Self::Unary { value, .. } | Self::Guard { value, .. } => {
-                *value = resolve(*value);
-            }
-            Self::Binary { left, right, .. } => {
-                *left = resolve(*left);
-                *right = resolve(*right);
-            }
-            Self::RuntimeCall { arguments, .. } => {
-                for value in arguments {
-                    *value = resolve(*value);
-                }
-            }
-            Self::RootStore { value, .. } => *value = resolve(*value),
+            Self::Constant(_)
+            | Self::LoadConstant(_)
+            | Self::GlobalRead(_)
+            | Self::FunctionRef(_) => Vec::new(),
+            Self::Copy(value)
+            | Self::Unary { value, .. }
+            | Self::Guard { value, .. }
+            | Self::RootStore { value, .. }
+            | Self::GlobalDefine { value, .. }
+            | Self::Capture { closure: value, .. } => vec![value],
+            Self::Binary { left, right, .. } => vec![left, right],
+            Self::RuntimeCall { arguments, .. }
+            | Self::Call { arguments, .. }
+            | Self::MakeClosure {
+                captures: arguments,
+                ..
+            } => arguments.iter_mut().collect(),
+            Self::CallValue { callee, arguments } => std::iter::once(callee)
+                .chain(arguments.iter_mut())
+                .collect(),
+            Self::Apply {
+                callee,
+                fixed,
+                sequence,
+            } => std::iter::once(callee)
+                .chain(fixed.iter_mut())
+                .chain(std::iter::once(sequence))
+                .collect(),
         }
     }
 }
@@ -302,6 +399,13 @@ pub enum Terminator {
     Throw(ValueId),
     /// Mark a path that cannot continue.
     Unreachable,
+    /// Generic entry of a tagged function (D35 of #496): continue at the method
+    /// whose arity accepts the received argument count, binding the arguments to
+    /// its block parameters; with none, raise the runtime arity error.
+    ArityDispatch(Vec<MethodEntry>),
+    /// Generic entry of a protocol-method or multimethod stub: forward the
+    /// received arguments to the runtime dispatcher and return its result.
+    ForwardDispatch(DispatchTarget),
 }
 
 impl Terminator {
@@ -314,7 +418,10 @@ impl Terminator {
                 else_target,
                 ..
             } => vec![*then_target, *else_target],
-            Self::Return(_) | Self::Throw(_) | Self::Unreachable => Vec::new(),
+            Self::ArityDispatch(methods) => methods.iter().map(|method| method.target).collect(),
+            Self::Return(_) | Self::Throw(_) | Self::Unreachable | Self::ForwardDispatch(_) => {
+                Vec::new()
+            }
         }
     }
 
@@ -334,7 +441,7 @@ impl Terminator {
                 values
             }
             Self::Return(value) | Self::Throw(value) => vec![*value],
-            Self::Unreachable => Vec::new(),
+            Self::Unreachable | Self::ArityDispatch(_) | Self::ForwardDispatch(_) => Vec::new(),
         }
     }
 
@@ -367,7 +474,7 @@ impl Terminator {
                 }
             }
             Self::Return(value) | Self::Throw(value) => *value = resolve(*value),
-            Self::Unreachable => {}
+            Self::Unreachable | Self::ArityDispatch(_) | Self::ForwardDispatch(_) => {}
         }
     }
 }
@@ -400,6 +507,10 @@ pub struct Function {
     pub root_slots: BTreeMap<ValueId, u32>,
     /// Source form of the function; `None` for one the compiler synthesized.
     pub span: Option<Span>,
+    /// Calling convention.
+    pub abi: FunctionAbi,
+    /// Number of values a closure of this function captures.
+    pub captures: u32,
 }
 
 impl Function {
@@ -412,11 +523,4 @@ impl Function {
     pub fn block_mut(&mut self, id: BlockId) -> Option<&mut Block> {
         self.blocks.iter_mut().find(|block| block.id == id)
     }
-}
-
-/// Complete optimization module.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Module {
-    /// Functions in deterministic analyzer order.
-    pub functions: Vec<Function>,
 }

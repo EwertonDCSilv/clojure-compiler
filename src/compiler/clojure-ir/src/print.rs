@@ -1,24 +1,36 @@
 //! Deterministic textual IR printer used by structural tests and diagnostics.
 
+use crate::print_program::{
+    print_arity_dispatch, print_call, print_forward_dispatch, print_header,
+};
 use crate::{
-    BinaryOp, Constant, Function, InstructionKind, Module, Representation, Terminator, UnaryOp,
+    BinaryOp, Constant, Function, FunctionAbi, InstructionKind, Module, Representation, Terminator,
+    UnaryOp,
 };
 use std::fmt::Write;
 
-/// Prints a module without pointer addresses or host-specific paths.
+/// Prints a module without pointer addresses or host-specific paths: the
+/// `globals`, `main`, and `const` header lines, then each function.
 pub fn print_module(module: &Module) -> String {
     let mut output = String::new();
+    print_header(&mut output, module);
     for function in &module.functions {
         print_function(&mut output, function);
     }
     output
 }
 
-/// Writes `function`: a `fn name @source:start..end {` header (the span only when
-/// known), then one `bN(params)` header per block with its instructions and
-/// terminator.
+/// Writes `function`: a `fn name private(fN) captures=K @source:start..end {`
+/// header (each attribute only when present), then one `bN(params)` header per
+/// block with its instructions and terminator.
 fn print_function(output: &mut String, function: &Function) {
     let _ = write!(output, "fn {}", function.name);
+    if let FunctionAbi::Private { of } = function.abi {
+        let _ = write!(output, " private(f{})", of.0);
+    }
+    if function.captures != 0 {
+        let _ = write!(output, " captures={}", function.captures);
+    }
     if let Some(span) = function.span {
         let _ = write!(output, " @{}:{}..{}", span.source, span.start, span.end);
     }
@@ -74,38 +86,76 @@ fn print_function(output: &mut String, function: &Function) {
 fn print_instruction(output: &mut String, instruction: &InstructionKind) {
     match instruction {
         InstructionKind::Constant(Constant::Fixnum(value)) => {
-            let _ = write!(output, "const.fixnum {value}");
+            emit(output, format_args!("const.fixnum {value}"));
         }
         InstructionKind::Constant(Constant::Boolean(value)) => {
-            let _ = write!(output, "const.bool {value}");
+            emit(output, format_args!("const.bool {value}"));
         }
         InstructionKind::Constant(Constant::Nil) => output.push_str("const.nil"),
-        InstructionKind::Copy(value) => {
-            let _ = write!(output, "copy v{}", value.0);
-        }
+        InstructionKind::Copy(value) => emit(output, format_args!("copy v{}", value.0)),
         InstructionKind::Unary { op, value } => {
-            let _ = write!(output, "{} v{}", unary_name(*op), value.0);
+            emit(output, format_args!("{} v{}", unary_name(*op), value.0));
         }
         InstructionKind::Binary { op, left, right } => {
-            let _ = write!(output, "{} v{}, v{}", binary_name(*op), left.0, right.0);
+            let name = binary_name(*op);
+            emit(output, format_args!("{name} v{}, v{}", left.0, right.0));
         }
         InstructionKind::Guard { kind, value } => {
-            let _ = write!(output, "guard.{kind:?} v{}", value.0);
+            emit(output, format_args!("guard.{kind:?} v{}", value.0));
         }
         InstructionKind::RuntimeCall { symbol, arguments } => {
-            let _ = write!(output, "call {symbol}(");
-            for (index, value) in arguments.iter().enumerate() {
-                if index != 0 {
-                    output.push_str(", ");
-                }
-                let _ = write!(output, "v{}", value.0);
-            }
-            output.push(')');
+            print_call(output, &format!("call {symbol}"), arguments, None);
         }
         InstructionKind::RootStore { value, slot } => {
-            let _ = write!(output, "root.store r{slot}, v{}", value.0);
+            emit(output, format_args!("root.store r{slot}, v{}", value.0));
+        }
+        InstructionKind::LoadConstant(id) => emit(output, format_args!("const.load c{}", id.0)),
+        InstructionKind::GlobalRead(id) => emit(output, format_args!("global.read g{}", id.0)),
+        InstructionKind::GlobalDefine { global, value } => {
+            emit(
+                output,
+                format_args!("global.define g{}, v{}", global.0, value.0),
+            );
+        }
+        InstructionKind::Capture { closure, index } => {
+            emit(output, format_args!("capture v{}[{index}]", closure.0));
+        }
+        InstructionKind::FunctionRef(id) => emit(output, format_args!("fn.ref f{}", id.0)),
+        InstructionKind::Call { callee, arguments } => {
+            print_call(
+                output,
+                &format!("call.direct f{}", callee.0),
+                arguments,
+                None,
+            );
+        }
+        InstructionKind::CallValue { callee, arguments } => {
+            print_call(
+                output,
+                &format!("call.value v{}", callee.0),
+                arguments,
+                None,
+            );
+        }
+        InstructionKind::Apply {
+            callee,
+            fixed,
+            sequence,
+        } => print_call(
+            output,
+            &format!("apply v{}", callee.0),
+            fixed,
+            Some(*sequence),
+        ),
+        InstructionKind::MakeClosure { function, captures } => {
+            print_call(output, &format!("closure f{}", function.0), captures, None);
         }
     }
+}
+
+/// Appends formatted text; writing to a `String` cannot fail.
+fn emit(output: &mut String, text: std::fmt::Arguments<'_>) {
+    let _ = output.write_fmt(text);
 }
 
 /// Writes one terminator.
@@ -136,11 +186,13 @@ fn print_terminator(output: &mut String, terminator: &Terminator) {
             let _ = write!(output, "throw v{}", value.0);
         }
         Terminator::Unreachable => output.push_str("unreachable"),
+        Terminator::ArityDispatch(methods) => print_arity_dispatch(output, methods),
+        Terminator::ForwardDispatch(target) => print_forward_dispatch(output, target),
     }
 }
 
 /// Writes value ids as `vN`, separated by commas.
-fn print_values(output: &mut String, values: &[crate::ValueId]) {
+pub(crate) fn print_values(output: &mut String, values: &[crate::ValueId]) {
     for (index, value) in values.iter().enumerate() {
         if index != 0 {
             output.push_str(", ");

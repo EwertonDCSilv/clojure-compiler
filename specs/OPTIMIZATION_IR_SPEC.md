@@ -60,6 +60,9 @@ The current opt-in slice delivers:
   direct calls;
 - direct fixnum arithmetic and comparison lowering without redundant type guards,
   while retaining overflow, divide-by-zero, and runtime slow paths;
+- the whole-program model of #496 (functions with arity dispatch, calls, closures,
+  captures, globals, the heap-constant pool) and `verify_module`, which no lowering
+  produces yet;
 - active conformance execution in either mode; and
 - `benchmarks/cormen/compare-ir.sh`, which records paired alternating samples and
   calculates median, MAD, and deterministic bootstrap intervals.
@@ -248,21 +251,23 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-The IR is a control-flow graph with block parameters rather than implicit AST nesting
-or mutable local slots:
+**Implemented model (#496); lowering Planned (#499, #501, #503, #504).** The IR is a
+control-flow graph with block parameters rather than implicit AST nesting or mutable
+local slots:
 
 ```text
-Module
-  functions: Function[]
-  globals: Global[]
+Module                          (self-contained: verified and printed as a whole)
+  functions: Function[]         FunctionId = index, analyzer order, unique names
+  constants: HeapConstant[]     ConstId = index; a collection references earlier entries
+  global_count                  GlobalId < global_count
+  main: FunctionId?             tagged, no parameters, no captures
 
 Function
-  name
-  source span
-  parameters: ValueId[]
+  name, source span
+  abi: Tagged | Private { of: FunctionId }
+  captures                      values a closure of the function holds
   entry: BlockId
   blocks: Block[]
-  ABI visibility
 
 Block
   parameters: ValueId[]
@@ -273,6 +278,27 @@ Block
 Block parameters represent values merged from predecessor edges. The verifier rejects
 missing, extra, or representation-incompatible branch arguments. There are no implicit
 fallthrough edges.
+
+A Clojure function with any number of methods is one tagged `Function`, matching its
+single native `(self, argc, argv)` entry. Its entry block takes the callable `self` and
+ends in `ArityDispatch`, which enters one block per method. Those blocks receive the
+positional arguments, then the rest sequence, as tagged parameters. The verifier
+applies the JVM arity rules:
+
+- fixed arities are distinct;
+- at most one method is variadic;
+- no fixed arity has more parameters than the variadic method's positional ones.
+
+A protocol-method or multimethod stub ends its entry in `ForwardDispatch`.
+
+A private entry (`abi: Private { of }`, the ADR-0015 raw-fixnum entry) is an extra
+function. Its entry parameters and result may be unboxed. It is reachable only by a
+direct `Call` with exactly its parameters, never as a function value. No unboxed value
+crosses a tagged entry, return, or throw. The same holds for the arguments of a call to
+a tagged function, `CallValue`, `Apply`, `MakeClosure`, and `GlobalDefine`.
+
+`verify_module` checks the pool order, unique names, `main`, each function, and every
+`FunctionId`, `ConstId`, `GlobalId`, and capture count a function uses.
 
 ### 6.2 Values and representation facts
 
@@ -343,6 +369,34 @@ The first model must represent:
 The model may grow only when the verifier, printer, final lowering, effects, and tests
 are updated together.
 
+Analyzer AST to IR map (#496). The model rows are implemented; every lowering is
+**Planned** in the issue named.
+
+| Analyzer construct | IR representation | Lowering |
+| --- | --- | --- |
+| `Program.functions`, `Function` | tagged `Function`, `FunctionId` by order | #501 |
+| `FnMethod` (`params`, `rest`) | method block of `ArityDispatch` | #501 |
+| `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | #501 |
+| `FnRef` | `FunctionRef` | #501 |
+| `Dispatch::Protocol`, `Dispatch::Multi` | `ForwardDispatch` | #504 |
+| `MethodOptimization.specialized_fixnum_abi` | private `Function` | #501 |
+| `Program.main_body`, `main_local_count` | `Module.main` | #499 |
+| `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | #504 |
+| `Int`, `Bool`, `Nil` | `Constant` | #499 |
+| `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | #499 |
+| `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | #499 |
+| the same with a non-constant item | collection-construction primitive | #500 |
+| `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | #499 |
+| `Call` of `Callee::Fn` | `Call` | #501 |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | primitive-table operation | #500 |
+| `CallValue`, `Apply` | `CallValue`, `Apply` | #501 |
+| `Prim::Throw` | `Throw` terminator | #499 |
+| `Prim::Try` | exception regions | #497, #503 |
+| `MakeRecord`, `RegisterMethod`, `RegisterMulti` | primitive-table operations | #500, #504 |
+
+`LoadConstant` declares the effects of the backend's constant cache: the evaluation
+that builds the constant reads state, allocates, and may reach a safepoint.
+
 ### 6.5 Terminators
 
 Every block ends with exactly one:
@@ -353,6 +407,8 @@ CondBranch(condition, then_target, then_arguments, else_target, else_arguments)
 Return(value)
 Throw(value)
 Unreachable
+ArityDispatch(methods)          generic entry only; no match raises the arity error
+ForwardDispatch(target)         protocol or multimethod stub entry only
 ```
 
 Calls that can throw retain their normal result edge and exception behavior. The

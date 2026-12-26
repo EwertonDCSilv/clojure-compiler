@@ -95,6 +95,7 @@ impl IrDump {
 fn print_into(text: &mut String, function: &Function) {
     let module = Module {
         functions: vec![function.clone()],
+        ..Module::default()
     };
     text.push_str(&print_module(&module));
 }

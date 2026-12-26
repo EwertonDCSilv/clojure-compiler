@@ -41,6 +41,7 @@ fn valid_function_verifies_and_prints_deterministically() {
     verify_function(&function, VerifyOptions::default()).unwrap();
     let module = Module {
         functions: vec![function],
+        ..Module::default()
     };
     let expected = "fn answer {\n  b0():\n    v0:fixnum = const.fixnum 20\n    v1:fixnum = const.fixnum 22\n    v2:fixnum = add.checked v0, v1\n    return v2\n}\n";
     assert_eq!(print_module(&module), expected);
@@ -64,6 +65,7 @@ fn function_span_prints_in_the_header() {
     assert_eq!(function.span, Some(clojure_span::Span::new(1, 4, 30)));
     let module = Module {
         functions: vec![function],
+        ..Module::default()
     };
     assert!(print_module(&module).starts_with("fn answer @1:4..30 {\n"));
 }
@@ -186,6 +188,7 @@ fn safe_pipeline_folds_constants_and_is_idempotent() {
     assert!(first.changed_passes.contains(&"checked-constant-folding"));
     let text = print_module(&Module {
         functions: vec![function.clone()],
+        ..Module::default()
     });
     assert!(text.contains("const.fixnum 42"));
     assert!(!text.contains("add.checked"));
@@ -202,6 +205,7 @@ fn observed_pipeline_reports_every_pass_boundary() {
     let print = |function: &clojure_ir::Function| {
         print_module(&Module {
             functions: vec![function.clone()],
+            ..Module::default()
         })
     };
     let (mut observed, mut plain) = (scalar_add(), scalar_add());
