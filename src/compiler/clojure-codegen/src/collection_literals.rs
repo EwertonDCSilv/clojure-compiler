@@ -15,6 +15,7 @@
 //! GC: the filled collection holds every item before the check runs, and the
 //! check roots it, so equality may realize lazy keys.
 
+use crate::runtime_abi::{gc_effect, GcEffect};
 use crate::{CValue, FnGen};
 use clojure_analyzer::Ast;
 use clojure_diagnostics::Diagnostic;
@@ -124,7 +125,9 @@ impl FnGen<'_> {
         let n = self.builder.ins().iconst(types::I64, items.len() as i64);
         let s = self.call1(self.rt.set_alloc, n);
         self.gc_popn(items.len());
-        // GC: cljn_set_push does not allocate, so the popped items stay valid.
+        // GC: cljn_set_push does not allocate (its `noalloc` in abi.tsv, #1263),
+        // so the popped items stay valid.
+        debug_assert_eq!(gc_effect("cljn_set_push"), Some(GcEffect::NoAlloc));
         for iv in &vals {
             self.call_void(self.rt.set_push, &[s, *iv]);
         }
@@ -151,7 +154,9 @@ impl FnGen<'_> {
         let n = self.builder.ins().iconst(types::I64, pairs.len() as i64);
         let m = self.call1(self.rt.map_alloc, n);
         self.gc_popn(pairs.len() * 2);
-        // GC: cljn_map_set does not allocate, so the popped pairs stay valid.
+        // GC: cljn_map_set does not allocate (its `noalloc` in abi.tsv, #1263),
+        // so the popped pairs stay valid.
+        debug_assert_eq!(gc_effect("cljn_map_set"), Some(GcEffect::NoAlloc));
         for (i, (kv, vv)) in kvs.iter().enumerate() {
             let idx = self.builder.ins().iconst(types::I64, i as i64);
             self.call_void4(self.rt.map_set, m, idx, *kv, *vv);

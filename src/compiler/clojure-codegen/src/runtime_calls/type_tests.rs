@@ -18,6 +18,7 @@
 //! by [`FnGen::operand`] until the condition is computed.
 
 use crate::constants::{type_test_tags, FALSEV, PV_COUNT, TRUEV, VECTOR_LAYOUT_TYPES};
+use crate::runtime_abi::{gc_effect, GcEffect};
 use crate::{CValue, FnGen};
 use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_diagnostics::Diagnostic;
@@ -110,9 +111,10 @@ impl FnGen<'_> {
     /// Evaluates `arg` and returns an `i8` that is nonzero when it is an
     /// integer of `int?` (#1370): a fixnum answers in line, by its tag bit;
     /// any other value, a boxed Long or a Byte, asks `cljn_intp`.
-    /// GC: `cljn_intp` does not allocate; the operand stays rooted until the
-    /// merge.
+    /// GC: `cljn_intp` does not allocate (its `noalloc` in abi.tsv, #1263);
+    /// the operand stays rooted until the merge.
     fn int_test_operand(&mut self, arg: &Ast) -> Result<CValue, Diagnostic> {
+        debug_assert_eq!(gc_effect("cljn_intp"), Some(GcEffect::NoAlloc));
         let (value, pushed) = self.operand(arg)?;
         let slow = self.builder.create_block();
         let merge = self.builder.create_block();

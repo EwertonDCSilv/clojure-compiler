@@ -221,3 +221,17 @@ fn nth_past_the_bounds_throws_the_runtime_exception() {
     );
     assert_eq!(native_error("nth", &[Value::Int(1), Value::Int(0)]), None);
 }
+
+#[test]
+fn sorted_map_names_a_key_without_a_value() {
+    let pairs = [kw("a"), Value::Int(1), kw("b")];
+    assert_eq!(
+        native_error("sorted-map", &pairs),
+        Some(plain(ILLEGAL_ARGUMENT, "No value supplied for key: :b"))
+    );
+    assert_eq!(
+        native_error("sorted-map", &[Value::Nil]),
+        Some(plain(ILLEGAL_ARGUMENT, "No value supplied for key: null"))
+    );
+    assert_eq!(native_error("sorted-map", &pairs[..2]), None);
+}
