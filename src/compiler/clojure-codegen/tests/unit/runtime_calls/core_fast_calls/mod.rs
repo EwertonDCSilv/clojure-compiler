@@ -1,7 +1,8 @@
 //! Unit tests for runtime_calls/core_fast_calls.rs.
 
 use super::*;
-use crate::{compile_object_with_options_and_stats, CodegenOptions};
+use crate::runtime_imports::capture_clif;
+use crate::{compile_object_with_options_and_stats, compile_program, CodegenOptions};
 use clojure_analyzer::{Callee, FnMethod, Function, Program};
 
 /// Only the fixed arities of the listed core functions have a fast path;
@@ -22,6 +23,24 @@ fn the_fast_operations_are_the_fixed_arities_of_core_functions() {
     );
     assert_eq!(core_fast_op("clojure_core__pos?", 1), Some(CoreFastOp::Pos));
     assert_eq!(core_fast_op("clojure_core__==", 2), Some(CoreFastOp::NumEq));
+    assert_eq!(
+        core_fast_op("clojure_core__zero?", 1),
+        Some(CoreFastOp::Zero)
+    );
+    assert_eq!(
+        core_fast_op("clojure_core__even?", 1),
+        Some(CoreFastOp::Even)
+    );
+    assert_eq!(core_fast_op("clojure_core__odd?", 1), Some(CoreFastOp::Odd));
+    assert_eq!(
+        core_fast_op("clojure_core__integer?", 1),
+        Some(CoreFastOp::IsInteger)
+    );
+    assert_eq!(
+        core_fast_op("clojure_core__reduced?", 1),
+        Some(CoreFastOp::IsReduced)
+    );
+    assert_eq!(core_fast_op("clojure_core__zero?", 2), None);
     assert_eq!(core_fast_op("clojure_core__bit-and", 3), None);
     assert_eq!(core_fast_op("clojure_core__==", 1), None);
     assert_eq!(core_fast_op("user__bit-and", 2), None);
@@ -75,6 +94,11 @@ fn every_fast_operation_compiles() {
         ("pos?", 1),
         ("neg?", 1),
         ("==", 2),
+        ("zero?", 1),
+        ("even?", 1),
+        ("odd?", 1),
+        ("integer?", 1),
+        ("reduced?", 1),
     ];
     let functions: Vec<Function> = names
         .iter()
@@ -100,4 +124,37 @@ fn every_fast_operation_compiles() {
         .expect("compiles");
     assert_eq!(stats.inline_core_calls, names.len() as u64);
     assert_eq!(stats.generic_direct_calls, 0);
+}
+
+/// The CLIF text of `(let [x 5] body)`'s `main`, with the compiled-core
+/// stand-ins `functions`.
+fn main_clif(body: Ast, functions: Vec<Function>) -> String {
+    let program = Program {
+        functions,
+        main_body: vec![Ast::Let {
+            slots: vec![(0, Ast::Int(5))],
+            body: Box::new(body),
+        }],
+        main_local_count: 1,
+        global_count: 0,
+    };
+    let (compiled, texts) = capture_clif(|| compile_program(&program, CodegenOptions::default()));
+    compiled.expect("compiles");
+    texts.last().expect("main is defined last").clone()
+}
+
+/// #1380: `some?`, `true?` and `false?` as a value compare their operand with
+/// one word and call nothing: `main` makes as many calls as when it returns
+/// the operand itself.
+#[test]
+fn total_core_predicates_as_a_value_call_nothing() {
+    let calls = |clif: &str| clif.matches(" call ").count();
+    let plain = calls(&main_clif(Ast::Local(0), Vec::new()));
+    for name in ["some?", "true?", "false?"] {
+        let linkage = format!("clojure_core__{name}");
+        let test = Ast::call(Callee::Fn(linkage.clone()), vec![Ast::Local(0)], None);
+        let clif = main_clif(test, vec![core_stub(&linkage, 1)]);
+        assert_eq!(calls(&clif), plain, "{name}:\n{clif}");
+        assert!(clif.contains("select"), "{name}:\n{clif}");
+    }
 }

@@ -2623,6 +2623,9 @@ f29ee1566d4a973fc0c788f21d69d6ba66b0bd6a89feb27cccc4cfc4e83e899a  level-c-stdlib
 f44993dea92e69b860a8f0029a5bd57b51d23e445475b9e0c224e44c3bf84dd6  level-c-stdlib/clojure-core/core-macros/case.toml
 45211529df6ddf313265d1e8c88373f65ddc7a67d3318015fa292e4331d30906  level-c-stdlib/clojure-core/core-macros/expected.stdout
 fa5127b9e394ff1956f5dbcbe48f1e373f6990612d7e25036c8df3634e14bd20  level-c-stdlib/clojure-core/core-macros/input.clj
+77748e8f746c32c2e0724a1d7fabd3ad80c51663e310efe6f13a3e844785a40e  level-c-stdlib/clojure-core/core-predicate-intrinsics/case.toml
+427eb6053968151d252957918e872fd0252b74f3682ce0f8d83e3bfddc3bc49d  level-c-stdlib/clojure-core/core-predicate-intrinsics/expected.stdout
+9dfc221024fc69f211d825e32c9fbd6cd8e84835cbf6eb37c6dcfda5f1e1dfbe  level-c-stdlib/clojure-core/core-predicate-intrinsics/input.clj
 8f14fb12c4588c4d15a213c4d73aadc0b4bf08d368cb8c18cc8e122f4d52215a  level-c-stdlib/clojure-core/count-if-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/count-if-invalid-arity/expected.stderr
 3f81249b6eeb8aea66cc529a328f3af3be91444a5abe890f76395fc3c81111ed  level-c-stdlib/clojure-core/count-if-invalid-arity/input.clj

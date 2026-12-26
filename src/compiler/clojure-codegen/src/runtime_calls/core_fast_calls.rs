@@ -6,7 +6,9 @@
 //! keeps that call as the slow path and, when every operand is a fixnum,
 //! computes the result inline instead. The fixed arities covered are those of
 //! `bit-and`, `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`, the three shifts,
-//! `pos?`, `neg?` and `==`.
+//! `pos?`, `neg?` and `==`, and of the predicates `zero?`, `even?`, `odd?`,
+//! `integer?` and `reduced?` (#1380). `some?`, `true?` and `false?` compare
+//! their operand with one word for any value, so they need no call at all.
 //!
 //! The slow path is the original call, made with the operand values already
 //! evaluated, so a boxed Long, a Byte, a BigInt, a double or a non-number keeps
@@ -23,6 +25,7 @@
 //! chosen. The fast path does not allocate. The slow path roots its arguments
 //! in the contiguous `argv` slots of the generic call.
 
+use super::branch_conditions::core_constant_test;
 use crate::constants::{FALSEV, NIL, TRUEV};
 use crate::{CValue, FnGen};
 use clojure_analyzer::Ast;
@@ -55,6 +58,16 @@ pub(crate) enum CoreFastOp {
     Neg,
     /// `(== x y)`.
     NumEq,
+    /// `(zero? x)`.
+    Zero,
+    /// `(even? x)`.
+    Even,
+    /// `(odd? x)`.
+    Odd,
+    /// `(integer? x)`: a fixnum is an integer.
+    IsInteger,
+    /// `(reduced? x)`: a fixnum is not a `Reduced`.
+    IsReduced,
 }
 
 /// The fast operation of a direct call to the function with linkage name
@@ -73,6 +86,11 @@ pub(crate) fn core_fast_op(name: &str, argc: usize) -> Option<CoreFastOp> {
         "pos?" => (Pos, 1),
         "neg?" => (Neg, 1),
         "==" => (NumEq, 2),
+        "zero?" => (Zero, 1),
+        "even?" => (Even, 1),
+        "odd?" => (Odd, 1),
+        "integer?" => (IsInteger, 1),
+        "reduced?" => (IsReduced, 1),
         _ => return None,
     };
     (arity == argc).then_some(op)
@@ -92,6 +110,9 @@ impl FnGen<'_> {
         name: &str,
         args: &[Ast],
     ) -> Result<Option<CValue>, Diagnostic> {
+        if let Some((cc, word)) = core_constant_test(name, args.len()) {
+            return self.gen_core_constant_test(cc, &args[0], word).map(Some);
+        }
         let Some(op) = core_fast_op(name, args.len()) else {
             return Ok(None);
         };
@@ -136,9 +157,60 @@ impl FnGen<'_> {
         Ok(Some(self.builder.block_params(merge)[0]))
     }
 
+    /// `true` or `false` as `argument` compares with `word` by `cc`: the
+    /// whole of `some?`, `true?` and `false?`, which call nothing (#1380).
+    ///
+    /// # Errors
+    ///
+    /// Propagates operand lowering failures.
+    fn gen_core_constant_test(
+        &mut self,
+        cc: IntCC,
+        argument: &Ast,
+        word: i64,
+    ) -> Result<CValue, Diagnostic> {
+        self.stats.borrow_mut().inline_core_calls += 1;
+        let (value, pushed) = self.operand(argument)?;
+        let holds = self.builder.ins().icmp_imm_s(cc, value, word);
+        self.gc_popn(usize::from(pushed));
+        Ok(self.boolean(holds))
+    }
+
+    /// The condition that predicate `op` holds for fixnum `values`, or `None`
+    /// when `op` is not a predicate. Shared by the value and the branch
+    /// lowering.
+    ///
+    /// INVARIANT: a tagged fixnum `(n << 1) | 1` is 1 for zero, and its bit 1
+    /// is the parity of `n`, also for a negative `n`.
+    pub(super) fn fixnum_predicate(&mut self, op: CoreFastOp, values: &[CValue]) -> Option<CValue> {
+        let x = values[0];
+        let ins = self.builder.ins();
+        Some(match op {
+            CoreFastOp::Pos => ins.icmp_imm_s(IntCC::SignedGreaterThan, x, 1),
+            CoreFastOp::Neg => ins.icmp_imm_s(IntCC::SignedLessThan, x, 0),
+            CoreFastOp::NumEq => ins.icmp(IntCC::Equal, x, values[1]),
+            CoreFastOp::Zero => ins.icmp_imm_s(IntCC::Equal, x, 1),
+            CoreFastOp::Even | CoreFastOp::Odd => {
+                let parity = ins.band_imm_s(x, 2);
+                let cc = if op == CoreFastOp::Odd {
+                    IntCC::NotEqual
+                } else {
+                    IntCC::Equal
+                };
+                self.builder.ins().icmp_imm_s(cc, parity, 0)
+            }
+            CoreFastOp::IsInteger => ins.iconst(types::I8, 1),
+            CoreFastOp::IsReduced => ins.iconst(types::I8, 0),
+            _ => return None,
+        })
+    }
+
     /// The tagged result of `op` on fixnum `values`, and for the left and the
     /// unsigned right shift the condition that it is in the fixnum range.
     fn core_fast_value(&mut self, op: CoreFastOp, values: &[CValue]) -> (CValue, Option<CValue>) {
+        if let Some(holds) = self.fixnum_predicate(op, values) {
+            return (self.boolean(holds), None);
+        }
         let x = values[0];
         let value = match op {
             CoreFastOp::BitAnd => self.builder.ins().band(x, values[1]),
@@ -153,15 +225,7 @@ impl FnGen<'_> {
             }
             // Flips every value bit and keeps the tag bit.
             CoreFastOp::BitNot => self.builder.ins().bxor_imm_s(x, -2),
-            CoreFastOp::Pos => self.fixnum_test(IntCC::SignedGreaterThan, x, 1),
-            CoreFastOp::Neg => self.fixnum_test(IntCC::SignedLessThan, x, 0),
-            CoreFastOp::NumEq => {
-                let equal = self.builder.ins().icmp(IntCC::Equal, x, values[1]);
-                self.boolean(equal)
-            }
-            CoreFastOp::ShiftLeft | CoreFastOp::ShiftRight | CoreFastOp::UnsignedShiftRight => {
-                return self.fixnum_shift(op, x, values[1]);
-            }
+            _ => return self.fixnum_shift(op, x, values[1]),
         };
         (value, None)
     }
@@ -183,13 +247,6 @@ impl FnGen<'_> {
         };
         let fits = (op != CoreFastOp::ShiftRight).then(|| self.fix_in_range(shifted));
         (self.fix_retag(shifted), fits)
-    }
-
-    /// `true` or `false` as the signed comparison `cc` of tagged `x` with the
-    /// immediate `bound` holds.
-    fn fixnum_test(&mut self, cc: IntCC, x: CValue, bound: i64) -> CValue {
-        let holds = self.builder.ins().icmp_imm_s(cc, x, bound);
-        self.boolean(holds)
     }
 
     /// `true` or `false` as the condition `holds` is set.

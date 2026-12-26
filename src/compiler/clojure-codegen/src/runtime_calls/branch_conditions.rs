@@ -68,7 +68,7 @@ fn comparison_cc(prim: Prim) -> Option<IntCC> {
 
 /// The word comparison of compiled-core `some?`, `true?` or `false?` with
 /// one argument, which compare their operand with one constant, or `None`.
-fn core_constant_test(name: &str, argc: usize) -> Option<(IntCC, i64)> {
+pub(super) fn core_constant_test(name: &str, argc: usize) -> Option<(IntCC, i64)> {
     let test = match name.strip_prefix("clojure_core__")? {
         "some?" => (IntCC::NotEqual, NIL),
         "true?" => (IntCC::Equal, TRUEV),
@@ -79,10 +79,12 @@ fn core_constant_test(name: &str, argc: usize) -> Option<(IntCC, i64)> {
 }
 
 /// Whether `name` with `argc` arguments is a compiled-core predicate with an
-/// inline fixnum test: `pos?`, `neg?` or `==`.
+/// inline fixnum test: `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`,
+/// `integer?` or `reduced?`.
 fn core_fixnum_predicate(name: &str, argc: usize) -> Option<CoreFastOp> {
+    use CoreFastOp::*;
     match core_fast_op(name, argc) {
-        Some(op @ (CoreFastOp::Pos | CoreFastOp::Neg | CoreFastOp::NumEq)) => Some(op),
+        Some(op @ (Pos | Neg | NumEq | Zero | Even | Odd | IsInteger | IsReduced)) => Some(op),
         _ => None,
     }
 }
@@ -318,12 +320,8 @@ impl FnGen<'_> {
             _ => unreachable!("core predicates take one or two operands"),
         };
         self.branch_with_slow_path(fixnums, roots, targets, |this| {
-            let ins = this.builder.ins();
-            match op {
-                CoreFastOp::Pos => ins.icmp_imm_s(IntCC::SignedGreaterThan, values[0], 1),
-                CoreFastOp::Neg => ins.icmp_imm_s(IntCC::SignedLessThan, values[0], 0),
-                _ => ins.icmp(IntCC::Equal, values[0], values[1]),
-            }
+            this.fixnum_predicate(op, &values)
+                .expect("core_fixnum_predicate admits only predicates")
         });
         let answer = self.core_slow_call(name, &values);
         self.gc_popn(roots);

@@ -203,6 +203,14 @@ tags.
   comparisons and throws no longer checks the stack limit in its prologue
   (#1117): it cannot take part in a recursion, so every unbounded recursion
   still reaches a checked entry and throws the catchable `StackOverflowError`.
+- `zero?`, `even?`, `odd?`, `integer?` and `reduced?` test a fixnum operand
+  inline, as a value and as the test of an `if`, and keep the compiled-core
+  call for any other operand; `some?`, `true?` and `false?` as a value compare
+  their operand with one word and call nothing (#1380). A local that shadows
+  one of them is still called. lisp-bench instructions against group 3:
+  `takl` 0.788×, `vec` 0.819×, `deriv` 0.965×, `hof` 0.981×, none higher;
+  `tak` tests only `not` and `<`, already branch flags. New fixture
+  `core-predicate-intrinsics`.
 
 ## [0.0.5] - 2026-12-25
 

@@ -104,9 +104,10 @@ fn an_identical_test_branches_on_the_word_comparison() {
     assert!(symbols.iter().any(|symbol| symbol == "cljn_identical"));
 }
 
-/// The compiled-core predicates `pos?`, `neg?`, `==`, `some?`, `true?` and
-/// `false?` in a test branch on their flag, keeping the call of `pos?`,
-/// `neg?` and `==` for a non-fixnum operand.
+/// The compiled-core predicates `pos?`, `neg?`, `==`, `some?`, `true?`,
+/// `false?`, `zero?`, `even?`, `odd?`, `integer?` and `reduced?` in a test
+/// branch on their flag, keeping the call of the numeric ones for a
+/// non-fixnum operand.
 #[test]
 fn core_predicate_tests_branch_on_their_flag() {
     for (name, params) in [
@@ -116,6 +117,11 @@ fn core_predicate_tests_branch_on_their_flag() {
         ("some?", 1),
         ("true?", 1),
         ("false?", 1),
+        ("zero?", 1),
+        ("even?", 1),
+        ("odd?", 1),
+        ("integer?", 1),
+        ("reduced?", 1),
     ] {
         let linkage = format!("clojure_core__{name}");
         let args = vec![Ast::Local(0); params];

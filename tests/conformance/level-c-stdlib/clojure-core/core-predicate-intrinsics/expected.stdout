@@ -1,0 +1,16 @@
+[true true false] [false true false] [false true false] [false true false] [false true false]
+[false true false] [false true false] [true true false]
+[true false false] [true false false] [false false false] [false false false] [true false false]
+[true false] [false true] [false true] [true false] [false true] [false true]
+[false true] [true false] [true false] [false true]
+[false true] [true false] [true false] [false true]
+[java.lang.IllegalArgumentException "Argument must be an integer: 2.0"] [java.lang.IllegalArgumentException "Argument must be an integer: 1/2"] [java.lang.IllegalArgumentException "Argument must be an integer: "]
+[:zero :even :even :int] [:nonzero :odd :odd :int] [:nonzero :even :even :int] [:nonzero :even :even :int] [:nonzero :even :even :int]
+[java.lang.IllegalArgumentException "Argument must be an integer: 2.5"]
+true false false false :reduced :plain
+(false false false false false true true true true true)
+(true true true true true true true true true)
+[false false false] [true false true] [true true false] [true false false] [true false false] [true false false]
+false true (:even 3) [:some nil]
+11 10 1
+true true true false true true false true false true true :same :different

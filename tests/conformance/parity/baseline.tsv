@@ -556,6 +556,7 @@ c.clojure_core.conj_arities	agree	pass	pass	pass	-	-
 c.clojure_core.cons_collection_tail	agree	pass	pass	pass	-	-
 c.clojure_core.constantly_every_pred	agree	pass	pass	pass	-	-
 c.clojure_core.core_macros	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1395	símbolo não resolvido: time
+c.clojure_core.core_predicate_intrinsics	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 c.clojure_core.count_if	agree	pass	pass	pass	-	-
 c.clojure_core.declare	agree	pass	pass	pass	-	-
 c.clojure_core.dissoc_concat_variadic	agree	pass	pass	pass	-	-
