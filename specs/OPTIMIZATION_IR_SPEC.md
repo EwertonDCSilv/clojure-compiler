@@ -167,11 +167,39 @@ are informative and cannot replace the primary gate.
 
 ### 4.3 Diagnostic output
 
-**Planned:** a developer-only dump option writes deterministic textual IR before and
-after each selected pass. Dumps contain source identifiers and byte spans, stable block
-and value numbering, pass names, and no pointer addresses or temporary paths.
+**Partially implemented (#494):** `clojure-native build --ir-opt safe --ir-dump FILE`
+writes deterministic textual IR before and after each pass of the safe pipeline, root
+planning included. It covers the code the adapter lowers today: each scalar island
+lowered from a primitive call. Literal-only islands, which no pass can change, are
+omitted. `--ir-dump-fn NAME` keeps only the islands of one function, named as `ns/name`
+or by linkage symbol. The top-level code appears only in an unfiltered dump. Without
+`--ir-opt safe`, the CLI rejects the dump option before compiling.
 
-IR dumping must not change optimization decisions or generated code.
+Format version 1:
+
+```text
+;; clojure-native ir-dump v1
+;; function user__f method 0
+== input
+fn scalar @0:12..23 {
+  ...
+}
+== simplify-cfg (unchanged)
+== checked-constant-folding
+fn scalar @0:12..23 {
+  ...
+}
+```
+
+A pass that changed the function is followed by the IR it left; an unchanged pass shows
+its header only. The `fn` header carries the source identifier and byte span of the
+island's call. Dumps contain stable block and value numbering, pass names, and no
+pointer addresses or temporary paths.
+
+IR dumping must not change optimization decisions or generated code: the executable is
+byte-identical with and without `--ir-dump`.
+
+**Planned:** dumps of whole-function CFGs, once the adapter lowers them (ADR-0014).
 
 ## 5. Ownership and crate boundary
 

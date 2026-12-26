@@ -1,9 +1,9 @@
 //! Public model, verifier, optimizer, printer, and GC-plan contracts.
 
 use clojure_ir::{
-    print_module, run_safe_pipeline, verify_function, BinaryOp, BlockId, Constant, Effects,
-    FunctionBuilder, InstructionKind, Module, Representation, Terminator, UnaryOp, ValueId,
-    VerifyOptions,
+    print_module, run_safe_pipeline, run_safe_pipeline_observed, verify_function, BinaryOp,
+    BlockId, Constant, Effects, FunctionBuilder, InstructionKind, Module, Representation,
+    Terminator, UnaryOp, ValueId, VerifyOptions,
 };
 use std::collections::BTreeMap;
 
@@ -192,6 +192,45 @@ fn safe_pipeline_folds_constants_and_is_idempotent() {
 
     let second = run_safe_pipeline(&mut function).unwrap();
     assert!(second.changed_passes.is_empty());
+}
+
+/// #494: the observed pipeline reports every boundary in order, unchanged
+/// passes and root planning included, with the function after each pass, and
+/// leaves the same function and report as `run_safe_pipeline`.
+#[test]
+fn observed_pipeline_reports_every_pass_boundary() {
+    let print = |function: &clojure_ir::Function| {
+        print_module(&Module {
+            functions: vec![function.clone()],
+        })
+    };
+    let (mut observed, mut plain) = (scalar_add(), scalar_add());
+    let mut events = Vec::new();
+    let report = run_safe_pipeline_observed(&mut observed, &mut |pass, changed, function| {
+        events.push((pass, changed, print(function)));
+    })
+    .unwrap();
+    assert_eq!(report, run_safe_pipeline(&mut plain).unwrap());
+    assert_eq!(print(&observed), print(&plain));
+    let passes: Vec<_> = events.iter().map(|(pass, ..)| *pass).collect();
+    assert_eq!(
+        passes,
+        [
+            "simplify-cfg",
+            "checked-constant-folding",
+            "copy-propagation",
+            "local-cse",
+            "branch-simplification",
+            "effect-aware-dce",
+            "root-planning",
+        ]
+    );
+    for (pass, changed, _) in &events[..6] {
+        assert_eq!(*changed, report.changed_passes.contains(pass), "{pass}");
+    }
+    assert!(!events[6].1, "nothing heap-capable to root");
+    assert!(events[1].2.contains("const.fixnum 42"));
+    assert_eq!(events[6].2, print(&observed));
 }
 
 #[test]

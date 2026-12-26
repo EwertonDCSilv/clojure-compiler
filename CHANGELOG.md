@@ -9,6 +9,15 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-native build --ir-opt safe --ir-dump ARQUIVO` writes the optimization IR
+  of each scalar island folded from a primitive call (#494). Each record shows the
+  source function, the input IR and the IR after each safe pass, root planning
+  included. An unchanged pass shows as a header only. `--ir-dump-fn NOME` keeps one
+  function, as `ns/name` or by linkage symbol. The dump is deterministic and the
+  executable is byte-identical with and without it. Without `--ir-opt safe` the
+  build stops with `--ir-dump requer --ir-opt safe`. `clojure_ir` gains
+  `run_safe_pipeline_observed`, and `clojure_codegen` gains
+  `compile_program_with_ir_dump` and `CompiledObject::ir_dump`.
 - `make lisp-bench` measures 20 classic Lisp programs (#1158) against SBCL 2.2.9,
   generic and typed, and C `-O2`: the 2026-12-23 baseline, six Gabriel benchmarks
   and four Benchmarks Game programs. Every version must print the same text. The

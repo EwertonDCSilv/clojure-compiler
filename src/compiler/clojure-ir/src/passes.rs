@@ -27,57 +27,101 @@ pub struct PassReport {
 /// The initial profile deliberately excludes LICM and guard elimination until
 /// their independent semantic and Cormen gates are available.
 pub fn run_safe_pipeline(function: &mut Function) -> Result<PassReport, crate::VerifyError> {
+    run_safe_pipeline_observed(function, &mut |_, _, _| {})
+}
+
+/// Observer of the safe pipeline: called after each pass, root planning last,
+/// with the pass name, whether the pass changed the function, and the function
+/// as the pass left it.
+pub type PassObserver<'a> = dyn FnMut(&'static str, bool, &Function) + 'a;
+
+/// [`run_safe_pipeline`], calling `observe` after every pass, in order, also
+/// after a pass that changed nothing. Observing never changes the function or
+/// the report.
+///
+/// # Errors
+///
+/// As [`run_safe_pipeline`]: the first verification failure, before or after
+/// a pass.
+pub fn run_safe_pipeline_observed(
+    function: &mut Function,
+    observe: &mut PassObserver<'_>,
+) -> Result<PassReport, crate::VerifyError> {
     verify_function(function, VerifyOptions::default())?;
     let mut report = PassReport::default();
-
     let removed_blocks = remove_unreachable_blocks(function);
-    if removed_blocks != 0 {
-        report.changed_passes.push("simplify-cfg");
-        report.removed_blocks += removed_blocks;
-        verify_function(function, VerifyOptions::default())?;
-    }
-
-    if fold_constants(function) {
-        report.changed_passes.push("checked-constant-folding");
-        verify_function(function, VerifyOptions::default())?;
-    }
-
-    let copies = propagate_copies(function);
-    if copies != 0 {
-        report.changed_passes.push("copy-propagation");
-        report.removed_instructions += copies;
-        verify_function(function, VerifyOptions::default())?;
-    }
-
-    let common = eliminate_common_subexpressions(function);
-    if common != 0 {
-        report.changed_passes.push("local-cse");
-        report.removed_instructions += common;
-        verify_function(function, VerifyOptions::default())?;
-    }
-
-    if simplify_constant_branches(function) {
-        report.changed_passes.push("branch-simplification");
-        let additionally_removed = remove_unreachable_blocks(function);
-        report.removed_blocks += additionally_removed;
-        verify_function(function, VerifyOptions::default())?;
-    }
-
-    let dead = eliminate_dead_code(function);
-    if dead != 0 {
-        report.changed_passes.push("effect-aware-dce");
-        report.removed_instructions += dead;
-        verify_function(function, VerifyOptions::default())?;
-    }
-
-    plan_roots(function);
-    verify_function(
+    report.removed_blocks += removed_blocks;
+    let changed = removed_blocks != 0;
+    after_pass(function, &mut report, "simplify-cfg", changed, observe)?;
+    let changed = fold_constants(function);
+    after_pass(
         function,
-        VerifyOptions {
-            require_root_plan: true,
-        },
+        &mut report,
+        "checked-constant-folding",
+        changed,
+        observe,
     )?;
+    let copies = propagate_copies(function);
+    report.removed_instructions += copies;
+    after_pass(
+        function,
+        &mut report,
+        "copy-propagation",
+        copies != 0,
+        observe,
+    )?;
+    let common = eliminate_common_subexpressions(function);
+    report.removed_instructions += common;
+    after_pass(function, &mut report, "local-cse", common != 0, observe)?;
+    let changed = simplify_constant_branches(function);
+    if changed {
+        report.removed_blocks += remove_unreachable_blocks(function);
+    }
+    after_pass(
+        function,
+        &mut report,
+        "branch-simplification",
+        changed,
+        observe,
+    )?;
+    let dead = eliminate_dead_code(function);
+    report.removed_instructions += dead;
+    after_pass(
+        function,
+        &mut report,
+        "effect-aware-dce",
+        dead != 0,
+        observe,
+    )?;
+    plan_and_verify_roots(function)?;
+    observe("root-planning", !function.root_slots.is_empty(), function);
     Ok(report)
+}
+
+/// Plans the GC roots of `function` and verifies the plan.
+fn plan_and_verify_roots(function: &mut Function) -> Result<(), crate::VerifyError> {
+    plan_roots(function);
+    let options = VerifyOptions {
+        require_root_plan: true,
+    };
+    verify_function(function, options)
+}
+
+/// Records `pass` in `report` and verifies `function` when the pass changed
+/// it, then shows the function to `observe`.
+fn after_pass(
+    function: &Function,
+    report: &mut PassReport,
+    pass: &'static str,
+    changed: bool,
+    observe: &mut PassObserver<'_>,
+) -> Result<(), crate::VerifyError> {
+    if changed {
+        report.changed_passes.push(pass);
+        verify_function(function, VerifyOptions::default())?;
+    }
+    observe(pass, changed, function);
+    Ok(())
 }
 
 /// Removes the blocks unreachable from the entry and returns how many.

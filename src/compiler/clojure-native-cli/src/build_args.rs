@@ -5,6 +5,7 @@
 //! instead of printing it, so `cmd_build` stays the only place that writes to
 //! stderr and the parser is unit-testable.
 
+use crate::build_reports::Requested;
 use clojure_codegen::{IrExperiment, IrOptimizationMode, OptimizationLevel};
 use std::fmt::Display;
 use std::path::PathBuf;
@@ -23,10 +24,9 @@ pub(crate) struct BuildArgs {
     pub ir_optimization: Option<IrOptimizationMode>,
     /// `--ir-experiment`.
     pub ir_experiment: Option<IrExperiment>,
-    /// `--ir-stats` output path.
-    pub ir_stats_path: Option<PathBuf>,
-    /// `--link-report` output path.
-    pub link_report_path: Option<PathBuf>,
+    /// The report files: `--ir-stats`, `--link-report`, `--ir-dump` and
+    /// `--ir-dump-fn`.
+    pub reports: Requested,
     /// Every `--source-path`, in order.
     pub source_paths: Vec<PathBuf>,
     /// Every `--resource-path`, in order.
@@ -59,8 +59,9 @@ const IR_EXPERIMENT: EnumFlag = EnumFlag {
 /// # Errors
 ///
 /// Returns the message of the first missing or invalid value, unknown option or
-/// second positional argument, in argument order, and the usage line when no
-/// source file is given.
+/// second positional argument, in argument order; the usage line when no
+/// source file is given; then the message of an `--ir-dump` without
+/// `--ir-opt safe` or an `--ir-dump-fn` without `--ir-dump`.
 pub(crate) fn parse(args: &[String]) -> Result<BuildArgs, String> {
     let mut build = BuildArgs::default();
     let mut path = None;
@@ -70,7 +71,21 @@ pub(crate) fn parse(args: &[String]) -> Result<BuildArgs, String> {
     }
     build.path =
         path.ok_or_else(|| "uso: clojure-native build <arquivo.clj> [-o saída]".to_string())?;
+    check_ir_dump(&build)?;
     Ok(build)
+}
+
+/// Rejects an IR dump without the optimization IR, which is the only code it
+/// can show, and a dump filter without a dump.
+fn check_ir_dump(build: &BuildArgs) -> Result<(), String> {
+    let safe = build.ir_optimization == Some(IrOptimizationMode::Safe);
+    if build.reports.ir_dump.is_some() && !safe {
+        return Err("--ir-dump requer --ir-opt safe".to_string());
+    }
+    if build.reports.ir_dump_function.is_some() && build.reports.ir_dump.is_none() {
+        return Err("--ir-dump-fn requer --ir-dump".to_string());
+    }
+    Ok(())
 }
 
 /// Applies `args[i]`, with its value when the flag takes one, and returns how
@@ -95,13 +110,18 @@ fn parse_one(
         "--opt-level" => build.optimization_level = Some(enum_value(value, &OPT_LEVEL)?),
         "--ir-opt" => build.ir_optimization = Some(enum_value(value, &IR_OPT)?),
         "--ir-experiment" => build.ir_experiment = Some(enum_value(value, &IR_EXPERIMENT)?),
-        flag @ ("--ir-stats" | "--link-report") => {
+        flag @ ("--ir-stats" | "--link-report" | "--ir-dump") => {
             let value = value.ok_or_else(|| format!("{flag} requer um caminho de saída"))?;
             let report = match flag {
-                "--ir-stats" => &mut build.ir_stats_path,
-                _ => &mut build.link_report_path,
+                "--ir-stats" => &mut build.reports.ir_stats,
+                "--link-report" => &mut build.reports.link_report,
+                _ => &mut build.reports.ir_dump,
             };
             *report = Some(PathBuf::from(value));
+        }
+        "--ir-dump-fn" => {
+            let value = value.ok_or("--ir-dump-fn requer um nome de função")?;
+            build.reports.ir_dump_function = Some(value.clone());
         }
         option if option.starts_with('-') => {
             return Err(format!("opção de build desconhecida: {option}"));

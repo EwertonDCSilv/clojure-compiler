@@ -88,7 +88,7 @@ fn marks_fixnum_operations_closed_over_a_loop_fixed_point() {
     // the loop slot stays a proven fixnum and so do `<` and the `mod` itself
     // (ADR-0026 §6, ADR-0027).
     let step = binary(Prim::Mod, Ast::Local(0), Ast::Int(7));
-    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let optimized = optimize_program(&main_only(counting_loop(step)), None).expect("valid IR");
     let (test, step) = loop_test_and_step(&optimized);
     assert!(matches!(
         test,
@@ -116,7 +116,7 @@ fn keeps_mod_of_an_unproven_dividend_off_the_fixnum_facts() {
         binary(Prim::Add, Ast::Local(0), Ast::Int(1)),
         Ast::Int(7),
     );
-    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let optimized = optimize_program(&main_only(counting_loop(step)), None).expect("valid IR");
     let (test, step) = loop_test_and_step(&optimized);
     assert!(matches!(
         test,
@@ -143,7 +143,7 @@ fn keeps_a_loop_counter_advanced_by_inc_on_the_guarded_path() {
         callee: Callee::Prim(Prim::Inc),
         args: vec![Ast::Local(0)],
     };
-    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let optimized = optimize_program(&main_only(counting_loop(step)), None).expect("valid IR");
     let (test, step) = loop_test_and_step(&optimized);
     assert!(matches!(
         test,
@@ -169,7 +169,7 @@ fn leaves_unknown_function_parameters_on_the_guarded_path() {
         main_local_count: 1,
         global_count: 0,
     };
-    let optimized = optimize_program(&program).expect("valid IR");
+    let optimized = optimize_program(&program, None).expect("valid IR");
     assert!(matches!(
         &optimized.main_body[0],
         Ast::Call {
@@ -204,7 +204,7 @@ fn propagates_fixnum_facts_through_a_direct_function_call() {
         main_local_count: 0,
         global_count: 0,
     };
-    let optimized = optimize_program(&program).expect("valid IR");
+    let optimized = optimize_program(&program, None).expect("valid IR");
     assert!(matches!(
         &optimized.functions[0].methods[0].body,
         Ast::Call {
@@ -257,7 +257,7 @@ fn specializes_the_abi_of_a_function_returning_mod_by_a_fixnum() {
         main_local_count: 0,
         global_count: 0,
     };
-    let optimized = optimize_program(&program).expect("valid IR");
+    let optimized = optimize_program(&program, None).expect("valid IR");
     let optimization = &optimized.functions[0].methods[0].optimization;
     assert_eq!(optimization.proven_fixnum_params, vec![true]);
     assert!(optimization.proven_fixnum_return);
@@ -292,7 +292,7 @@ fn does_not_specialize_parameters_of_an_escaped_function() {
         main_local_count: 0,
         global_count: 0,
     };
-    let optimized = optimize_program(&program).expect("valid IR");
+    let optimized = optimize_program(&program, None).expect("valid IR");
     assert!(matches!(
         &optimized.functions[0].methods[0].body,
         Ast::Call {
@@ -339,7 +339,7 @@ fn joins_every_direct_call_before_specializing_a_parameter() {
         main_local_count: 0,
         global_count: 0,
     };
-    let optimized = optimize_program(&program).expect("valid IR");
+    let optimized = optimize_program(&program, None).expect("valid IR");
     assert!(matches!(
         &optimized.functions[0].methods[0].body,
         Ast::Call {
@@ -368,4 +368,32 @@ fn uses_intrinsic_fixnum_results_to_remove_downstream_guards() {
             ..
         }
     ));
+}
+
+/// #494: only the safe mode has IR to dump or experiment with; the direct
+/// path keeps the program as it is.
+#[test]
+fn the_direct_path_rejects_a_dump_and_an_experiment() {
+    let program = main_only(binary(Prim::Add, Ast::Int(1), Ast::Int(2)));
+    let direct = CodegenOptions::default();
+    assert!(optimize_for(&program, direct, None)
+        .expect("direct")
+        .is_none());
+    let mut dump = IrDump::new(None);
+    assert!(optimize_for(&program, direct, Some(&mut dump)).is_err());
+    let experiment = CodegenOptions {
+        ir_experiment: IrExperiment::Adr15,
+        ..direct
+    };
+    assert!(optimize_for(&program, experiment, None).is_err());
+    let safe = CodegenOptions {
+        ir_optimization: IrOptimizationMode::Safe,
+        ..direct
+    };
+    let optimized = optimize_for(&program, safe, Some(&mut dump)).expect("safe");
+    assert!(matches!(
+        optimized.expect("optimized").main_body[..],
+        [Ast::Int(3)]
+    ));
+    assert!(dump.finish().contains(";; main\n== input\n"));
 }

@@ -13,142 +13,189 @@ use clojure_ir::{
 };
 use clojure_span::Span;
 
-/// Constant-folds every pure scalar sub-expression of `ast` and returns the
-/// rewritten tree.
-///
-/// The traversal visits every variant. A sub-expression that `lower_scalar` can
-/// represent is folded with `optimize_scalar`; everything else is rebuilt
-/// unchanged around its optimized children.
-///
-/// # Errors
-///
-/// Returns `E0120` if the optimization IR fails verification, which indicates a
-/// compiler bug.
+use super::dump::IrDump;
+
+/// Constant-folds pure scalar islands and, when a dump is attached, records
+/// each island lowered from a primitive call.
+pub(crate) struct ScalarFolder<'a> {
+    /// The dump and the `;;` context header of the code being folded; `None`
+    /// folds without recording.
+    dump: Option<(&'a mut IrDump, String)>,
+}
+
+/// Constant-folds `ast` without a dump, as [`ScalarFolder::fold`].
+#[cfg(test)]
 pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
-    let rebuilt = match ast {
-        Ast::VecLit(items) => Ast::VecLit(optimize_many(items)?),
-        Ast::SetLit(items) => Ast::SetLit(optimize_many(items)?),
-        Ast::MapLit(pairs) => Ast::MapLit(
-            pairs
-                .into_iter()
-                .map(|(key, value)| Ok((optimize_ast(key)?, optimize_ast(value)?)))
-                .collect::<Result<_, Diagnostic>>()?,
-        ),
-        Ast::DefGlobal { index, value, span } => {
-            Ast::def_global(index, optimize_ast(*value)?, span)
+    ScalarFolder::new(None, String::new()).fold(ast)
+}
+
+impl<'a> ScalarFolder<'a> {
+    /// A folder recording into `dump`, if any, under the `context` header
+    /// (`function user__f method 0`, `main`).
+    pub(crate) fn new(dump: Option<&'a mut IrDump>, context: String) -> Self {
+        Self {
+            dump: dump.map(|dump| (dump, context)),
         }
-        Ast::MakeFn {
-            lambda,
-            arity,
-            captures,
-            span,
-        } => Ast::make_fn(lambda, arity, optimize_many(captures)?, span),
-        Ast::If(test, then, otherwise) => {
-            let test = optimize_ast(*test)?;
-            let then = optimize_ast(*then)?;
-            let otherwise = optimize_ast(*otherwise)?;
-            match test {
-                Ast::Bool(true) | Ast::Int(_) => then,
-                Ast::Bool(false) | Ast::Nil => otherwise,
-                test => Ast::If(Box::new(test), Box::new(then), Box::new(otherwise)),
+    }
+
+    /// Constant-folds every pure scalar sub-expression of `ast` and returns the
+    /// rewritten tree.
+    ///
+    /// The traversal visits every variant. A sub-expression that `lower_scalar` can
+    /// represent is folded with `fold_scalar`; everything else is rebuilt
+    /// unchanged around its optimized children.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E0120` if the optimization IR fails verification, which indicates a
+    /// compiler bug.
+    pub(crate) fn fold(&mut self, ast: Ast) -> Result<Ast, Diagnostic> {
+        let rebuilt = match ast {
+            Ast::VecLit(items) => Ast::VecLit(self.fold_many(items)?),
+            Ast::SetLit(items) => Ast::SetLit(self.fold_many(items)?),
+            Ast::MapLit(pairs) => Ast::MapLit(
+                pairs
+                    .into_iter()
+                    .map(|(key, value)| Ok((self.fold(key)?, self.fold(value)?)))
+                    .collect::<Result<_, Diagnostic>>()?,
+            ),
+            Ast::DefGlobal { index, value, span } => {
+                Ast::def_global(index, self.fold(*value)?, span)
             }
-        }
-        Ast::Do(expressions) => Ast::Do(optimize_many(expressions)?),
-        Ast::Let { slots, body } => Ast::Let {
-            slots: slots
-                .into_iter()
-                .map(|(slot, value)| Ok((slot, optimize_ast(value)?)))
-                .collect::<Result<_, Diagnostic>>()?,
-            body: Box::new(optimize_ast(*body)?),
-        },
-        Ast::Loop { slots, body } => Ast::Loop {
-            slots: slots
-                .into_iter()
-                .map(|(slot, value)| Ok((slot, optimize_ast(value)?)))
-                .collect::<Result<_, Diagnostic>>()?,
-            body: Box::new(optimize_ast(*body)?),
-        },
-        Ast::Recur(arguments) => Ast::Recur(optimize_many(arguments)?),
-        Ast::Call { callee, args, span } => Ast::call(callee, optimize_many(args)?, span),
-        Ast::CallValue { f, args, span } => {
-            Ast::call_value(optimize_ast(*f)?, optimize_many(args)?, span)
-        }
-        Ast::Apply {
-            f,
-            fixed,
-            coll,
-            span,
-        } => {
-            let f = optimize_ast(*f)?;
-            Ast::apply(f, optimize_many(fixed)?, optimize_ast(*coll)?, span)
-        }
-        Ast::MakeRecord { type_name, fields } => Ast::MakeRecord {
-            type_name,
-            fields: fields
-                .into_iter()
-                .map(|(name, value)| Ok((name, optimize_ast(value)?)))
-                .collect::<Result<_, Diagnostic>>()?,
-        },
-        Ast::RegisterMethod {
-            method_id,
-            key,
-            impl_fn,
-        } => Ast::RegisterMethod {
-            method_id,
-            key: Box::new(optimize_ast(*key)?),
-            impl_fn: Box::new(optimize_ast(*impl_fn)?),
-        },
-        Ast::RegisterMulti {
-            method_id,
-            dispatch_fn,
-        } => Ast::RegisterMulti {
-            method_id,
-            dispatch_fn: Box::new(optimize_ast(*dispatch_fn)?),
-        },
-        scalar => scalar,
-    };
-    optimize_scalar(rebuilt)
-}
-
-/// Applies `optimize_ast` to each expression, stopping at the first error.
-fn optimize_many(expressions: Vec<Ast>) -> Result<Vec<Ast>, Diagnostic> {
-    expressions.into_iter().map(optimize_ast).collect()
-}
-
-/// Lowers one scalar expression into a single-block IR function, runs the
-/// verified safe pipeline, and replaces the expression with a literal when the
-/// returned value folded to a constant. Otherwise the original expression is
-/// kept.
-fn optimize_scalar(ast: Ast) -> Result<Ast, Diagnostic> {
-    let mut builder = FunctionBuilder::new("scalar");
-    let Some(result) = lower_scalar(&ast, &mut builder) else {
-        return Ok(ast);
-    };
-    builder.terminate(Terminator::Return(result));
-    let mut function = builder.finish();
-    run_safe_pipeline(&mut function).map_err(|error| {
-        Diagnostic::error("E0120", format!("IR de otimização inválida: {error}"))
-    })?;
-    let Terminator::Return(result) = function.blocks[0].terminator else {
-        return Ok(ast);
-    };
-    let constant = function.blocks[0]
-        .instructions
-        .iter()
-        .find_map(
-            |instruction| match (instruction.result, &instruction.kind) {
-                (Some(value), InstructionKind::Constant(constant)) if value == result => {
-                    Some(constant)
+            Ast::MakeFn {
+                lambda,
+                arity,
+                captures,
+                span,
+            } => Ast::make_fn(lambda, arity, self.fold_many(captures)?, span),
+            Ast::If(test, then, otherwise) => {
+                let test = self.fold(*test)?;
+                let then = self.fold(*then)?;
+                let otherwise = self.fold(*otherwise)?;
+                match test {
+                    Ast::Bool(true) | Ast::Int(_) => then,
+                    Ast::Bool(false) | Ast::Nil => otherwise,
+                    test => Ast::If(Box::new(test), Box::new(then), Box::new(otherwise)),
                 }
-                _ => None,
+            }
+            Ast::Do(expressions) => Ast::Do(self.fold_many(expressions)?),
+            Ast::Let { slots, body } => Ast::Let {
+                slots: slots
+                    .into_iter()
+                    .map(|(slot, value)| Ok((slot, self.fold(value)?)))
+                    .collect::<Result<_, Diagnostic>>()?,
+                body: Box::new(self.fold(*body)?),
             },
-        );
-    Ok(match constant {
-        Some(Constant::Fixnum(value)) => Ast::Int(*value),
-        Some(Constant::Boolean(value)) => Ast::Bool(*value),
-        Some(Constant::Nil) => Ast::Nil,
-        None => ast,
-    })
+            Ast::Loop { slots, body } => Ast::Loop {
+                slots: slots
+                    .into_iter()
+                    .map(|(slot, value)| Ok((slot, self.fold(value)?)))
+                    .collect::<Result<_, Diagnostic>>()?,
+                body: Box::new(self.fold(*body)?),
+            },
+            Ast::Recur(arguments) => Ast::Recur(self.fold_many(arguments)?),
+            Ast::Call { callee, args, span } => Ast::call(callee, self.fold_many(args)?, span),
+            Ast::CallValue { f, args, span } => {
+                Ast::call_value(self.fold(*f)?, self.fold_many(args)?, span)
+            }
+            Ast::Apply {
+                f,
+                fixed,
+                coll,
+                span,
+            } => {
+                let f = self.fold(*f)?;
+                Ast::apply(f, self.fold_many(fixed)?, self.fold(*coll)?, span)
+            }
+            Ast::MakeRecord { type_name, fields } => Ast::MakeRecord {
+                type_name,
+                fields: fields
+                    .into_iter()
+                    .map(|(name, value)| Ok((name, self.fold(value)?)))
+                    .collect::<Result<_, Diagnostic>>()?,
+            },
+            Ast::RegisterMethod {
+                method_id,
+                key,
+                impl_fn,
+            } => Ast::RegisterMethod {
+                method_id,
+                key: Box::new(self.fold(*key)?),
+                impl_fn: Box::new(self.fold(*impl_fn)?),
+            },
+            Ast::RegisterMulti {
+                method_id,
+                dispatch_fn,
+            } => Ast::RegisterMulti {
+                method_id,
+                dispatch_fn: Box::new(self.fold(*dispatch_fn)?),
+            },
+            scalar => scalar,
+        };
+        self.fold_scalar(rebuilt)
+    }
+
+    /// Applies [`Self::fold`] to each expression, stopping at the first error.
+    fn fold_many(&mut self, expressions: Vec<Ast>) -> Result<Vec<Ast>, Diagnostic> {
+        expressions
+            .into_iter()
+            .map(|expression| self.fold(expression))
+            .collect()
+    }
+
+    /// Lowers one scalar expression into a single-block IR function, runs the
+    /// verified safe pipeline, and replaces the expression with a literal when the
+    /// returned value folded to a constant. Otherwise the original expression is
+    /// kept.
+    fn fold_scalar(&mut self, ast: Ast) -> Result<Ast, Diagnostic> {
+        let mut builder = FunctionBuilder::new("scalar");
+        let Some(result) = lower_scalar(&ast, &mut builder) else {
+            return Ok(ast);
+        };
+        builder.set_span(call_span(&ast));
+        builder.terminate(Terminator::Return(result));
+        let mut function = builder.finish();
+        let outcome = match self.dump.as_mut().filter(|_| !is_literal(&ast)) {
+            Some((dump, context)) => dump.run_pipeline(context, &mut function),
+            None => run_safe_pipeline(&mut function),
+        };
+        outcome.map_err(|error| {
+            Diagnostic::error("E0120", format!("IR de otimização inválida: {error}"))
+        })?;
+        let Terminator::Return(result) = function.blocks[0].terminator else {
+            return Ok(ast);
+        };
+        let constant = function.blocks[0]
+            .instructions
+            .iter()
+            .find_map(
+                |instruction| match (instruction.result, &instruction.kind) {
+                    (Some(value), InstructionKind::Constant(constant)) if value == result => {
+                        Some(constant)
+                    }
+                    _ => None,
+                },
+            );
+        Ok(match constant {
+            Some(Constant::Fixnum(value)) => Ast::Int(*value),
+            Some(Constant::Boolean(value)) => Ast::Bool(*value),
+            Some(Constant::Nil) => Ast::Nil,
+            None => ast,
+        })
+    }
+}
+
+/// The span of `ast` when it is a call, the span of an island's function.
+fn call_span(ast: &Ast) -> Option<Span> {
+    match ast {
+        Ast::Call { span, .. } => *span,
+        _ => None,
+    }
+}
+
+/// Whether `ast` is a literal, an island no pass can change.
+fn is_literal(ast: &Ast) -> bool {
+    matches!(ast, Ast::Int(_) | Ast::Bool(_) | Ast::Nil)
 }
 
 /// Appends IR for a fixnum, boolean or `nil` literal, or for a supported

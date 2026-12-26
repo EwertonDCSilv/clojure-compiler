@@ -64,6 +64,7 @@ fn print_usage() {
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
          \x20                                              [--source-path dir]...\n\
          \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo] [--link-report arquivo]\n\
+         \x20                                              [--ir-dump arquivo [--ir-dump-fn nome]]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
          \x20                                              [--emulated-jdk-classes | --no-emulated-jdk-classes]\n\
@@ -78,7 +79,9 @@ fn print_usage() {
          \x20 Padrão: none; safe executa passes verificados e especialização de fixnum\n\
          \x20 --ir-experiment adr15 ativa o bundle isolado de valores/roots/ABI\n\
          \x20 --ir-stats ARQUIVO grava métricas estruturais determinísticas\n\
-         \x20 --link-report ARQUIVO grava os módulos do runtime ligados e o motivo\n",
+         \x20 --link-report ARQUIVO grava os módulos do runtime ligados e o motivo\n\
+         \x20 --ir-dump ARQUIVO grava a IR de cada ilha escalar antes e depois de cada passe\n\
+         \x20   (requer --ir-opt safe); --ir-dump-fn NOME restringe a uma função (ns/nome)\n",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -254,8 +257,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         optimization_level,
         ir_optimization,
         ir_experiment,
-        ir_stats_path,
-        link_report_path,
+        reports,
         mut source_paths,
         resource_roots,
     } = match build_args::parse(&args) {
@@ -329,7 +331,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         ir_optimization: ir_optimization.unwrap_or(clojure_codegen::IrOptimizationMode::None),
         ir_experiment: ir_experiment.unwrap_or(clojure_codegen::IrExperiment::None),
     };
-    let compiled = match clojure_codegen::compile_program(&program, codegen_options) {
+    let compiled = match build_reports::compile(&program, codegen_options, &reports) {
         Ok(compiled) => compiled,
         Err(d) => {
             eprintln!("{}", d.render(&sm));
@@ -337,8 +339,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         }
     };
     let obj = &compiled.object;
-    let reports = (ir_stats_path.as_deref(), link_report_path.as_deref());
-    if build_reports::write_requested(&compiled, reports.0, reports.1).is_err() {
+    if build_reports::write_requested(&compiled, &reports).is_err() {
         return ExitCode::FAILURE;
     }
 
