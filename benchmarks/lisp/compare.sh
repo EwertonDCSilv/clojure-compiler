@@ -9,7 +9,8 @@ set -euo pipefail
 # shellcheck source=benchmarks/lisp/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 CONTROL="$ROOT/target/release/clojure-native"
-CANDIDATE=""
+CANDIDATE="$ROOT/target/release/clojure-native"
+AA=0
 CONTROL_FLAGS=""
 CANDIDATE_FLAGS=""
 PAIRS=7
@@ -22,10 +23,10 @@ CORMEN_REPORT=""
 
 usage() {
   cat <<'EOF'
-Uso: benchmarks/lisp/compare.sh --candidate-compiler PATH [opções]
+Uso: benchmarks/lisp/compare.sh --control-compiler PATH [opções]
 
   --control-compiler PATH    compilador de controle (padrão target/release/clojure-native)
-  --candidate-compiler PATH  compilador candidato (padrão: o de controle)
+  --candidate-compiler PATH  compilador candidato (padrão target/release/clojure-native)
   --control-flags "..."      opções extras de build do controle (ex.: --ir-opt none)
   --candidate-flags "..."    opções extras de build do candidato (ex.: --ir-opt safe)
   --pairs N                  pares alternados por programa (padrão 7)
@@ -35,6 +36,7 @@ Uso: benchmarks/lisp/compare.sh --candidate-compiler PATH [opções]
   --out DIR                  destino de ab-raw.tsv e ab-report.md (padrão benchmarks/lisp/results)
   --work DIR                 diretório dos executáveis (padrão: temporário)
   --only a,b                 compara só os programas listados
+  --aa                       aceita o mesmo binário e as mesmas opções nos dois lados (A/A)
 EOF
 }
 
@@ -52,11 +54,15 @@ parse_args() {
       --out) OUT="$2"; shift 2 ;;
       --work) WORK="$2"; shift 2 ;;
       --only) ONLY="$2"; shift 2 ;;
+      --aa) AA=1; shift ;;
       -h|--help) usage; exit 0 ;;
       *) echo "opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
     esac
   done
-  CANDIDATE="${CANDIDATE:-$CONTROL}"
+  if ((!AA)) && [[ "$CONTROL" -ef "$CANDIDATE" && "$CONTROL_FLAGS" == "$CANDIDATE_FLAGS" ]]; then
+    echo "controle e candidato são o mesmo binário com as mesmas opções; use --aa para uma qualificação A/A" >&2
+    exit 2
+  fi
 }
 
 # Builds program $2 with compiler $3 and flags $4 as $WORK/$1-$2.

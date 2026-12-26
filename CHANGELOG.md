@@ -22,7 +22,8 @@ tags.
   when the candidate misses the milestone named by `--milestone`. Milestone
   targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
   SBCL generic. Time is reported without failing the run. `--cormen-report`
-  appends the Cormen IR A/B to the same report.
+  appends the Cormen IR A/B to the same report. Comparing a build with itself
+  under the same options requires `--aa`.
 - `make lisp-structure` checks a structural baseline of the lisp-bench programs
   (#492), in `benchmarks/lisp/structure/baseline.tsv`. The baseline holds x86-64
   sentinels per program function, with lambdas and compiled core summed, plus the

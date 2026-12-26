@@ -8,6 +8,7 @@ runs a benchmark.
 """
 
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -144,6 +145,24 @@ class GateTest(unittest.TestCase):
         self.assertEqual(gate.main([str(equal), *args]), 0)
         self.assertEqual(gate.main([str(slower), *args]), 1)
         self.assertIn("Rejeitado", out.read_text(encoding="utf-8"))
+
+
+class CompareScriptTest(unittest.TestCase):
+    """compare.sh refuses a self-comparison unless it is an explicit A/A."""
+
+    SCRIPT = ROOT / "benchmarks" / "lisp" / "compare.sh"
+
+    def run_script(self, *args):
+        return subprocess.run([str(self.SCRIPT), *args], capture_output=True, text=True, timeout=30)
+
+    def test_same_compiler_and_flags_is_refused(self):
+        done = self.run_script("--control-compiler", "/bin/true", "--candidate-compiler", "/bin/true")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("--aa", done.stderr)
+
+    def test_candidate_defaults_to_the_repository_build(self):
+        done = self.run_script("--help")
+        self.assertIn("--candidate-compiler PATH  compilador candidato (padrão target/release/clojure-native)", done.stdout)
 
 
 if __name__ == "__main__":
