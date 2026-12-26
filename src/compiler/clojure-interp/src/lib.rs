@@ -46,6 +46,7 @@ mod protocols;
 mod reading;
 mod references;
 mod reified;
+mod reify_identity;
 mod resources;
 mod shared_macros;
 mod stack_guard;
@@ -158,6 +159,8 @@ pub struct Interp {
     types: types::Types,
     /// Expansions and closure methods built once per form (#1362).
     expansions: expansion_cache::ExpansionCache,
+    /// Hash identities of the reified values built so far (#1367).
+    reify_identities: reify_identity::Registry,
 }
 
 impl Default for Interp {
@@ -202,6 +205,7 @@ impl Interp {
             types: types::Types::default(),
             vars: vars::Registry::default(),
             expansions: expansion_cache::ExpansionCache::default(),
+            reify_identities: reify_identity::Registry::default(),
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);

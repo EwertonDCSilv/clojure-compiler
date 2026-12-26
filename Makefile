@@ -52,7 +52,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory coverage \
-	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
+	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-abi-gc runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -86,7 +86,8 @@ help:
 		"  compatibility            Verifica a matriz de compatibilidade A–E" \
 		"  reader-syntax-coverage   Mede suporte do Reader Clojure 1.12.5" \
 		"  bootstrap-inventory      Regera specs/BOOTSTRAP_INVENTORY.md" \
-		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv" \
+		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv e confere a coluna gc" \
+		"  runtime-abi-gc           Escreve a coluna gc de runtime/abi.tsv a partir do grafo de chamadas" \
 		"  runtime-inventory        Regera specs/RUNTIME_MODULE_INVENTORY.md e config/runtime-inventory.tsv" \
 		"  runtime-inventory-check  Falha quando o inventário do runtime C está desatualizado" \
 		"  runtime-modules-check    Gate de promoção do runtime modular (inventário, módulos, relatório de link)" \
@@ -365,12 +366,18 @@ bootstrap-inventory:
 
 runtime-abi:
 	CLJN_BLESS_RUNTIME_ABI=1 $(CARGO) test -q -p clojure-codegen --lib the_generated_prototypes_are_the_table
+	python3 scripts/runtime-abi-gc.py --check
+
+# Writes the GC-effect column of runtime/abi.tsv from the runtime's call graph (#1263).
+runtime-abi-gc:
+	python3 scripts/runtime-abi-gc.py
 
 runtime-inventory:
 	python3 scripts/runtime-inventory.py
 
 runtime-inventory-check:
 	python3 scripts/runtime-inventory.py --check
+	python3 scripts/runtime-abi-gc.py --check
 
 # Promotion gate of the modular runtime (#1215): the inventory is current,
 # every module builds and links on its own, and the link-report, symbol and
