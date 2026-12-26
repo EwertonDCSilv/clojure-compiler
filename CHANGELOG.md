@@ -22,7 +22,8 @@ tags.
   when the candidate misses the milestone named by `--milestone`. Milestone
   targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
   SBCL generic. Time is reported without failing the run. `--cormen-report`
-  appends the Cormen IR A/B to the same report.
+  appends the Cormen IR A/B to the same report. Comparing a build with itself
+  under the same options requires `--aa`.
 - `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
   (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
   an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make

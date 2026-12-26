@@ -39,7 +39,7 @@ describes each one.
 make lisp-bench                                   # every program, 3 runs
 make lisp-bench LISP_BENCH_ARGS='--runs 5 --only fib,tak'
 make test-lisp-bench                              # offline report and gate tests
-make lisp-bench-ab LISP_BENCH_AB_ARGS='--candidate-compiler /tmp/cand/clojure-native --milestone ML1'
+make lisp-bench-ab LISP_BENCH_AB_ARGS='--control-compiler /tmp/master/clojure-native --milestone ML1'
 ```
 
 `run.sh` needs `perf`, `taskset`, GNU `time`, `cc` and Docker. The SBCL image is
@@ -90,9 +90,11 @@ The decision, from D15 and D16 of the IR plan:
   [`../cormen/compare-ir.sh`](../cormen/compare-ir.sh). An epic PR then carries a
   single A/B report.
 
-The script exits with 1 when the candidate is rejected. The A/A qualification in
-[`results/aa/`](results/aa/ab-report.md) runs both sides on the same compiler,
-and records the noise of each case.
+Both compilers default to `target/release/clojure-native`. The script refuses
+to compare a binary with itself under the same options, unless `--aa` asks for an
+A/A run. It exits with 1 when the candidate is rejected. The A/A qualification in
+[`results/aa/`](results/aa/ab-report.md) runs both sides on the same compiler
+with `--aa`, and records the noise of each case.
 
 ## Interpreting results
 

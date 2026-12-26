@@ -152,7 +152,7 @@ help:
 		"  CORMEN_IR_ARGS='--repetitions 7 --scale 25'" \
 		"  EXERCISM_ARGS='--scale 5'" \
 		"  LISP_BENCH_ARGS='--runs 5 --cpu 11 --only fib,tak'" \
-		"  LISP_BENCH_AB_ARGS='--candidate-compiler /tmp/cand --milestone ML1'" \
+		"  LISP_BENCH_AB_ARGS='--control-compiler /tmp/master/clojure-native --milestone ML1'" \
 		"  CRACKING_COMPARE_ARGS='--chapter 01 --scale 25'" \
 		"  CORMEN_COMPARE_ARGS='--chapter 06 --scale 25'" \
 		"  EXERCISM_COMPARE_ARGS='--scale 5'" \
