@@ -4,7 +4,8 @@
 [Documentação](../docs/README.md) ·
 [Suíte Cracking](cracking/README.md) ·
 [Suíte Cormen/CLRS](cormen/README.md) ·
-[Corpus externo Exercism](exercism/README.md)
+[Corpus externo Exercism](exercism/README.md) ·
+[lisp-bench Native × SBCL](lisp/README.md)
 
 Catálogo central das cargas de desempenho do `clojure-compiler`.
 
@@ -39,6 +40,13 @@ padrão pertence à [suíte de conformidade](../specs/conformance/README.md).
 
 O servidor HTTP do exemplo Protobuf tem resultados parciais próprios, fora desse
 catálogo: [`http/protobuf-ui`](http/protobuf-ui/README.md) (epic #333).
+
+A suíte [`lisp`](lisp/README.md) também fica fora desse catálogo: 20 programas Lisp
+clássicos (Gabriel, Benchmarks Game e a linha de base de 2026-12-23) comparam Native
+com SBCL 2.2.9 genérico e tipado e com C `-O2`. Ela é a referência externa do roteiro
+de IR (#1157): `make lisp-bench` grava [`lisp/results/report.md`](lisp/results/report.md), e
+`make lisp-bench-ab` é o gate A/B de controle × candidato, que bloqueia regressão de
+instruções por caso (#1159).
 
 As implementações Cracking e Cormen são originais. A suíte Exercism preserva oito
 soluções públicas MIT do snapshot documentado e adiciona cargas e checksums. A

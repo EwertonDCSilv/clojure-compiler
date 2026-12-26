@@ -1,0 +1,10 @@
+# The milestones of epic #1157 in candidate/SBCL generic user-space
+# instructions over the nine baseline programs (D16, 2026-12-25): the original
+# time targets multiplied by 5.38/3.14. `-` means no worse than the control.
+# milestone	geomean	worst
+ML0	-	-
+ML1	5.14	25.7
+ML2	-	-
+ML3	3.43	8.57
+ML4	2.57	5.14
+ML5	2.14	3.43
