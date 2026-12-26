@@ -125,6 +125,7 @@ b.interop.date_to_instant	agree	pass	pass	pass	-	-
 b.interop.deftype_constructor_scope	agree	pass	pass	pass	-	-
 b.interop.deftype_field_access	agree	pass	pass	pass	-	-
 b.interop.deftype_instance	agree	pass	pass	pass	-	-
+b.interop.deftype_long_field_stores	agree	pass	pass	pass	-	-
 b.interop.deftype_reader_fields	agree	pass	pass	pass	-	-
 b.interop.fipp_ednize_members	agree	pass	pass	pass	-	-
 b.interop.fipp_instant_members	agree	pass	pass	pass	-	-
@@ -715,6 +716,7 @@ c.clojure_core.spit.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 A
 c.clojure_core.spit.normal	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: spit
 c.clojure_core.str_of_collections	agree	pass	pass	pass	-	-
 c.clojure_core.string_ascii_index_linear	agree	pass	pass	pass	-	-
+c.clojure_core.string_index_intrinsics	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1418	case=c.clojure_core.string_index_intrinsics
 c.clojure_core.string_sequences	agree	pass	pass	pass	-	-
 c.clojure_core.string_utf16_units	agree	pass	pass	pass	-	-
 c.clojure_core.subs_keyword	agree	pass	pass	pass	-	-

@@ -237,6 +237,12 @@ tags.
   before the unit cache is set, an index out of range and other receivers keep
   the general call. A loop summing `nth` and `.charAt` over a 1 000 000-character
   string runs 0.610× the instructions. New fixture `string-index-intrinsics`.
+  With #1380, #1381 and #1385, against master `426e9f9e` (7 alternating
+  pairs): lisp-bench instructions 0.155× (`loop`) to 0.969× (`float`), `takl`
+  0.667×, `vec` 0.643×, `hmap` 0.883×, none slower in time; the 9-program
+  baseline mean falls to 3.59× SBCL; Cormen aggregate wall time 0.813× (95%
+  CI 0.810–0.821), no case slower; rewrite-clj instructions 0.773×
+  (`extreme-long-string-1m`) to 0.961×, and 0.890× to 0.988× of group 3.
 
 ## [0.0.5] - 2026-12-25
 

@@ -221,3 +221,5 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=e.java_intero
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1312	case=c.clojure_core.native_object_arrays
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1311	case=e.dynamic_loading.top_level_require
 
+# nth and .charAt exceptions and (nth nil i) in the interpreter (#1418, found by #1386)
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1418	case=c.clojure_core.string_index_intrinsics
