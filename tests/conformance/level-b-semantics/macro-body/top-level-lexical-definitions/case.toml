@@ -1,0 +1,11 @@
+id = "b.macro_body.top_level_lexical_definitions"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A macro can call a Var defined in a top-level lexical scope with its original capture."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1320"

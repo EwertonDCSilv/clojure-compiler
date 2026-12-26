@@ -1,0 +1,11 @@
+id = "e.java_interop.static_field_call"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Zero-argument qualified and dot calls read registered Java static fields."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1317"

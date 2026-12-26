@@ -1,0 +1,9 @@
+[42 1 -9223372036854775808 nil nil nil]
+[1.5 -0.0 100.0 nil ##NaN ##Inf]
+[true false nil nil nil]
+Expected string, got nil
+Expected string, got java.lang.Long
+Expected string, got nil
+Expected string, got java.lang.Long
+Expected string, got nil
+Expected string, got java.lang.Long

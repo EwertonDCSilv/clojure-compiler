@@ -544,7 +544,15 @@ pub const REGISTRY: &[HostClass] = &[
     COMPARATOR,
     VAR,
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.
-    marker_class("clojure.lang.Namespace", None),
+    HostClass {
+        methods: &[
+            ("name", 0),
+            ("getName", 0),
+            ("getAliases", 0),
+            ("getMappings", 0),
+        ],
+        ..marker_class("clojure.lang.Namespace", None)
+    },
     javax_xml::XML_STREAM_CONSTANTS,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
@@ -573,15 +581,18 @@ pub const REGISTRY: &[HostClass] = &[
     LONG,
     BYTE,
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
-    static_class(
-        "java.lang.Character",
-        &[
-            ("digit", 2),
-            ("isDigit", 1),
-            ("isWhitespace", 1),
-            ("valueOf", 1),
-        ],
-    ),
+    HostClass {
+        fields: &["MIN_RADIX", "MAX_RADIX"],
+        ..static_class(
+            "java.lang.Character",
+            &[
+                ("digit", 2),
+                ("isDigit", 1),
+                ("isWhitespace", 1),
+                ("valueOf", 1),
+            ],
+        )
+    },
     // Query-part encoding of io.pedestal.http.route, UTF-8 only (#327).
     static_class("java.net.URLEncoder", &[("encode", 2)]),
     static_class("java.net.URLDecoder", &[("decode", 2)]),

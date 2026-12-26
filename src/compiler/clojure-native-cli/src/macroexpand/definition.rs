@@ -76,6 +76,31 @@ pub(super) const DEFINITION_HEADS: [&str; 13] = [
     "defrecord",
 ];
 
+/// The executable body of a top-level wrapper that can introduce Vars.
+pub(super) fn definition_body(form: &SForm) -> &[SForm] {
+    let Form::List(items) = form.node.strip_meta() else {
+        return &[];
+    };
+    let first = if head_is(form, &["do"]) {
+        1
+    } else if head_is(
+        form,
+        &[
+            "let", "let*", "letfn", "letfn*", "binding", "when", "when-not",
+        ],
+    ) {
+        2
+    } else {
+        return &[];
+    };
+    items.get(first..).unwrap_or_default()
+}
+
+/// Whether evaluating this top-level form can register a build-time definition.
+pub(super) fn has_definition(form: &SForm) -> bool {
+    head_is(form, &DEFINITION_HEADS) || definition_body(form).iter().any(has_definition)
+}
+
 /// The public names a top-level `defprotocol` defines: the protocol and each
 /// method, as the interpreter's `defprotocol` defines them (#1224). Empty for
 /// any other form.

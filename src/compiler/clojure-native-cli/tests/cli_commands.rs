@@ -125,3 +125,51 @@ fn forms_within_the_nesting_limit_build_and_run() {
         "{output:?}"
     );
 }
+
+#[test]
+fn build_links_to_nested_and_parent_relative_outputs() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("output")).unwrap();
+    std::fs::write(root.path().join("input.clj"), "(println 42)").unwrap();
+
+    for path in ["output/app", "output/../app"] {
+        let result = run(&["build", "input.clj", "-o", path], root.path());
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let output = Command::new(root.path().join(path)).output().unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"42\n");
+    }
+}
+
+#[test]
+fn simultaneous_builds_with_the_same_relative_name_are_isolated() {
+    let root = tempfile::tempdir().unwrap();
+    let children: Vec<_> = ["first", "second"]
+        .iter()
+        .map(|name| {
+            let project = root.path().join(name);
+            std::fs::create_dir(&project).unwrap();
+            std::fs::write(project.join("input.clj"), format!("(println \"{name}\")")).unwrap();
+            Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+                .args(["build", "input.clj", "-o", "app"])
+                .env("TMPDIR", root.path())
+                .current_dir(project)
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+
+    for (mut child, name) in children.into_iter().zip(["first", "second"]) {
+        assert!(child.wait().unwrap().success());
+        let output = Command::new(root.path().join(name).join("app"))
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, format!("{name}\n").as_bytes());
+    }
+    assert_eq!(root.path().read_dir().unwrap().count(), 2);
+}

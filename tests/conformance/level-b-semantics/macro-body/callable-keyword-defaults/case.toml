@@ -1,0 +1,11 @@
+id = "b.macro_body.callable_keyword_defaults"
+level = "B"
+area = "semantics/macro-body"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Macro bodies call keywords and symbols directly or through apply with an optional default; excess arity remains catchable."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1319"

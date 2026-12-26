@@ -435,17 +435,20 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
-
-    // Stage 4: materialize the object and amalgamated runtime, then ask the host
-    // C compiler driver to link the final executable.
-    let tmp = std::env::temp_dir();
-    let obj_path = tmp.join(format!("{out_name}.o"));
-    let rt_path = tmp.join(format!("{out_name}.cljn_runtime.c"));
+    let tmp = match tempfile::tempdir() {
+        Ok(directory) => directory,
+        Err(error) => {
+            eprintln!("erro ao criar diretório temporário de link: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let obj_path = tmp.path().join("program.o");
+    let rt_path = tmp.path().join("cljn_runtime.c");
     if let Err(e) = std::fs::write(&obj_path, obj) {
         eprintln!("erro ao escrever objeto: {e}");
         return ExitCode::FAILURE;
     }
-    let runtime = match jvm_link::runtime(&jvm, &tmp.join(format!("{out_name}.cljn_jvm"))) {
+    let runtime = match jvm_link::runtime(&jvm, &tmp.path().join("cljn_jvm")) {
         Ok(runtime) => runtime,
         Err(e) => {
             eprintln!("{e}");
@@ -464,10 +467,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         extra_args: &runtime.cc_args,
         runtime_symbols: &compiled.runtime_symbols,
     };
-    let status = runtime_cache::link(&cc, &job);
-    let _ = std::fs::remove_file(&obj_path);
-    let _ = std::fs::remove_file(&rt_path);
-    match status {
+    match runtime_cache::link(&cc, &job) {
         Ok(s) if s.success() => {
             println!("binário nativo gerado: {out_name}");
             ExitCode::SUCCESS

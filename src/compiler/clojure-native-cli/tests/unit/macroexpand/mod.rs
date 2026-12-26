@@ -313,3 +313,11 @@ fn env_maps_the_visible_locals_and_is_nil_at_the_top_level() {
         "[:none (let [a 1 {:keys [b]} {} a 2] [2 true]) ((fn f [x] [2 false]) 1)]"
     );
 }
+
+#[test]
+fn macros_can_call_helpers_defined_in_top_level_lexical_forms() {
+    let source = "(let [captured 1] (when true (defn helper [x] (+ captured x))))
+                  (defmacro result [] (helper 41))
+                  (println (result))";
+    assert!(expanded(source).ends_with("(println 42)"));
+}

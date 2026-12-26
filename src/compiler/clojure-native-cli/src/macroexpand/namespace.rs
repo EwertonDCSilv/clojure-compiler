@@ -11,7 +11,7 @@
 //! definitions are shared as values instead (#1113).
 
 use super::caller_classes::SharedCaller;
-use super::definition::{defined_var, head_is, protocol_vars};
+use super::definition::{defined_var, definition_body, head_is, protocol_vars};
 use crate::session::BuildSession;
 use clojure_interp::Interp;
 use clojure_syntax::{Form, SForm};
@@ -195,16 +195,26 @@ impl NamespaceMacros {
     /// A definition the interpreter rejects is recorded with the reason
     /// instead of failing the build; the compiled program still receives it.
     pub(super) fn remember(&mut self, form: &SForm, name: String) {
-        match self.interp.borrow_mut().eval_top_with_aliases(form) {
-            Ok(_) => {
-                if head_is(form, &["defmulti"]) {
-                    self.multimethods
-                        .extend(defined_var(form).map(|(name, _)| name));
-                }
-                self.definitions.extend(defined_var(form));
-                self.definitions.extend(protocol_vars(form));
-            }
+        let evaluated = self.interp.borrow_mut().eval_top_with_aliases(form);
+        match evaluated {
+            Ok(_) => self.record_definitions(form),
             Err(error) => self.skipped.push(format!("{name} ({})", error.msg)),
+        }
+    }
+
+    /// Records the Vars of a successful definition or wrapper.
+    fn record_definitions(&mut self, form: &SForm) {
+        if let Some((name, private)) = defined_var(form) {
+            if self.interp.borrow().get_global(&name).is_some() {
+                if head_is(form, &["defmulti"]) {
+                    self.multimethods.insert(name.clone());
+                }
+                self.definitions.push((name, private));
+            }
+        }
+        self.definitions.extend(protocol_vars(form));
+        for body in definition_body(form) {
+            self.record_definitions(body);
         }
     }
 

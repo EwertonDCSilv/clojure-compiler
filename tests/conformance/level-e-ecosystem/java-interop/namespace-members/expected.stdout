@@ -1,0 +1,4 @@
+test.namespace-members
+test.namespace-members clojure.core test.namespace-members
+true true
+:record-name

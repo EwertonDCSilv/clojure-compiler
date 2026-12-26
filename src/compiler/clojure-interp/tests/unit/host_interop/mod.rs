@@ -22,6 +22,14 @@ fn statics_and_static_fields_call_the_compiled_core() {
 }
 
 #[test]
+fn bootstrap_constants_are_read_in_zero_argument_host_calls() {
+    assert_eq!(
+        printed("[(Long/MAX_VALUE) (. Integer MIN_VALUE) (Character/MAX_RADIX)]"),
+        Ok("[9223372036854775807 -2147483648 36]".to_string())
+    );
+}
+
+#[test]
 fn instance_methods_in_every_call_shape_lower_alike() {
     let source = "[(.toLowerCase \"AB\") (. \"AB\" toLowerCase) (. \"AB\" (toLowerCase))
                    (.. \"  AB \" trim toLowerCase) (.replace \"a.b\" \".\" \"/\")]";
@@ -120,4 +128,18 @@ fn a_protocol_interface_name_is_its_class_value() {
     let source = "(ns my-lib.core) (defprotocol Schema (explain [x])) my_lib.core.Schema";
     assert_eq!(printed(source).unwrap(), "my_lib.core.Schema");
     assert!(printed("(ns my-lib.core) my_lib.core.Missing").is_err());
+}
+
+#[test]
+fn namespace_members_return_names_and_text_in_macro_bodies() {
+    assert_eq!(
+        printed(
+            "(ns sample.ns)
+                 (defmacro report []
+                   (list 'quote [(.name *ns*) (.getName (the-ns 'sample.ns))
+                                 (.toString *ns*)]))
+                 (report)"
+        ),
+        Ok("[sample.ns sample.ns \"sample.ns\"]".to_string())
+    );
 }

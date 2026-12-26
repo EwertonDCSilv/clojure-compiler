@@ -13,13 +13,17 @@ fn fields() -> HashSet<String> {
 #[test]
 fn a_zero_argument_member_named_like_a_record_field_reads_it() {
     assert!(reads_record_field(
-        "name",
+        "enter",
         0,
         &fields(),
         JdkEmulation::Enabled
     ));
-    assert!(reads_record_field(
-        "enter",
+}
+
+#[test]
+fn name_uses_the_host_dispatcher_that_handles_namespaces_and_records() {
+    assert!(!reads_record_field(
+        "name",
         0,
         &fields(),
         JdkEmulation::Enabled

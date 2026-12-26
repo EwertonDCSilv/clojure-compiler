@@ -15,7 +15,7 @@
 //! and the definitions that precede the `defmethod`. Its helpers do not see
 //! the functions of the namespaces it requires.
 
-use super::definition::{definition_name, head_is, DEFINITION_HEADS};
+use super::definition::{definition_name, has_definition, head_is};
 use super::namespace::NamespaceMacros;
 use super::{unavailable, GroupExpander};
 use clojure_diagnostics::Diagnostic;
@@ -121,7 +121,7 @@ impl GroupExpander<'_> {
         for form in earlier {
             if head_is(form, &["ns"]) {
                 scratch.enter_namespace(form);
-            } else if head_is(form, &DEFINITION_HEADS) {
+            } else if has_definition(form) {
                 scratch.remember(form, definition_name(form));
             }
         }

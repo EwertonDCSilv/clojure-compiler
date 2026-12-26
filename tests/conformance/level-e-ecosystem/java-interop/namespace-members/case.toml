@@ -1,0 +1,11 @@
+id = "e.java_interop.namespace_members"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Namespace names are symbols in macro bodies and compiled code, and namespace mapping members expose the same data as core queries."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1322"

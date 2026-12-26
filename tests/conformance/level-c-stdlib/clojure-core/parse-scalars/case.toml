@@ -1,0 +1,12 @@
+id = "c.clojure_core.parse_scalars"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Core scalar parsers distinguish malformed text, numeric boundaries, and non-string arguments."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/401"
+namespace = "clojure.core"

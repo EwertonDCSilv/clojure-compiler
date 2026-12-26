@@ -53,6 +53,7 @@ pub(crate) fn install(it: &mut Interp) {
     });
     install_fn(it, "__cljn-host-object-slot", |a| match a {
         [Value::Host(object), Value::Int(index)] => slot(object, *index),
+        [Value::Namespace(ns), Value::Int(0)] => Ok(Value::symbol(Name::simple(&*ns.name))),
         [Value::Exception(thrown), Value::Int(index)] => exception_slot(thrown, *index),
         [regex @ Value::Regex(source), Value::Int(index)] => pattern_slot(regex, source, *index),
         _ => Err("__cljn-host-object-slot requer um objeto de host e um índice".into()),
@@ -78,6 +79,7 @@ fn class_of(value: &Value) -> Option<&str> {
     match value {
         _ if super::char_readers::is_native_reader(value) => None,
         Value::Host(object) => Some(&object.class),
+        Value::Namespace(_) => Some("clojure.lang.Namespace"),
         Value::Exception(thrown) => Some(&thrown.class),
         Value::LazySeq(_) => Some("clojure.lang.LazySeq"),
         Value::Cons(_) => Some("clojure.lang.Iterate"),

@@ -1204,6 +1204,9 @@ f269df64f2f8a502a008be737cf2438eb135a1faa33feca15f16b6a186d30e36  level-b-semant
 02fffb1f33cae8ce908b7dd541c66124690b41b2da89595fe7eb696a4fd91349  level-b-semantics/lexical/macro-boundaries/case.toml
 defe2f35d7cec4bc53d88ff27205b34c770d8c1a61ed11c5b21fa786388ce8e8  level-b-semantics/lexical/macro-boundaries/expected.stdout
 73d6a4acb121316659971744f580fd6e393ba0b4458da19a1ea9d116b6d63611  level-b-semantics/lexical/macro-boundaries/input.clj
+553db2d490c27b314e8677f2df1611768941c239deb7e5951d6feb7de54455cd  level-b-semantics/macro-body/callable-keyword-defaults/case.toml
+b1a5d4a650718fd1a33b9f895730eb9ec16267147fba8fb581c5f82f880e4082  level-b-semantics/macro-body/callable-keyword-defaults/expected.stdout
+5c0ad09ebed02e32798a337a1e3b8530ad89e147e40fc0cffd0caa99c4a5b157  level-b-semantics/macro-body/callable-keyword-defaults/input.clj
 334aed28505d0f1b0938876b4af4fa4fdb85e30ae645f800fd270c1351f4aed6  level-b-semantics/macro-body/coll-assoc-dissoc-update/case.toml
 5e941943446f487da21a58be3ef8d233c5258ac5513091ddf15d677d576df179  level-b-semantics/macro-body/coll-assoc-dissoc-update/expected.stdout
 b59c6b1e0687a880b66f1d370a35bb4bf7aa838d744951edb7c9b992dc9ee366  level-b-semantics/macro-body/coll-assoc-dissoc-update/input.clj
@@ -1321,6 +1324,9 @@ e5d7d7ed6552a7ee458c86a315a1056639bc25b0366b98e84fb3b8984cb26ff2  level-b-semant
 31fc875ac8e7fc224d640ea6ac58ee0bbba61712df8bb5f61b08cd2a9dd886bc  level-b-semantics/macro-body/string-str-subs/case.toml
 d0fe3e89eeded605cad4d2f4e9920538954476bda2cd88c96e1f22a403f50cfd  level-b-semantics/macro-body/string-str-subs/expected.stdout
 03ad797f04c7724bb1a965d5876afa7b15677059870d90010d7f797d8194c34f  level-b-semantics/macro-body/string-str-subs/input.clj
+3018d3c62840bc84fd5816268a1dad3cff4b1f0cd304c79795fdb82a8f9a5f82  level-b-semantics/macro-body/top-level-lexical-definitions/case.toml
+4c72b4415600ad49f44a5fbd51f3045e8cf84e22d063d9d845b1104961f54f0f  level-b-semantics/macro-body/top-level-lexical-definitions/expected.stdout
+853bd1455084224336af6434a99c37825b79f127046b0fd0c4a1868f59729c93  level-b-semantics/macro-body/top-level-lexical-definitions/input.clj
 eff1236420dd12be17629b2917495abadd32935c907f0b804970036477ad5e0c  level-b-semantics/macro-body/top-level-require/case.toml
 ff87fe085136231e9b27102514e51d535b0485cd453b06e6d8785312a6fead1b  level-b-semantics/macro-body/top-level-require/expected.stdout
 5abb15fcf9bfa703d7afc08cbf10e37d98d5fef5f7805bac210b9b42ddd8a195  level-b-semantics/macro-body/top-level-require/input.clj
@@ -3002,6 +3008,9 @@ c9c940bc742d29f642fd934fc4dc9a2aaff476ed9552a164bc6d1b5b95177351  level-c-stdlib
 170e3b0c217c406b6599d18cfaae67ebc6833ddd8566c79b43b78a61393a4a2d  level-c-stdlib/clojure-core/odd-q/case.toml
 21292c9bf3d397e9d379e157bff311c26bc22df8ada5d51ad926baaefe9ce070  level-c-stdlib/clojure-core/odd-q/expected.stdout
 9b85d2ff90fae386c2eaf9285f572755f266f4e929910dc1aa102554d6ccdc69  level-c-stdlib/clojure-core/odd-q/input.clj
+6ec7184a80aa8d29d15686f8395e78c91026e6c452e5fdc020b07b715c2a08e8  level-c-stdlib/clojure-core/parse-scalars/case.toml
+31ddb1ce6dbbec5336e732fe05bb864b68218afea4779b4896a62f5cf9f385fb  level-c-stdlib/clojure-core/parse-scalars/expected.stdout
+900769975d0daa8a4b5af222091acc950ae9fa3811a155bc0e3669c3668dc879  level-c-stdlib/clojure-core/parse-scalars/input.clj
 18c0c7eb0f7b864ff6f46c4ac3db9a91417616c06bb7bbf83ec4cb6d0ef7c633  level-c-stdlib/clojure-core/partial-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/partial-invalid-arity/expected.stderr
 f8d99a0c24cced1236f39547361b56fc4ef15c0b1985113405d76bf40c71f73f  level-c-stdlib/clojure-core/partial-invalid-arity/input.clj
@@ -3786,6 +3795,9 @@ d06961f54de84cd67fc04b0636ba1088311a0c2ad180118d98ed9a18139e19a2  level-e-ecosys
 a9e7e2b355edbb35235573388e17d97787c09be188ccc1734dc8f8d72794c745  level-e-ecosystem/java-interop/line-numbering-reader/case.toml
 f4cbfa449af6455ce27fd03d1f11edded5c8656f26219ec17b93738779a289d6  level-e-ecosystem/java-interop/line-numbering-reader/expected.stdout
 c37958880912109dcb3f7fd651beb54a0c1b07ea8aaa88605668c4d4201bb4ac  level-e-ecosystem/java-interop/line-numbering-reader/input.clj
+84a3f26c64fd6a9768e7e5b38f85acbee1990078a277d4173d8c404aa81526a0  level-e-ecosystem/java-interop/namespace-members/case.toml
+cb862ceac00541a4710c83d7082f3d30451e539fa94346a5de9cb276d686866f  level-e-ecosystem/java-interop/namespace-members/expected.stdout
+2d194ccafca0e2b46899f10829e7f9d987c14b3ffa202d6e5b14036acb1e6df5  level-e-ecosystem/java-interop/namespace-members/input.clj
 f2f64361f3cd13b39095ba100acfe8c9573264ef33a5e787aecc67281aa2426d  level-e-ecosystem/java-interop/piped-streams-and-future/case.toml
 c31b878e7bdf6ac3d807da386f75941dc2b6f72f7aec1431d4d13a9fee0a5428  level-e-ecosystem/java-interop/piped-streams-and-future/expected.stdout
 b8e85cc430e3c90333ebecee65f579242d53aa262548e6abd60bad226352446f  level-e-ecosystem/java-interop/piped-streams-and-future/input.clj
@@ -3808,6 +3820,9 @@ da80c39cec798f92dba70574f9f72777b24dc429fa451365a71040675ad0d31c  level-e-ecosys
 c66aa7202f5deeb4f8ca74b0071f723c3173a4945126669a3a84f844fd662bf0  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stderr
 40fd2f040daf3713cf9857f8d2f2c6e49cb75b8aff8d8f7d67d88d6b5a2c718d  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stdout
 73cf660b604d298e6e640e147184e277b7a90bda9eed99259bf984d081496e6a  level-e-ecosystem/java-interop/slf4j-logger-mdc/input.clj
+eab6449c9ba1aa0517855313b255dd9e7217fb5c4135a8073e90f11677c9722b  level-e-ecosystem/java-interop/static-field-call/case.toml
+5c4c013f58639d85b6d8aaaa714caf5c4e4f357de1dcbf35cbf9fcb2a27fd86c  level-e-ecosystem/java-interop/static-field-call/expected.stdout
+e0ac0e5e2dd369920016e52e0b773a277fa1ac323162e6896d32d91a02918851  level-e-ecosystem/java-interop/static-field-call/input.clj
 b2021cc16162fdfee67a626062122bdaf5277d48dc0cea33edced74776ed69a7  level-e-ecosystem/java-interop/static-method/case.toml
 10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58  level-e-ecosystem/java-interop/static-method/expected.stdout
 ec80fe20b8015119a9834008f277ddea3e9b6aeb13fb2ff8eaad58debe56956e  level-e-ecosystem/java-interop/static-method/input.clj
