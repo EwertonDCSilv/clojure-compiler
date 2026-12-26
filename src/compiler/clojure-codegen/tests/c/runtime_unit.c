@@ -3222,7 +3222,7 @@ static int test_class_hierarchy_isa_and_codes(void) {
     /* Characters report java.lang.Character, a Comparable (#1094); their
      * protocol dispatch key stays the default one. */
     CHECK(cljn_class_code(MK_CHAR('a')) == MK_FIX(CLASS_CODE_CHARACTER));
-    CHECK(cljn_type_key(MK_CHAR('a')) == MK_FIX(1099));
+    CHECK(cljn_type_key(MK_CHAR('a')) == MK_FIX(1026));
     CHECK(class_isa_text("java.lang.Character", 19, "java.lang.Comparable", 20));
     /* Emulated readers (#1056) descend from java.io.Reader. */
     const char *line = "clojure.lang.LineNumberingPushbackReader";

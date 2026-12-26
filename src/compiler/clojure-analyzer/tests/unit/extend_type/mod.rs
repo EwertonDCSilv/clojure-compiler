@@ -117,3 +117,12 @@ fn a_protocol_with_methods_is_not_a_marker() {
         clojure_reader::read_all(0, &format!("{PROTOCOL} (satisfies? P 1)")).expect("reader");
     assert!(crate::analyze(&forms).is_ok());
 }
+
+#[test]
+fn character_extensions_register_the_native_character_key() {
+    let source = format!(
+        "{PROTOCOL} (extend-type Character P (p [x] 1))
+                    (extend-type java.lang.Character P (p [x] 2))"
+    );
+    assert_eq!(keys(&source), ["1026", "1026"]);
+}

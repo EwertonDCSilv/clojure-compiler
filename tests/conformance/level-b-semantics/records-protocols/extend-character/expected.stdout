@@ -1,0 +1,5 @@
+[:direct a]
+[:inline z]
+false
+true
+[[:protocol a] :boolean :string :keyword]
