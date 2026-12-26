@@ -183,15 +183,15 @@ carry no source location yet.
 `clojure-native build` embeds `src/stdlib/clojure/java/io.clj` and its native
 dependencies offline, via `:require` or qualified references. It adds no C ABI.
 
-- `as-file` takes one argument and performs no I/O: nil stays nil, strings keep
-  their spelling, and `[:cljn-path string]` unwraps to a string. Other shapes throw
-  `ex-info` with `:kind :invalid-input`. The result is not a Java File.
+- `as-file` takes one argument and performs no I/O. It converts strings and
+  native path values into a native File, and preserves nil and existing Files.
+  Other values throw `ex-info` with `:kind :invalid-input` (#455).
 - `file` returns a native File from a path, preserves an existing File, and
   resolves relative child components without I/O. `reader` opens a UTF-8 File
   or path, decodes a registered InputStream, or reuses an existing reader.
   It accepts an optional UTF-8 `:encoding`; other options throw `:unsupported`
   before opening. The caller owns explicit close (#832).
-- `writer` eagerly opens a string/native path as a UTF-8, truncating file writer,
+- `writer` eagerly opens a File, string or native path as a UTF-8, truncating file writer,
   or returns an existing native writer/output handle unchanged. It rejects nil,
   bad types and embedded NUL before opening. The caller or `with-open` closes the
   handle, including on exception unwind; wrapping never closes or duplicates it.
@@ -210,7 +210,7 @@ dependencies offline, via `:require` or qualified references. It adds no C ABI.
   members, binary resources and JVM classpath lookup are not emulated.
 
 Native validation errors include `:operation`; underlying opening failures retain
-`cljn.io`'s error contract. `as-file` does not normalize or decode paths. Existing
+`cljn.io`'s error contract. File creation uses the native File path rules. Existing
 memory/file output handles have their existing capabilities; this bridge introduces
 no Java BufferedWriter wrapper or automatic flush/close at construction.
 
@@ -294,7 +294,7 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
     vector sorted by name, not an array; `getCanonicalPath` of a missing path is
     lexical, while the JVM resolves links in its existing prefix.
   - `File/separator` and `File/separatorChar` are `/`. `clojure.java.io/as-file`
-    still returns a path string (#455).
+    constructs that same native File representation (#455).
   - Files compare and hash by path, and `slurp` and `spit` accept a File (#970).
   - `File/createTempFile prefix suffix [dir]` creates an empty file named by the
     prefix, a random decimal number and the suffix (`.tmp` when nil) in `dir` or

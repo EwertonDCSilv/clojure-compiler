@@ -73,6 +73,21 @@ pub(crate) fn instance(value: &Value, class: &str) -> Option<bool> {
     interface.then(|| primitives::get(sections, &Value::str(class)) != Value::Nil)
 }
 
+/// Whether `value` declares the nominal protocol class `class` in reify.
+pub(crate) fn implements_protocol(value: &Value, class: &str) -> bool {
+    let Some((package, interface)) = class.rsplit_once('.') else {
+        return false;
+    };
+    let Value::Map(map) = value.unmeta() else {
+        return false;
+    };
+    let key = Value::keyword(Name::qualified(REIFY.0, REIFY.1));
+    map.get(&key).is_some_and(|sections| {
+        let protocol = Value::str(format!("{}/{interface}", package.replace('_', "-")));
+        primitives::get(sections, &protocol) != Value::Nil
+    })
+}
+
 /// The method that native `name` with `args` dispatches to, with the
 /// arguments to pass it: the receiver first.
 fn dispatch(name: &str, args: &[Value]) -> Option<Value> {

@@ -1,0 +1,11 @@
+id = "b.control_flow.immutable_lexical_bindings"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Shadowing leaves captured values intact and recur computes every argument before rebinding."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/41"

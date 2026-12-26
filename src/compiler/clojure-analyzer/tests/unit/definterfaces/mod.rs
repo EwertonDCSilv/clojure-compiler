@@ -73,3 +73,9 @@ fn a_program_without_interfaces_is_unchanged() {
     assert_eq!(forms.len(), 3);
     assert_eq!(forms[1], "(defn f [r] (.readChar r))");
 }
+
+#[test]
+fn a_declared_marker_interface_has_a_qualified_instance_test() {
+    let forms = rewritten("(ns app.core) (definterface Marker) (instance? Marker x)");
+    assert_eq!(forms[2], "(instance? app.core.Marker x)");
+}

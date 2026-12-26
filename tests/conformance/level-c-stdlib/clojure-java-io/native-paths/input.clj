@@ -1,6 +1,6 @@
 (ns c.io-paths (:require [clojure.java.io :as io] [cljn.io :as native]))
 (defn kind-of [f] (try (f) :accepted (catch Exception e (:kind (ex-data e)))))
-(println (io/as-file (native/path "native.txt")))
+(println (str (io/as-file (native/path "native.txt"))))
 (println (kind-of (fn [] (io/as-file [:cljn-path 42]))))
 (println (kind-of (fn [] (io/as-file [:wrong "path"]))))
 (println (kind-of (fn [] (io/resource 42))))

@@ -1,0 +1,11 @@
+id = "b.arithmetic.double_divide_by_zero"
+level = "B"
+area = "semantics/arithmetic"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Double division checks a signed zero divisor after the NaN cases and throws a catchable ArithmeticException."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/958"

@@ -741,6 +741,9 @@ b6415cfad5f62be5e8be6bd869f638f4bcd68daccc0c6e2219b3b31cdfab27fc  level-b-semant
 052f5e71b307a17b5e25d73defd2d198a2d3664e0968cc090a85714725d9793f  level-b-semantics/arithmetic/comparisons/case.toml
 97408a95dbe581aad104cad81021fa2c23d601734b46f26d34986857c89588f0  level-b-semantics/arithmetic/comparisons/expected.stdout
 529543feea6c2988f21ad09cae4eb638521eefc9f684eb483040e69a9f3961a8  level-b-semantics/arithmetic/comparisons/input.clj
+5d9650048d4a95f7a8b5673b3c4a0aca122f9565ce288cd4c006144340781c60  level-b-semantics/arithmetic/double-divide-by-zero/case.toml
+1f08b13c013d916a7c1c3564bcd4ad35e9de29fa325f4f2d1dfcee1300db48c2  level-b-semantics/arithmetic/double-divide-by-zero/expected.stdout
+09f30aecf4fe67d5787525f0717c5b763f4d77ec715c652df79de2116d3363ef  level-b-semantics/arithmetic/double-divide-by-zero/input.clj
 1c7d24dc57bdd8c6634438bf1ed5466fd32268bb46a38f84a6b6c668cf24e118  level-b-semantics/arithmetic/double-to-string/case.toml
 1a66cd449265aeab1e901e5243d4dcf82baa5aea14efe5a59500bcd747d0fd5c  level-b-semantics/arithmetic/double-to-string/expected.stdout
 6482e3b2268b2f851927f227ac33fdbd6a61b75811afe51bcb6a3ccce29bf70d  level-b-semantics/arithmetic/double-to-string/input.clj
@@ -885,9 +888,15 @@ cd9d9e904710c358ee705ddb3de9d2d8b254d549fb5177cef0b4cf42ff02441a  level-b-semant
 cb430a356bae43090c9e68bfb4d0e41182a41edecd5771514f2caaaa1830fb98  level-b-semantics/control-flow/if/case.toml
 d67df7df61d6152c4a61c23939931c5a90e51646e78d82e70a4e67d84eca097c  level-b-semantics/control-flow/if/expected.stdout
 124043d4199302e86cf8c21ab06adc404068845626e659f89c904981372277e4  level-b-semantics/control-flow/if/input.clj
+e1eb34507986e3dd540eaf639f939c6442dca853633f0dd34bf9490e81a5e37d  level-b-semantics/control-flow/immutable-assignment-error/case.toml
+af874424f314fd342f11e83a03cc8ef34711e732ed89ead7c9ba1aea21e24e80  level-b-semantics/control-flow/immutable-assignment-error/expected.stderr
+a861524411b424fc8f037648f2ef00b3e6c0a1089aec0e4d2d80c1d00b5c8ecc  level-b-semantics/control-flow/immutable-assignment-error/input.clj
 3fbd4e577ce40b8b2f158560ad1ba020a780950776a5bf365cdd3217046180be  level-b-semantics/control-flow/let/case.toml
 4c72b4415600ad49f44a5fbd51f3045e8cf84e22d063d9d845b1104961f54f0f  level-b-semantics/control-flow/let/expected.stdout
 4feceddf931057e9ab147ce312172961b4f38cdc276510da1a3b38e2c6d16d9d  level-b-semantics/control-flow/let/input.clj
+1591d2f91f642b1e276f8cd998d1426330a3ea1eeb4c49da0ec47052e626c67c  level-b-semantics/control-flow/lexical-bindings/case.toml
+d6b84bcab894cc7ee6f0aee0b90694c2727f33e53cb022e6468ec2503bb5d5db  level-b-semantics/control-flow/lexical-bindings/expected.stdout
+d274782f9a7af69e2c88574e1901e3ba314020520b27b1c0e6cfab26c82785d5  level-b-semantics/control-flow/lexical-bindings/input.clj
 0ebe8e0c24b7b748b99993275267015b925a6a9f2a541925be67b70b053556eb  level-b-semantics/control-flow/loop-recur/case.toml
 4a7be88f909d2ca4b07a11bbc5e31a3409202689cb2cb771825f2192a4b906dc  level-b-semantics/control-flow/loop-recur/expected.stdout
 3c725758b81bf8ead7d6cae0f310f1e860311bd201bfb432a31a69caeba3c7f3  level-b-semantics/control-flow/loop-recur/input.clj
@@ -1011,6 +1020,9 @@ f88b818c03fecf82bea5f26ed5413f44473b0867feb0cfe74ddddcdbd410b440  level-b-semant
 84eb4fe7693ca4cfddc41dd0373384f31a0833c3aedcaf5460824c36890a80f1  level-b-semantics/functions/named-fn-empty-predicates/case.toml
 f6934d6ed662a7bbc080dde04d60cd2bab2e459684093d7eba8ddb4fd2a04791  level-b-semantics/functions/named-fn-empty-predicates/expected.stdout
 e25b52fedbffc86062e78ac32cccda0b6e5f26bc5ed7b5ea92b962efc29c9460  level-b-semantics/functions/named-fn-empty-predicates/input.clj
+daf10244a45a322f6e9da66529234b85dd96169c993938341dd916da4e1223cc  level-b-semantics/functions/shadow-core-functions/case.toml
+205438f17151ed35ae40ac9eefade94d0165aa3b615d16164ab2cfba4ab4ac74  level-b-semantics/functions/shadow-core-functions/expected.stdout
+04870dd8c2a31cf8fd35adbabdc9de68541ab09c4e37d3b24a72c149892a50af  level-b-semantics/functions/shadow-core-functions/input.clj
 696cd04a5533bfbe5789331d752e38fc29f6f49cfff15272450f3c429c9f15d9  level-b-semantics/functions/tail-recur/case.toml
 02ae68c734bf63c0892857cf5e412ccd8d4ac31eded5f6361ee36dae37c41c88  level-b-semantics/functions/tail-recur/expected.stdout
 0204dc7a94a168d1044f4cbbbc687dfb6852bafc192f1d18b6325d7c50203d64  level-b-semantics/functions/tail-recur/input.clj
@@ -1086,6 +1098,9 @@ a8984ba5ac093c4991b88337a26cda6bd7d042619eeccfca24323b1ed3cfd6b4  level-b-semant
 ec2ce6762ca7adbed2ba4a2c2d917939a43f5e655985c43d5f83078fdec3ab82  level-b-semantics/interop/linked-list/case.toml
 d72136e2a79b16d066adc832ab8a7d296433e9440d54644ed6f4fc8af9e8b239  level-b-semantics/interop/linked-list/expected.stdout
 5beb47ab3723e2c1e9e5e196ae48330fbd381532853e2904e8718f00d4447e98  level-b-semantics/interop/linked-list/input.clj
+d27396541862860a92d50ccb406633b7583684c19e6141f6fbe509efff6e8079  level-b-semantics/interop/nominal-marker-interface/case.toml
+bd95f8dc16e560480d7892be8825e079ded1727c6fa7a881b408b8d4a86a8027  level-b-semantics/interop/nominal-marker-interface/expected.stdout
+a679fad4f26effda2a7f513fa773dbb946292598c05e62c0c3059d1d1e1a14b5  level-b-semantics/interop/nominal-marker-interface/input.clj
 6e8d3ffd77b64faaa099d7d0956295d3fa3b17543261aa1691856d6bc1a6bd02  level-b-semantics/interop/numeric-reader-members/case.toml
 149777584bb4b21a2ff2f71745db8b509b370b6fa693219b4166064192dc7051  level-b-semantics/interop/numeric-reader-members/expected.stdout
 ef548cf1c80e3ac10c8985b7f9e3c197191775eb8434e2732ce5bf2065205bea  level-b-semantics/interop/numeric-reader-members/input.clj
@@ -1201,6 +1216,9 @@ e6e77e9f47bcc9ef7864f61e0ebdc59fba82b313042f2da3c8b6a20384c780fa  level-b-semant
 f269df64f2f8a502a008be737cf2438eb135a1faa33feca15f16b6a186d30e36  level-b-semantics/io/process/argv-environment-cwd/case.toml
 22480eb775bff3c73668df3af70b6a320aadd83ee990ea6dde163a73962c0075  level-b-semantics/io/process/argv-environment-cwd/expected.stdout
 10bdac18936433b1cd112b989b3774c398f6bc4a634f84fb898c52417855e29c  level-b-semantics/io/process/argv-environment-cwd/input.clj
+45c73ff4fcc08251728363f15d370a601c8de6e49f37c6c72bff33ca80cf84e1  level-b-semantics/io/reentrant-dynamic-bindings/case.toml
+4797e6ff1851cedce77efd24d03fd78c78bbfaf46963d9ad943078869920626f  level-b-semantics/io/reentrant-dynamic-bindings/expected.stdout
+74284cfb54562f61496233bbe150608748bcb17c566c63da90634fa5e742a896  level-b-semantics/io/reentrant-dynamic-bindings/input.clj
 02fffb1f33cae8ce908b7dd541c66124690b41b2da89595fe7eb696a4fd91349  level-b-semantics/lexical/macro-boundaries/case.toml
 defe2f35d7cec4bc53d88ff27205b34c770d8c1a61ed11c5b21fa786388ce8e8  level-b-semantics/lexical/macro-boundaries/expected.stdout
 73d6a4acb121316659971744f580fd6e393ba0b4458da19a1ea9d116b6d63611  level-b-semantics/lexical/macro-boundaries/input.clj
@@ -1228,6 +1246,9 @@ e8218d3724e80af4a64a5ee865cf3a80ace31a3ee2e7c860e3bf29ad7da0e0e4  level-b-semant
 1d1353100baedec9d3bed1eb2baaa8335c3c1bdb7820d170ccf921a2d5f061f9  level-b-semantics/macro-body/coll-zipmap-keys/case.toml
 1daf3b1306b85d8e0914cb1eee673d623c72b3eb2e7139dcf00f3348b22df121  level-b-semantics/macro-body/coll-zipmap-keys/expected.stdout
 20574bdb1b1e0fda974603e01b041801d5ab6c66f6a3afbaf9c61e6a575719af  level-b-semantics/macro-body/coll-zipmap-keys/input.clj
+3d0a93956ee1e55f18f2dc30de28c7aef6bc7538f4032930ee90df4d04558244  level-b-semantics/macro-body/collection-helpers/case.toml
+104c0c7f7992ab670a916513682d91797ebb5184fb23e80f920515bcbffa8050  level-b-semantics/macro-body/collection-helpers/expected.stdout
+48190ca2786499ceff3bfa95cfb26960eb5951c4819abea5850b2600026952b1  level-b-semantics/macro-body/collection-helpers/input.clj
 a2bec728d34b99122e85a307f86bce75e06883b517ab8021dca46f1a05ff935f  level-b-semantics/macro-body/compare-text-magnitude/case.toml
 a14211be8b1729efcd8effe3fd0ccb1465991ef6c66b364101f7a86bc2f77c81  level-b-semantics/macro-body/compare-text-magnitude/expected.stdout
 252f1477b45c409bdebd7fb232ebcc7a780f9689b4024bffdb51b237f0a3b631  level-b-semantics/macro-body/compare-text-magnitude/input.clj
@@ -1258,7 +1279,7 @@ e8b1c581b5e1fb09ac321736ab27439109ab7e54982cc5b7605866f523ac2ae7  level-b-semant
 4ef5ac712fc22e13de0fe579f1d9c71bfa87eceb5fbd3416fb1dbd9290db5112  level-b-semantics/macro-body/exception-finally-order/case.toml
 2bd5b198b53f1ac98a849651bdd649f2d7e6f3363e9c2e78b6b4d675572707bf  level-b-semantics/macro-body/exception-finally-order/expected.stdout
 725ea96e1d1e3c74dd8b77901f9ef1529aac95c6d2efc1782c6c5b124fe2406e  level-b-semantics/macro-body/exception-finally-order/input.clj
-02f901a4f3ba0b80b8f7fdea552349e1f7e465944bb12b45aaf0dacf13396cf6  level-b-semantics/macro-body/exception-host-class/case.toml
+00cebb7735ccd973c5f4ec2762a65bed38143309fcad32d7df310487047752b1  level-b-semantics/macro-body/exception-host-class/case.toml
 aa564de7abbd5ceb3f15ed3733ceee21309013100e85925080adfbb105b6b4d8  level-b-semantics/macro-body/exception-host-class/expected.stdout
 eef353bf86a76ee9cd2c4d2ccd3c9bb40d50c4f43b5e7cdabf7682b54cb1105b  level-b-semantics/macro-body/exception-host-class/input.clj
 2e83ccdb5a2821383443db8d10a35e45eec816be2c0005dbf8dc3e3ca72f8de6  level-b-semantics/macro-body/exception-rethrow/case.toml
@@ -3405,7 +3426,7 @@ c2984d483b883ed4e728e9495379c89e91574af68e35921bd2f2007fd341365b  level-c-stdlib
 7c167ff78b6a176ef45161b24be950c171cadc0e109e4380bf2142a32833aec7  level-c-stdlib/clojure-java-io/file-reader/input.clj
 760944cf700658fac0d48efba64a859af2646c3e5928917ae35c8e4b1e716b16  level-c-stdlib/clojure-java-io/native-paths/case.toml
 d31945beb11d80b479ea53053eb49e7e9ff4d9383b50c2d0f3612405880c0ad0  level-c-stdlib/clojure-java-io/native-paths/expected.stdout
-c3b600a5772c1435341fa9d5c5107c38ed1ae9cafb28ebf2cba7f905dc89fb75  level-c-stdlib/clojure-java-io/native-paths/input.clj
+9299c49f5045db4aeb5cb3d448a4fe86b99e632e524e24736d15bbb2753a28c3  level-c-stdlib/clojure-java-io/native-paths/input.clj
 bef32d2c315a289576f2a6828d27edb16bb316a4d85c271f2d794045f3ea668d  level-c-stdlib/clojure-java-io/native-paths/work.after/native.txt
 a3e858dc1d4ff1f15a09783ba5ffcb1243292aa78a9e338f2b544187c8758ba6  level-c-stdlib/clojure-java-io/portable-gc-stress/case.toml
 1c45954bdcf15c383251898379363f8a33061a163c9c1cbd2a599fed1d402655  level-c-stdlib/clojure-java-io/portable-gc-stress/expected.stdout
@@ -3421,9 +3442,9 @@ a3e858dc1d4ff1f15a09783ba5ffcb1243292aa78a9e338f2b544187c8758ba6  level-c-stdlib
 11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437  level-c-stdlib/clojure-java-io/portable/work.after/truncate.txt
 588549ab5d1d2184c3c6411c9b5a43508619252cf7472c2994dd327874d511e3  level-c-stdlib/clojure-java-io/portable/work.after/unwind.txt
 106771a59d52817b68801b7648ad6c44107eae51edfa06ec1f842bb1c53d83e5  level-c-stdlib/clojure-java-io/portable/work.after/writer.txt
-88fb1963d3408852b23a609cf75aac4696db1823c6c7c00488fdab97a580fcbb  level-c-stdlib/clojure-java-io/representation/case.toml
-a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib/clojure-java-io/representation/expected.stdout
-5344d5fc0b07f1a9cb2b015f6cfa46a3e00c3db981d78969cb9bd8691aab591e  level-c-stdlib/clojure-java-io/representation/input.clj
+5d4f37f14dbce7f59153638fcd41b1f597b06ada42d35bce8020058df931bda1  level-c-stdlib/clojure-java-io/representation/case.toml
+f284a3563d83eb92cf2018722a3508f81f11b928963d195f42a4907c34fdf5c4  level-c-stdlib/clojure-java-io/representation/expected.stdout
+10fd3eb945f5f1e2ea450fd54c1abcc2b63cf75f4fea010a4d1dd2a95d389a8f  level-c-stdlib/clojure-java-io/representation/input.clj
 aa438c7c5fcba61849c5bffe4350946ea97c05082d4c23ee1082680ca71d8599  level-c-stdlib/clojure-java-io/resource/case.toml
 aa085002d832b2c0adfbe59d861378e778fbca09d912ba31052b29d78f9ad320  level-c-stdlib/clojure-java-io/resource/expected.stdout
 d7bcdf902fff6fe9a327ae7d961a7a23f7d429b367541364bcde5e482c2b74fc  level-c-stdlib/clojure-java-io/resource/input.clj

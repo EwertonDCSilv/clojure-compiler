@@ -1,0 +1,11 @@
+id = "b.interop.nominal_marker_interface"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Declared marker interfaces are nominal classes with inline and imported instance tests."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1325"

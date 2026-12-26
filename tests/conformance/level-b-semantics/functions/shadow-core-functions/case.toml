@@ -1,0 +1,11 @@
+id = "b.functions.shadow_core_functions"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Lexical bindings for a primitive and a core function take precedence in call and value position."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/467"

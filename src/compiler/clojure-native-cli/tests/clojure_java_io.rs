@@ -91,7 +91,7 @@ fn path_writer_and_unwind_contract_matches_jvm_with_and_without_gc_stress() {
 /// Qualified calls must discover the embedded namespace without an explicit require.
 #[test]
 fn qualified_references_autoload_without_require() {
-    let project = Project::new("(println (clojure.java.io/as-file \"implicit.txt\"))");
+    let project = Project::new("(println (str (clojure.java.io/as-file \"implicit.txt\")))");
     project.build();
     assert_eq!(project.run("0"), "implicit.txt\n");
 }
@@ -104,7 +104,7 @@ fn native_paths_options_and_resource_names_are_explicit() {
         r#"
 (ns native-io (:require [clojure.java.io :as io] [cljn.io :as native]))
 (defn- kind-of [f] (try (f) :accepted (catch Exception e (:kind (ex-data e)))))
-(println (io/as-file (native/path "native.txt")))
+(println (str (io/as-file (native/path "native.txt"))))
 (println (kind-of (fn [] (io/as-file [:cljn-path 42]))))
 (println (kind-of (fn [] (io/as-file [:wrong "path"]))))
 (println (kind-of (fn [] (io/resource "missing-resource.txt"))))

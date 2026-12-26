@@ -286,9 +286,14 @@ impl Analyzer<'_> {
         let Some(binding) = binding else {
             return self.analyze_set_bound_var(target, value, span);
         };
-        let kind = binding
-            .field
-            .ok_or_else(|| unsupported("set! requer campo mutável do método", target.span))?;
+        let Some(kind) = binding.field else {
+            return Err(Diagnostic::error(
+                "E0160",
+                "set! não pode alterar um binding léxico imutável",
+            )
+            .with_span(target.span)
+            .with_help("use uma referência mutável explícita ou um campo mutável do método"));
+        };
         let value = match kind.coercion() {
             Some(name) => self.resolve_call(
                 Some("clojure.core"),

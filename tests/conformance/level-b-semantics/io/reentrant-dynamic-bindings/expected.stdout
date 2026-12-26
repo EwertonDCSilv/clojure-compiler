@@ -1,0 +1,2 @@
+"\"first\" true [\"inner\"]\n\"second\" false [\"outer\"]\n:finally [\"outer\"]\n"
+true true true true true

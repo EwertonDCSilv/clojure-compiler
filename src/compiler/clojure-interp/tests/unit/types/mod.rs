@@ -178,3 +178,12 @@ fn a_type_instance_is_an_itype_and_a_record_is_not() {
                    (instance? clojure.lang.IType 1) (instance? clojure.lang.IType nil)]";
     assert_eq!(printed(source).unwrap(), "[true false false false]");
 }
+
+#[test]
+fn declared_marker_interface_is_a_nominal_class() {
+    let source = "(ns marker) (definterface Marker)
+                  (deftype T [] Marker) (defrecord R [] Marker)
+                  [(instance? Marker (T.)) (instance? Marker (->R))
+                   (instance? Marker (reify Marker)) (instance? Marker 1)]";
+    assert_eq!(printed(source).unwrap(), "[true true true false]");
+}

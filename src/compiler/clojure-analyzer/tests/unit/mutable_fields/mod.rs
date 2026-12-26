@@ -56,3 +56,23 @@ fn any_class_hint_keeps_boxed_field_storage_and_primitive_hints_are_refused() {
     assert!(is_class_name("PushbackReader") && is_class_name("java.io.Reader"));
     assert!(!is_class_name("int") && !is_class_name("longs"));
 }
+
+#[test]
+fn assignment_rejects_locals_parameters_captures_and_unknown_vars() {
+    for (source, message) in [
+        ("(let [x 1] (set! x 2))", "binding léxico imutável"),
+        ("(defn f [x] (set! x 2))", "binding léxico imutável"),
+        (
+            "(let [x 1] (fn [] (set! ^long x 2)))",
+            "binding léxico imutável",
+        ),
+        ("(set! absent 2)", "Var de destino não resolvida"),
+    ] {
+        let forms = clojure_reader::read_all(0, source).unwrap();
+        let diagnostics = crate::analyze(&forms).unwrap_err();
+        let diagnostic = &diagnostics.items[0];
+        assert_eq!(diagnostic.code, "E0160", "{source}");
+        assert!(diagnostic.message.contains(message), "{diagnostic:?}");
+        assert!(diagnostic.help.is_some(), "{diagnostic:?}");
+    }
+}

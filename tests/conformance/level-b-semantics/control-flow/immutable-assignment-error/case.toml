@@ -1,0 +1,11 @@
+id = "b.control_flow.immutable_assignment_error"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Assigning a lexical local is rejected at compile time."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/41"

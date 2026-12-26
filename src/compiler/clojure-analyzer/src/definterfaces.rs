@@ -28,19 +28,23 @@ pub(crate) fn rewrite(forms: &[SForm], emulation: JdkEmulation) -> Vec<SForm> {
     if interfaces.is_empty() {
         return forms.to_vec();
     }
-    let program = Program {
+    let mut program = Program {
         interfaces: &interfaces,
         emulation,
+        ns: String::from("user"),
+        imports: Vec::new(),
     };
-    let mut ns = String::from("user");
     forms
         .iter()
         .map(|form| {
             if let Some(name) = form_ns(form) {
-                ns = name;
+                program.ns = name;
+                if let Form::List(items) = form.node.strip_meta() {
+                    program.imports = clojure_expand::namespace_decl::ns_imports(&items[2..]);
+                }
                 return form.clone();
             }
-            match parse(form, &ns) {
+            match parse(form, &program.ns) {
                 Some(interface) => interface.protocol_form(form.span),
                 None => program.rewrite(form),
             }
@@ -66,6 +70,8 @@ fn declared(forms: &[SForm]) -> Interfaces {
 struct Program<'a> {
     interfaces: &'a Interfaces,
     emulation: JdkEmulation,
+    ns: String,
+    imports: Vec<String>,
 }
 
 impl Program<'_> {
@@ -111,10 +117,27 @@ impl Program<'_> {
             let specs = self.interfaces.rename_sections(&items[sections..]);
             items.truncate(sections);
             items.extend(specs);
+        } else if names_form(head, "instance?") && items.len() == 3 {
+            if let Some(class) = self.interface_class(&items[1]) {
+                items[1].node = Form::Symbol(Name::simple(class));
+            }
         } else if let Some(function) = self.method_call(head, &items) {
             items[0] = Spanned::new(Form::Symbol(function), items[0].span);
         }
         Spanned::new(Form::List(items), span)
+    }
+
+    /// Qualifies an interface name in its declaring namespace or via import.
+    fn interface_class(&self, form: &SForm) -> Option<String> {
+        let Form::Symbol(name) = form.node.strip_meta() else {
+            return None;
+        };
+        let interface = self.interfaces.named(form)?;
+        if name.ns.is_some() || name.name != interface.name {
+            return None;
+        }
+        let class = format!("{}.{}", interface.ns.replace('-', "_"), interface.name);
+        (interface.ns == self.ns || self.imports.contains(&class)).then_some(class)
     }
 
     /// The interface method function the call `items`, headed by `head`
