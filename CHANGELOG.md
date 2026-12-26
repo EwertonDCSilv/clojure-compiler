@@ -9,6 +9,13 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `make lisp-bench` measures 20 classic Lisp programs (#1158) against SBCL 2.2.9,
+  generic and typed, and C `-O2`: the 2026-12-23 baseline, six Gabriel benchmarks
+  and four Benchmarks Game programs. Every version must print the same text. The
+  run counts user-space instructions, CPU time and maximum RSS on one fixed CPU, and
+  writes the per-program Native/SBCL ratios and their geometric means to
+  `benchmarks/lisp/results/report.md`. SBCL runs in a Docker image pinned by digest
+  and package version; `make test-lisp-bench` tests the report offline.
 - `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
   (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
   an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
