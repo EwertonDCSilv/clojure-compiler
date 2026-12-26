@@ -33,6 +33,7 @@ CRACKING_ARGS ?=
 CORMEN_ARGS ?=
 CORMEN_IR_ARGS ?=
 EXERCISM_ARGS ?=
+LISP_BENCH_ARGS ?=
 CRACKING_COMPARE_ARGS ?=
 CORMEN_COMPARE_ARGS ?=
 EXERCISM_COMPARE_ARGS ?=
@@ -51,8 +52,8 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory coverage \
-	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench lisp-bench coverage \
+	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-abi-gc runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -86,7 +87,8 @@ help:
 		"  compatibility            Verifica a matriz de compatibilidade A–E" \
 		"  reader-syntax-coverage   Mede suporte do Reader Clojure 1.12.5" \
 		"  bootstrap-inventory      Regera specs/BOOTSTRAP_INVENTORY.md" \
-		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv" \
+		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv e confere a coluna gc" \
+		"  runtime-abi-gc           Escreve a coluna gc de runtime/abi.tsv a partir do grafo de chamadas" \
 		"  runtime-inventory        Regera specs/RUNTIME_MODULE_INVENTORY.md e config/runtime-inventory.tsv" \
 		"  runtime-inventory-check  Falha quando o inventário do runtime C está desatualizado" \
 		"  runtime-modules-check    Gate de promoção do runtime modular (inventário, módulos, relatório de link)" \
@@ -110,6 +112,8 @@ help:
 		"  protobuf-load            Executa wrk: 128 conexões por 1000 s" \
 		"  protobuf-watch           Acompanha memória e estado a cada 5 s" \
 		"  protobuf-check           Confere o SHA-256 da resposta Protobuf" \
+		"  lisp-bench               Mede 20 programas Lisp: Native × SBCL 2.2.9 (Docker) × C" \
+		"  test-lisp-bench          Testa o relatório do lisp-bench" \
 		"  exercism-compatibility   Audita 101 práticas, 13 conceitos e 493 arquivos Exercism" \
 		"  pedestal-upstream-check Verifica o corpus Pedestal fixado, sem JVM ou rede" \
 		"  pedestal-upstream-audit Mede os bloqueios nativos das seis entradas originais" \
@@ -145,6 +149,7 @@ help:
 		"  CORMEN_ARGS='--chapter 05'" \
 		"  CORMEN_IR_ARGS='--repetitions 7 --scale 25'" \
 		"  EXERCISM_ARGS='--scale 5'" \
+		"  LISP_BENCH_ARGS='--runs 5 --cpu 11 --only fib,tak'" \
 		"  CRACKING_COMPARE_ARGS='--chapter 01 --scale 25'" \
 		"  CORMEN_COMPARE_ARGS='--chapter 06 --scale 25'" \
 		"  EXERCISM_COMPARE_ARGS='--scale 5'" \
@@ -248,7 +253,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory
+test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -313,6 +318,9 @@ test-macro-fuzz:
 test-runtime-inventory:
 	python3 -m unittest discover -s tests/scripts -p runtime_inventory.py -v
 
+test-lisp-bench:
+	python3 -m unittest discover -s tests/scripts -p lisp_bench_report.py -v
+
 test-pedestal-upstream-audit:
 	python3 tests/scripts/pedestal-upstream-audit.py
 	python3 scripts/pedestal-upstream-audit.py check
@@ -365,12 +373,18 @@ bootstrap-inventory:
 
 runtime-abi:
 	CLJN_BLESS_RUNTIME_ABI=1 $(CARGO) test -q -p clojure-codegen --lib the_generated_prototypes_are_the_table
+	python3 scripts/runtime-abi-gc.py --check
+
+# Writes the GC-effect column of runtime/abi.tsv from the runtime's call graph (#1263).
+runtime-abi-gc:
+	python3 scripts/runtime-abi-gc.py
 
 runtime-inventory:
 	python3 scripts/runtime-inventory.py
 
 runtime-inventory-check:
 	python3 scripts/runtime-inventory.py --check
+	python3 scripts/runtime-abi-gc.py --check
 
 # Promotion gate of the modular runtime (#1215): the inventory is current,
 # every module builds and links on its own, and the link-report, symbol and
@@ -407,6 +421,9 @@ benchmarks-cormen-ir: release
 
 benchmarks-exercism: release
 	benchmarks/exercism/run.sh $(EXERCISM_ARGS)
+
+lisp-bench: release
+	benchmarks/lisp/run.sh $(LISP_BENCH_ARGS)
 
 benchmarks-list:
 	benchmarks/cracking/run.sh --list $(CRACKING_ARGS)

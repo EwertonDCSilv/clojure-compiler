@@ -6,9 +6,10 @@
 //! [`crate::expansion_state::class_name`] gives it: the built-in codes of
 //! `cljn_type_key` and `cljn_class_code` for the classes the interpreter
 //! represents, and the class name symbol for any other class, as the runtime
-//! gives for a host object. The interpreter has no sorted collections,
-//! ratios or BigDecimals, so their codes never occur; a map keeps the array
-//! map code, as its `class` names `PersistentArrayMap`.
+//! gives for a host object. The interpreter has no ratios or BigDecimals, so
+//! their codes never occur; a map keeps the array map code, as its `class`
+//! names `PersistentArrayMap`, and a sorted map or set the map or set code,
+//! as `cljn_type_key` gives (#1392).
 //!
 //! INVARIANT: the codes match `cljn_type_key` in
 //! `runtime/60_records_and_dispatch.c` and `cljn_class_code`; a change there
@@ -20,7 +21,7 @@ use clojure_syntax::Name;
 use clojure_value::Value;
 
 /// The class code of each JVM class name with a built-in code.
-const BUILTIN_CODES: [(&str, i64); 25] = [
+const BUILTIN_CODES: [(&str, i64); 27] = [
     ("java.lang.Long", 1000),
     ("java.lang.String", 1001),
     ("clojure.lang.PersistentList", 1002),
@@ -31,6 +32,8 @@ const BUILTIN_CODES: [(&str, i64); 25] = [
     ("clojure.lang.PersistentVector", 1005),
     ("clojure.lang.PersistentArrayMap", 1006),
     ("clojure.lang.PersistentHashSet", 1007),
+    ("clojure.lang.PersistentTreeMap", 1006),
+    ("clojure.lang.PersistentTreeSet", 1007),
     ("nil", 1010),
     ("java.lang.Boolean", 1011),
     ("clojure.lang.Symbol", 1012),

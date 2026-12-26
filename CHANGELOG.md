@@ -8,6 +8,57 @@ tags.
 
 ## [Unreleased]
 
+### Added
+- `make lisp-bench` measures 20 classic Lisp programs (#1158) against SBCL 2.2.9,
+  generic and typed, and C `-O2`: the 2026-12-23 baseline, six Gabriel benchmarks
+  and four Benchmarks Game programs. Every version must print the same text. The
+  run counts user-space instructions, CPU time and maximum RSS on one fixed CPU, and
+  writes the per-program Native/SBCL ratios and their geometric means to
+  `benchmarks/lisp/results/report.md`. SBCL runs in a Docker image pinned by digest
+  and package version; `make test-lisp-bench` tests the report offline.
+- `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
+  (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
+  an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
+  runtime-abi-gc` derives the column from the runtime's call graph, and `make
+  runtime-abi` and `make runtime-inventory-check` fail when it is stale. Codegen
+  asserts that the calls it emits while values are unrooted (`cljn_set_push`,
+  `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
+- The build-time interpreter has sorted maps and sets (#1392): `sorted-map`,
+  `sorted-set`, `sorted?`, and the compiled core's `sorted-map-by` and
+  `sorted-set-by`, ordered by `compare` or by a comparator read as
+  `clojure.lang.AFunction.compare` reads it. They print, hash, compare and
+  iterate in key order; `assoc`, `dissoc`, `conj`, `disj`, `get`,
+  `contains?`, `empty`, `rseq` and `.comparator` keep the order and the
+  metadata, `class` names `PersistentTreeMap` and `PersistentTreeSet`, and
+  `instance?` accepts `clojure.lang.Sorted`. Keys the comparator finds equal
+  are one key, and a key without a value throws the JVM's
+  `IllegalArgumentException`. `disj` keeps a set's metadata, and any
+  function is a `java.util.Comparator`. An update copies the collection in
+  linear time, where the JVM copies O(log n) tree nodes.
+  The parity baseline records 600 agreeing cases (580 before): 20 cases that
+  stopped at `sorted-map` or `sorted-set` agree on the three engines, and the
+  other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
+
+### Changed
+- The parity baseline no longer files every unresolved interpreter symbol under
+  #1197, whose compiled-core tranche is delivered. `parity/causes.tsv` sends the
+  73 remaining bootstrap gaps to issues of their own: sorted collections (#1392,
+  28 cases), `*file*`, `*in*` and `getenv` (#1393, 15), namespace introspection
+  (#1394, 4), `promise`, `agent`, `time`, `print-dup` and `re-matcher` (#1395, 6),
+  `read-string`, `format`, `apply` and coercion errors (#1396, 11), and the
+  remaining causes (#1397, 9), which is now the default for an unresolved symbol.
+  Every case keeps its class and engine results.
+
+### Fixed
+- In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
+  `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a
+  `reify` that defines `hasheq` or `hashCode` by its methods, as compiled code and
+  the JVM do (#1367). `(count (set [(point 1 2) (point 1 2)]))` is now 1, not 2. The
+  interpreter calls the methods once, when it builds the value. It gives the value
+  the hash identity of an earlier live value that its `equals` accepts, so the
+  results stay fixed afterwards, as the JVM's hash collections assume of their keys.
+  The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed
