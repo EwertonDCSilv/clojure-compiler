@@ -813,11 +813,14 @@ define	85_writers.c	cljn_var_get	export
 define	85_writers.c	cljn_write_to	export
 define	85_writers.c	cljn_writer_p	export
 define	85_writers.c	cljn_writer_to_string	export
+define	85_writers.c	cpuid1_ecx	local
 define	85_writers.c	dynvar_get	local
 define	85_writers.c	gc_mark_dynvars	local
+define	85_writers.c	isa_check	local
 define	85_writers.c	mk_reader	local
 define	85_writers.c	mk_std_writer	local
 define	85_writers.c	reader_with_class	local
+define	85_writers.c	require_isa	local
 define	85_writers.c	utf8_decode	local
 define	85_writers.c	utf8_encode	local
 define	85_writers.c	utf8_len	local

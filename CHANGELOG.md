@@ -81,6 +81,11 @@ tags.
   other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
 
 ### Changed
+
+- Native executables built on x86-64 require a CPU with POPCNT: on one
+  without it they exit with status 1 and the diagnostic `erro: este processador
+  não tem a extensão POPCNT, que este binário exige (x86-64 com POPCNT,
+  ADR-0032)` instead of running (#1381, ADR-0032).
 - `Ast::MakeFn`, `Ast::DefGlobal`, `Function` and `FnMethod` carry the span of
   their source form (#1405). A function takes the span of its `fn`, `defn`,
   `defrecord`, `defprotocol`, `defmulti`, `defmethod` or `extend-type` form.
@@ -211,6 +216,11 @@ tags.
   `takl` 0.788×, `vec` 0.819×, `deriv` 0.965×, `hof` 0.981×, none higher;
   `tak` tests only `not` and `<`, already branch flags. New fixture
   `core-predicate-intrinsics`.
+- On x86-64 the C runtime is compiled with `-mpopcnt`, so the HAMT, collector
+  and printer bitmaps count bits with the POPCNT instruction instead of
+  libgcc's `__popcountdi2` (#1381). lisp-bench `hmap` runs 0.905× the
+  instructions; the minimal executable is 40 bytes smaller and the build time
+  is unchanged. The flag joins the runtime object cache key.
 
 ## [0.0.5] - 2026-12-25
 

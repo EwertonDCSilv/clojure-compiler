@@ -4384,6 +4384,24 @@ static int test_process_sleep_waits_the_requested_time(void) {
     return 0;
 }
 
+/* ADR-0032 (#1381): a binary that requires POPCNT refuses a CPU whose CPUID
+ * leaf 1 ECX lacks it, naming the extension, and starts without it otherwise. */
+static int test_isa_check_refuses_a_cpu_without_popcnt(void) {
+    FILE *out = tmpfile();
+    CHECK(out != NULL);
+    CHECK(isa_check(out, CPUID1_ECX_POPCNT | 1u, CPUID1_ECX_POPCNT) == 0);
+    CHECK(isa_check(out, 0, 0) == 0);
+    CHECK(ftell(out) == 0);
+    CHECK(isa_check(out, 1u, CPUID1_ECX_POPCNT) != 0);
+    char message[256] = {0};
+    rewind(out);
+    CHECK(fread(message, 1, sizeof message - 1, out) > 0);
+    fclose(out);
+    CHECK(strstr(message, "erro: ") == message);
+    CHECK(strstr(message, "POPCNT") != NULL);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_runtime_starts_without_module_registrations() == 0);
     CHECK(test_tagged_values_and_truthiness() == 0);
@@ -4528,6 +4546,7 @@ int main(void) {
     CHECK(test_seq_conversion() == 0);
     CHECK(test_lazy_constructor() == 0);
     CHECK(test_lazy_filter_cursor() == 0);
+    CHECK(test_isa_check_refuses_a_cpu_without_popcnt() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }
