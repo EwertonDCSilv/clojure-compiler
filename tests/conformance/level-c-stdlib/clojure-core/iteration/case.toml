@@ -1,0 +1,13 @@
+id = "c.clojure_core.iteration"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Traversals restart, false is a continuation token, and a reduced result stops before asking for the next token."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1338"

@@ -1,4 +1,4 @@
-//! Atoms, volatiles, delays and futures of the bootstrap interpreter (#994,
+//! Atoms, volatiles, delays, futures and promises of the bootstrap interpreter (#994,
 //! #1196, #1237).
 //!
 //! The natives here hold the state; the bootstrap core (`core.clj`) builds
@@ -20,7 +20,7 @@
 //! supported. Only an atom has watches.
 
 use crate::Interp;
-use clojure_value::{AtomCell, CellKind, DelayCell, NativeFn, PVec, Value};
+use clojure_value::{AtomCell, CellKind, DelayCell, HostObject, NativeFn, PVec, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -45,6 +45,52 @@ pub(crate) fn install(it: &mut Interp) {
     install_kind_tests(it);
     install_watches(it);
     install_delays(it);
+    install_promises(it);
+}
+
+/// Bootstrap promise class. Slot 0 is the delivered value and slot 1
+/// distinguishes delivery of nil from an unfulfilled promise.
+const PROMISE_CLASS: &str = "clojure.core.Promise";
+
+/// The reference's promise object, if its class and slots represent a promise.
+fn promise(value: &Value) -> Option<&HostObject> {
+    match value.unmeta() {
+        Value::Host(object) if object.class == PROMISE_CLASS => Some(object),
+        _ => None,
+    }
+}
+
+/// Installs promise creation, delivery and the timed deref predicate.
+fn install_promises(it: &mut Interp) {
+    native(it, "promise", |args| {
+        arity::<0>("promise", args)?;
+        Ok(Value::Host(Rc::new(HostObject::new(
+            PROMISE_CLASS,
+            vec![Value::Nil, Value::Bool(false)],
+        ))))
+    });
+    native(it, "deliver", deliver);
+    native(it, "__pending-promise?", |args| {
+        let [value] = arity::<1>("__pending-promise?", args)?;
+        Ok(Value::Bool(promise(value).is_some_and(|p| !delivered(p))))
+    });
+}
+
+/// Whether delivery installed a value, including nil.
+fn delivered(object: &HostObject) -> bool {
+    matches!(object.slot(1), Some(Value::Bool(true)))
+}
+
+/// Installs the first delivery and returns the promise. Later deliveries return nil.
+fn deliver(args: &[Value]) -> Result<Value, String> {
+    let [reference, value] = arity::<2>("deliver", args)?;
+    let object = promise(reference).ok_or_else(|| "deliver: esperava promise".to_string())?;
+    if delivered(object) {
+        return Ok(Value::Nil);
+    }
+    object.set_slot(0, value.clone());
+    object.set_slot(1, Value::Bool(true));
+    Ok(reference.clone())
 }
 
 /// Installs `volatile?`, `delay?`, `future?`, `realized?` and
@@ -66,6 +112,9 @@ fn install_kind_tests(it: &mut Interp) {
     });
     let realized = |a: &[Value]| match a {
         [Value::Delay(cell)] => Ok(Value::Bool(cell.is_realized())),
+        [Value::Host(object)] if object.class == PROMISE_CLASS => {
+            Ok(Value::Bool(delivered(object)))
+        }
         [Value::LazySeq(lazy)] => Ok(Value::Bool(lazy.realized().is_some())),
         // The first cell of `iterate` holds its realized seed, as `Iterate` does.
         [Value::Cons(_)] => Ok(Value::Bool(true)),
@@ -76,7 +125,10 @@ fn install_kind_tests(it: &mut Interp) {
         _ => Err(format!("realized? requer 1 argumento, recebeu {}", a.len())),
     };
     native(it, "realized?", realized);
-    native(it, "future-done?", realized);
+    native(it, "future-done?", move |args| match args {
+        [value] if promise(value).is_some() => Err("future-done?: esperava future".to_string()),
+        _ => realized(args),
+    });
 }
 
 /// Installs `add-watch`, `remove-watch` and `__watches`.
@@ -232,15 +284,26 @@ fn deref(reference: &Value) -> Result<Value, String> {
     match reference {
         Value::Var(_) => crate::vars::var_value(reference),
         Value::Atom(cell) => Ok(cell.value.borrow().clone()),
+        Value::Host(object) if object.class == PROMISE_CLASS => match delivered(object) {
+            true => Ok(object.slot(0).unwrap_or(Value::Nil)),
+            false => Err("deref: promise pendente na única thread do bootstrap".to_string()),
+        },
         Value::Delay(cell) => cell
             .value
             .borrow()
             .clone()
             .ok_or_else(|| "deref: delay não realizado".to_string()),
         // The compiled core's `reduced` (#1199) wraps its value in slot 0.
-        Value::Host(object) if object.class == "clojure.lang.Reduced" => object
-            .slot(0)
-            .ok_or_else(|| "deref: reduced sem valor".to_string()),
+        Value::Host(object)
+            if matches!(
+                object.class.as_str(),
+                "clojure.lang.Reduced" | "clojure.lang.Agent"
+            ) =>
+        {
+            object
+                .slot(0)
+                .ok_or_else(|| "deref: referência sem valor".to_string())
+        }
         other => Err(format!(
             "deref: esperava referência, recebeu {}",
             other.type_name()

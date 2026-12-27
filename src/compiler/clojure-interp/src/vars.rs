@@ -25,6 +25,8 @@
 //! root of a bound one, as on the JVM; thread bindings are in
 //! [`crate::dynamic`].
 
+mod introspection;
+
 use crate::{form_to_value, EvalError, Interp, E};
 
 /// The core macros the interpreter evaluates as special forms, besides
@@ -64,6 +66,7 @@ pub(crate) struct Registry {
 
 /// Installs `var?`, `var-get` and `bound?`.
 pub(crate) fn install(it: &mut Interp) {
+    introspection::install(it);
     let is_var = |args: &[Value]| match args {
         [value] => Ok(Value::Bool(matches!(value.unmeta(), Value::Var(_)))),
         _ => Err("var? requer 1 argumento".to_string()),
@@ -90,12 +93,25 @@ pub(crate) fn install(it: &mut Interp) {
 /// A method of a Var, such as `.isBound`, over the interpreter's Var.
 type VarMethod = fn(&Var) -> Result<Value, String>;
 
-/// Installs the compiled core's `.isBound`, `.hasRoot` and `.getRawRoot`
-/// over the interpreter's Vars (#1266), whose compiled versions read the
+/// Installs the compiled core's metadata and root accessors over the interpreter's Vars (#1266), whose compiled versions read the
 /// slots of a runtime host object. `.getRawRoot` of a Var without a root
 /// fails, where the JVM returns a `Var$Unbound` object.
 fn install_var_methods(it: &mut Interp) {
-    let methods: [(&'static str, VarMethod); 3] = [
+    let methods: [(&'static str, VarMethod); 5] = [
+        ("__cljn-host-ns-0", |var| {
+            Ok(if var.name.is_empty() {
+                Value::Nil
+            } else {
+                Value::Namespace(var.namespace.clone())
+            })
+        }),
+        ("__cljn-host-sym-0", |var| {
+            Ok(if var.name.is_empty() {
+                Value::Nil
+            } else {
+                Value::symbol(Name::simple(var.name.as_ref()))
+            })
+        }),
         ("__cljn-host-isBound-0", |var| {
             Ok(Value::Bool(var.is_bound()))
         }),
@@ -227,6 +243,9 @@ impl Interp {
             return Some(self.intern_var(ns, &symbol.name));
         }
         let referrals = self.referrals_of(ns);
+        if referrals.is_some_and(|r| r.unmapped.contains(&symbol.name)) {
+            return None;
+        }
         let referred = referrals.and_then(|r| {
             r.targets(&symbol.name)
                 .find(|target| self.globals.contains_key(target))
@@ -328,6 +347,7 @@ impl Interp {
         let prefix = format!("{name}/");
         name == self.current_ns
             || name == CORE_NS
+            || self.vars.namespaces.contains_key(name)
             || self.globals.keys().any(|key| key.starts_with(&prefix))
     }
 

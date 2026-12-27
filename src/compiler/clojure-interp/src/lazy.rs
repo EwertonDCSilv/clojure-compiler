@@ -104,16 +104,16 @@ const REALIZES_NESTED: &[&str] = &[
     "printf",
 ];
 
-/// Whether `v` is a lazy seq, a cons cell or an eduction.
+/// Whether sequence operations on `v` require interpreter-managed realization.
 pub(crate) fn is_lazy(v: &Value) -> bool {
-    matches!(v.unmeta(), Value::LazySeq(_) | Value::Cons(_)) || eduction_thunk(v).is_some()
+    matches!(v.unmeta(), Value::LazySeq(_) | Value::Cons(_)) || fresh_seq_thunk(v).is_some()
 }
 
-/// The thunk of a fresh seq of `v` when it is a `clojure.core.Eduction`
-/// from the compiled core's `eduction` (#885), whose slot 2 holds it.
-fn eduction_thunk(v: &Value) -> Option<Value> {
+/// The thunk of a fresh traversal of an eduction or iteration object.
+fn fresh_seq_thunk(v: &Value) -> Option<Value> {
     match v.unmeta() {
         Value::Host(object) if object.class == "clojure.core.Eduction" => object.slot(2),
+        Value::Host(object) if object.class == "clojure.core.Iteration" => object.slot(1),
         _ => None,
     }
 }
@@ -129,7 +129,7 @@ fn holds_lazy(v: &Value) -> bool {
     }
     match v.unmeta() {
         Value::LazySeq(_) | Value::Cons(_) => true,
-        Value::Host(_) => is_lazy(v),
+        Value::Host(object) => object.class == "clojure.core.Eduction",
         Value::List(items) => items.iter().any(holds_lazy),
         Value::Vector(items) => items.iter().any(holds_lazy),
         Value::Set(items) => items.iter().any(holds_lazy),
@@ -172,16 +172,29 @@ impl Interp {
             return result;
         }
         let name = native.name.as_str();
+        if name == "re-find" {
+            if let Some(result) = self.find_matcher(&args, span) {
+                return result;
+            }
+        }
+        if let Some(result) = self.namespace_query(name, &args, span) {
+            return result;
+        }
         if let Some(result) = self.sorted_native(name, &args, span) {
             return result;
         }
         if name == "count"
             && args
                 .first()
-                .is_some_and(|arg| eduction_thunk(arg).is_some())
+                .is_some_and(|arg| fresh_seq_thunk(arg).is_some())
         {
             // The JVM's Eduction is not Counted (#885).
-            let msg = "count not supported on this type: Eduction".to_string();
+            let class = match args[0].unmeta() {
+                Value::Host(object) => object.class.as_str(),
+                _ => unreachable!("fresh sequence thunk requires a host object"),
+            };
+            let short = class.rsplit('.').next().unwrap_or(class);
+            let msg = format!("count not supported on this type: {short}");
             return Err(EvalError { msg, span }.into());
         }
         let args = if REALIZES_NESTED.contains(&name) {
@@ -262,7 +275,7 @@ impl Interp {
     ///
     /// # Errors
     ///
-    /// Returns the failure of a lazy body or of an eduction's transducers.
+    /// Returns a failure from a lazy body or a fresh traversal.
     pub(crate) fn head(&mut self, v: Value, span: Option<Span>) -> E {
         let mut current = v;
         loop {
@@ -271,7 +284,7 @@ impl Interp {
                     let lazy = Rc::clone(lazy);
                     self.force(&lazy, span)?
                 }
-                _ => match eduction_thunk(&current) {
+                _ => match fresh_seq_thunk(&current) {
                     Some(thunk) => self.invoke(&thunk, Vec::new(), span)?,
                     None => return Ok(current),
                 },

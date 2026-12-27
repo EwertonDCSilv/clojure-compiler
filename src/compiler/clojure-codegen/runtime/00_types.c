@@ -293,6 +293,8 @@ static int host_iterate_p(Value v);
 /* An Eduction (#885) builds a fresh seq at every use; nothing caches it. */
 static int host_eduction_p(Value v);
 static Value host_eduction_seq(Value v);
+static int host_iteration_p(Value v);
+static Value host_iteration_seq(Value v);
 static Value host_seq_cell(Value v);
 Value cljn_throw(Value v); /* 100_exceptions.c */
 typedef struct HttpConns HttpConns; /* 155_http_connections.c */

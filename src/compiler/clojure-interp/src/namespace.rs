@@ -39,7 +39,7 @@ use clojure_expand::NsEnv;
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// The namespace of the bootstrap core.
@@ -176,6 +176,7 @@ impl Interp {
     /// Makes `short` stand for `class` in the current namespace; declaring
     /// the same class again changes nothing.
     fn declare_class(&mut self, short: &str, class: String) {
+        self.referrals.unmapped.remove(short);
         if self.referrals.imports.get(short) != Some(&class) {
             self.referrals.imports.insert(short.to_owned(), class);
             self.record_referrals();
@@ -278,6 +279,8 @@ fn imports(clauses: &[SForm]) -> HashMap<String, String> {
 /// `:rename` name, or every name of a namespace.
 #[derive(Clone, Default)]
 pub(crate) struct Referrals {
+    /// Names explicitly removed from the namespace mapping.
+    pub(crate) unmapped: HashSet<String>,
     /// Referred name to its namespace and its name there.
     names: HashMap<String, (String, String)>,
     /// Namespaces referred with `:refer :all` or a `:use` without `:only`.
@@ -294,9 +297,11 @@ impl Referrals {
     /// Records the referrals of one parsed libspec.
     pub(crate) fn add(&mut self, spec: &Libspec) {
         for name in spec.refers.referred() {
+            self.unmapped.remove(&name);
             self.names.insert(name.clone(), (spec.lib.clone(), name));
         }
         for (original, new) in spec.refers.renamed() {
+            self.unmapped.remove(new);
             self.names
                 .insert(new.clone(), (spec.lib.clone(), original.clone()));
         }
@@ -307,6 +312,16 @@ impl Referrals {
                 .or_default()
                 .extend(spec.refers.omitted().cloned());
         }
+    }
+
+    /// Whether a namespace's public names are referred wholesale.
+    pub(crate) fn refers_wholesale(&self, namespace: &str) -> bool {
+        self.all.iter().any(|target| target == namespace)
+    }
+
+    /// The unqualified spellings selected explicitly by a libspec or core rename.
+    pub(crate) fn explicit_names(&self) -> impl Iterator<Item = &String> {
+        self.names.keys().chain(self.core.renamed_names())
     }
 
     /// The qualified names `ns/name` that the unqualified `name` may stand

@@ -98,6 +98,16 @@ impl Builder<'_> {
         ])
     }
 
+    /// Builds one supported Object method closure with lexical field bindings.
+    pub(super) fn object_method(&self, method: &SForm) -> Option<(String, SForm)> {
+        let (name, arity) = self.arity(method)?;
+        if !matches!(name.as_str(), "toString" | "equals" | "hashCode") {
+            return None;
+        }
+        let function = self.list(vec![clojure_expand::core_symbol("fn", self.span), arity]);
+        Some((name, function))
+    }
+
     /// The name and arity `([this ...] (let [fields] body...))` of method
     /// list `(name [this ...] body...)`.
     fn arity(&self, method: &SForm) -> Option<(String, SForm)> {

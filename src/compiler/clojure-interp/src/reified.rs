@@ -121,7 +121,12 @@ impl Interp {
         if name == "str" {
             return self.reified_str(native, args, span);
         }
-        let function = dispatch(name, args)?;
+        let nominal = match (name, args) {
+            ("=", [receiver, _]) => self.deftype_object_method(receiver, "equals"),
+            ("hash", [receiver]) => self.deftype_object_method(receiver, "hashCode"),
+            _ => None,
+        };
+        let function = nominal.or_else(|| dispatch(name, args))?;
         Some(self.invoke(&function, args.to_vec(), span))
     }
 
@@ -131,7 +136,10 @@ impl Interp {
     fn reified_str(&mut self, native: &NativeFn, args: &[Value], span: Option<Span>) -> Option<E> {
         let methods: Vec<Option<Value>> = args
             .iter()
-            .map(|arg| method(arg, "java.lang.Object", "toString"))
+            .map(|arg| {
+                self.deftype_object_method(arg, "toString")
+                    .or_else(|| method(arg, "java.lang.Object", "toString"))
+            })
             .collect();
         if methods.iter().all(Option::is_none) {
             return None;

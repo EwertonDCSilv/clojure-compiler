@@ -6,9 +6,36 @@
 //! selecting the method by arity.
 
 use crate::EvalError;
-use clojure_span::Span;
-use clojure_syntax::{Form, SForm};
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{FnMethod, List, Value};
+
+/// Adds the private flag of defn- to a Var's existing reader metadata.
+pub(crate) fn private_name(name: SForm) -> SForm {
+    let span = name.span;
+    let key = Spanned::new(Form::Keyword(Name::simple("private")), span);
+    let mut pairs = match &name.node {
+        Form::Meta { meta, .. } => match &meta.node {
+            Form::Map(pairs) => pairs.clone(),
+            Form::Keyword(_) => vec![(meta.as_ref().clone(), Spanned::new(Form::Bool(true), span))],
+            Form::Symbol(_) | Form::Str(_) => vec![(
+                Spanned::new(Form::Keyword(Name::simple("tag")), span),
+                meta.as_ref().clone(),
+            )],
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    pairs.retain(|(candidate, _)| candidate.node != key.node);
+    pairs.push((key, Spanned::new(Form::Bool(true), span)));
+    Spanned::new(
+        Form::Meta {
+            meta: Box::new(Spanned::new(Form::Map(pairs), span)),
+            form: Box::new(Spanned::new(name.node.strip_meta().clone(), span)),
+        },
+        span,
+    )
+}
 
 /// Drops a trailing attribute map after multi-arity `defn` methods.
 pub(crate) fn defn_body(mut forms: Vec<SForm>) -> Vec<SForm> {

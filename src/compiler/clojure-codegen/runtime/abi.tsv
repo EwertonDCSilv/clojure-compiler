@@ -134,6 +134,7 @@ fn	cljn_regex_next	Value	Value input, Value pos
 fn	cljn_print_set_hook	Value	Value fn
 fn	cljn_print_native	Value	Value w, Value v
 fn	cljn_gensym_next	Value	void
+fn	cljn_random_unit	Value	void
 fn	cljn_random_uuid	Value	void
 fn	cljn_symbol	Value	Value x
 fn	cljn_symbol2	Value	Value ns, Value name

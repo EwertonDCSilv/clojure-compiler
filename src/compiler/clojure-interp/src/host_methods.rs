@@ -61,6 +61,8 @@ fn builder_text(value: &Value) -> Option<Text> {
 
 /// Installs one `.method` native per supported method.
 pub(crate) fn install(it: &mut Interp) {
+    let clock = "__cljn-host-System-nanoTime-0";
+    it.define(clock, Value::Native(NativeFn::new(clock, nano_time)));
     for (method, run) in STRING_METHODS {
         let name = format!(".{method}");
         let call = move |args: &[Value]| match args.split_first() {
@@ -91,6 +93,19 @@ pub(crate) fn install(it: &mut Interp) {
         ".getMessage",
         Value::Native(NativeFn::new(".getMessage", get_message)),
     );
+}
+
+/// Reads monotonic nanoseconds relative to the first clock read in this process.
+fn nano_time(args: &[Value]) -> Result<Value, String> {
+    use std::sync::OnceLock;
+    use std::time::Instant;
+
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    if !args.is_empty() {
+        return Err("System/nanoTime não recebe argumentos".to_owned());
+    }
+    let nanos = EPOCH.get_or_init(Instant::now).elapsed().as_nanos();
+    Ok(Value::Int(nanos as i64))
 }
 
 impl Interp {

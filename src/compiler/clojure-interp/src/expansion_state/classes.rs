@@ -62,6 +62,9 @@ pub(super) fn instance(class: &str, value: &Value) -> Option<bool> {
 fn value_instance(class: &str, value: &Value) -> Option<bool> {
     use Value as V;
     Some(match class {
+        "clojure.lang.Agent" => {
+            matches!(value, Value::Host(object) if object.class == class)
+        }
         "java.lang.Object" => !matches!(value, V::Nil),
         "java.lang.String" | "java.lang.CharSequence" => matches!(value, V::Str(_)),
         "java.lang.Number" => match value {
@@ -87,19 +90,19 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
         // `reduced` builds a host object; Reduced is an IDeref on the JVM (#1346).
         "clojure.lang.IDeref" => {
             matches!(value, V::Atom(_) | V::Var(_) | V::Delay(_))
-                || matches!(value, V::Host(object) if object.class == "clojure.lang.Reduced")
+                || matches!(value, V::Host(object) if matches!(
+                    object.class.as_str(),
+                    "clojure.lang.Reduced" | "clojure.lang.Agent" | "clojure.core.Promise"
+                ))
         }
         "clojure.lang.IRef" => is_iref(value),
         "clojure.lang.IReference" => is_iref(value) || matches!(value, V::Namespace(_)),
         "clojure.lang.IBlockingDeref" => matches!(value, V::Delay(cell) if cell.future),
         "clojure.lang.Delay" => matches!(value, V::Delay(cell) if !cell.future),
-        // Struct maps (#1349) and agents (#1350) are not native; a record is
+        // Struct maps (#1349) are not native; a record is
         // an IRecord above, and, as in compiled code, no value is a
         // clojure.lang.Cons (#1280).
-        "clojure.lang.PersistentStructMap"
-        | "clojure.lang.Agent"
-        | "clojure.lang.IRecord"
-        | "clojure.lang.Cons" => false,
+        "clojure.lang.PersistentStructMap" | "clojure.lang.IRecord" | "clojure.lang.Cons" => false,
         "clojure.lang.Associative" => matches!(value, V::Map(_) | V::Vector(_)),
         // The scalars, names and vectors that implement compareTo (#1280).
         "java.lang.Comparable" => matches!(
@@ -224,6 +227,12 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
 /// class it inherits from; `None` for a class neither registered nor the
 /// value's own.
 fn host_class_instance(class: &str, value: &Value) -> Option<bool> {
+    if matches!(class, "clojure.lang.Seqable" | "clojure.lang.IReduceInit")
+        && matches!(value, Value::Host(object) if object.class == "clojure.core.Iteration")
+    {
+        return Some(true);
+    }
+
     let mut current = Some(class_name(value));
     while let Some(name) = current {
         if name == class {

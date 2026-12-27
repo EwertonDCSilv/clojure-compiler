@@ -13,9 +13,10 @@
 ;; core's cast hook, loaded on first use.
 (declare read-line-from __class-depth __class-name __instance-of? __implements? __compare-and-set!
          __cljn-multi-isa-key
-         __delay-thunk __deref __future __realize! __reset! __watches
+         __delay-thunk __deref __future __pending-promise? __realize! __reset! __watches
          __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop
          __cljn-host-object __cljn-host-object-slot __cljn-host-object-set!
+         __cljn-print-dup-default __agent-sends
          throw-cast-error __cljn-read-edn-tagged string-writer writer->string
          __cljn-read-form-from __cljn-read-edn-from __failed-future host-throwable)
 
@@ -139,11 +140,14 @@
   "The value of `reference`: a Var's, an atom's or volatile's, or a delay's
   or future's (#1237). A delay runs its function at the first deref and keeps
   the value. The bootstrap's futures are realized when they are created, so
-  the timeout arity returns the value without waiting."
+  the timeout arity returns the value without waiting. An unfulfilled promise
+  returns the timeout value in that arity and reports an error for untimed
+  deref because the bootstrap has no other thread to deliver it."
   ([reference]
    (let [thunk (__delay-thunk reference)]
      (if thunk (__realize! reference (thunk)) (__deref reference))))
-  ([reference _timeout-ms _timeout-val] (deref reference)))
+  ([reference _timeout-ms timeout-val]
+   (if (__pending-promise? reference) timeout-val (deref reference))))
 
 (defn force
   "The value of delay `x`, running it once; any other value is itself."
@@ -163,6 +167,95 @@
       (__failed-future
        (fn [] (throw (host-throwable 'java.util.concurrent.ExecutionException
                                      (str value) value nil)))))))
+
+(def ^:dynamic ^:private __agent-sends
+  "Collects sends issued by the currently running action until it succeeds."
+  nil)
+
+(defn- check-agent-state
+  "Returns state when the validator accepts it, or throws."
+  [validator state]
+  (when (and validator (not (validator state)))
+    (throw (IllegalStateException. "Invalid reference state")))
+  state)
+
+(defn agent
+  "Creates a bootstrap agent whose actions run on the calling thread (AD8).
+  Supports a validator, an error handler and :continue or :fail error mode."
+  [state & {:keys [validator] handler :error-handler requested-mode :error-mode}]
+  (let [mode (or requested-mode (if handler :continue :fail))]
+    (when-not (#{:continue :fail} mode)
+      (throw (IllegalArgumentException. "Invalid agent error mode")))
+    (__cljn-host-object 'clojure.lang.Agent
+                        [(check-agent-state validator state) nil
+                         validator handler mode])))
+
+(defn agent-error
+  "Returns the failure of a bootstrap agent in :fail mode, or nil."
+  [a]
+  (cond
+    (instance? clojure.lang.Agent a) (__cljn-host-object-slot a 1)
+    (nil? a) (throw (host-throwable 'java.lang.NullPointerException
+                                   "Cannot invoke \"clojure.lang.Agent.getError()\" because \"a\" is null"
+                                   nil nil))
+    :else (throw (host-throwable 'java.lang.ClassCastException
+                                 (str "class " (class a) " cannot be cast to class clojure.lang.Agent")
+                                 nil nil))))
+
+(defn- report-agent-error
+  "Stores a failed action in :fail mode and calls the optional error handler."
+  [a error]
+  (when (= :fail (__cljn-host-object-slot a 4))
+    (__cljn-host-object-set! a 1 error))
+  (when-let [handler (__cljn-host-object-slot a 3)]
+    (try (handler a error) (catch Throwable _ nil)))
+  nil)
+
+(defn- run-agent-action
+  "Commits a validated action result and returns the sends issued by that action."
+  [a f args]
+  (when-not (agent-error a)
+    (let [sends (atom [])]
+      (binding [__agent-sends sends]
+        (try
+          (let [state (apply f (__cljn-host-object-slot a 0) args)
+                validator (__cljn-host-object-slot a 2)]
+            (__cljn-host-object-set! a 0 (check-agent-state validator state))
+            @sends)
+          (catch Throwable e (report-agent-error a e)))))))
+
+(defn- drain-agent-actions
+  "Runs accepted actions in FIFO order, including sends deferred by them."
+  [action]
+  (loop [queue (conj clojure.lang.PersistentQueue/EMPTY action)]
+    (when-let [[a f args] (peek queue)]
+      (recur (into (pop queue) (run-agent-action a f args))))))
+
+(defn send
+  "Dispatches an agent action. Runs it before returning at top level, or
+  defers it until the enclosing agent action succeeds. Returns the agent."
+  [a f & args]
+  (when-let [error (agent-error a)]
+    (throw (host-throwable 'java.lang.RuntimeException "Agent is failed, needs restart" error nil)))
+  (let [action [a f args]]
+    (if __agent-sends
+      (swap! __agent-sends conj action)
+      (drain-agent-actions action)))
+  a)
+
+(defn send-off
+  "Dispatches a potentially blocking action. The bootstrap uses the same
+  calling thread for send and send-off."
+  [a f & args]
+  (apply send a f args))
+
+(defn await
+  "Waits for previously sent actions. Top-level sends already ran on the
+  calling thread. Waiting inside an agent action is an error."
+  [& _agents]
+  (when __agent-sends
+    (throw (IllegalStateException. "Can't await in agent action")))
+  nil)
 
 (defn __notify-watches
   "Calls each watch of atom `a` with its key, `a`, `old` and `value`, in the
@@ -244,6 +337,16 @@
   ([] [])
   ([to] to)
   ([to from] (reduce conj to from)))
+
+(declare list*)
+
+(defn apply
+  "Applies f to leading arguments and the items of the final collection.
+  Bootstrap calls in head position reuse the evaluator's eager spread."
+  ([f args] (clojure.core/apply f args))
+  ([f a args] (clojure.core/apply f a args))
+  ([f a b args] (clojure.core/apply f a b args))
+  ([f a b c & more] (clojure.core/apply f a b c (clojure.core/apply list* more))))
 
 (defn list*
   "A seq of the leading items followed by the items of the last argument; nil
@@ -799,6 +902,14 @@
 (defmethod print-method :default [x writer]
   (binding [*out* writer] (pr x))
   nil)
+
+(defmulti print-dup
+  "Writes the duplication form of x to writer. Class-specific methods
+  override the compiled core's shared default formatter."
+  (fn [x _writer] (class x)))
+
+(defmethod print-dup :default [x writer]
+  (__cljn-print-dup-default x writer))
 
 ;; EDN with tags (#1358): `__cljn-read-edn-tagged` (reading.rs) marks each
 ;; `#tag value` as `(clojure.core/__cljn-edn-tag tag value)`.

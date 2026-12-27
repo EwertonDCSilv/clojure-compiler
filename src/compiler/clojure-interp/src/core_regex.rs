@@ -8,9 +8,8 @@
 //! and each group, nil for a group that did not participate.
 //!
 //! `re-matches` succeeds only when the pattern matches the whole string;
-//! `re-seq` is eager and returns a list, where the JVM's is lazy. Only
-//! `(re-find re s)` is provided: the interpreter has no `re-matcher` objects,
-//! so the one-argument arity is not available.
+//! `re-seq` is eager and returns a list, where the JVM's is lazy. With the
+//! embedded compiled core, one-argument `re-find` shares its Matcher state.
 
 use crate::pattern::{Match, Pattern};
 use crate::Interp;
@@ -28,6 +27,28 @@ pub(crate) fn install(it: &mut Interp) {
         "re-pattern",
         Value::Native(NativeFn::new("re-pattern", re_pattern)),
     );
+}
+
+impl Interp {
+    /// Advances a Matcher through the shared core when available.
+    pub(crate) fn find_matcher(
+        &mut self,
+        args: &[Value],
+        span: Option<clojure_span::Span>,
+    ) -> Option<crate::E> {
+        let [Value::Host(object)] = args else {
+            return None;
+        };
+        if object.class != "java.util.regex.Matcher" {
+            return None;
+        }
+        let name = clojure_syntax::Name::qualified(crate::namespace::CORE_NS, "find-matcher");
+        if self.global(&name).is_none() && !self.load_on_demand(&name).ok()? {
+            return None;
+        }
+        let function = self.global(&name)?.clone();
+        Some(self.invoke(&function, args.to_vec(), span))
+    }
 }
 
 /// `(re-pattern s)`: the regex of source `s`, which is compiled now, as on

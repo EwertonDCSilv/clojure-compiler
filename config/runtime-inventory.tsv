@@ -579,6 +579,7 @@ define	42_hash_maps.c	map_keep_meta	local
 define	42_hash_maps.c	map_meta_slot	local
 define	42_hash_maps.c	map_obj	local
 define	42_hash_maps.c	map_prefix_index	local
+define	42_hash_maps.c	record_without	local
 define	42_hash_maps.c	require_entry_source	local
 define	50_sorted_collections.c	cljn_compare	export
 define	50_sorted_collections.c	cljn_map_entry	export
@@ -602,6 +603,7 @@ define	50_sorted_collections.c	compare_class	local
 define	50_sorted_collections.c	compare_double_of	local
 define	50_sorted_collections.c	compare_doubles	local
 define	50_sorted_collections.c	compare_raw	local
+define	50_sorted_collections.c	compare_type_error	local
 define	50_sorted_collections.c	compare_vectors	local
 define	50_sorted_collections.c	map_entry_new	local
 define	50_sorted_collections.c	map_entry_p	local
@@ -977,6 +979,7 @@ define	98_host_objects.c	cljn_host_object_set	export
 define	98_host_objects.c	cljn_host_object_slot	export
 define	98_host_objects.c	cljn_jvm	export
 define	98_host_objects.c	cljn_lazy_seq	export
+define	98_host_objects.c	cljn_random_unit	export
 define	98_host_objects.c	cljn_random_uuid	export
 define	98_host_objects.c	cljn_uuid_parse	export
 define	98_host_objects.c	host_class_p	local
@@ -986,6 +989,8 @@ define	98_host_objects.c	host_file_path_or_self	local
 define	98_host_objects.c	host_infinite_sequence	local
 define	98_host_objects.c	host_inst_p	local
 define	98_host_objects.c	host_iterate_p	local
+define	98_host_objects.c	host_iteration_p	local
+define	98_host_objects.c	host_iteration_seq	local
 define	98_host_objects.c	host_keyword_is	local
 define	98_host_objects.c	host_lazy_force	local
 define	98_host_objects.c	host_lazy_p	local
@@ -1821,10 +1826,12 @@ require	42_hash_maps.c	40_hash_collections.c	node_assoc
 require	42_hash_maps.c	40_hash_collections.c	node_dissoc
 require	42_hash_maps.c	40_hash_collections.c	node_get
 require	42_hash_maps.c	40_hash_collections.c	throw_duplicate_key
+require	42_hash_maps.c	41_hash_sets.c	cljn_set_contains
 require	42_hash_maps.c	50_sorted_collections.c	cljn_sorted_contains
 require	42_hash_maps.c	50_sorted_collections.c	cljn_sorted_dissoc
 require	42_hash_maps.c	50_sorted_collections.c	cljn_sorted_get
 require	42_hash_maps.c	50_sorted_collections.c	sorted_seq
+require	42_hash_maps.c	60_records_and_dispatch.c	cljn_make_record
 require	42_hash_maps.c	80_core_operations.c	b2v
 require	42_hash_maps.c	80_core_operations.c	cljn_equal_raw
 require	42_hash_maps.c	80_core_operations.c	cljn_first
@@ -1833,6 +1840,7 @@ require	50_sorted_collections.c	00_types.c	jvm_hooks
 require	50_sorted_collections.c	00_types.c	num_unbyte
 require	50_sorted_collections.c	02_internal.c	gc_disabled
 require	50_sorted_collections.c	100_exceptions.c	call_fn2
+require	50_sorted_collections.c	100_exceptions.c	die_cast
 require	50_sorted_collections.c	10_gc.c	cljn_gc_popn
 require	50_sorted_collections.c	10_gc.c	cljn_gc_push
 require	50_sorted_collections.c	10_gc.c	die
@@ -2000,6 +2008,8 @@ require	80_core_operations.c	98_host_objects.c	host_eduction_p
 require	80_core_operations.c	98_host_objects.c	host_eduction_seq
 require	80_core_operations.c	98_host_objects.c	host_infinite_sequence
 require	80_core_operations.c	98_host_objects.c	host_iterate_p
+require	80_core_operations.c	98_host_objects.c	host_iteration_p
+require	80_core_operations.c	98_host_objects.c	host_iteration_seq
 require	80_core_operations.c	98_host_objects.c	host_lazy_force
 require	80_core_operations.c	98_host_objects.c	host_lazy_p
 require	80_core_operations.c	98_host_objects.c	host_object_array_items
@@ -2154,6 +2164,7 @@ require	98_host_objects.c	80_core_operations.c	cljn_seq
 require	98_host_objects.c	80_core_operations.c	cljn_seqp
 require	98_host_objects.c	80_core_operations.c	cljn_truthy
 require	98_host_objects.c	80_core_operations.c	cljn_vectorp
+require	98_host_objects.c	80_core_operations.c	mk_float
 require	98_host_objects.c	90_print.c	sb_init
 require	98_host_objects.c	90_print.c	sb_str
 require	98_host_objects.c	90_print.c	sb_write

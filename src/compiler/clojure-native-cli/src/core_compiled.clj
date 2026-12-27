@@ -232,6 +232,11 @@
   [x]
   (= 'clojure.core.Eduction (__cljn-host-object-class x)))
 
+(defn- iteration-object?
+  "Whether x is the seqable, reducible host object produced by iteration."
+  [x]
+  (= 'clojure.core.Iteration (__cljn-host-object-class x)))
+
 (declare eduction-reduce)
 
 (defn- reduce-without-init
@@ -244,18 +249,20 @@
 
 (defn- reduce-host-native
   "The native fold of host object `coll`: a reified IReduceInit through its
-  method, which needs `acc`, an eduction through `transduce`, any other
-  through its seq."
+  method, which needs `acc`, an eduction through `transduce`, and an
+  iteration through its step loop. Other host objects use their seq."
   ([f coll]
    (cond
      (reduce-init-object? coll) (reduce-without-init "clojure.lang.IReduceInit")
      (eduction-object? coll) (reduce-without-init "clojure.core.Eduction")
+     (iteration-object? coll) (reduce-without-init "clojure.core.Iteration")
      (empty? coll) (f)
      :else (reduce-items f (first coll) (rest coll))))
   ([f acc coll]
    (cond
      (reduce-init-object? coll) ((__cljn-host-object-slot coll 0) f acc)
      (eduction-object? coll) (eduction-reduce f acc coll)
+     (iteration-object? coll) ((__cljn-host-object-slot coll 0) f acc)
      :else (reduce-items f acc coll))))
 
 (defn- reduce-host
@@ -2148,6 +2155,8 @@
         (seq-interface-instance? c x)
         (and (= c 'java.util.List) (linked-list? x))
         (and (record? x) (record-interface? c))
+        (and (= t 'clojure.core.Iteration)
+             (or (= c 'clojure.lang.Seqable) (= c 'clojure.lang.IReduceInit)))
         (__cljn-class-isa? t c)
         (reified-interface? c x))))
 
@@ -7002,6 +7011,24 @@
         (when-let [m (get macros (if prefix (symbol (str target) (name s)) s))]
           (__cljn-macro-var (symbol "clojure.core" (name m)))))))
 
+(defn find-var
+  "Returns the interned Var named by a namespace-qualified symbol, or nil when
+  the namespace exists and does not intern that name. An unqualified symbol
+  or unknown namespace throws IllegalArgumentException, as on the JVM."
+  [sym]
+  (when-not (symbol? sym)
+    (throw-cast-error (if (nil? sym)
+                        "Cannot read field \"ns\" because \"nsQualifiedSym\" is null"
+                        "clojure.lang.Symbol")
+                      sym))
+  (let [prefix (namespace sym)]
+    (when-not prefix
+      (throw (IllegalArgumentException. "Symbol must be namespace-qualified")))
+    (let [target-ns (find-ns (symbol prefix))]
+      (when-not target-ns
+        (throw (IllegalArgumentException. (str "No such namespace: " prefix))))
+      (get (ns-interns target-ns) (symbol (name sym))))))
+
 (defn __cljn-class-value?
   "Internal: `(class? x)` (#902): whether `x` is a class value, a symbol such as
   `java.lang.String` that names a class, or the name keyword of a record in
@@ -7187,7 +7214,9 @@
     (do (write-to w "[") (print-dup-separated print-dup x " " w) (write-to w "]")))
   (write-to w ")"))
 
-(defmethod print-dup :default [x writer]
+(defn __cljn-print-dup-default
+  "Writes the shared default duplication form of x to writer."
+  [x writer]
   (cond
     (record? x) (write-to writer (pr-str x))
     (and (map? x) (sorted? x)) (print-dup-create "clojure.lang.PersistentTreeMap" x writer)
@@ -7195,6 +7224,9 @@
     (and (set? x) (sorted? x)) (print-dup-create "clojure.lang.PersistentTreeSet" x writer)
     (__cljn-byte? x) (write-to writer (str "#=(java.lang.Byte. \"" x "\")"))
     :else (write-to writer (pr-str x))))
+
+(defmethod print-dup :default [x writer]
+  (__cljn-print-dup-default x writer))
 
 (defn __cljn-record-field
   "`(.field r)` for a field `k` (a keyword) declared by some record of the
@@ -7459,10 +7491,10 @@
 
 (defn seqable?
   "Returns true when `seq` accepts `x`: nil, a persistent collection, seq or
-  record, a string or StringBuilder, or a native array (#1075). A Java
-  Iterable under `--jvm-interop` is not recognized."
+  record, a string or StringBuilder, a native array (#1075), or an iteration.
+  A Java Iterable under `--jvm-interop` is not recognized."
   [x]
-  (or (nil? x) (coll? x) (string? x) (__cljn-sb? x) (native-array? x)))
+  (or (nil? x) (coll? x) (string? x) (__cljn-sb? x) (native-array? x) (iteration-object? x)))
 
 (defn- long-array-of
   "A native long[] holding vector `items`, all Longs."
@@ -9777,6 +9809,81 @@
      (when-let [s (seq coll)]
        (cons (first s) (interpose-rest sep (rest s)))))))
 
+(declare __cljn-random-unit)
+
+(defn rand
+  "Returns a random double in [0, 1), or that draw multiplied by n.
+  A system-seeded SplitMix64 stream is local to each thread and differs from
+  the JVM's java.util.Random stream."
+  ([] (__cljn-random-unit))
+  ([n] (* n (__cljn-random-unit))))
+
+(defn rand-int
+  "Truncates (rand n) to an integer, as on the JVM."
+  [n]
+  (int (rand n)))
+
+(defn rand-nth
+  "Returns the item at a uniformly selected index in coll. Counting and
+  indexing follow the collection's ordinary operations."
+  [coll]
+  (nth coll (rand-int (count coll))))
+
+(defn shuffle
+  "Copies coll's elements into a vector in random order using Fisher–Yates.
+  Eager, with one pair of indexed updates per swap and O(n) space.
+  Bootstrap transient updates may copy vector paths. The order uses rand."
+  [coll]
+  (let [items (transient (vec coll))]
+    (loop [i (dec (count items))]
+      (if (pos? i)
+        (let [j (rand-int (inc i))
+              a (nth items i)
+              b (nth items j)]
+          (assoc! items i b)
+          (assoc! items j a)
+          (recur (dec i)))
+        (persistent! items)))))
+
+(defn random-sample
+  "Returns a filtering transducer, or a lazy sequence over coll, selecting
+  each item independently when a draw from rand is below probability."
+  ([probability] (filter (fn [_] (< (rand) probability))))
+  ([probability coll] (filter (fn [_] (< (rand) probability)) coll)))
+
+(defn- iteration-seq
+  "Builds one cell from an accepted result and delays the next step."
+  [{:keys [step somef vf kf] :as config} ret]
+  (when (somef ret)
+    (cons (vf ret)
+          (when-some [k (kf ret)]
+            (lazy-seq (iteration-seq config (step k)))))))
+
+(defn- iteration-reduce
+  "Folds step results, skipping kf once rf returns reduced."
+  [{:keys [step somef vf kf initk]} rf init]
+  (loop [acc init, ret (step initk)]
+    (if (somef ret)
+      (let [next-acc (rf acc (vf ret))]
+        (cond
+          (reduced? next-acc) (unreduced next-acc)
+          :else (if-some [k (kf ret)]
+                  (recur next-acc (step k))
+                  next-acc)))
+      acc)))
+
+(defn iteration
+  "Returns a Seqable and IReduceInit whose step receives a continuation token.
+  Each traversal starts at initk. somef guards a result, vf selects its value,
+  and kf selects the next token. Only nil ends continuation. The native
+  object has its own class name and, like the JVM object, caches no traversal."
+  [step & {:keys [somef vf kf initk]
+           :or {somef some? vf identity kf identity}}]
+  (let [config {:step step :somef somef :vf vf :kf kf :initk initk}]
+    (__cljn-host-object 'clojure.core.Iteration
+                        [(fn [rf acc] (iteration-reduce config rf acc))
+                         (fn [] (iteration-seq config (step initk)))])))
+
 (defn run!
   "Calls `proc` on each item of `coll`, in order, for side effects, and returns
   nil. Eager; goes through `reduce`, so a `reduced` result of `proc` stops
@@ -10133,19 +10240,29 @@
   [value]
   (= 'java.util.regex.Matcher (__cljn-host-object-class value)))
 
+(declare regex-resume)
+
 (defn __cljn-host-matcher-1
   "Creates a fresh Matcher for string s. Matching starts only when requested."
   [re s]
   (regex-operands "matcher" re s)
-  (__cljn-host-object 'java.util.regex.Matcher [re s nil]))
+  (__cljn-host-object 'java.util.regex.Matcher [re s nil 0]))
+
+(defn re-matcher
+  "Returns a new stateful Matcher. Searching starts at the beginning of s
+  and uses the native Pattern dialect."
+  [re s]
+  (__cljn-host-matcher-1 re s))
 
 (defn __cljn-host-matches-0
   "Tests the whole input and replaces the Matcher's previous match state."
   [m]
   (when-not (native-matcher? m) (host-unsupported "matches" m))
-  (let [match (full-regex-match (__cljn-host-object-slot m 0)
-                                (__cljn-host-object-slot m 1))]
+  (let [s (__cljn-host-object-slot m 1)
+        match (full-regex-match (__cljn-host-object-slot m 0) s)]
     (__cljn-host-object-set! m 2 match)
+    (when match
+      (__cljn-host-object-set! m 3 (regex-resume s match)))
     (some? match)))
 
 (defn __cljn-host-group-1
@@ -10204,12 +10321,33 @@
   (regex-operands "re-matches" re s)
   (regex-groups (full-regex-match re s)))
 
+(defn re-groups
+  "Returns the most recent match of a Matcher, with the same group shape as
+  re-find. Throws IllegalStateException before a match or after exhaustion."
+  [m]
+  (when-not (native-matcher? m) (host-unsupported "re-groups" m))
+  (let [match (__cljn-host-object-slot m 2)]
+    (when-not match
+      (throw (IllegalStateException. "No match found")))
+    (regex-groups match)))
+
+(defn- find-matcher
+  "Searches from the Matcher's cursor and records the match and next cursor."
+  [m]
+  (when-not (native-matcher? m) (host-unsupported "re-find" m))
+  (let [s (__cljn-host-object-slot m 1)
+        match (regex-search (__cljn-host-object-slot m 0) s (__cljn-host-object-slot m 3))]
+    (__cljn-host-object-set! m 2 match)
+    (__cljn-host-object-set! m 3 (when match (regex-resume s match)))
+    (regex-groups match)))
+
 (defn re-find
-  "Returns the leftmost-first match of Pattern `re` in string `s`, shaped as
-  `re-matches` returns it, or nil. Eager. The Matcher arity is not supported."
-  [re s]
-  (regex-operands "re-find" re s)
-  (regex-groups (regex-search re s 0)))
+  "Returns a leftmost-first match, shaped as re-matches, or nil. With one
+  argument, advances its Matcher. With two, searches s from the start."
+  ([m] (find-matcher m))
+  ([re s]
+   (regex-operands "re-find" re s)
+   (regex-groups (regex-search re s 0))))
 
 (defn- regex-matches-from
   "The engine matches of `re` in `s` from cursor `from`, in order, with

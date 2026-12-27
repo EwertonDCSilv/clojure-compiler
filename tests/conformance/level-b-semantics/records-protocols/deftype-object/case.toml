@@ -1,0 +1,11 @@
+id = "b.records_protocols.deftype_object"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Object methods on a deftype govern string conversion, equality, hashing, and membership in compiled maps and sets."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1336"
