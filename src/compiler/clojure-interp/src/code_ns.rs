@@ -116,6 +116,24 @@ impl Interp {
         self.code_namespaces.referrals.get(ns)
     }
 
+    /// Removes one symbol mapping from a namespace's referrals and imports.
+    pub(crate) fn unmap_referral(&mut self, ns: &str, name: &str) {
+        let referrals = if ns == self.current_ns {
+            &mut self.referrals
+        } else {
+            self.code_namespaces
+                .referrals
+                .entry(ns.to_owned())
+                .or_default()
+        };
+        referrals.imports.remove(name);
+        referrals.core.define(name);
+        referrals.unmapped.insert(name.to_owned());
+        if ns == self.current_ns {
+            self.record_referrals();
+        }
+    }
+
     /// The referrals of the current namespace, then of every other declared
     /// one, the current one possibly twice.
     pub(crate) fn all_referrals(&self) -> impl Iterator<Item = &Referrals> {
@@ -165,8 +183,11 @@ impl Interp {
         let ns = self.code_ns();
         let referrals = self.referrals_of(ns);
         let excluded = referrals.is_some_and(|r| r.core.shadows_core(name));
-        self.global_entry(ns, name)
-            .or_else(|| referrals.and_then(|r| r.targets(name).find_map(|t| self.globals.get(&t))))
+        let own = self.global_entry(ns, name);
+        if referrals.is_some_and(|r| r.unmapped.contains(name)) {
+            return own;
+        }
+        own.or_else(|| referrals.and_then(|r| r.targets(name).find_map(|t| self.globals.get(&t))))
             .or_else(|| (!excluded).then(|| self.global_entry(CORE_NS, name))?)
             .or_else(|| self.globals.get(name))
     }

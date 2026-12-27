@@ -81,3 +81,11 @@ fn memoize_calls_the_function_once_per_arguments() {
 fn an_atom_rejects_a_validator() {
     assert!(run("(atom 1 :validator pos?)").is_err());
 }
+
+#[test]
+fn promise_delivers_once_even_when_its_value_is_nil() {
+    assert_eq!(
+        printed("(let [p (promise)] [(realized? p) (deref p 0 :pending)                    (identical? p (deliver p nil)) (deliver p :ignored) (realized? p) @p])"),
+        "[false :pending true nil true nil]"
+    );
+}

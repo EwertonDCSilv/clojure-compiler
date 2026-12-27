@@ -1,0 +1,13 @@
+id = "e.concurrency.agent_bootstrap"
+level = "E"
+area = "ecosystem/concurrency"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Bootstrap agents execute actions in order, defer sends made inside actions and honor the continue error mode."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1395"

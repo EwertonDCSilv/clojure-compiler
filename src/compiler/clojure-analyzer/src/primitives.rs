@@ -160,6 +160,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "sorted?" => Prim::Query(QueryOp::SortedP),
         "set?" => Prim::Query(QueryOp::SetP),
         "__cljn-gensym-next" => Prim::Query(QueryOp::GensymNext),
+        "__cljn-random-unit" => Prim::Query(QueryOp::RandomUnit),
         "__cljn-random-uuid" => Prim::Query(QueryOp::RandomUuid),
         "__cljn-uuid-parse" => Prim::Query(QueryOp::UuidParse),
         "__cljn-type-key" => Prim::Query(QueryOp::TypeKey),

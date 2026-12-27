@@ -2,8 +2,8 @@
 //!
 //! A `deftype` instance is a host object whose class is the JVM class name of
 //! the type, `munged.ns.Name`, and whose slot 0 holds the vector of field
-//! values. Host objects compare by identity and are not maps, as JVM deftype
-//! instances are, and protocol dispatch keys on the class symbol. [`lower`]
+//! values. Instances are nominal host objects, with identity equality unless
+//! they implement Object.equals. Protocol dispatch keys on the class symbol. [`lower`]
 //! rewrites each top-level
 //! `(deftype Name [fields] Proto (method [this args] body) ...)` as:
 //!
@@ -35,6 +35,7 @@ mod closeable;
 mod fields;
 mod interop;
 mod lexical;
+mod object;
 
 use crate::records::method_with_fields;
 use crate::refers::{form_refers, NamespaceRefers};
@@ -179,7 +180,7 @@ fn parse_deftype<'a>(
         class: format!("{}.{}", ns.replace('-', "_"), name.name),
         factory: true,
         fields: supported_fields(fields)?,
-        specs: closeable::normalize(specs, closeable_imported)?,
+        specs: object::normalize(closeable::normalize(specs, closeable_imported)?)?,
         span,
     })
 }

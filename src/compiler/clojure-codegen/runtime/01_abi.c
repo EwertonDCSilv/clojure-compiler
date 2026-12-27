@@ -138,6 +138,7 @@ Value cljn_regex_next(Value input, Value pos);
 Value cljn_print_set_hook(Value fn);
 Value cljn_print_native(Value w, Value v);
 Value cljn_gensym_next(void);
+Value cljn_random_unit(void);
 Value cljn_random_uuid(void);
 Value cljn_symbol(Value x);
 Value cljn_symbol2(Value ns, Value name);

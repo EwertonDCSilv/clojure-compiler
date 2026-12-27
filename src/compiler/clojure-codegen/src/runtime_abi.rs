@@ -163,6 +163,8 @@ pub(crate) struct Runtime {
     // ABI: runtime/102_stack_guard.c `uintptr_t cljn_stack_limit`.
     pub(crate) stack_limit_data: DataId,
     pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    /// Boxed random double in [0, 1), no arguments.
+    pub(crate) random_unit: FuncId,
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -520,6 +522,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         print_set_hook: f("cljn_print_set_hook"),
         print_native: f("cljn_print_native"),
         gensym_next: f("cljn_gensym_next"),
+        random_unit: f("cljn_random_unit"),
         random_uuid: f("cljn_random_uuid"),
         symbol: f("cljn_symbol"),
         symbol2: f("cljn_symbol2"),

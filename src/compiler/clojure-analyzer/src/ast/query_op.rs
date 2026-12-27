@@ -19,6 +19,8 @@ pub enum QueryOp {
     /// `__cljn-random-uuid`: the canonical text of a fresh random version-4
     /// UUID (#747).
     RandomUuid,
+    /// A random double in [0, 1), from the runtime PRNG.
+    RandomUnit,
     /// `__cljn-uuid-parse`: the canonical text of a UUID string, or the
     /// `[class-code message]` of the exception `UUID/fromString` throws (#896).
     UuidParse,
@@ -169,7 +171,7 @@ impl QueryOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            QueryOp::GensymNext | QueryOp::RandomUuid => 0,
+            QueryOp::GensymNext | QueryOp::RandomUuid | QueryOp::RandomUnit => 0,
             QueryOp::FnP
             | QueryOp::SortedP
             | QueryOp::SetP

@@ -408,6 +408,7 @@ Value cljn_emptyp(Value v) {
         return FALSEV;
     }
     if (host_eduction_p(v)) v = host_eduction_seq(v);
+    if (host_iteration_p(v)) v = host_iteration_seq(v);
     v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
@@ -625,6 +626,7 @@ Value cljn_seq(Value v) {
     if (seq_method != NIL) return call_fn1(seq_method, v); /* Seqable.seq (#1366) */
     if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
     if (host_eduction_p(v)) v = host_eduction_seq(v); /* a fresh seq (#885) */
+    if (host_iteration_p(v)) return host_iteration_seq(v);
     /* A StringBuilder is a CharSequence: its units at this moment (#1293). GC:
      * the caller roots the builder; the snapshot is rooted below. */
     if (obj_type(v) == T_SBUILDER) v = cljn_sb_to_string(v);
@@ -675,7 +677,7 @@ Value cljn_count(Value v) {
     if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
     Value count_method = host_capability(v, CORE_COUNT);
     if (count_method != NIL) return call_fn1(count_method, v); /* Counted.count (#1366) */
-    if (host_eduction_p(v)) { /* the JVM's Eduction is not Counted (#885) */
+    if (host_eduction_p(v) || host_iteration_p(v)) {
         throw_type_error(COUNT_UNSUPPORTED_PREFIX, v, "count: tipo sem contagem");
     }
     if (host_queue_p(v)) {

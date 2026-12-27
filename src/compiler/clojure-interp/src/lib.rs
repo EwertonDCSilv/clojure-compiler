@@ -722,6 +722,11 @@ impl Interp {
                     .first()
                     .cloned()
                     .ok_or_else(|| Control::Err(EvalError::at("defn requer nome", span)))?;
+                let nm = if name == "defn-" {
+                    fn_method::private_name(nm)
+                } else {
+                    nm
+                };
                 let mut rest: Vec<SForm> = args[1..].to_vec();
                 // A docstring becomes the Var's `:doc` (#1194); an attribute
                 // map is accepted syntactically but not retained.

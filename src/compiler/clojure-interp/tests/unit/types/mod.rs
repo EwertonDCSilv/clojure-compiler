@@ -187,3 +187,23 @@ fn declared_marker_interface_is_a_nominal_class() {
                    (instance? Marker (reify Marker)) (instance? Marker 1)]";
     assert_eq!(printed(source).unwrap(), "[true true true false]");
 }
+
+#[test]
+fn deftype_object_methods_read_fields_and_override_direct_core_calls() {
+    let source = r#"
+      (deftype Point [x]
+        java.lang.Object
+        (toString [_] (str "Point " x))
+        (equals [_ other] (and (instance? Point other) (= x (.-x other))))
+        (hashCode [_] x))
+      (let [first-point (Point. 7)
+            same-point (Point. 7)
+            other-point (Point. 8)]
+        [(str "value: " first-point) (= first-point same-point)
+         (= first-point other-point) (= first-point :other) (hash first-point)])
+    "#;
+    assert_eq!(
+        printed(source).unwrap(),
+        r#"["value: Point 7" true false false 7]"#
+    );
+}

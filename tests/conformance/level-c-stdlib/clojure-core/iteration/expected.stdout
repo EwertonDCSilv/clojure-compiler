@@ -1,0 +1,6 @@
+[]
+:first [:start]
+[:first :last] [:start :start false]
+true true
+1 []
+true 42

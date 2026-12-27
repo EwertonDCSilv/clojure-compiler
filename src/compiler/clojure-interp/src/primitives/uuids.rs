@@ -16,7 +16,13 @@
 use super::install_fn;
 use crate::Interp;
 use clojure_value::{PVec, Value};
+use std::cell::Cell;
 use std::io::Read;
+
+thread_local! {
+    /// Per-thread SplitMix64 state, seeded on first use.
+    static RANDOM_STATE: Cell<Option<u64>> = const { Cell::new(None) };
+}
 
 /// The largest UUID text `UUID.fromString` accepts, in UTF-16 units.
 const MAX_TEXT_UNITS: usize = 36;
@@ -29,11 +35,35 @@ const NUMBER_FORMAT: i64 = 1;
 
 /// Installs the UUID primitives.
 pub(super) fn install(it: &mut Interp) {
+    install_fn(it, "__cljn-random-unit", |_| {
+        random_unit().map(Value::Float)
+    });
     install_fn(it, "__cljn-uuid-parse", |args| match args {
         [Value::Str(text)] => Ok(parse(text)),
         _ => Err("__cljn-uuid-parse requer uma string".to_string()),
     });
     install_fn(it, "__cljn-random-uuid", |_| random_text().map(Value::str));
+}
+
+/// Draws a double from the thread's entropy-seeded SplitMix64 stream.
+fn random_unit() -> Result<f64, String> {
+    RANDOM_STATE.with(|slot| {
+        let state = match slot.get() {
+            Some(state) => state,
+            None => {
+                let mut bytes = [0; 8];
+                std::fs::File::open("/dev/urandom")
+                    .and_then(|mut source| source.read_exact(&mut bytes))
+                    .map_err(|_| "rand: o sistema não forneceu bytes aleatórios".to_string())?;
+                u64::from_ne_bytes(bytes)
+            }
+        };
+        let next = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        slot.set(Some(next));
+        let bits = (next ^ (next >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let bits = (bits ^ (bits >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        Ok(((bits ^ (bits >> 31)) >> 11) as f64 / (1u64 << 53) as f64)
+    })
 }
 
 /// Why a group does not parse, as `Long.parseLong` reports it.

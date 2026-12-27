@@ -9,6 +9,18 @@ tags.
 ## [Unreleased]
 
 ### Added
+
+- Make `apply` available as a first-class value in the bootstrap (#1397).
+
+- Expose stateful regex matchers through `re-matcher`, `re-find`, and
+  `re-groups`, and enable `time` and add single-threaded promises, agents,
+  and the `print-dup` multimethod to the bootstrap (#1395).
+
+- Add `find-var`, `iteration`, and the random selection, sampling, and shuffling helpers
+  in both engines (#1338).
+
+- Expose live namespace Var mappings and unmap symbols in the bootstrap (#1394).
+- Lower inline Object methods on deftype to nominal runtime capabilities (#1336).
 - Conformance cases for scoped dynamic Vars, core-function shadowing and
   macro-body collection helpers (#45, #467, #928).
 

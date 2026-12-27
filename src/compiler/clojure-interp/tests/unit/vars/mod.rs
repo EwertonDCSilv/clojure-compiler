@@ -163,3 +163,32 @@ fn set_macro_rejects_other_receivers_and_arities() {
     let arity = printed("(__cljn-host-setMacro-0)").unwrap_err();
     assert!(arity.contains("setMacro requer 1 argumento"), "{arity}");
 }
+
+#[test]
+fn namespace_queries_return_live_vars_and_respect_private_metadata() {
+    let source = r#"
+      (ns demo (:refer-clojure :exclude [map] :rename {inc plus-one})
+               (:import [java.util ArrayList]))
+      (defn public-value [] 3)
+      (defn- private-value [] 2)
+      (let [saved #'public-value
+            mappings (ns-map 'demo)
+            interns (ns-interns *ns*)
+            publics (ns-publics *ns*)
+            refers (ns-refers *ns*)]
+        (ns-unmap *ns* 'public-value)
+        [(identical? saved (get mappings 'public-value))
+         (var? (get interns 'private-value))
+         (nil? (get publics 'private-value))
+         (= ArrayList (get mappings 'ArrayList))
+         (identical? #'clojure.core/inc (get refers 'plus-one))
+         (nil? (get refers 'map))
+         (nil? (ns-resolve *ns* 'public-value))
+         (nil? (get (ns-interns *ns*) 'public-value))
+         ((var-get saved))])
+    "#;
+    assert_eq!(
+        printed(source).unwrap(),
+        "[true true true true true true true true 3]"
+    );
+}

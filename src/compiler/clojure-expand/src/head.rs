@@ -178,6 +178,11 @@ impl NsEnv {
         self.shadowed.contains(name)
     }
 
+    /// The unqualified spellings exposed by core renames.
+    pub fn renamed_names(&self) -> impl Iterator<Item = &String> {
+        self.renamed.keys()
+    }
+
     /// The `clojure.core` name that a `:rename` maps `name` to.
     pub fn renamed_core(&self, name: &str) -> Option<&str> {
         self.renamed.get(name).map(String::as_str)

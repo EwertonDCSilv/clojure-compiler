@@ -1,0 +1,13 @@
+id = "c.clojure_core.find_var"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "find-var finds interned Vars by qualified symbol, including private definitions, and reports the JVM exceptions for invalid input."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1338"

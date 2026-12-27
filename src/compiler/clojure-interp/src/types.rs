@@ -59,6 +59,8 @@ struct Shape {
     record: bool,
     /// The protocols the definition implements inline.
     protocols: Vec<Implemented>,
+    /// Inline Java Object method closures, selected by name.
+    object_methods: HashMap<String, Value>,
 }
 
 /// A protocol a type implements inline: the interface the JVM generates for
@@ -150,12 +152,32 @@ fn parse<'f>(head: &str, args: &'f [SForm]) -> Option<TypeDef<'f>> {
             mutable,
             record,
             protocols: Vec::new(),
+            object_methods: HashMap::new(),
         },
         specs,
     })
 }
 
+/// Recognizes both spellings of the inline Java Object section.
+fn object_section(form: &SForm) -> bool {
+    matches!(form.node.strip_meta(), Form::Symbol(name)
+        if name.ns.is_none() && matches!(name.name.as_str(), "Object" | "java.lang.Object"))
+}
+
 impl Interp {
+    /// The nominal method defined for this instance's class.
+    pub(crate) fn deftype_object_method(&self, value: &Value, name: &str) -> Option<Value> {
+        let Value::Host(object) = value.unmeta() else {
+            return None;
+        };
+        self.types
+            .0
+            .get(&object.class)?
+            .object_methods
+            .get(name)
+            .cloned()
+    }
+
     /// Evaluates special form `head` of [`FORMS`] with its unevaluated
     /// `args`.
     ///
@@ -222,6 +244,15 @@ impl Interp {
             self.eval(&form, env)?;
         }
         for (protocol, methods) in crate::protocols::sections(def.specs) {
+            if !shape.record && object_section(protocol) {
+                for (name, form) in methods
+                    .iter()
+                    .filter_map(|method| build.object_method(method))
+                {
+                    shape.object_methods.insert(name, self.eval(&form, env)?);
+                }
+                continue;
+            }
             let Some(implemented) = self.implemented(protocol, methods) else {
                 continue;
             };

@@ -256,6 +256,27 @@ static void uuid_v4_format(const uint8_t bytes[16], char out[UUID_TEXT_LEN + 1])
     *p = '\0';
 }
 
+/* Box a uniform double in [0, 1) using the upper 53 bits of a SplitMix64
+ * draw (#1338). Each thread seeds its own state once through getentropy(3).
+ * The stream differs from java.util.Random. GC: allocates only the returned
+ * double. ABI: random_unit. Fatal if the system cannot supply a seed. */
+Value cljn_random_unit(void) {
+    static _Thread_local int seeded;
+    static _Thread_local uint64_t state;
+    if (!seeded) {
+        if (getentropy(&state, sizeof state) != 0) {
+            die("rand: o sistema não forneceu bytes aleatórios");
+        }
+        seeded = 1;
+    }
+    state += UINT64_C(0x9e3779b97f4a7c15);
+    uint64_t bits = state;
+    bits = (bits ^ (bits >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
+    bits = (bits ^ (bits >> 27)) * UINT64_C(0x94d049bb133111eb);
+    bits ^= bits >> 31;
+    return mk_float((double)(bits >> 11) * 0x1.0p-53);
+}
+
 /*
  * `(__cljn-random-uuid)`: the canonical text of a fresh version-4 UUID (#747),
  * whose 122 random bits come from the operating system's CSPRNG through
@@ -563,6 +584,17 @@ static Value host_eduction_seq(Value v) {
     return call_fn0(((HostObject *)v)->slots[2]);
 }
 
+/* Whether v is the iteration object from the compiled core. Pure. */
+static int host_iteration_p(Value v) {
+    return host_class_p(v, "clojure.core.Iteration");
+}
+
+/* Invoke slot 1 for a fresh traversal. GC: the caller roots v; the result
+ * is unrooted. Allocation and failure follow the user's step functions. */
+static Value host_iteration_seq(Value v) {
+    return call_fn0(((HostObject *)v)->slots[1]);
+}
+
 /* Whether `v` is a clojure.lang.Var host object (#366). Does not allocate. */
 static int host_var_p(Value v) {
     return host_class_p(v, "clojure.lang.Var");
@@ -617,6 +649,7 @@ static Value host_lazy_force(Value v) {
  * sequence may leave it pending; reading its cell is the forcing operation. */
 static Value host_seq_cell(Value v) {
     if (host_eduction_p(v)) return host_eduction_seq(v);
+    if (host_iteration_p(v)) return host_iteration_seq(v);
     v = host_lazy_force(v);
     if (!host_iterate_p(v)) return v;
     cljn_gc_push(v);

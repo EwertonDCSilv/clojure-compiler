@@ -1,0 +1,2 @@
+true [:outer :nested :last] nil
+1 nil

@@ -32,7 +32,7 @@ use clojure_span::Span;
 use clojure_syntax::SForm;
 
 /// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
-pub(crate) const SHARED_MACROS: [&str; 38] = [
+pub(crate) const SHARED_MACROS: [&str; 39] = [
     "for",
     "doseq",
     "lazy-seq",
@@ -65,6 +65,7 @@ pub(crate) const SHARED_MACROS: [&str; 38] = [
     "case*",
     "letfn*",
     "dotimes",
+    "time",
     "while",
     "areduce",
     "amap",
