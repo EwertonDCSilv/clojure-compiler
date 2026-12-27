@@ -34,3 +34,31 @@ fn run_writes_out_and_err_to_their_streams() {
         expected("expected.stderr")
     );
 }
+
+/// The bootstrap reads lines lazily from the process input stream.
+#[test]
+fn run_reads_standard_input_until_eof() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("input.clj");
+    std::fs::write(&script, "(prn (read-line) (read-line) (read-line))").unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("run")
+        .arg(&script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"one\r\ntwo")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"\"one\" \"two\" nil\n");
+}

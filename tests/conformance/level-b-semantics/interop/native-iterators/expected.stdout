@@ -1,0 +1,16 @@
+true [1 2] false
+:exhausted
+true [1 2] false
+:exhausted
+true [1 2] false
+:exhausted
+true [1 2] false
+:exhausted
+true [[1 :a] [2 :b]] false
+:exhausted
+true [1 2] false
+:exhausted
+true [1 2] false
+:exhausted
+:unsupported
+:unsupported

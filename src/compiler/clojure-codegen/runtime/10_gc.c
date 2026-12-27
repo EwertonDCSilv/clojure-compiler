@@ -156,7 +156,7 @@ static GcBudget gc_budget_after(size_t live_objects, size_t live_bytes) {
 }
 /* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
  * errors that are not catchable Clojure exceptions. */
-CLJN_INTERNAL void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
+CLJN_INTERNAL _Noreturn void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
 /* T_* tag of heap object `v`, or 0 for an immediate or the null Value. Pure. */
 CLJN_INTERNAL int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
 
@@ -420,6 +420,7 @@ static void gc_mark(Value v) {
             Record *r = (Record *)v;
             gc_mark(r->type_name);
             gc_mark(r->map);
+            gc_mark(r->field_keys);
             return;
         } else if (o->type == T_HOST) {
             v = gc_mark_host_tail((HostObject *)v);

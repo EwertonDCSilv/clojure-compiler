@@ -563,23 +563,19 @@ fn emulated_date_classes_register_the_instant_constructors() {
     assert!(enabled("java.util.Calendar")
         .fields
         .contains(&"MILLISECOND"));
-    for (method, arity) in [
-        ("set", 2),
-        ("setTimeZone", 1),
-        ("getTimeInMillis", 0),
-        ("setNanos", 1),
-        ("getNanos", 0),
-        ("getID", 0),
-        ("getRawOffset", 0),
+    for (name, methods) in [
+        (
+            "java.util.Calendar",
+            &[("set", 2), ("setTimeZone", 1), ("getTimeInMillis", 0)][..],
+        ),
+        ("java.sql.Timestamp", &[("setNanos", 1), ("getNanos", 0)]),
+        ("java.util.TimeZone", &[("getID", 0), ("getRawOffset", 0)]),
     ] {
-        assert!(
-            super::has_instance_method(method, arity, JdkEmulation::Enabled),
-            "{method}"
-        );
-        assert!(
-            !super::has_instance_method(method, arity, JdkEmulation::Disabled),
-            "{method}"
-        );
+        let class = enabled(name);
+        for member in methods {
+            assert!(class.methods.contains(member), "{name} {member:?}");
+        }
+        assert!(super::find_class(name, JdkEmulation::Disabled).is_none());
     }
 }
 
@@ -593,25 +589,19 @@ fn emulated_simple_date_format_registers_its_pattern_members() {
     assert!(super::find_class("java.text.SimpleDateFormat", JdkEmulation::Disabled).is_none());
 }
 
-/// `java.lang.ThreadLocal` is emulated (#899): its short name resolves without
-/// an import, and `remove` with no argument only with the emulation enabled.
+/// The emulated ThreadLocal resolves by short name and owns its remove member
+/// (#899). Iterator.remove is independent of JDK emulation (#1330).
 #[test]
 fn emulated_thread_local_registers_its_cell_members() {
     let class = super::find_class("ThreadLocal", JdkEmulation::Enabled).expect("registered");
     assert_eq!(class.name, "java.lang.ThreadLocal");
     assert_eq!(class.constructors, &[0]);
     assert_eq!(class.statics, &[("withInitial", 1)]);
-    assert!(super::has_instance_method(
-        "remove",
-        0,
-        JdkEmulation::Enabled
-    ));
-    assert!(!super::has_instance_method(
-        "remove",
-        0,
-        JdkEmulation::Disabled
-    ));
+    assert!(class.methods.contains(&("remove", 0)));
     assert!(super::find_class("ThreadLocal", JdkEmulation::Disabled).is_none());
+    let iterator =
+        super::find_class("java.util.Iterator", JdkEmulation::Disabled).expect("native iterator");
+    assert!(iterator.methods.contains(&("remove", 0)));
 }
 
 /// The runtime's class parent table, which protocol dispatch walks (#1056).

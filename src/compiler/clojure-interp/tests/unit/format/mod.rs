@@ -84,6 +84,7 @@ fn missing_arguments_and_wrong_types_fail() {
         "format: %d não aceita float"
     );
     assert!(run("%f", &[Value::Int(1)]).is_err());
+    assert!(run("%.2d", &[Value::Int(1)]).is_err());
     assert!(run("%q", &[Value::Int(1)])
         .unwrap_err()
         .contains("não suportada"));
@@ -109,5 +110,34 @@ fn a_negative_byte_prints_its_eight_bits_in_hex_and_octal() {
     assert_eq!(
         run("%X", &[Value::Int(-61)]),
         Ok("FFFFFFFFFFFFFFC3".to_string())
+    );
+}
+
+#[test]
+fn groups_decimal_digits_after_a_negative_sign() {
+    assert_eq!(
+        run(
+            "%,d|%,d|%,d",
+            &[Value::Int(12), Value::Int(-1234), Value::Int(1000000)]
+        )
+        .unwrap(),
+        "12|-1,234|1,000,000"
+    );
+}
+
+#[test]
+fn floating_conversions_round_decimal_ties_and_handle_nonfinite_values() {
+    let values = [
+        Value::Float(2.675),
+        Value::Float(-1.005),
+        Value::Float(9.96),
+        Value::Float(-0.04),
+        Value::Float(f64::NAN),
+        Value::Float(f64::INFINITY),
+        Value::Float(f64::NEG_INFINITY),
+    ];
+    assert_eq!(
+        run("%.2f %.2f %.1e %.1f %f %f %e", &values).unwrap(),
+        "2.68 -1.01 1.0e+01 -0.0 NaN Infinity -Infinity"
     );
 }

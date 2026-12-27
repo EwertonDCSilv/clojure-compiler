@@ -50,3 +50,12 @@ fn system_properties_take_a_default_and_getenv_gives_the_environment() {
         "[\"fallback\" \"/\" true true]"
     );
 }
+
+#[test]
+fn compiled_getenv_helpers_use_the_same_environment_as_system() {
+    assert_eq!(
+        printed("[(= (System/getenv) (process-environment))
+                   (= (System/getenv \"CLJN_TEST_UNSET_37C093\") (getenv \"CLJN_TEST_UNSET_37C093\"))]"),
+        "[true true]"
+    );
+}

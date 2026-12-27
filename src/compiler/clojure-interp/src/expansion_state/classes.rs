@@ -37,6 +37,24 @@ pub(super) fn instance(class: &str, value: &Value) -> Option<bool> {
     if let Some(throwable) = exceptions::resolve_class(class) {
         return Some(matches!(value, Value::Exception(e) if exceptions::is_a(&e.class, throwable)));
     }
+    if matches!(value, Value::Host(object) if object.class == "java.util.ArrayList")
+        && matches!(
+            qualified.as_str(),
+            "java.util.List"
+                | "java.util.Collection"
+                | "java.util.RandomAccess"
+                | "java.lang.Iterable"
+        )
+    {
+        return Some(true);
+    }
+    if matches!(
+        qualified.as_str(),
+        "java.util.List" | "java.util.Collection" | "java.lang.Iterable"
+    ) && matches!(value, Value::Host(object) if object.class == "java.util.LinkedList")
+    {
+        return Some(true);
+    }
     value_instance(&qualified, value)
 }
 
@@ -106,6 +124,9 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.Var" => matches!(value, V::Var(_)),
         "clojure.lang.Namespace" => matches!(value, V::Namespace(_)),
         "clojure.lang.Fn" => matches!(value, V::Fn(_) | V::Native(_)),
+        // AFunction implements Comparator, so any function orders a sorted
+        // collection (#1392).
+        "java.util.Comparator" => matches!(value, V::Fn(_) | V::Native(_)),
         _ => return collection_instance(class, value),
     })
 }
@@ -114,6 +135,15 @@ fn value_instance(class: &str, value: &Value) -> Option<bool> {
 fn is_iref(value: &Value) -> bool {
     matches!(value, Value::Var(_))
         || matches!(value, Value::Atom(cell) if cell.kind == CellKind::Atom)
+}
+
+/// Whether `value` is a sorted map or set (#1392).
+fn is_sorted(value: &Value) -> bool {
+    match value.unmeta() {
+        Value::Map(map) => map.sorted_pairs().is_some(),
+        Value::Set(set) => set.sorted_items().is_some(),
+        _ => false,
+    }
 }
 
 /// Whether `value` is a seq: a list, a lazy seq or a cons cell (#1198).
@@ -143,6 +173,8 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
         "clojure.lang.IPersistentSet" | "clojure.lang.APersistentSet" | "java.util.Set" => {
             matches!(value, V::Set(_))
         }
+        "clojure.lang.Sorted" => is_sorted(value),
+        "clojure.lang.Reversible" => matches!(value, V::Vector(_)) || is_sorted(value),
         "clojure.lang.IPersistentList" => matches!(value, V::List(_)),
         "clojure.lang.ISeq" => is_seq(value),
         "clojure.lang.LazySeq" => matches!(value, V::LazySeq(_)),
@@ -150,6 +182,13 @@ fn collection_instance(class: &str, value: &Value) -> Option<bool> {
             is_seq(value) || matches!(value, V::Vector(_))
         }
         "java.util.Collection" => is_seq(value) || matches!(value, V::Vector(_) | V::Set(_)),
+        "java.util.Iterator" => {
+            matches!(value, V::Host(object) if object.class == "clojure.lang.SeqIterator")
+        }
+        "java.util.RandomAccess" => matches!(value, V::Vector(_)),
+        "java.lang.Iterable" => {
+            is_seq(value) || matches!(value, V::Map(_) | V::Vector(_) | V::Set(_))
+        }
         "clojure.lang.IPersistentCollection" => {
             is_seq(value) || matches!(value, V::Vector(_) | V::Map(_) | V::Set(_))
         }
@@ -296,6 +335,8 @@ const COLLECTION_CLASS_RANKS: &[(&str, usize)] = &[
     ("clojure.lang.PersistentVector", 3),
     ("clojure.lang.PersistentArrayMap", 3),
     ("clojure.lang.PersistentHashSet", 3),
+    ("clojure.lang.PersistentTreeMap", 3),
+    ("clojure.lang.PersistentTreeSet", 3),
     ("clojure.lang.LazySeq", 3),
     ("clojure.lang.Cons", 3),
     ("clojure.lang.MapEntry", 3),
@@ -324,7 +365,9 @@ pub(crate) fn class_name(value: &Value) -> String {
         V::LazySeq(_) => "clojure.lang.LazySeq",
         V::Cons(_) => "clojure.lang.Cons",
         V::Vector(_) => "clojure.lang.PersistentVector",
+        V::Map(map) if map.sorted_pairs().is_some() => "clojure.lang.PersistentTreeMap",
         V::Map(_) => "clojure.lang.PersistentArrayMap",
+        V::Set(set) if set.sorted_items().is_some() => "clojure.lang.PersistentTreeSet",
         V::Set(_) => "clojure.lang.PersistentHashSet",
         V::Fn(_) | V::Native(_) => "clojure.lang.AFunction",
         V::Atom(cell) if cell.kind == CellKind::Volatile => "clojure.lang.Volatile",

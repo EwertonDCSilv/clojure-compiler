@@ -15,7 +15,7 @@
 
 use crate::top_level::form_ns;
 use crate::JdkEmulation;
-use clojure_expand::definterfaces::{parse, Interfaces};
+use clojure_expand::definterfaces::{parse, Interface, Interfaces};
 use clojure_expand::host_classes::has_instance_method;
 use clojure_expand::names_form;
 use clojure_span::{Span, Spanned};
@@ -123,6 +123,8 @@ impl Program<'_> {
             }
         } else if let Some(function) = self.method_call(head, &items) {
             items[0] = Spanned::new(Form::Symbol(function), items[0].span);
+        } else if let Some((method, interface)) = self.member_collision(head, &items) {
+            return interface.collision_call(&method, items, span);
         }
         Spanned::new(Form::List(items), span)
     }
@@ -155,6 +157,17 @@ impl Program<'_> {
             return None;
         }
         self.interfaces.method_call(method, args.len())
+    }
+
+    /// Finds a host member that shares its arity and name with one interface.
+    fn member_collision(&self, head: &Name, items: &[SForm]) -> Option<(String, &Interface)> {
+        let method = head.name.strip_prefix('.')?;
+        if head.ns.is_some() || method.is_empty() || method.starts_with('-') {
+            return None;
+        }
+        let (target, args) = items.get(1..)?.split_first()?;
+        let interface = self.interfaces.host_collision(method, target, args.len())?;
+        Some((method.to_owned(), interface))
     }
 }
 

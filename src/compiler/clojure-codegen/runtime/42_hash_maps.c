@@ -321,8 +321,28 @@ static Value arraymap_without(Value map, Value k) {
     }
     return map_keep_meta(map, (Value)nm);
 }
+/* Remove a declared field as a plain map, or an extra key as the same record
+ * type. An absent key returns the input. GC: the caller roots record and key.
+ * The new backing map stays rooted across record allocation. */
+static Value record_without(Value record, Value k) {
+    Record *original = (Record *)record;
+    Value updated = cljn_map_dissoc(original->map, k);
+    if (updated == ((Record *)record)->map) {
+        return record;
+    }
+    cljn_gc_push(updated);
+    Record *source = (Record *)record;
+    Value fields = source->field_keys;
+    Value result = updated;
+    if (fields == NIL || !cljn_truthy(cljn_set_contains(fields, k))) {
+        result = cljn_make_record(source->type_name, updated, fields);
+    }
+    cljn_gc_popn(1);
+    return result;
+}
+
 /*
- * Return a persistent map without key `k`.
+ * Return a persistent map or record without key `k`.
  *
  * A hash map path-copies the removal and stays a hash map, as on the JVM
  * (#1112); an array map keeps its other pairs in order. Missing keys return
@@ -332,6 +352,9 @@ static Value arraymap_without(Value map, Value k) {
 Value cljn_map_dissoc(Value map, Value k) {
     if (map == NIL) {
         return NIL;
+    }
+    if (obj_type(map) == T_RECORD) {
+        return record_without(map, k);
     }
     if (!is_map(map)) {
         die_cast("clojure.lang.IPersistentMap", NULL, map, "dissoc: esperava mapa");

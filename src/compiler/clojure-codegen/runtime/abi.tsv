@@ -94,6 +94,7 @@ fn	cljn_set_multi_isa_hook	Value	Value f
 fn	cljn_ratio_part	Value	Value r, Value part
 fn	cljn_sorted_empty_by	Value	Value kind, Value cmp
 fn	cljn_sorted_comparator	Value	Value coll
+fn	cljn_sorted_range	Value	Value coll, Value low, Value high, Value flags
 fn	cljn_to_bigdec	Value	Value x
 fn	cljn_bigdec_integer	Value	Value d
 fn	cljn_set_not_fn_hook	Value	Value f
@@ -274,7 +275,7 @@ fn	cljn_persistent_bang	Value	Value t
 fn	cljn_conj_bang	Value	Value t, Value x
 fn	cljn_assoc_bang	Value	Value t, Value k, Value v
 fn	cljn_dissoc_bang	Value	Value t, Value k
-fn	cljn_make_record	Value	Value type_name, Value map
+fn	cljn_make_record	Value	Value type_name, Value map, Value field_keys
 fn	cljn_type_key	Value	Value v
 fn	cljn_protocol_key	Value	Value v
 fn	cljn_class_code	Value	Value v

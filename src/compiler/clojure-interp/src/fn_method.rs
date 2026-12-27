@@ -10,6 +10,20 @@ use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use clojure_value::{FnMethod, List, Value};
 
+/// Drops a trailing attribute map after multi-arity `defn` methods.
+pub(crate) fn defn_body(mut forms: Vec<SForm>) -> Vec<SForm> {
+    if matches!(
+        forms.first().map(|f| f.node.strip_meta()),
+        Some(Form::List(_))
+    ) && matches!(
+        forms.last().map(|f| f.node.strip_meta()),
+        Some(Form::Map(_))
+    ) {
+        forms.pop();
+    }
+    forms
+}
+
 /// Parses the methods of `fn` operands `forms` after the optional name: one
 /// `[params] body...` method, or one `([params] body...)` list per arity.
 ///

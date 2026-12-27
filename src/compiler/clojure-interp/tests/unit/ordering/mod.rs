@@ -90,5 +90,7 @@ fn values_of_different_types_are_not_comparable() {
     assert_eq!(error, "compare: não é possível comparar string com integer");
     assert!(compare_values(&Value::Int(1), &s("a")).is_err());
     let list = Value::List(clojure_value::List::empty());
-    assert!(compare_values(&list, &list).is_err());
+    let other_list = Value::List(clojure_value::List::from_vec(vec![Value::Int(2)]));
+    assert!(compare_values(&list, &other_list).is_err());
+    assert_eq!(compare_values(&list, &list).unwrap(), 0);
 }

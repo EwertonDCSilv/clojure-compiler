@@ -1,0 +1,13 @@
+id = "b.records_protocols.record_dissoc"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Removing declared fields turns a record into a map. Removing extra or absent keys preserves the record, and every path preserves metadata."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1334"

@@ -151,7 +151,7 @@ typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[];
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
 typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
-typedef struct { Obj h; Value type_name; Value map; } Record; /* defrecord: nome + mapa */
+typedef struct { Obj h; Value type_name; Value map; Value field_keys; } Record;
 /* Large map HAMT: HMap owns count/root, MNode is bitmap-indexed, and MColl is a
  * same-hash collision node. Maps promote after MAP_ARRAY_MAX pairs. */
 #define MAP_ARRAY_MAX 8
@@ -246,7 +246,7 @@ static void throw_not_number(Value v, const char *op);
  * `target`, or for nil the NullPointerException `null_message`, through the
  * core's cast hook (100_exceptions.c, #1063). A NULL `null_message` keeps the
  * fatal diagnostic `fatal` for nil, as does a missing hook. Does not return. */
-static void die_cast(const char *target, const char *null_message, Value v, const char *fatal);
+static _Noreturn void die_cast(const char *target, const char *null_message, Value v, const char *fatal);
 /* Throw the JVM's catchable type error of `receiver` whose message starts with
  * `missing` (60_records_and_dispatch.c, #1061). Does not return. */
 static void throw_type_error(const char *missing, Value receiver, const char *fatal);

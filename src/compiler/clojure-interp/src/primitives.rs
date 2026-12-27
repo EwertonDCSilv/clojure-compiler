@@ -61,6 +61,7 @@ mod uuids;
 pub(crate) use clojure_value::in_hash_order;
 pub(crate) use collections::identical;
 use numbers::{as_num, to_f, Num};
+pub(crate) use ordering::compare_values;
 use queues::{queue_items, queue_of};
 
 /// Defines the native `name` in `it`.
@@ -246,7 +247,6 @@ pub(crate) fn install(it: &mut Interp) {
             a,
         )?)?)))
     });
-    // `seq`/`concat` build the list values that syntax-quote output evaluates to.
     // A non-empty list is its own seq, shared in O(1), as on the JVM.
     install_fn(it, "seq", |a| {
         if let Value::List(list) = one(a)?.unmeta() {
@@ -306,10 +306,10 @@ pub(crate) fn install(it: &mut Interp) {
     });
 
     // -- Collection access ------------------------------------------------
-    install_fn(it, "first", |a| Ok(first(one(a)?)));
-    install_fn(it, "rest", |a| Ok(rest(one(a)?)));
+    install_fn(it, "first", |a| Ok(first(sequence_argument(one(a)?)?)));
+    install_fn(it, "rest", |a| Ok(rest(sequence_argument(one(a)?)?)));
     install_fn(it, "next", |a| {
-        let r = rest(one(a)?);
+        let r = rest(sequence_argument(one(a)?)?);
         Ok(if is_empty(&r) { Value::Nil } else { r })
     });
     // `cons` and `conj` keep the metadata of the items they add, as a
@@ -332,14 +332,6 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "count", |a| match one(a)? {
         v if is_uncounted(v) => Err(format!("count: tipo sem contagem: {}", v.type_name())),
         v => Ok(Value::Int(count(v) as i64)),
-    });
-    install_fn(it, "nth", |a| {
-        two(a)?;
-        let idx = match &a[1] {
-            Value::Int(i) => *i,
-            _ => return Err("nth: índice deve ser inteiro".into()),
-        };
-        nth(&a[0], idx, a.get(2).cloned())
     });
     // The default replaces only an absent key: `(get {:a nil} :a 9)` is nil.
     install_fn(it, "get", |a| {
@@ -441,11 +433,11 @@ fn is_empty(v: &Value) -> bool {
     }
 }
 
-/// The items of a queue, of a native array of the compiled core (#1292) or
-/// the characters of a string builder, a CharSequence (#1281).
+/// Items of a queue, native array, linked list, or string builder.
 pub(crate) fn sequence_items(value: &Value) -> Option<PVec> {
     queue_items(value)
         .or_else(|| host_objects::array_items(value))
+        .or_else(|| host_objects::linked_list_items(value))
         .or_else(|| string_builders::chars(value))
 }
 
@@ -478,6 +470,14 @@ fn is_uncounted(v: &Value) -> bool {
             | Value::Fn(_)
             | Value::Native(_)
     )
+}
+
+/// Reject scalar arguments before reading the head or tail of a sequence.
+fn sequence_argument(value: &Value) -> Result<&Value, String> {
+    if is_uncounted(value) {
+        return Err(not_seqable(value));
+    }
+    Ok(value)
 }
 
 /// Item count, or character count of a string; 0 for nil and other values.
@@ -593,29 +593,6 @@ fn map_conj(m: clojure_value::PMap, x: &Value) -> Result<clojure_value::PMap, St
         }
         _ => m,
     })
-}
-
-/// Item `idx` of a vector, list, string, native array or string builder,
-/// else `default` or an error.
-fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
-    if let Some(items) = host_objects::array_items(v).or_else(|| string_builders::chars(v)) {
-        return nth(&Value::Vector(items), idx, default);
-    }
-    if let Some(coll) = transients::held(v) {
-        return nth(&coll, idx, default);
-    }
-    if idx < 0 {
-        return default.ok_or_else(|| "nth: índice fora dos limites".into());
-    }
-    let i = idx as usize;
-    let got = match v {
-        Value::Vector(v) => v.get(i).cloned(),
-        Value::List(l) => l.iter().nth(i).cloned(),
-        Value::Str(s) => s.unit_at(i).map(Value::Char),
-        _ => None,
-    };
-    got.or(default)
-        .ok_or_else(|| "nth: índice fora dos limites".into())
 }
 
 /// Performs bootstrap lookup by map key, vector, string or native array
@@ -763,7 +740,12 @@ fn int_of(v: &Value) -> Result<i64, String> {
 
 /// Items of a seqable value, or a `não é sequenciável` error.
 pub(crate) fn seq_or_err(v: &Value) -> Result<Vec<Value>, String> {
-    seq_items_opt(v).ok_or_else(|| format!("não é sequenciável: {}", v.type_name()))
+    seq_items_opt(v).ok_or_else(|| not_seqable(v))
+}
+
+/// The bootstrap diagnostic for an unsupported sequence conversion.
+fn not_seqable(value: &Value) -> String {
+    format!("não é sequenciável: {}", value.type_name())
 }
 
 /// Items of nil, a list, vector, set, map (its entries) or string; None

@@ -529,6 +529,11 @@ impl GroupExpander<'_> {
                 return Ok(Some(found));
             }
         }
+        if target.is_none() {
+            if let Some((namespace, original)) = self.refs.renamed_target(&head.name) {
+                return self.resolve_foreign(namespace, original, span);
+            }
+        }
         let candidates: Vec<&str> = match target {
             Some(target) => vec![target],
             None => self.refs.refer_targets(&head.name).collect(),

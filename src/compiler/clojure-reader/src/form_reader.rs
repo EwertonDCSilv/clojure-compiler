@@ -59,6 +59,13 @@ impl<'a> FormReader<'a> {
         }
     }
 
+    /// Creates a structural reader using EDN token and reader-macro rules.
+    pub fn for_edn(src: SourceId, text: &'a str) -> Self {
+        let mut form_reader = Self::new(src, text);
+        form_reader.reader.edn = true;
+        form_reader
+    }
+
     /// Creates a reader with the fixed `context`, as
     /// [`crate::read_all_with_context`] reads; the snapshot is copied once.
     pub fn with_context(src: SourceId, text: &'a str, context: ReaderContext<'_>) -> Self {

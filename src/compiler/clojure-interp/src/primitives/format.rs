@@ -3,7 +3,8 @@
 //! Macros such as algo.monads' build names and messages with `format` while
 //! they expand. [`format()`] implements the `java.util.Formatter` subset that
 //! Clojure code uses: `%[flags][width][.precision]conversion` with the flags
-//! `-` (left-justify), `0` (zero-pad), `+` and space (sign) and the conversions
+//! `-` (left-justify), `0` (zero-pad), `+` and space (sign), and `,` for decimal
+//! integer grouping. It supports the conversions
 //! `s`, `S`, `d`, `x`, `X`, `o`, `f`, `e`, `E`, `c`, `b`, `B`, `n` and `%`.
 //!
 //! As on the JVM in the root locale: `%s` prints `nil` as `null` and other
@@ -36,6 +37,8 @@ struct Spec {
     plus: bool,
     /// ` `: a space before a nonnegative number.
     space: bool,
+    /// `,`: group decimal integer digits in threes.
+    group: bool,
     /// Minimum width, when given.
     width: Option<usize>,
     /// Precision, when given.
@@ -78,6 +81,7 @@ fn parse_spec(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Result<Sp
             '0' => spec.zero = true,
             '+' => spec.plus = true,
             ' ' => spec.space = true,
+            ',' => spec.group = true,
             _ => break,
         }
         chars.next();
@@ -90,6 +94,12 @@ fn parse_spec(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Result<Sp
     spec.conversion = chars
         .next()
         .ok_or_else(|| "format: diretiva incompleta no fim do formato".to_string())?;
+    if spec.precision.is_some() && "dxXo".contains(spec.conversion) {
+        return Err(format!("format: %{} não aceita precisão", spec.conversion));
+    }
+    if spec.group && spec.conversion != 'd' {
+        return Err("format: agrupamento disponível apenas para %d no bootstrap".into());
+    }
     Ok(spec)
 }
 
@@ -118,20 +128,11 @@ fn convert(spec: &Spec, arg: &Value) -> Result<String, String> {
                 text
             })
         }
-        'd' => integer(arg, spec.conversion).map(|n| signed(spec, n.to_string(), n < 0)),
+        'd' => integer(arg, spec.conversion).map(|n| decimal_integer(spec, n)),
         'x' => radix_bits(arg, 'x').map(|n| format!("{n:x}")),
         'X' => radix_bits(arg, 'X').map(|n| format!("{n:X}")),
         'o' => radix_bits(arg, 'o').map(|n| format!("{n:o}")),
-        'f' => float(arg, 'f').map(|x| signed(spec, fixed(x, spec), x.is_sign_negative())),
-        'e' | 'E' => float(arg, spec.conversion).map(|x| {
-            let text = scientific(x, spec);
-            let text = if spec.conversion == 'E' {
-                text.to_uppercase()
-            } else {
-                text
-            };
-            signed(spec, text, x.is_sign_negative())
-        }),
+        'f' | 'e' | 'E' => float(arg, spec.conversion).map(|x| float_text(x, spec)),
         'c' => character(arg).map(String::from),
         'b' | 'B' => {
             let truth = !matches!(arg, Value::Nil | Value::Bool(false));
@@ -154,6 +155,24 @@ fn string_of(arg: &Value) -> String {
         Value::Nil => "null".into(),
         other => str_text(other),
     }
+}
+
+/// Formats a decimal integer with optional JVM root-locale grouping.
+fn decimal_integer(spec: &Spec, number: i128) -> String {
+    let digits = number.unsigned_abs().to_string();
+    let text = if spec.group && digits.len() > 3 {
+        let mut grouped = String::with_capacity(digits.len() + (digits.len() - 1) / 3);
+        for (index, digit) in digits.bytes().enumerate() {
+            if index != 0 && (digits.len() - index).is_multiple_of(3) {
+                grouped.push(',');
+            }
+            grouped.push(char::from(digit));
+        }
+        grouped
+    } else {
+        digits
+    };
+    signed(spec, text, number < 0)
 }
 
 /// The integer value of `arg` for conversion `c`, the integer of a boxed
@@ -201,25 +220,77 @@ fn character(arg: &Value) -> Result<char, String> {
     }
 }
 
-/// `x` in fixed notation with `spec`'s precision (six by default), unsigned.
-fn fixed(x: f64, spec: &Spec) -> String {
-    format!("{:.*}", spec.precision.unwrap_or(6), x.abs())
+/// Formats a double using the decimal half-up rule of the JVM formatter.
+fn float_text(x: f64, spec: &Spec) -> String {
+    let precision = spec.precision.unwrap_or(6);
+    let text = if x.is_nan() {
+        return if spec.conversion == 'E' { "NAN" } else { "NaN" }.into();
+    } else if x.is_infinite() {
+        "Infinity".into()
+    } else {
+        let exponential = format!("{:e}", x.abs());
+        let (mantissa, exponent) = exponential.split_once('e').expect("scientific double");
+        let digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
+        let exponent: isize = exponent.parse().expect("double exponent");
+        match spec.conversion {
+            'f' => fixed(&digits, exponent, precision),
+            _ => scientific(&digits, exponent, precision),
+        }
+    };
+    let text = if spec.conversion == 'E' {
+        text.to_ascii_uppercase()
+    } else {
+        text
+    };
+    signed(spec, text, x.is_sign_negative())
 }
 
-/// `x` in Java's scientific notation, `d.dddddde+XX`, unsigned.
-fn scientific(x: f64, spec: &Spec) -> String {
-    let text = format!("{:.*e}", spec.precision.unwrap_or(6), x.abs());
-    let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-    let (sign, digits) = match exponent.strip_prefix('-') {
-        Some(rest) => ('-', rest),
-        None => ('+', exponent),
-    };
-    format!("{mantissa}e{sign}{digits:0>2}")
+/// Retains `keep` decimal digits, zero-filling and propagating a half-up carry.
+fn rounded(digits: &[u8], keep: usize) -> Vec<u8> {
+    let mut result = Vec::with_capacity(keep + 1);
+    result.extend_from_slice(&digits[..keep.min(digits.len())]);
+    result.resize(keep, b'0');
+    if digits.get(keep).is_some_and(|digit| *digit >= b'5') {
+        if let Some(index) = result.iter().rposition(|digit| *digit != b'9') {
+            result[index] += 1;
+            result[(index + 1)..].fill(b'0');
+        } else {
+            result.fill(b'0');
+            result.insert(0, b'1');
+        }
+    }
+    result
+}
+
+/// Inserts the decimal point so at least one integer digit remains.
+fn fixed(digits: &[u8], exponent: isize, precision: usize) -> String {
+    let keep = exponent + 1 + precision as isize;
+    let rounded = usize::try_from(keep).map_or_else(|_| Vec::new(), |n| rounded(digits, n));
+    let leading_zeros = (precision + 1).saturating_sub(rounded.len());
+    let mut text = "0".repeat(leading_zeros);
+    text.extend(rounded.into_iter().map(char::from));
+    if precision > 0 {
+        text.insert(text.len() - precision, '.');
+    }
+    text
+}
+
+/// Renders the rounded scientific mantissa and an exponent of at least two digits.
+fn scientific(digits: &[u8], mut exponent: isize, precision: usize) -> String {
+    let mut digits = rounded(digits, precision + 1);
+    if digits.len() > precision + 1 {
+        digits.pop();
+        exponent += 1;
+    }
+    let mut text: String = digits.into_iter().map(char::from).collect();
+    if precision > 0 {
+        text.insert(1, '.');
+    }
+    format!("{text}e{exponent:+03}")
 }
 
 /// Prefixes the unsigned number text `digits` with its sign under `spec`.
 fn signed(spec: &Spec, digits: String, negative: bool) -> String {
-    let digits = digits.trim_start_matches('-').to_string();
     let sign = if negative {
         "-"
     } else if spec.plus {
@@ -229,7 +300,11 @@ fn signed(spec: &Spec, digits: String, negative: bool) -> String {
     } else {
         ""
     };
-    format!("{sign}{digits}")
+    if sign.is_empty() && !digits.starts_with('-') {
+        digits
+    } else {
+        format!("{sign}{}", digits.trim_start_matches('-'))
+    }
 }
 
 /// Pads `text` to `spec`'s width: zeros after the sign, or spaces on the left

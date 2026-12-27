@@ -16,7 +16,7 @@
 /* 10_gc.c */
 void cljn_gc_popn(Value n);
 void cljn_gc_push(Value v);
-CLJN_INTERNAL void die(const char *m);
+CLJN_INTERNAL _Noreturn void die(const char *m);
 CLJN_INTERNAL void gc_collect_at_phase_boundary(void);
 CLJN_INTERNAL_DATA int gc_disabled;
 CLJN_INTERNAL void *gc_owned_alloc(size_t n);

@@ -30,6 +30,7 @@ mod pmap;
 mod print;
 mod pvec;
 mod record;
+mod sorted;
 mod text;
 pub mod utf16;
 mod var;
@@ -48,6 +49,7 @@ pub use print::{
 };
 pub use pvec::PVec;
 pub use record::RecordType;
+pub use sorted::{Items, Keyed, NaturalOrder, Order};
 pub use text::Text;
 pub use var::{AtomCell, CellKind, DelayCell, Namespace, Var};
 pub use writer::Writer;

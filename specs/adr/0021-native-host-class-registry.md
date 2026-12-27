@@ -274,6 +274,20 @@ The native reference classes support nominal tests and protocol dispatch for
 `IReference`. Volatiles implement `IDeref`, while delays implement `IDeref` and
 `IPending`. Futures implement `IDeref`, `IBlockingDeref`, and `IPending`.
 
+ArrayList supports the no-argument, nonnegative capacity and collection
+constructors. Its transient vector grows on demand. `.size`, `.isEmpty`
+and `.clear` take constant time. `.toArray` copies into an Object array
+and indexed `.add` or `.remove` copies elements. Indexed `.get` and
+`.set` access the transient directly. ArrayList instances implement List,
+Collection, RandomAccess and Iterable. These operations cover the medley
+transducer buffers (#1327).
+
+Persistent collections, ArrayList snapshots and eductions expose read-only
+Iterator objects (#1330). Exhausted `.next` throws NoSuchElementException.
+`.remove` throws UnsupportedOperationException. `iterator-seq` memoizes
+items lazily. String has no `.iterator` method on the JVM and raises
+IllegalArgumentException in native code as well.
+
 ## Alternatives
 
 - **Keep interop out and patch sources:** invalid evidence for the pinned corpus

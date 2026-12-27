@@ -272,7 +272,12 @@ const SORTED: HostClass = HostClass {
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("comparator", 0), ("entryKey", 1)],
+    methods: &[
+        ("comparator", 0),
+        ("entryKey", 1),
+        ("seq", 1),
+        ("seqFrom", 2),
+    ],
     superclass: None,
     constructor_family: None,
 };

@@ -187,7 +187,7 @@ impl Analyzer<'_> {
         let referred = refers
             .and_then(|r| r.names.get(&name.name))
             .into_iter()
-            .chain(refers.into_iter().flat_map(|r| r.all.iter()))
+            .chain(refers.into_iter().flat_map(|r| r.all_targets(&name.name)))
             .find(|target| self.defines(target, &name.name));
         if let Some(target) = referred {
             return Some(target.clone());

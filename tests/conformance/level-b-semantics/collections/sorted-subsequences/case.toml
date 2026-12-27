@@ -1,0 +1,13 @@
+id = "b.collections.sorted_subsequences"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Ascending and descending bounded traversal on ordered maps and sets preserves the JVM result."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1337"

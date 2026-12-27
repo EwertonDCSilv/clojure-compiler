@@ -1,0 +1,13 @@
+id = "b.collections.sorted_host_ranges"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Sorted host traversal in both directions, with inclusive start keys and custom comparators."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1329"

@@ -1,0 +1,18 @@
+(ns array-list-medley (:import [java.util ArrayList]))
+(let [xs (ArrayList. (int 4))]
+  (prn (.isEmpty xs))
+  (.add xs :a)
+  (.add xs :b)
+  (prn (.size xs) (vec (.toArray xs)))
+  (prn (.remove xs (int 0)) (vec (.toArray xs)))
+  (.clear xs)
+  (prn (.isEmpty xs)))
+(prn (vec (ArrayList. [:x :y])))
+(let [xs (ArrayList. [:a :c])]
+  (.add xs (int 1) :b)
+  (prn (.get xs (int 1)) (.set xs (int 1) :d) (vec xs))
+  (prn (seq xs) (count xs) (nth xs 1) (into [] xs) (reduce conj [] xs))
+  (prn (instance? java.util.List xs)
+       (instance? java.util.Collection xs)
+       (instance? java.util.RandomAccess xs)
+       (instance? java.lang.Iterable xs)))

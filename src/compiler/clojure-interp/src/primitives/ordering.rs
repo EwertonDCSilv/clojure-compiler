@@ -45,6 +45,7 @@ pub(crate) fn compare_values(a: &Value, b: &Value) -> Result<i64, String> {
             Ok(compare_names(x, y))
         }
         (Value::Vector(x), Value::Vector(y)) => compare_vectors(x, y),
+        _ if super::identical(a, b) => Ok(0),
         (a, b) => Err(not_comparable(a, b)),
     }
 }

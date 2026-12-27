@@ -1191,7 +1191,7 @@
 ;; in call position; the declaration only informs linters.
 (declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-hasheq __cljn-process-control __cljn-bits
          __cljn-uuid-parse __cljn-type-key
-         __cljn-class-isa? __cljn-sorted-comparator
+         __cljn-class-isa? __cljn-sorted-comparator __cljn-sorted-range
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind __cljn-capability
          __cljn-ref-meta __cljn-ref-set-meta! __cljn-ref-watches __cljn-ref-set-watches!
          __cljn-multi-id __cljn-multi-method __cljn-multi-dispatch-fn
@@ -3264,7 +3264,9 @@
       (__cljn-host-object-set! c 2 (fields-millis (__cljn-host-object-slot c 0)
                                                   (__cljn-host-object-slot (__cljn-host-object-slot c 1) 1)))))
 
-(defn __cljn-host-set-2
+(declare array-list? array-list-set array-list-get)
+
+(defn- calendar-set
   "`(.set calendar field value)`: stores integer `value` in field `field` (one of
   the registered Calendar field constants) and clears the computed instant;
   returns nil. Other fields throw IllegalArgumentException, where the JVM
@@ -3279,6 +3281,13 @@
     (__cljn-host-object-set! c 0 (assoc (__cljn-host-object-slot c 0) index value))
     (__cljn-host-object-set! c 2 nil)
     nil))
+
+(defn __cljn-host-set-2
+  "Replaces an ArrayList element or updates a supported Calendar field."
+  [target index value]
+  (if (array-list? target)
+    (array-list-set target index value)
+    (calendar-set target index value)))
 
 (declare date-format?)
 
@@ -4149,9 +4158,13 @@
   [detail x]
   (throw (if (nil? x)
            (host-throwable 'java.lang.NullPointerException detail nil nil)
-           (host-throwable 'java.lang.ClassCastException
-                           (class-cast-message (str (class x)) detail)
-                           nil nil))))
+           (let [source (str (class x))]
+             (host-throwable 'java.lang.ClassCastException
+                             (class-cast-message (if (= source "clojure.lang.ISeq")
+                                                   "clojure.lang.PersistentList"
+                                                   source)
+                                                 detail)
+                             nil nil)))))
 
 (__cljn-cast-hook! throw-cast-error)
 
@@ -5823,14 +5836,19 @@
       (__cljn-host-object-set! cell 2 true)
       value)))
 
+(declare seq-iterator?)
+
 (defn __cljn-host-remove-0
-  "`(.remove cell)`: forgets the value of ThreadLocal `cell`, so the next `.get`
-  calls its supplier again; returns nil."
+  "Clears a ThreadLocal value, or throws UnsupportedOperationException for
+  a read-only SeqIterator."
   [cell]
-  (when-not (thread-local? cell) (host-unsupported "remove" cell))
-  (__cljn-host-object-set! cell 1 nil)
-  (__cljn-host-object-set! cell 2 false)
-  nil)
+  (if (seq-iterator? cell)
+    (throw (host-throwable 'java.lang.UnsupportedOperationException nil nil nil))
+    (do
+      (when-not (thread-local? cell) (host-unsupported "remove" cell))
+      (__cljn-host-object-set! cell 1 nil)
+      (__cljn-host-object-set! cell 2 false)
+      nil)))
 
 (defn __cljn-host-get-0
   "`(.get a)`: the value of AtomicLong, AtomicReference (#1079) or specter
@@ -5961,6 +5979,13 @@
       (throw (host-throwable 'java.util.NoSuchElementException nil nil nil)))
     (__cljn-host-object-set! it 0 (next s))
     (first s)))
+
+(defn iterator-seq
+  "Returns a memoized, lazy sequence over iterator `it`, or nil if exhausted.
+  Realizes one item at a time."
+  [it]
+  (when (__cljn-host-hasNext-0 it)
+    (lazy-seq (cons (__cljn-host-next-0 it) (iterator-seq it)))))
 
 (defn map-entry?
   "Returns true when `x` is a map entry: an entry that a map's `seq`, `first`,
@@ -6485,7 +6510,10 @@
   "`(.get m k)`: the value of `k` in WeakHashMap `m`, or nil; for the no-op
   MDC adapter, nil, as it stores nothing."
   [a k]
-  (if (weak-hash-map? a) (get (__cljn-host-object-slot a 0) k) (mdc-noop a "get")))
+  (cond
+    (array-list? a) (array-list-get a k)
+    (weak-hash-map? a) (get (__cljn-host-object-slot a 0) k)
+    :else (mdc-noop a "get")))
 
 (defn __cljn-host-put-2
   "`(.put m k value)`: maps `k` to `value` in WeakHashMap `m` and returns
@@ -6509,6 +6537,35 @@
   []
   (__cljn-host-object 'java.util.ArrayList [(transient [])]))
 
+(defn __cljn-host-new-ArrayList-1
+  "Constructs an ArrayList from a nonnegative integer capacity or a
+  collection of elements. Native storage grows as elements are added."
+  [source]
+  (cond
+    (integer? source)
+    (if (neg? source)
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Illegal Capacity: " source) nil nil))
+      (__cljn-host-new-ArrayList-0))
+    (or (array-list? source) (sequential? source) (set? source))
+    (__cljn-host-object 'java.util.ArrayList [(transient (vec source))])
+    :else (host-unsupported "ArrayList." source)))
+
+(defn __cljn-host-size-0
+  "Returns the number of elements of a native ArrayList in O(1)."
+  [coll]
+  (if (array-list? coll) (count coll) (host-unsupported "size" coll)))
+
+(defn __cljn-host-isEmpty-0
+  "Tests whether a native ArrayList contains no elements in O(1)."
+  [coll]
+  (zero? (__cljn-host-size-0 coll)))
+
+(defn __cljn-host-toArray-0
+  "Copies a native ArrayList into a fresh Object[] in O(n)."
+  [coll]
+  (if (array-list? coll) (object-array coll) (host-unsupported "toArray" coll)))
+
 (defn __cljn-host-add-1
   "`(.add l x)`: appends `x` to ArrayList `l` and returns true (#1345). Another
   receiver throws `:unsupported-host-call`. Amortized O(1)."
@@ -6518,13 +6575,15 @@
   true)
 
 (defn __cljn-host-iterator-0
-  "`(.iterator c)`: a SeqIterator over the items of ArrayList or persistent
-  collection `c` (#1345), reading the items `c` holds when it is made.
-  Another receiver throws `:unsupported-host-call`."
+  "Returns a read-only iterator over an ArrayList snapshot, an eduction or
+  a persistent collection. Strings have no iterator on the JVM."
   [c]
-  (if (or (array-list? c) (coll? c))
-    (__cljn-host-new-SeqIterator-1 c)
-    (host-unsupported "iterator" c)))
+  (cond
+    (or (array-list? c) (eduction-object? c) (coll? c)) (__cljn-host-new-SeqIterator-1 c)
+    (string? c) (throw (host-throwable 'java.lang.IllegalArgumentException
+                                      "No matching field found: iterator for class java.lang.String"
+                                      nil nil))
+    :else (host-unsupported "iterator" c)))
 
 (defn __cljn-host-new-LinkedList-0
   "Returns an empty mutable LinkedList with its elements in an immutable vector."
@@ -6575,20 +6634,56 @@
     (__cljn-host-object-set! target 0 (into (subvec items 0 i) (subvec items (inc i))))
     value))
 
+(defn- array-list-get
+  "Returns the element of a native ArrayList at the given index."
+  [target index]
+  (nth target (linked-list-index index (count target) false)))
+
+(defn- array-list-set
+  "Replaces an element in the private transient and returns the previous value."
+  [target index value]
+  (let [i (linked-list-index index (count target) false)
+        old (nth target i)
+        items (__cljn-host-object-slot target 0)]
+    (__cljn-host-object-set! target 0 (assoc! items i value))
+    old))
+
+(defn __cljn-host-add-2
+  "Inserts an item into a native ArrayList and returns nil. Copies O(n) elements."
+  [target index value]
+  (when-not (array-list? target) (host-unsupported "add" target))
+  (let [i (linked-list-index index (count target) true)
+        items (vec target)
+        inserted (into (conj (subvec items 0 i) value) (subvec items i))]
+    (__cljn-host-object-set! target 0 (transient inserted))
+    nil))
+
+(defn- array-list-remove
+  "Removes the indexed element and returns it, copying the remaining items."
+  [target index]
+  (let [i (linked-list-index index (count target) false)
+        items (vec target)
+        value (nth items i)]
+    (__cljn-host-object-set! target 0 (transient (into (subvec items 0 i) (subvec items (inc i)))))
+    value))
+
 (defn __cljn-host-remove-1
   "Removes and returns a LinkedList element by index, or the value of a
   WeakHashMap key (#1300), nil when absent. For the no-op MDC adapter, ignores
   the key and returns nil."
   [a index-or-key]
   (cond
+    (array-list? a) (array-list-remove a index-or-key)
     (linked-list? a) (linked-list-remove a index-or-key)
     (weak-hash-map? a) (weak-map-update! a index-or-key #(dissoc % index-or-key))
     :else (mdc-noop a "remove")))
 
 (defn __cljn-host-clear-0
-  "`(.clear mdc)`: does nothing; returns nil."
+  "Clears a native ArrayList in O(1) or ignores a clear on the no-op MDC adapter."
   [a]
-  (mdc-noop a "clear"))
+  (if (array-list? a)
+    (do (__cljn-host-object-set! a 0 (transient [])) nil)
+    (mdc-noop a "clear")))
 
 (defn __cljn-host-setContextMap-1
   "`(.setContextMap mdc m)`: does nothing; returns nil."
@@ -9485,6 +9580,69 @@
   (if (sorted? coll)
     (or (__cljn-sorted-comparator coll) compare)
     (host-unsupported "comparator" coll)))
+
+(def ^:private sorted-bound-low 1)
+(def ^:private sorted-bound-high 2)
+(def ^:private sorted-descending 16)
+
+(def ^:private sorted-open-low 4)
+(def ^:private sorted-open-high 8)
+(def ^:private sorted-require-start 32)
+
+(defn- sorted-direction-range
+  "Traverses only the requested side of `bound` under the collection comparator.
+  A lower test accepts a positive comparison. A closed test accepts zero."
+  [coll bound-test bound descending?]
+  (let [direction (if descending? sorted-descending 0)
+        lower? (bound-test 1 0)
+        closed? (bound-test 0 0)
+        result (if lower?
+                 (__cljn-sorted-range coll bound nil
+                                      (+ direction sorted-bound-low (if closed? 0 sorted-open-low)))
+                 (__cljn-sorted-range coll nil bound
+                                      (+ direction sorted-bound-high (if closed? 0 sorted-open-high))))]
+    (if (= (boolean lower?) (not descending?)) (seq result) result)))
+
+(defn- sorted-between-flags
+  "Encodes both bounds and their inclusivity in a bounded traversal."
+  [lower-test upper-test direction]
+  (+ direction sorted-require-start sorted-bound-low sorted-bound-high
+     (if (lower-test 0 0) 0 sorted-open-low)
+     (if (upper-test 0 0) 0 sorted-open-high)))
+
+;; The five positional arguments preserve Clojure's public range arities.
+(defn subseq
+  "Returns ascending entries or items within bounds under the collection's
+  comparator. Bound tests are <, <=, > and >=. The native implementation
+  materializes only the result, visiting O(log n + k) tree nodes."
+  ([coll bound-test bound] (sorted-direction-range coll bound-test bound false))
+  ([coll start-test start-key end-test end-key]
+   (__cljn-sorted-range coll start-key end-key (sorted-between-flags start-test end-test 0))))
+
+(defn rsubseq
+  "Returns descending entries or items within bounds under the collection's
+  comparator. Bound tests are <, <=, > and >=. The native implementation
+  materializes only the result, visiting O(log n + k) tree nodes."
+  ([coll bound-test bound] (sorted-direction-range coll bound-test bound true))
+  ([coll start-test start-key end-test end-key]
+   (__cljn-sorted-range coll start-key end-key
+                        (sorted-between-flags start-test end-test sorted-descending))))
+
+(defn __cljn-host-seq-1
+  "Returns the sorted entries or set items in the requested direction, or nil
+  for an empty collection. The native traversal materializes its result in O(n)."
+  [coll ascending?]
+  (when-not (sorted? coll) (host-unsupported "seq" coll))
+  (seq (__cljn-sorted-range coll nil nil (if ascending? 0 sorted-descending))))
+
+(defn __cljn-host-seqFrom-2
+  "Returns the sorted entries or items from the inclusive bound in the
+  requested direction, or nil when no key qualifies. Eager, O(log n + k)."
+  [coll bound ascending?]
+  (when-not (sorted? coll) (host-unsupported "seqFrom" coll))
+  (seq (if ascending?
+         (__cljn-sorted-range coll bound nil sorted-bound-low)
+         (__cljn-sorted-range coll nil bound (+ sorted-bound-high sorted-descending)))))
 
 (defn __cljn-host-entryKey-1
   "`(.entryKey m entry)` of a sorted map (#1132): the key of map entry `entry`.

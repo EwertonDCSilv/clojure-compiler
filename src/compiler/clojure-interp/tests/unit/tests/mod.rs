@@ -337,3 +337,59 @@ fn seq_and_rest_of_a_list_share_its_cells() {
     // build; sharing it walks the seq in milliseconds.
     assert!(started.elapsed() < std::time::Duration::from_secs(1));
 }
+
+#[test]
+fn apply_spreads_map_entries_in_iteration_order() {
+    assert_eq!(
+        eval_out("(prn (apply vector (array-map :a 1 :b 2)))"),
+        "[[:a 1] [:b 2]]\n"
+    );
+}
+
+#[test]
+fn defn_trailing_attrs_do_not_change_map_bodies() {
+    assert_eq!(
+        eval_out(
+            "(defn f ([] {:a 1}) ([x] x) {:added \"1.0\"})
+             (defn g [] {:b 2})
+             (prn (f) (f 3) (g))"
+        ),
+        "{:a 1} 3 {:b 2}\n"
+    );
+}
+
+#[test]
+fn bootstrap_sequence_access_rejects_scalars_with_jvm_errors() {
+    let expected = "Don't know how to create ISeq from: java.lang.Long";
+    let value = eval_str(
+        r#"(mapv (fn [f] (try (f 1)
+                             (catch IllegalArgumentException e (.getMessage e))))
+                  [first rest next seq])"#,
+    );
+    assert_eq!(
+        value,
+        Value::Vector(clojure_value::PVec::from(vec![Value::str(expected); 4]))
+    );
+}
+
+#[test]
+fn bootstrap_apply_rejects_scalar_tail_with_jvm_error() {
+    assert_eq!(
+        eval_str("(try (apply inc 2.5) (catch IllegalArgumentException e (.getMessage e)))"),
+        Value::str("Don't know how to create ISeq from: java.lang.Double")
+    );
+}
+
+#[test]
+fn bootstrap_nth_distinguishes_nil_from_unindexed_scalars() {
+    let value = eval_str(
+        r#"[(nth nil 0)
+            (nth nil -1 :default)
+            (try (nth :key 0 :default)
+              (catch UnsupportedOperationException e (.getMessage e)))]"#,
+    );
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        r#"[nil :default "nth not supported on this type: Keyword"]"#
+    );
+}

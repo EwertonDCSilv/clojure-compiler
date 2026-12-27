@@ -113,6 +113,11 @@ impl Unregistered for TypeInterop<'_> {
         if let Some(read) = self.field_call(method, target, args, span) {
             return read;
         }
+        if let Some(interface) = self.0.types.1.host_collision(method, target, args.len()) {
+            if let Form::List(items) = native.node {
+                return interface.collision_call(method, items, span);
+            }
+        }
         match self.0.hinted_interface_call(method, (target, args), span) {
             Some(call) => call,
             None => self.method_or_native(method, native, target, args, span),

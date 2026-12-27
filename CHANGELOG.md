@@ -23,7 +23,29 @@ tags.
 - Align state and transient documentation with conformance and check active fixture references (#48).
 - Exercise collection ownership through seeded histories under GC stress (#47).
 
+- Support ordered maps and sets in the bootstrap, with binary-search range
+  traversal shared by interop and core range functions (#1392, #1329, #1337).
+- Compile bounded sorted-map and sorted-set traversal through `.seqFrom`, direction-aware `.seq`, `subseq` and `rsubseq` (#1329, #1337).
+
+- Add ArrayList capacity and collection constructors and the buffer
+  operations used by medley transducers (#1327).
+- Support native Iterator range exhaustion, removal errors and lazy
+  `iterator-seq` over collections and eductions (#1330).
+
 ### Fixed
+
+- Raise JVM cast errors for incompatible operands in natural comparisons (#1333).
+- Honor libspec exclusions and macro renames with list and vector selections (#925).
+
+- Preserve record metadata and match JVM field removal in `dissoc` (#1334).
+
+- Bind the bootstrap source name to `*file*` during nested loads and provide
+  standard input through `*in*` and `read-line` (#1393).
+- Accept trailing attribute maps in bootstrap multi-arity definitions and
+  spread map entries in `apply`. Support decimal grouping, LinkedList
+  sequences and JVM scalar sequence errors in the bootstrap. Read only the
+  first form in `read-string`, distinguish EDN lexical rules, and round
+  floating-point format output over decimal digits (#1396).
 
 - Preserve BigDecimal scale and floating-point signed zero in unary negation (#959).
 - Reject conflicting namespace aliases before bootstrap evaluation or AOT reflection (#42).

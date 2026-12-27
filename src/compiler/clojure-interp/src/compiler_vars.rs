@@ -28,11 +28,13 @@ pub(crate) const COMPILER_VARS: [(&str, bool); 3] = [
     ("*assert*", true),
 ];
 
-/// Installs [`COMPILER_VARS`] into `it`.
+/// Installs the compiler Vars and the default source name into `it`.
 pub(crate) fn install(it: &mut Interp) {
     for (name, value) in COMPILER_VARS {
         it.define(name, Value::Bool(value));
     }
+    it.define("clojure.core/*file*", Value::str("NO_SOURCE_FILE"));
+    it.define("*file*", Value::str("NO_SOURCE_FILE"));
 }
 
 impl Interp {

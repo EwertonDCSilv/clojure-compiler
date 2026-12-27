@@ -1,0 +1,13 @@
+id = "b.interop.native_iterators"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Native collections and eductions provide read-only iterators, with JVM exhaustion, iterator-seq and String rejection."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1330"

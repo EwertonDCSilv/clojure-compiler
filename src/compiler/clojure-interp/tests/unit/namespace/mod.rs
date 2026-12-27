@@ -42,8 +42,10 @@ fn a_renamed_name_stands_for_the_original_only() {
     assert_eq!(sources(&r, "minus-one"), ["clojure.core/dec"]);
     assert_eq!(sources(&r, "inc"), ["clojure.core/inc"]);
     assert!(sources(&r, "dec").is_empty());
-    let renamed = "(ns m (:require [clojure.string :rename {upper-case shout}])) (shout \"a\")";
+    let renamed = "(ns m (:require [clojure.string :refer [upper-case] :rename {upper-case shout}])) (shout \"a\")";
     assert_eq!(printed(renamed).unwrap(), "\"A\"");
+    let unselected = referrals("(ns m (:require [clojure.string :rename {upper-case shout}]))");
+    assert!(sources(&unselected, "shout").is_empty());
 }
 
 #[test]

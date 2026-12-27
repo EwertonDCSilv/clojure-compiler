@@ -58,6 +58,8 @@ pub struct Refers {
     pub all: bool,
     /// The names listed by `:refer` or `:only`, in order.
     pub names: Vec<String>,
+    /// The names suppressed by `:exclude`.
+    pub excluded: Vec<String>,
     /// The `:rename` pairs `(original, new)`, in order.
     pub renames: Vec<(String, String)>,
 }
@@ -68,9 +70,23 @@ impl Refers {
     pub fn referred(&self) -> Vec<String> {
         self.names
             .iter()
-            .filter(|name| !self.renames.iter().any(|(original, _)| original == *name))
+            .filter(|name| !self.omitted().any(|omitted| omitted == *name))
             .cloned()
             .collect()
+    }
+
+    /// Names a wholesale referral leaves out under their original spelling.
+    pub fn omitted(&self) -> impl Iterator<Item = &String> {
+        self.excluded
+            .iter()
+            .chain(self.renames.iter().map(|(original, _)| original))
+    }
+
+    /// Rename pairs for names selected by this libspec and not excluded.
+    pub fn renamed(&self) -> impl Iterator<Item = &(String, String)> {
+        self.renames.iter().filter(|(original, _)| {
+            !self.excluded.contains(original) && (self.all || self.names.contains(original))
+        })
     }
 }
 
@@ -199,6 +215,11 @@ fn apply_option(spec: &mut Libspec, key: &SForm, value: &SForm) {
             spec.refers.all &= key.name != "only";
             spec.refers
                 .names
+                .extend(names.iter().filter_map(symbol_name));
+        }
+        ("exclude", Form::Vector(names) | Form::List(names)) => {
+            spec.refers
+                .excluded
                 .extend(names.iter().filter_map(symbol_name));
         }
         ("rename", Form::Map(pairs)) => spec.refers.renames.extend(
