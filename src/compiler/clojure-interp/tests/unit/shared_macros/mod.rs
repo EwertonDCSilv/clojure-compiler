@@ -144,3 +144,28 @@ fn with_open_closes_its_resources_in_reverse_order() {
         "[\\a true]"
     );
 }
+
+#[test]
+fn function_conditions_see_destructured_parameters_and_result() {
+    assert_eq!(
+        eval("(defn half [{:keys [n]}] {:pre [(even? n)] :post [(= n (* 2 %))]} (quot n 2)) (half {:n 8})"),
+        "4"
+    );
+    assert_eq!(
+        eval_error("(defn half [{:keys [n]}] {:pre [(even? n)]} (quot n 2)) (half {:n 3})"),
+        "Assert failed: (even? n)"
+    );
+}
+
+#[test]
+fn qualified_function_conditions_work_when_fn_is_excluded() {
+    assert_eq!(
+        eval("(ns conditions (:refer-clojure :exclude [fn])) ((clojure.core/fn [x] {:post [(pos? %)]} x) 2)"),
+        "2"
+    );
+}
+
+#[test]
+fn a_single_map_function_body_keeps_its_return_value() {
+    assert_eq!(eval("((fn [x] {:pre [(pos? x)]}) -1)"), "{:pre [false]}");
+}
