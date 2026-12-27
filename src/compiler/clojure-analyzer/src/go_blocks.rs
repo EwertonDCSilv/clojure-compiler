@@ -18,19 +18,28 @@ use clojure_syntax::SForm;
 /// The names the `ns` form `form` gives to `clojure.core.async`.
 fn async_names(form: &SForm) -> AsyncNames {
     let refers = form_refers(form);
+    let all = refers.all.iter().any(|target| target == ASYNC_NS)
+        && refers.omitted.get(ASYNC_NS).is_none_or(Vec::is_empty);
+    let operators = ["go", "<!", ">!"];
+    let referred = operators
+        .into_iter()
+        .filter(|name| {
+            refers
+                .names
+                .get(*name)
+                .is_some_and(|target| target == ASYNC_NS)
+                || refers.all_targets(name).any(|target| target == ASYNC_NS)
+        })
+        .map(str::to_owned)
+        .collect();
     AsyncNames {
         aliases: form_aliases(form)
             .into_iter()
             .filter(|(_, target)| target == ASYNC_NS)
             .map(|(alias, _)| alias)
             .collect(),
-        referred: refers
-            .names
-            .into_iter()
-            .filter(|(_, target)| target == ASYNC_NS)
-            .map(|(name, _)| name)
-            .collect(),
-        all: refers.all.iter().any(|target| target == ASYNC_NS),
+        referred,
+        all,
     }
 }
 

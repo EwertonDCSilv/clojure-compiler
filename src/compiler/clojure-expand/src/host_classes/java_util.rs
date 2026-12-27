@@ -28,7 +28,7 @@ const fn method_class(name: &'static str, methods: &'static [(&'static str, usiz
 }
 
 /// The `java.util` members of the registry, roots before subclasses.
-pub static CLASSES: [HostClass; 8] = [
+pub static CLASSES: [HostClass; 9] = [
     static_class("java.util.Base64", &[("getEncoder", 0), ("getDecoder", 0)]),
     // `copyOf` of the native long, byte and Object arrays (#1130), and
     // `copyOfRange` of slingshot's throw context (#1259).
@@ -45,14 +45,34 @@ pub static CLASSES: [HostClass; 8] = [
         superclass: Some("java.util.Enumeration"),
         constructor_family: None,
     },
+    HostClass {
+        name: "java.util.Iterator",
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[("hasNext", 0), ("next", 0), ("remove", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
     // The accumulator of schema.spec.collection (#1345): a sequence of the
     // items `.add` appends, which `.iterator` walks.
     HostClass {
         name: "java.util.ArrayList",
-        constructors: &[0],
+        constructors: &[0, 1],
         statics: &[],
         fields: &[],
-        methods: &[("add", 1), ("iterator", 0)],
+        methods: &[
+            ("add", 1),
+            ("add", 2),
+            ("get", 1),
+            ("set", 2),
+            ("iterator", 0),
+            ("isEmpty", 0),
+            ("size", 0),
+            ("toArray", 0),
+            ("clear", 0),
+            ("remove", 1),
+        ],
         superclass: None,
         constructor_family: None,
     },

@@ -1,0 +1,8 @@
+true
+2 [:a :b]
+:a [:b]
+true
+[:x :y]
+:b :b [:a :d :c]
+(:a :d :c) 3 :d [:a :d :c] [:a :d :c]
+true true true true

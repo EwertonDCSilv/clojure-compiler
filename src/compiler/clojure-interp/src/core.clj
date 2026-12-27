@@ -11,7 +11,7 @@
 ;; references #1237, lazy seqs #1198, queues #1247, transients #1360, EDN
 ;; tags and writers #1357 and #1358). `throw-cast-error` is the compiled
 ;; core's cast hook, loaded on first use.
-(declare __class-depth __class-name __instance-of? __implements? __compare-and-set!
+(declare read-line-from __class-depth __class-name __instance-of? __implements? __compare-and-set!
          __cljn-multi-isa-key
          __delay-thunk __deref __future __realize! __reset! __watches
          __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop
@@ -66,11 +66,12 @@
 
 (defn repeat
   "`(repeat x)` returns the infinite lazy seq of `x`; `(repeat n x)` a list of
-  `n` copies, empty for a nonpositive `n`. The compiled core's `repeat` is a
-  runtime object, so the interpreter keeps this definition (#1198)."
+  `n` copies after coercion to a long, empty for a nonpositive count. The
+  compiled core's `repeat` is a runtime object, so the interpreter keeps
+  this definition (#1198, #1396)."
   ([x] (__cljn-lazy-non-empty (fn [] (cons x (repeat x)))))
   ([n x]
-   (loop [i n acc (list)]
+   (loop [i (long n) acc (list)]
      (if (pos? i)
        (recur (dec i) (cons x acc))
        acc))))
@@ -81,10 +82,11 @@
   (reduce (fn [acc x] (cons x acc)) (list) coll))
 
 (defn set
-  "A set of the distinct items of `coll`, in the JVM hash order (#1201);
+  "A set of the distinct items of `coll`, in the JVM hash order (#1201).
+  An existing set keeps its comparator and loses its metadata (#1392).
   `(set nil)` is `#{}` (#1227)."
   [coll]
-  (apply hash-set coll))
+  (if (set? coll) (with-meta coll nil) (apply hash-set coll)))
 
 (defn nth-count
   "The number of items, counted by a fold. Bootstrap helper, not in
@@ -677,14 +679,6 @@
 
 ;; Set, partition and tree helpers that macros call while they expand (#1221).
 
-(defn disj
-  "The set `s` without the keys `ks`; `(disj nil k)` is nil. Interpreter sets
-  keep the JVM hash order (#1201)."
-  ([s] s)
-  ([s & ks]
-   (when s
-     (let [gone (set ks)] (set (remove #(contains? gone %) s))))))
-
 (defn partition-by
   "A list of lists, one per run of consecutive items of `coll` for which `f`
   returns the same value. Eager, unlike the JVM's lazy sequence (#1221); a
@@ -834,6 +828,11 @@
     (if (nil? parsed)
       (throw (ex-info "read-string: EDN inválido" {:kind :invalid-input}))
       (__edn-untag (first parsed) tagfn))))
+
+(defn read-line
+  "Reads one line from the current input reader and returns nil at EOF."
+  []
+  (read-line-from *in*))
 
 (defn read-from
   "The next form of native reader `r` in the Clojure syntax, as the runtime's

@@ -3088,7 +3088,7 @@ static int test_records_are_maps_for_map_p_and_conj(void) {
     cljn_gc_set(base + 4, cljn_map_alloc(0));
     cljn_gc_set(base + 4, cljn_map_assoc(gc_stack[base + 4], gc_stack[base + 3], MK_FIX(1)));
     cljn_gc_set(base + 5, cljn_kw("P", 1));
-    Value record = cljn_make_record(gc_stack[base + 5], gc_stack[base + 4]);
+    Value record = cljn_make_record(gc_stack[base + 5], gc_stack[base + 4], NIL);
     cljn_gc_set(base + 5, record);
     CHECK(cljn_mapp(record) == TRUEV && cljn_mapp(gc_stack[base + 4]) == TRUEV);
     CHECK(cljn_mapp(MK_FIX(1)) == FALSEV);
@@ -3534,9 +3534,9 @@ static int test_namespace_maps_nest_but_skip_record_bodies(void) {
     Value outer = ns_test_map2(base + 1, ":a/x", inner, ":a/w", NIL);
     CHECK(printed_as(outer, 0, "#:a{:x #:b{:y 1, :z 2}, :w nil}"));
     cljn_gc_set(base + 2, cljn_kw("user.R", 6));
-    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], inner));
+    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], inner, NIL));
     CHECK(printed_as(gc_stack[base + 3], 0, "#user.R{:b/y 1, :b/z 2}"));
-    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], outer));
+    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], outer, NIL));
     CHECK(printed_as(gc_stack[base + 3], 0, "#user.R{:a/x #:b{:y 1, :z 2}, :a/w nil}"));
     cljn_gc_set(base + 2, cljn_sorted_map_empty());
     cljn_gc_set(base + 3, cljn_kw("n/b", 3)); /* GC: assoc collects before inserting */

@@ -5,7 +5,8 @@
 //! A reader is a host object of class
 //! `clojure.lang.LineNumberingPushbackReader`, the class of `with-in-str`'s
 //! `*in*`, whose slots hold [`MARKER`], the text, the byte position of the
-//! next character, the pushed-back character or nil, and the closed flag.
+//! next character, the pushed-back character or nil, the closed flag and
+//! whether the reader can refill from standard input.
 //! `__cljn-reader-class!` gives a reader of another class with the same
 //! state, since a host object's class is fixed here; the runtime changes the
 //! class in place. Characters are Unicode scalars, as the runtime decodes
@@ -36,9 +37,17 @@ const POSITION: usize = 2;
 const PUSHBACK: usize = 3;
 /// Slot of the closed flag.
 const CLOSED: usize = 4;
+/// Whether the reader can refill its buffer from standard input.
+const STDIN: usize = 5;
 
 /// Installs the character reader primitives.
 pub(super) fn install(it: &mut Interp) {
+    let input = new_reader(READER_CLASS, Value::str(""));
+    if let Value::Host(object) = &input {
+        object.set_slot(STDIN, Value::Bool(true));
+    }
+    it.define("clojure.core/*in*", input.clone());
+    it.define("*in*", input);
     install_fn(it, "string-reader", |args| match args {
         [Value::Str(text)] => Ok(new_reader(READER_CLASS, Value::Str(text.clone()))),
         _ => Err("with-in-str: esperava string".to_string()),
@@ -47,15 +56,19 @@ pub(super) fn install(it: &mut Interp) {
         Ok(Value::Bool(args.first().and_then(reader).is_some()))
     });
     install_fn(it, "read-char-from", |args| {
-        with_reader(args, "read-char", read_char)
+        with_reader(args, "read-char", |object| {
+            if !matches!(object.slot(PUSHBACK), Some(Value::Char(_))) {
+                refill_stdin(object)?;
+            }
+            Ok(read_char(object))
+        })
     });
-    install_fn(it, "read-line-from", |args| {
-        with_reader(args, "read-line", read_line)
-    });
+    install_fn(it, "read-line-from", read_line_from);
+    install_fn(it, "cljn.io/read-line", read_line_from);
     install_fn(it, "unread-char-to", |args| match args {
-        [r, Value::Char(c)] => {
-            with_reader(std::slice::from_ref(r), "unread-char", |r| unread(r, *c))
-        }
+        [r, Value::Char(c)] => with_reader(std::slice::from_ref(r), "unread-char", |r| {
+            Ok(unread(r, *c))
+        }),
         _ => Err("unread-char: esperava reader e char".to_string()),
     });
     install_fn(it, "close", |args| {
@@ -87,6 +100,7 @@ pub(super) fn new_reader(class: &str, text: Value) -> Value {
         Value::Int(0),
         Value::Nil,
         Value::Bool(false),
+        Value::Bool(false),
     ];
     Value::Host(Rc::new(HostObject::new(class, slots)))
 }
@@ -112,7 +126,7 @@ pub(super) fn is_native_reader(value: &Value) -> bool {
 
 /// A reader of class `class` with the state of `object`.
 fn with_class(object: &HostObject, class: &str) -> Value {
-    let slots = (0..=CLOSED)
+    let slots = (0..=STDIN)
         .map(|i| object.slot(i).unwrap_or(Value::Nil))
         .collect();
     Value::Host(Rc::new(HostObject::new(class, slots)))
@@ -126,13 +140,46 @@ fn with_class(object: &HostObject, class: &str) -> Value {
 fn with_reader(
     args: &[Value],
     operation: &str,
-    step: impl FnOnce(&HostObject) -> Value,
+    step: impl FnOnce(&HostObject) -> Result<Value, String>,
 ) -> Result<Value, String> {
     let object = args
         .first()
         .and_then(reader)
         .ok_or_else(|| format!("{operation}: esperava reader"))?;
-    Ok(step(&object))
+    step(&object)
+}
+
+/// Reads a line from the explicit reader argument.
+fn read_line_from(args: &[Value]) -> Result<Value, String> {
+    with_reader(args, "read-line", |object| {
+        refill_stdin(object)?;
+        Ok(read_line(object))
+    })
+}
+
+/// Refills an exhausted standard-input buffer on demand, preserving line breaks.
+fn refill_stdin(object: &HostObject) -> Result<(), String> {
+    if object.slot(STDIN) != Some(Value::Bool(true)) {
+        return Ok(());
+    }
+    let (text, position) = text_at(object);
+    if position < text.len() || object.slot(CLOSED) == Some(Value::Bool(true)) {
+        return Ok(());
+    }
+    let mut line = String::new();
+    let bytes = std::io::stdin()
+        .read_line(&mut line)
+        .map_err(|error| format!("erro ao ler entrada padrão: {error}"))?;
+    if bytes == 0 {
+        object.set_slot(STDIN, Value::Bool(false));
+    } else {
+        if line.contains('\r') {
+            line = line.replace("\r\n", "\n").replace('\r', "\n");
+        }
+        object.set_slot(TEXT, Value::str(line));
+        advance(object, 0);
+    }
+    Ok(())
 }
 
 /// The text and the byte position of the next character of `object`.

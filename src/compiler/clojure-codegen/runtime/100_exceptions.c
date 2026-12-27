@@ -260,7 +260,7 @@ static void throw_not_number(Value v, const char *op) {
 }
 
 /* Contract in 00_types.c (#1063). GC: as throw_cast_error; does not return. */
-static void die_cast(const char *target, const char *null_message, Value v, const char *fatal) {
+static _Noreturn void die_cast(const char *target, const char *null_message, Value v, const char *fatal) {
     throw_cast_error(target, null_message, v);
     die(fatal);
 }

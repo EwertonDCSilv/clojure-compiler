@@ -590,6 +590,7 @@ define	50_sorted_collections.c	cljn_sorted_empty_by	export
 define	50_sorted_collections.c	cljn_sorted_first	export
 define	50_sorted_collections.c	cljn_sorted_get	export
 define	50_sorted_collections.c	cljn_sorted_map_empty	export
+define	50_sorted_collections.c	cljn_sorted_range	export
 define	50_sorted_collections.c	cljn_sorted_set_conj	export
 define	50_sorted_collections.c	cljn_sorted_set_empty	export
 define	50_sorted_collections.c	cljn_vec_pair	local
@@ -607,6 +608,9 @@ define	50_sorted_collections.c	map_entry_p	local
 define	50_sorted_collections.c	sorted_alloc	local
 define	50_sorted_collections.c	sorted_cmp	local
 define	50_sorted_collections.c	sorted_obj	local
+define	50_sorted_collections.c	sorted_range_collect	local
+define	50_sorted_collections.c	sorted_range_has_start	local
+define	50_sorted_collections.c	sorted_range_prepend	local
 define	50_sorted_collections.c	sorted_seq	local
 define	50_sorted_collections.c	tn_all_in	local
 define	50_sorted_collections.c	tn_alloc	local

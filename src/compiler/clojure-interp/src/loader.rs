@@ -107,6 +107,16 @@ impl Interp {
         text: &str,
         kept: &HashSet<String>,
     ) -> Result<Value, EvalError> {
+        self.with_source_binding(name, |it| it.eval_file_forms(name, text, kept))
+    }
+
+    /// Reads and evaluates the source forms while the source name is bound.
+    fn eval_file_forms(
+        &mut self,
+        name: &str,
+        text: &str,
+        kept: &HashSet<String>,
+    ) -> Result<Value, EvalError> {
         let resolver = Resolver::new(self.current_ns.clone()).with_clojure_core();
         let file = self.read_file_forms(name, text, &resolver)?;
         let mut last = Value::Nil;

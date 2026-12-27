@@ -169,6 +169,20 @@ pub(crate) fn array_items(value: &Value) -> Option<PVec> {
     }
 }
 
+/// The immutable snapshot stored by a native LinkedList.
+pub(crate) fn linked_list_items(value: &Value) -> Option<PVec> {
+    let Value::Host(object) = value.unmeta() else {
+        return None;
+    };
+    if object.class != "java.util.LinkedList" {
+        return None;
+    }
+    match object.slot(0)? {
+        Value::Vector(items) => Some(items),
+        _ => None,
+    }
+}
+
 /// The Byte of a byte array's signed item `item`.
 fn boxed_item(item: &Value) -> Value {
     match item {

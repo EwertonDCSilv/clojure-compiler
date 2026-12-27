@@ -48,6 +48,7 @@ mod references;
 mod reified;
 mod resources;
 mod shared_macros;
+mod sorted;
 mod stack_guard;
 mod strings;
 mod to_form;
@@ -204,6 +205,7 @@ impl Interp {
             expansions: expansion_cache::ExpansionCache::default(),
         };
         primitives::install(&mut it);
+        sorted::install(&mut it);
         host::install_natives(&mut it);
         host_methods::install(&mut it);
         host_interop::install(&mut it);
@@ -664,14 +666,11 @@ impl Interp {
         }
         let last = self.eval(&args[args.len() - 1], env)?;
         let last = self.realize(last, Some(span))?;
-        match seq_items(&last) {
-            Some(items) => argv.extend(items),
-            None => {
-                return Err(
-                    EvalError::at("apply: último argumento deve ser uma sequência", span).into(),
-                )
-            }
-        }
+        let items = primitives::seq_or_err(last.unmeta()).map_err(|_| {
+            let error = EvalError::at("apply: último argumento deve ser uma sequência", span);
+            self.native_failure("seq", std::slice::from_ref(&last), error)
+        })?;
+        argv.extend(items);
         self.invoke(&f, argv, Some(span))
     }
 
@@ -734,7 +733,7 @@ impl Interp {
                 // As on the JVM, the function reaches itself through its Var.
                 // Core-qualified: a namespace may exclude `fn` (#1296).
                 let mut fn_form = vec![clojure_expand::core_symbol("fn", span)];
-                fn_form.extend(rest);
+                fn_form.extend(fn_method::defn_body(rest));
                 let mut def = vec![sym("def"), nm];
                 def.extend(doc);
                 def.push(list(fn_form));

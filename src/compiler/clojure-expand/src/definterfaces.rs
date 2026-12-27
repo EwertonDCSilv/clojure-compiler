@@ -43,6 +43,41 @@ pub struct Interface {
 }
 
 impl Interface {
+    /// Dispatches an unhinted collision on the actual receiver, keeping the
+    /// host method available. The lambda evaluates each original argument once
+    /// before introducing any synthetic bindings.
+    pub fn collision_call(&self, method: &str, items: Vec<SForm>, span: Span) -> SForm {
+        let make = |form| Spanned::new(form, span);
+        let symbol = |name: &str| make(Form::sym(name));
+        let args: Vec<_> = (1..items.len())
+            .map(|index| symbol(&format!("__cljn_iface_call_{index}")))
+            .collect();
+        let class = format!("{}.{}", self.ns.replace('-', "_"), self.name);
+        let test = make(Form::List(vec![
+            crate::core_symbol("instance?", span),
+            symbol(&class),
+            args[0].clone(),
+        ]));
+        let mut program = vec![make(Form::Symbol(self.method_name(method)))];
+        program.extend(args.iter().cloned());
+        let mut host = vec![items[0].clone()];
+        host.extend(args.iter().cloned());
+        let body = make(Form::List(vec![
+            symbol("if"),
+            test,
+            make(Form::List(program)),
+            make(Form::List(host)),
+        ]));
+        let function = make(Form::List(vec![
+            symbol("fn*"),
+            make(Form::Vector(args)),
+            body,
+        ]));
+        let mut call = vec![function];
+        call.extend(items.into_iter().skip(1));
+        make(Form::List(call))
+    }
+
     /// The protocol method function of method `method`, qualified by the
     /// declaring namespace.
     pub fn method_name(&self, method: &str) -> Name {
@@ -158,15 +193,32 @@ impl Interfaces {
     /// `argc` arguments after the target: the one of the only interface
     /// that declares `method` with that arity.
     pub fn method_call(&self, method: &str, argc: usize) -> Option<Name> {
+        self.unique_method(method, argc)
+            .map(|interface| interface.method_name(method))
+    }
+
+    /// Finds the program interface that shares a newly registered ArrayList
+    /// member, if the call does not already carry a receiver type hint.
+    pub fn host_collision(&self, method: &str, target: &SForm, arity: usize) -> Option<&Interface> {
+        if type_hint(target).is_some()
+            || !matches!(
+                (method, arity),
+                ("size" | "isEmpty" | "toArray", 0) | ("add", 2)
+            )
+        {
+            return None;
+        }
+        self.unique_method(method, arity)
+    }
+
+    /// The sole program interface that declares `method` at this arity.
+    pub fn unique_method(&self, method: &str, argc: usize) -> Option<&Interface> {
         let mut found = self
             .0
             .values()
             .filter(|interface| interface.declares_arity(method, argc));
         let interface = found.next()?;
-        found
-            .next()
-            .is_none()
-            .then(|| interface.method_name(method))
+        found.next().is_none().then_some(interface)
     }
 
     /// The protocol method function `(.method target args)` calls when the

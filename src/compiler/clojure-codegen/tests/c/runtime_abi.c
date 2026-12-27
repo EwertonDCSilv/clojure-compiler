@@ -71,7 +71,7 @@ Value cljn_sorted_map_empty(void);
 Value cljn_sorted_assoc(Value map, Value key, Value value);
 Value cljn_sorted_get(Value map, Value key);
 
-Value cljn_make_record(Value type_name, Value map);
+Value cljn_make_record(Value type_name, Value map, Value field_keys);
 Value cljn_record_type(Value record);
 Value cljn_type_key(Value value);
 
@@ -343,7 +343,7 @@ static int test_heap_values_and_collections(void) {
 
     Value record_type = cljn_kw("example/Point", 13);
     cljn_gc_set(base + 14, record_type);
-    Value record = cljn_make_record(record_type, map);
+    Value record = cljn_make_record(record_type, map, NIL);
     cljn_gc_set(base + 15, record);
     CHECK(cljn_equal_raw(cljn_record_type(record), record_type));
     CHECK(cljn_equal_raw(cljn_type_key(record), record_type));
@@ -649,7 +649,7 @@ static int test_maps_and_records_as_entry_seqs(void) {
     cljn_gc_set(base + 3, empty);
     CHECK(cljn_first(empty) == NIL);
     CHECK(cljn_rest(empty) == EMPTY);
-    Value record = cljn_make_record(cljn_kw("P", 1), small);
+    Value record = cljn_make_record(cljn_kw("P", 1), small, NIL);
     cljn_gc_set(base + 4, record);
     CHECK(FIX(cljn_nth(cljn_first(record), MK_FIX(1))) == 8);
     cljn_gc_leave(base);

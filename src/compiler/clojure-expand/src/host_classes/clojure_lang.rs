@@ -25,7 +25,7 @@ const SEQ_ITERATOR: HostClass = HostClass {
     statics: &[],
     fields: &[],
     methods: &[("hasNext", 0), ("next", 0)],
-    superclass: None,
+    superclass: Some("java.util.Iterator"),
     constructor_family: None,
 };
 

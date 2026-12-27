@@ -282,6 +282,8 @@ pub(crate) struct Referrals {
     names: HashMap<String, (String, String)>,
     /// Namespaces referred with `:refer :all` or a `:use` without `:only`.
     all: Vec<String>,
+    /// Per-library names omitted from wholesale referrals.
+    omitted: HashMap<String, Vec<String>>,
     /// The `(:refer-clojure ...)` exclusions and renames (#1194).
     pub(crate) core: NsEnv,
     /// Short class name to the fully qualified class an `:import` names (#1235).
@@ -294,12 +296,16 @@ impl Referrals {
         for name in spec.refers.referred() {
             self.names.insert(name.clone(), (spec.lib.clone(), name));
         }
-        for (original, new) in &spec.refers.renames {
+        for (original, new) in spec.refers.renamed() {
             self.names
                 .insert(new.clone(), (spec.lib.clone(), original.clone()));
         }
         if spec.refers.all {
             self.all.push(spec.lib.clone());
+            self.omitted
+                .entry(spec.lib.clone())
+                .or_default()
+                .extend(spec.refers.omitted().cloned());
         }
     }
 
@@ -315,7 +321,13 @@ impl Referrals {
             .get(name)
             .map(|(ns, original)| format!("{ns}/{original}"))
             .into_iter()
-            .chain(self.all.iter().map(move |ns| format!("{ns}/{name}")))
+            .chain(self.all.iter().filter_map(move |ns| {
+                let omitted = self
+                    .omitted
+                    .get(ns)
+                    .is_some_and(|names| names.iter().any(|n| n == name));
+                (!omitted).then(|| format!("{ns}/{name}"))
+            }))
             .chain(core)
     }
 }

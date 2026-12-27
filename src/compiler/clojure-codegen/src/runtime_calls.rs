@@ -17,8 +17,34 @@ use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
 use clojure_analyzer::{Ast, BuilderOp, HostObjectOp, Prim, PrintOp, QueryOp, RefOp, RegexOp};
 use clojure_diagnostics::Diagnostic;
+use cranelift_codegen::ir::InstBuilder;
+use cranelift_module::Module;
 
 impl FnGen<'_> {
+    /// Evaluates and roots the four arguments of the sorted-range primitive.
+    ///
+    /// # Errors
+    /// Propagates a failure to lower an operand.
+    fn gen_sorted_range(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        let mut values = [CValue::from_u32(0); 4];
+        let mut rooted = 0;
+        for (slot, argument) in values.iter_mut().zip(args) {
+            let (value, pushed) = self.operand(argument)?;
+            *slot = value;
+            rooted += usize::from(pushed);
+        }
+        self.stats.borrow_mut().runtime_abi_calls += 1;
+        self.flush_sp();
+        let target = self
+            .module
+            .declare_func_in_func(self.rt.sorted_range, self.builder.func);
+        let call = self.builder.ins().call(target, &values);
+        self.sync_sp();
+        let result = self.builder.inst_results(call)[0];
+        self.gc_popn(rooted);
+        Ok(result)
+    }
+
     /// Lowers `get`, selecting a pointer-only array-map fast path for literal
     /// keywords. All other receiver types retain the generic runtime contract.
     /// # Errors
@@ -83,6 +109,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::RatioPart) => self.bin(self.rt.ratio_part, args),
             Prim::Query(QueryOp::SortedEmptyBy) => self.bin(self.rt.sorted_empty_by, args),
             Prim::Query(QueryOp::SortedComparator) => self.una(self.rt.sorted_comparator, args),
+            Prim::Query(QueryOp::SortedRange) => self.gen_sorted_range(args),
             Prim::Query(QueryOp::ToBigDec) => self.una(self.rt.to_bigdec, args),
             Prim::Query(QueryOp::BigDecInteger) => self.una(self.rt.bigdec_integer, args),
             Prim::Query(QueryOp::SetNotFnHook) => self.una(self.rt.set_not_fn_hook, args),

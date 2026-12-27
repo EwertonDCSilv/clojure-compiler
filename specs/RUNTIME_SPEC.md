@@ -242,6 +242,16 @@ de keyword e símbolo; depois dele o codegen volta a construir o valor a cada av
 | Transients | vetor com buffer mutável; map/set em caixa sobre valor persistente | ✅ parcial |
 | CHAMP | evolução do HAMT para localidade/iteração | futuro |
 
+Compiled sorted collections support `.seq` in both directions, inclusive
+`.seqFrom` and the bounded `subseq` and `rsubseq` operations (#1329, #1337).
+A traversal prunes subtrees outside the interval and materializes the
+matching entries or items in O(log n + k) visited nodes for k results.
+Comparisons use the collection's ordering. The comparator and tree stay
+rooted while a comparator callback runs or a result cell is allocated.
+The bootstrap uses a sorted vector of entries or members. Range queries
+binary-search the endpoints and copy only the result. Updates copy the vector
+when inserting or removing items (#1392).
+
 Mapas e sets promovem automaticamente da representação pequena para HAMT. As operações
 persistentes retornam novos roots e preservam os caminhos não alterados.
 
@@ -321,6 +331,10 @@ O subconjunto atual implementa:
 
 - `defrecord` com construtor `->Nome`, acesso por keyword, `assoc`, `keys`, `count`,
   igualdade e impressão nominal;
+- Record removal preserves metadata. Removing a declared field returns a plain
+  map, removing an extension key keeps the record type, and an absent key
+  returns the same record. The record's declared keyword set and backing map
+  are GC roots reachable through the record (#1334).
 - `defprotocol`, gerando funções de dispatch;
 - `extend-type` and top-level `extend-protocol` for records, builtins, and literal `nil`;
 - lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):

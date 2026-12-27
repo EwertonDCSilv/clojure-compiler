@@ -86,6 +86,12 @@ impl Interp {
     /// Returns the resolution failure, or the failure of loading the
     /// definition.
     pub(crate) fn resolve_symbol(&mut self, n: &Name, env: &Option<Rc<Scope>>, span: Span) -> E {
+        if n.ns.is_some()
+            && self.qualified_global(n).is_none()
+            && self.load_referenced_namespace(n)?
+        {
+            return self.resolve(n, env, span);
+        }
         let resolved = self.resolve(n, env, span);
         if resolved.is_ok() {
             return resolved;
@@ -96,7 +102,7 @@ impl Interp {
         if let Some(class) = self.class_symbol(n) {
             return Ok(class);
         }
-        if self.load_on_demand(n)? || self.load_referenced_namespace(n)? {
+        if self.load_on_demand(n)? {
             return self.resolve(n, env, span);
         }
         resolved
@@ -112,11 +118,11 @@ impl Interp {
         let lib = self
             .aliases
             .get(qualifier)
-            .map_or(qualifier, String::as_str)
-            .to_owned();
-        if !self.is_builtin_namespace(&lib) {
+            .map_or(qualifier, String::as_str);
+        if !self.is_builtin_namespace(lib) {
             return Ok(false);
         }
+        let lib = lib.to_owned();
         Ok(self.load_namespace(&lib)?)
     }
 

@@ -45,7 +45,7 @@ fn non_octets_and_other_values_are_rejected() {
 
 #[test]
 fn nth_get_and_contains_read_a_byte_array_by_index() {
-    use crate::primitives::{contains, get, nth};
+    use crate::primitives::{collections::nth, contains, get};
     let bytes = bytes_of_octets(&octets(&[1, 254])).expect("octets");
     // As on the JVM, an item of a byte array is a Byte (#1364).
     let item = nth(&bytes, 1, None).expect("an item");

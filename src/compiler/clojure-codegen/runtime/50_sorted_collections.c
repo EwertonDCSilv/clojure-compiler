@@ -1,15 +1,12 @@
 /*
  * Persistent sorted maps and sets implemented as LLRB trees.
  *
- * The current total order is nil, numbers, strings, keywords, symbols, vectors,
- * then other Values; nil precedes everything, as clojure.lang.Util.compare
- * (#1059). Rationals and BigDecimals compare exactly (#914) and a pair
- * with a double as doubles,
- * NaN equal to every number, as clojure.lang.Numbers.compare (#911); strings
- * as `String.compareTo` over UTF-16 units, keywords and symbols by namespace
- * and then name, and chars by code point, each returning the JVM's magnitude
- * (#1243); vectors by length and then element by element; unequal remaining
- * values use stable identity order. A collection built by `sorted-map-by` or
+ * Natural order follows clojure.lang.Util.compare. Nil sorts first.
+ * Rationals and BigDecimals compare exactly and a pair with a double compares
+ * as doubles, with NaN equal to every number. Strings compare UTF-16 units,
+ * keywords and symbols compare by namespace and then name, and vectors
+ * compare by length and then by element. Incompatible operands throw the
+ * JVM's ClassCastException (#1333). A collection built by `sorted-map-by` or
  * `sorted-set-by` (#1103) orders, finds and removes keys through its own
  * comparator instead, and every copy keeps it. Updates path-copy and
  * rebalance O(log n) nodes.
@@ -81,18 +78,25 @@ static int cmp_named(const Str *a, const Str *b) {
     size_t nb = has_b ? sb + 1 : 0;
     return cmp_text(a->data + na, a->len - na, b->data + nb, b->len - nb);
 }
-/* Ordering class: number 0, string 1, keyword 2, symbol 3, vector 4, other 5. */
-static int compare_class(Value v) {
+typedef enum {
+    CMP_NUMBER, CMP_STRING, CMP_KEYWORD, CMP_SYMBOL, CMP_VECTOR, CMP_CHAR,
+    CMP_BOOL, CMP_JAVA, CMP_OTHER
+} CompareClass;
+
+/* Natural comparison category. Does not allocate. */
+static CompareClass compare_class(Value v) {
     if (num_is_exact(v) || obj_type(v) == T_FLOAT) {
-        return 0;
+        return CMP_NUMBER;
     }
+    if (IS_CHAR(v)) return CMP_CHAR;
+    if (v == TRUEV || v == FALSEV) return CMP_BOOL;
     switch (obj_type(v)) {
-        case T_STR: return 1;
-        case T_KW: return 2;
-        case T_SYM: return 3;
-        case T_VEC: return 4;
-        case T_JAVA: return 6; /* ordered by the JVM (#601) */
-        default: return 5;
+        case T_STR: return CMP_STRING;
+        case T_KW: return CMP_KEYWORD;
+        case T_SYM: return CMP_SYMBOL;
+        case T_VEC: return CMP_VECTOR;
+        case T_JAVA: return CMP_JAVA;
+        default: return CMP_OTHER;
     }
 }
 static int compare_raw(Value a, Value b); /* fwd: vectors compare element-wise */
@@ -125,46 +129,51 @@ static int compare_vectors(PVec *a, PVec *b) {
     }
     return 0;
 }
-/* Three-way comparison behind `compare` and the sorted collections, in the
- * order described in the file header: negative, zero or positive, with the
- * JVM's magnitude for text and chars. Bytes compare as the equal Longs.
- * Does not allocate. */
-static int compare_raw(Value a, Value b) {
-    if (a == NIL || b == NIL) {
-        return (b == NIL) - (a == NIL); /* nil sorts first (#1059) */
+/* Throw the cast used by the left operand's JVM compareTo implementation.
+ * GC: die_cast roots the rejected operand. Does not return. */
+static __attribute__((cold)) _Noreturn void compare_type_error(CompareClass class, Value a, Value b) {
+    const char *fatal = "compare: valores incompatíveis";
+    switch (class) {
+        case CMP_NUMBER: die_cast("java.lang.Number", NULL, b, fatal);
+        case CMP_STRING: die_cast("java.lang.String", NULL, b, fatal);
+        case CMP_KEYWORD: die_cast("clojure.lang.Keyword", NULL, b, fatal);
+        case CMP_SYMBOL: die_cast("clojure.lang.Symbol", NULL, b, fatal);
+        case CMP_VECTOR: die_cast("clojure.lang.IPersistentVector", NULL, b, fatal);
+        case CMP_CHAR: die_cast("java.lang.Character", NULL, b, fatal);
+        case CMP_BOOL: die_cast("java.lang.Boolean", NULL, b, fatal);
+        default: die_cast("java.lang.Comparable", NULL, a, fatal);
     }
-    if (IS_CHAR(a) && IS_CHAR(b)) {
-        return (int)CHAR_CP(a) - (int)CHAR_CP(b); /* Character.compareTo (#1243) */
-    }
-    a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
-    b = num_unbyte(b);
-    if (num_is_exact(a) && num_is_exact(b)) return exact_compare(a, b); /* ADR-0026, ADR-0027 */
-    /* Ordering class: number, string, keyword, symbol, then remaining Values. */
-    int ca = compare_class(a);
-    int cb = compare_class(b);
-    if (ca == 0 && cb == 0) {
-        return compare_doubles(a, b); /* at least one double (#911) */
-    }
-    if (ca == 6 || cb == 6) {
-        return (int)jvm_hooks.relate(JAVA_COMPARE, a, b); /* Comparable (#601) */
-    }
-    if (ca != cb) return ca < cb ? -1 : 1;
-    if (ca == 1) {
-        return cmp_text(((Str *)a)->data, ((Str *)a)->len, ((Str *)b)->data, ((Str *)b)->len);
-    }
-    if (ca == 2 || ca == 3) {
-        return cmp_named((Str *)a, (Str *)b);
-    }
-    if (ca == 4) {
-        return compare_vectors((PVec *)a, (PVec *)b);
-    }
-    /* Equal composites compare as zero; identity breaks remaining ties. */
-    if (cljn_equal_raw(a, b)) return 0;
-    return a < b ? -1 : 1;
 }
-/* Compare two Values as `clojure.core/compare`: a tagged fixnum, negative, zero
- * or positive, with `compareTo`'s magnitude for text and chars (#1243); does
- * not allocate. */
+
+/* Three-way natural comparison shared by compare and sorted collections.
+ * Compatible native operands need no allocation except for exact arithmetic.
+ * GC: callers keep both values reachable across calls and exceptions. */
+static int compare_raw(Value a, Value b) {
+    if (a == b) return 0;
+    if (a == NIL || b == NIL) return (b == NIL) - (a == NIL);
+    Value x = num_unbyte(a);
+    Value y = num_unbyte(b);
+    if (num_is_exact(x) && num_is_exact(y)) return exact_compare(x, y);
+    CompareClass ca = compare_class(x);
+    CompareClass cb = compare_class(y);
+    if (ca == CMP_JAVA || cb == CMP_JAVA) {
+        return (int)jvm_hooks.relate(JAVA_COMPARE, x, y);
+    }
+    if (ca != cb) compare_type_error(ca, a, b);
+    switch (ca) {
+        case CMP_NUMBER: return compare_doubles(x, y);
+        case CMP_STRING: return cmp_text(((Str *)a)->data, ((Str *)a)->len,
+                                         ((Str *)b)->data, ((Str *)b)->len);
+        case CMP_KEYWORD: case CMP_SYMBOL: return cmp_named((Str *)a, (Str *)b);
+        case CMP_VECTOR: return compare_vectors((PVec *)a, (PVec *)b);
+        case CMP_CHAR: return (int)CHAR_CP(a) - (int)CHAR_CP(b);
+        case CMP_BOOL: return a == TRUEV ? 1 : -1;
+        default: compare_type_error(ca, a, b);
+    }
+}
+
+/* Return the tagged comparison result. Throws ClassCastException for
+ * incomparable values. GC: caller roots both operands. */
 Value cljn_compare(Value a, Value b) { return MK_FIX(compare_raw(a, b)); }
 
 /* The plain vector `[a b]`, built in a no-GC region so `a` and `b` need no
@@ -284,8 +293,9 @@ static Value tn_insert(Value hv, Value cmp, Value key, Value val, int *added) {
 }
 /* Value stored under `key` in the tree `hv` ordered by `cmp`, or MNOTFOUND.
  * O(log n) comparisons; allocates only through a comparator. GC: the caller
- * roots the collection that holds `hv`; the collector does not move nodes. */
-static Value tn_get(Value hv, Value cmp, Value key) {
+ * roots the collection that holds `hv`; the collector does not move nodes.
+ * Keep one traversal for get and contains instead of duplicating it at each call. */
+static __attribute__((noinline)) Value tn_get(Value hv, Value cmp, Value key) {
     while (hv != NIL) {
         TNode *h = (TNode *)hv;
         int c = sorted_cmp(cmp, key, h->key);
@@ -410,6 +420,105 @@ static Value sorted_seq(Value m, int mode) {
     cljn_gc_popn(1);
     return r;
 }
+/* ABI: const flags of __cljn-sorted-range, as passed by compiled core. */
+enum SortedRangeFlags {
+    RANGE_LOW = 1,
+    RANGE_HIGH = 2,
+    RANGE_LOW_OPEN = 4,
+    RANGE_HIGH_OPEN = 8,
+    RANGE_DESCENDING = 16,
+    RANGE_REQUIRE_START = 32
+};
+
+typedef struct {
+    Value cmp;
+    Value low;
+    Value high;
+    int entries;
+} SortedRange;
+
+/* Prepend the item of a rooted tree node onto the rooted accumulator.
+ * GC: root a freshly allocated map entry while allocating its cons cell. */
+static void sorted_range_prepend(const TNode *node, int entries) {
+    Value item = entries ? cljn_vec_pair(node->key, node->val) : node->key;
+    cljn_gc_push(item);
+    Value acc = cljn_cons(item, gc_stack[gc_sp - 2]);
+    cljn_gc_popn(1);
+    gc_stack[gc_sp - 1] = acc;
+}
+
+/* Collect a subtree in reverse traversal order because the accumulator is
+ * built by prepending. Each bound is checked only on its search frontier.
+ * GC: the caller roots the original tree and bounds, including across Lisp
+ * comparator calls. The accumulator is the top root at each entry. */
+static void sorted_range_collect(Value root, const SortedRange *range, unsigned flags) {
+    if (root == NIL) return;
+    const TNode *node = (const TNode *)root;
+    int low = flags & RANGE_LOW ? sorted_cmp(range->cmp, node->key, range->low) : 1;
+    if (low < 0) {
+        sorted_range_collect(node->right, range, flags);
+        return;
+    }
+    int high = flags & RANGE_HIGH ? sorted_cmp(range->cmp, node->key, range->high) : -1;
+    if (high > 0) {
+        sorted_range_collect(node->left, range, flags);
+        return;
+    }
+    int descending = flags & RANGE_DESCENDING;
+    Value left = low != 0 ? node->left : NIL;
+    Value right = high != 0 ? node->right : NIL;
+    sorted_range_collect(descending ? left : right, range,
+                         flags & ~(descending ? RANGE_HIGH : RANGE_LOW));
+    if ((low != 0 || !(flags & RANGE_LOW_OPEN)) &&
+        (high != 0 || !(flags & RANGE_HIGH_OPEN))) {
+        sorted_range_prepend(node, range->entries);
+    }
+    sorted_range_collect(descending ? right : left, range,
+                         flags & ~(descending ? RANGE_LOW : RANGE_HIGH));
+}
+
+/* Whether the inclusive starting bound has any candidate in the tree.
+ * Comparing the opposite extreme avoids enumerating a suffix just to
+ * distinguish nil from the empty result of a subsequent range filter.
+ * GC: the input tree and the bounds remain rooted across the comparator. */
+static int sorted_range_has_start(Value root, const SortedRange *range, unsigned flags) {
+    if (root == NIL) return 0;
+    int descending = flags & RANGE_DESCENDING;
+    const TNode *node = (const TNode *)root;
+    Value next = descending ? node->left : node->right;
+    while (next != NIL) {
+        node = (const TNode *)next;
+        next = descending ? node->left : node->right;
+    }
+    if (descending) return sorted_cmp(range->cmp, node->key, range->high) <= 0;
+    return sorted_cmp(range->cmp, node->key, range->low) >= 0;
+}
+
+/* Materialize sorted keys or entries between the selected bounds, in the
+ * requested order, returning an empty list for an empty range. REQUIRE_START
+ * returns nil if no candidate reaches the inclusive start in that direction.
+ * The flags distinguish absent bounds from nil keys. O(log n + k) visited nodes.
+ * GC: may allocate or invoke the comparator, which can throw. The caller
+ * roots `coll`, `low` and `high`. ABI: sorted_range. */
+Value cljn_sorted_range(Value coll, Value low, Value high, Value flags) {
+    int type = obj_type(coll);
+    if (type != T_SMAP && type != T_SSET) {
+        die("sorted-range: coleção ordenada inválida");
+    }
+    const Sorted *sorted = (const Sorted *)coll;
+    SortedRange range = {sorted->cmp, low, high, type == T_SMAP};
+    cljn_gc_push(EMPTY);
+    unsigned bounds = (unsigned)FIX(flags);
+    sorted_range_collect(sorted->root, &range, bounds);
+    Value result = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    if (result == EMPTY && (bounds & RANGE_REQUIRE_START) &&
+        !sorted_range_has_start(sorted->root, &range, bounds)) {
+        return NIL;
+    }
+    return result;
+}
+
 /* Test whether every tree key belongs to another set representation. */
 static int tn_all_in(Value node, Value other) {
     if (node == NIL) return 1;

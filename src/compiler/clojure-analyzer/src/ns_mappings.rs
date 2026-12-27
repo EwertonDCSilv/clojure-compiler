@@ -80,6 +80,11 @@ impl NamespaceTable {
         for target in refers.all {
             self.refer_all.insert(format!("(quote {target})"));
         }
+        for (target, names) in refers.omitted {
+            for name in names {
+                self.exclude.insert(format!("(quote {target}/{name})"));
+            }
+        }
         for (short, class) in refers.imports {
             self.classes
                 .insert(format!("(quote {short}) (quote {class})"));

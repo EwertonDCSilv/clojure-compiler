@@ -21,6 +21,8 @@ pub(super) struct Refs {
     aliases: HashMap<String, String>,
     referred: HashMap<String, String>,
     refer_all: Vec<String>,
+    omitted: HashMap<String, Vec<String>>,
+    renamed: HashMap<String, (String, String)>,
     required: Vec<String>,
 }
 
@@ -51,19 +53,42 @@ impl Refs {
     }
 
     /// Namespaces that may provide `name` unqualified, most specific first.
-    pub(super) fn refer_targets<'r>(&'r self, name: &str) -> impl Iterator<Item = &'r str> {
+    pub(super) fn refer_targets<'r>(&'r self, name: &'r str) -> impl Iterator<Item = &'r str> {
         self.referred
             .get(name)
             .map(String::as_str)
             .into_iter()
-            .chain(self.refer_all.iter().map(String::as_str))
+            .chain(
+                self.refer_all.iter().filter_map(move |target| {
+                    self.refers_all(target, name).then_some(target.as_str())
+                }),
+            )
     }
 
     /// Whether `name` of namespace `target` is referred here, by name or by
     /// `:refer :all`/`:use`.
     pub(super) fn refers(&self, target: &str, name: &str) -> bool {
         self.referred.get(name).is_some_and(|from| from == target)
-            || self.refer_all.iter().any(|from| from == target)
+            || self
+                .renamed
+                .get(name)
+                .is_some_and(|(from, _)| from == target)
+            || (self.refer_all.iter().any(|from| from == target) && self.refers_all(target, name))
+    }
+
+    /// The original namespace and name of a macro referred under a new name.
+    pub(super) fn renamed_target(&self, name: &str) -> Option<(&str, &str)> {
+        self.renamed
+            .get(name)
+            .map(|(target, original)| (target.as_str(), original.as_str()))
+    }
+
+    /// Whether a wholesale referral allows this name.
+    fn refers_all(&self, target: &str, name: &str) -> bool {
+        !self
+            .omitted
+            .get(target)
+            .is_some_and(|names| names.iter().any(|n| n == name))
     }
 
     /// Every namespace this declaration requires or uses.
@@ -77,11 +102,19 @@ impl Refs {
         for alias in spec.aliases {
             self.aliases.insert(alias.name, spec.lib.clone());
         }
-        for name in spec.refers.names {
+        for name in spec.refers.referred() {
             self.referred.insert(name, spec.lib.clone());
+        }
+        for (original, renamed) in spec.refers.renamed() {
+            self.renamed
+                .insert(renamed.clone(), (spec.lib.clone(), original.clone()));
         }
         if spec.refers.all {
             self.refer_all.push(spec.lib.clone());
+            self.omitted
+                .entry(spec.lib.clone())
+                .or_default()
+                .extend(spec.refers.omitted().cloned());
         }
         self.required.push(spec.lib);
     }

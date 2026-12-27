@@ -190,6 +190,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),
         "__cljn-sorted-empty-by" => Prim::Query(QueryOp::SortedEmptyBy),
         "__cljn-sorted-comparator" => Prim::Query(QueryOp::SortedComparator),
+        "__cljn-sorted-range" => Prim::Query(QueryOp::SortedRange),
         "__cljn-to-bigdec" => Prim::Query(QueryOp::ToBigDec),
         "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
         "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),

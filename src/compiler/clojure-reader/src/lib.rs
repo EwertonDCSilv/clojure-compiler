@@ -167,6 +167,8 @@ struct Reader<'a> {
     len: u32,
     pos: usize,
     text: &'a str,
+    /// Whether to read EDN instead of Clojure source syntax.
+    edn: bool,
     resolver: Option<Resolver>,
     gensyms: Option<std::collections::BTreeMap<String, Name>>,
     next_gensym: usize,
@@ -203,6 +205,7 @@ impl<'a> Reader<'a> {
             len: text.len() as u32,
             pos: 0,
             text,
+            edn: false,
             resolver: None,
             gensyms: None,
             next_gensym: 0,
@@ -271,9 +274,11 @@ impl<'a> Reader<'a> {
                 }
                 // A shebang occupies the same trivia category as a comment.
                 Some(';') => self.skip_line_comment(),
-                Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
+                Some('#') if !self.edn && self.peek2() == Some('!') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('_') => self.nested(Self::skip_discarded_form)?,
-                Some('#') if self.peek2() == Some('?') => self.nested(Self::read_conditional)?,
+                Some('#') if !self.edn && self.peek2() == Some('?') => {
+                    self.nested(Self::read_conditional)?
+                }
                 _ => return Ok(()),
             }
         }
@@ -320,11 +325,11 @@ impl<'a> Reader<'a> {
             '"' => self.read_string(start),
             '\\' => self.read_char(start),
             ':' => self.read_keyword(start),
-            '\'' => self.read_prefix_form(start, PrefixForm::Quote),
-            '@' => self.read_prefix_form(start, PrefixForm::Deref),
+            '\'' if !self.edn => self.read_prefix_form(start, PrefixForm::Quote),
+            '@' if !self.edn => self.read_prefix_form(start, PrefixForm::Deref),
             '^' => self.read_meta(start, "^"),
-            '`' => self.read_syntax_quote(start),
-            '~' => self.read_unquote(start),
+            '`' if !self.edn => self.read_syntax_quote(start),
+            '~' if !self.edn => self.read_unquote(start),
             '#' => self.read_dispatch(start),
             _ => self.read_atom(start),
         }
@@ -334,6 +339,14 @@ impl<'a> Reader<'a> {
     /// metadata, namespaced map or tagged literal; `#<` and `#=` are rejected.
     fn read_dispatch(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // Consume '#'.
+        if self.edn
+            && self
+                .peek()
+                .is_some_and(|c| matches!(c, '\'' | '(' | '"' | '^' | '?'))
+        {
+            self.bump();
+            return Err(self.err("E0019", "macro indisponível em EDN", self.span_from(start)));
+        }
         match self.peek() {
             Some('{') => {
                 let (items, span) = self.read_coll(start, '{', '}')?;
@@ -521,6 +534,9 @@ impl<'a> Reader<'a> {
             self.bump();
         }
         let tok = self.read_token_str(TokenKind::Symbolic);
+        if self.edn && (auto || tok.contains(['@', '~', '`'])) {
+            return Err(self.invalid_token(&tok, self.span_from(start)));
+        }
         if tok.is_empty() {
             return Err(self.err("E0018", "keyword vazia", self.span_from(start)));
         }
@@ -560,6 +576,9 @@ impl<'a> Reader<'a> {
         };
         let tok = self.read_token_str(kind);
         let span = self.span_from(start);
+        if self.edn && tok.contains(['@', '~', '`']) {
+            return Err(self.invalid_token(&tok, span));
+        }
         if tok.is_empty() {
             let c = self.peek().unwrap_or('?');
             self.bump();
@@ -629,7 +648,7 @@ impl<'a> Reader<'a> {
     fn read_token_str(&mut self, kind: TokenKind) -> String {
         let mut s = String::new();
         while let Some(c) = self.peek() {
-            if is_terminator(c, kind) {
+            if is_terminator(c, kind) && !(self.edn && matches!(c, '\'' | '@' | '~' | '`')) {
                 break;
             }
             s.push(c);

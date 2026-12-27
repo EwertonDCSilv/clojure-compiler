@@ -98,6 +98,8 @@ pub enum QueryOp {
     /// `__cljn-sorted-comparator`: the comparator function of a sorted map or
     /// set, or nil for natural order and for any other value (#1132).
     SortedComparator,
+    /// `__cljn-sorted-range`: sorted traversal with optional lower and upper bounds.
+    SortedRange,
     /// `__cljn-to-bigdec`: a number or string as a `java.math.BigDecimal`, as
     /// `bigdec` converts it; nil for any other value (ADR-0027, #914).
     ToBigDec,
@@ -215,6 +217,7 @@ impl QueryOp {
             | QueryOp::HashEq
             | QueryOp::ProcessControl
             | QueryOp::Bits => 3,
+            QueryOp::SortedRange => 4,
         }
     }
 }

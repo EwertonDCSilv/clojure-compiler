@@ -813,6 +813,9 @@ a91863f7879f033394674590ee1ee36530433b8738a26bbd9be1fca09e95643e  level-b-semant
 f23519844f1333b93c96a4ed67853119091fd3cb7e7a15f5d9db000e7ac3716a  level-b-semantics/collections/char-and-short-arrays/case.toml
 2a39bee45a55bf5b3f54c5a359edb62004aef0c135a1f83cb5cb98ce82ad2850  level-b-semantics/collections/char-and-short-arrays/expected.stdout
 41a3feabb9ee0010fc4816c1467c74cd342aa67b231681cf564b086f67ae7fa7  level-b-semantics/collections/char-and-short-arrays/input.clj
+6fc5e1a2c7a9cb6081a0584a9de028147aecb5e7b2524f6b023eb6e4b6f312e6  level-b-semantics/collections/compare-incompatible/case.toml
+b71c46ba173b50347bbd71c6e18e2caf0cb1d1741c6084723c5dbfa4f4adbaf5  level-b-semantics/collections/compare-incompatible/expected.stdout
+277caaca89704a7a9c4d4f49d24ed444e236226bc55853df9ac911905b5eef14  level-b-semantics/collections/compare-incompatible/input.clj
 34ae5632c8a8f2dcf84cb19b920f61474425655ee0e9a7c0a0fddadb7290869f  level-b-semantics/collections/controlled-state-histories/case.toml
 8d2eac8ca1d099bde5a9be6c0e2f3512f004c9c9ce65c1e4bbda688b465a479b  level-b-semantics/collections/controlled-state-histories/expected.stdout
 2727b66b9f8a158ef09a55a07155659236d8d1835b16734f759bb5dc28550405  level-b-semantics/collections/controlled-state-histories/input.clj
@@ -837,7 +840,13 @@ dfa4ba94270f2fa2f9eb4ff5deaed4ecf789adbd3c87a8de609c3dc08c8f7981  level-b-semant
 5b8583368a0ef36ee70b8bbdf827058cc7858c62a3204ea183c91480559d01f1  level-b-semantics/collections/sets/case.toml
 ce64ab5a40ae554b300ad940a54cfee5de41dc41af891f312c096545b8898122  level-b-semantics/collections/sets/expected.stdout
 6569264606a2b4208f6aac979757cf30af7b89f7ea1e98fd8ae8d736a2ababd5  level-b-semantics/collections/sets/input.clj
-8d513ee7f41e577ded90321b6dd2e95e45d681524ac72af412d79a3ebdc9838d  level-b-semantics/collections/sorted-text-order/case.toml
+630284dbabb6b9e9ea3b541c15e3d9b7d35a453fb242e260934f5421d03ed5b5  level-b-semantics/collections/sorted-host-ranges/case.toml
+6bf9e3ee2f6c86c3eface4dbafac6f080120a451fac67823d3fcde18edbb4da8  level-b-semantics/collections/sorted-host-ranges/expected.stdout
+002cc7a934a9ce7970a11ee18c1f3d268851cec3862190a140428aa85477baf2  level-b-semantics/collections/sorted-host-ranges/input.clj
+825059cac67d14faab8a65e8b397ec78885be3eabd1067774f3aa80f700d196a  level-b-semantics/collections/sorted-subsequences/case.toml
+f5bd62467d220e01904d8f29a31b034e63628bf54ad30ab1d3c19d6dad2aef73  level-b-semantics/collections/sorted-subsequences/expected.stdout
+55c9ae690d080f1989135107d4a88ce8c40849d664bce51feb505bd4ded24ce1  level-b-semantics/collections/sorted-subsequences/input.clj
+372b110df1d15754bdafef7c52a87920a74a2138b6200e24e53264c972a1edf7  level-b-semantics/collections/sorted-text-order/case.toml
 f57a713e564c531f65b2ee2d0bca9dc00dcd5b0de42209541e033d7e3ed49981  level-b-semantics/collections/sorted-text-order/expected.stdout
 4097238412ac38db2338e2ea54fe82a1c69ba5bc6ff03709437a67f4fd58be7e  level-b-semantics/collections/sorted-text-order/input.clj
 59c5962b0a7c5ded74b7a8eb6d9c78ecf5f5730f7516c2fbb2773e89cc7121cc  level-b-semantics/collections/structural-equality/case.toml
@@ -1044,6 +1053,9 @@ ab1d7a207f3a3a37d30e783946e0c9d3817a824a8a089f0fb841d3f6bd66976b  level-b-semant
 8a73da59e99896a9bc9175b00d728befc02caa39666408fb0753a8163ff1599d  level-b-semantics/gc/loop-garbage/case.toml
 0be508172e87a2af98f344d18610bbaaa0e6bbfcef0c7804b24457f839e129c9  level-b-semantics/gc/loop-garbage/expected.stdout
 4d44350735e75bc2934f0a4fba9a27cf76eb1d9f7de591ab80f35d2157cb8da3  level-b-semantics/gc/loop-garbage/input.clj
+37b93d0bcfbaf8b951b2082d52ebd571d3a677f7481058ec6b214271cc4d85f8  level-b-semantics/interop/array-list-buffer/case.toml
+0d247b88cef38b957e07c7fa712e59ae9633d61186df74f176a7cf1582a7851e  level-b-semantics/interop/array-list-buffer/expected.stdout
+e53f6fae552200246ada9dfb64886f553d2fb26f036a6b83376dd95038fe2f25  level-b-semantics/interop/array-list-buffer/input.clj
 f50cbdf99517533bc339c202f590ad96e9c1057a9da56ef7c17a842c056e0683  level-b-semantics/interop/atomic-reference-entry-iterator/case.toml
 5eacad81ec06487a65581c6dbb50c0b4425e9af75b8d42449fa299a859849472  level-b-semantics/interop/atomic-reference-entry-iterator/expected.stdout
 c04edf227d716a8d3d5987aeddea28b815f61cc9cf49dc0184f1e4e5ce127635  level-b-semantics/interop/atomic-reference-entry-iterator/input.clj
@@ -1104,6 +1116,9 @@ a8984ba5ac093c4991b88337a26cda6bd7d042619eeccfca24323b1ed3cfd6b4  level-b-semant
 ec2ce6762ca7adbed2ba4a2c2d917939a43f5e655985c43d5f83078fdec3ab82  level-b-semantics/interop/linked-list/case.toml
 d72136e2a79b16d066adc832ab8a7d296433e9440d54644ed6f4fc8af9e8b239  level-b-semantics/interop/linked-list/expected.stdout
 5beb47ab3723e2c1e9e5e196ae48330fbd381532853e2904e8718f00d4447e98  level-b-semantics/interop/linked-list/input.clj
+129ba675ea42dc9a54e38a6f6db046ecb90e9da5bb556f31a644beb4ef69a0ec  level-b-semantics/interop/native-iterators/case.toml
+9747f9d8b550f47a132d39324b8f57f3cdded8f06e42062bdf5a51aab0df29d7  level-b-semantics/interop/native-iterators/expected.stdout
+e2416f02e38a088865d843a47fa75efc7d5b2e56a96e88091f513f379882c185  level-b-semantics/interop/native-iterators/input.clj
 d27396541862860a92d50ccb406633b7583684c19e6141f6fbe509efff6e8079  level-b-semantics/interop/nominal-marker-interface/case.toml
 bd95f8dc16e560480d7892be8825e079ded1727c6fa7a881b408b8d4a86a8027  level-b-semantics/interop/nominal-marker-interface/expected.stdout
 a679fad4f26effda2a7f513fa773dbb946292598c05e62c0c3059d1d1e1a14b5  level-b-semantics/interop/nominal-marker-interface/input.clj
@@ -1631,6 +1646,10 @@ ca04ff9e995c0b2977d72ceca992a7a2d110e606367b049996a0c442e0445a00  level-b-semant
 31bd5ee0a39ced4644e929f1af584c3abc5d0aacee90ee1ec40fc06b7b0491bf  level-b-semantics/namespaces/excluded-core-forms/excluded/lib/forms.clj
 2fedbe66ebdc297d37f8b62d1e5604f2d15324a1f8384ad2b720bdfe56c06727  level-b-semantics/namespaces/excluded-core-forms/expected.stdout
 29846fafa735ae2555c64beba949114bbf6405321e10002eadfb3689d8da2f68  level-b-semantics/namespaces/excluded-core-forms/input.clj
+c399ba5dd10c99bc361649eb6a93169732dd22d18a4d84a686d5aecf8d0b39f0  level-b-semantics/namespaces/libspec-lists/case.toml
+4019c5e892fb9430425c7e96dfe48e3c9e0e6b18355538e1df9c3899a8a37929  level-b-semantics/namespaces/libspec-lists/expected.stdout
+c8d73221dbe4ae04ecd09b0280d2d5eb00009c22461882e2c79caa795c4f12f8  level-b-semantics/namespaces/libspec-lists/input.clj
+15de0b2ff9641e0ca432772ecf3cf8c5efab49bda88a1c11aaa74b952753dfe0  level-b-semantics/namespaces/libspec-lists/libspec/ops.clj
 7e30413990fe95c4791f4e09cd1d490b95954e6fb171c893ebb718a371d9e8cc  level-b-semantics/namespaces/multimethods-per-namespace/case.toml
 709dd446a745cd524f53af5e93714b1f7e947dac5b5a08cd90fc5d170592e2e3  level-b-semantics/namespaces/multimethods-per-namespace/dup/a.clj
 50e056e12e21341446ee2827c3b55faa51e6035ab60afab03862e881646e71b6  level-b-semantics/namespaces/multimethods-per-namespace/dup/b.clj
@@ -1805,6 +1824,9 @@ c30ccdbc404ee287b86bd345f9b61c360e73ec26e10442aaca024415083358d8  level-b-semant
 a552db9cb0aa4aecc9e0d6fff0e1e211ca4e45915ae5b4ccc3fa9d6674fa2abf  level-b-semantics/records-protocols/protocol-superclass-dispatch/case.toml
 b5e12c68e1112da55d0de89a13b81b6280b46900854a24567ef16906a65d1524  level-b-semantics/records-protocols/protocol-superclass-dispatch/expected.stdout
 cfab22ae38edc9205b4141e08e5956ef9fbb9f2288a67d9666aadf7f2fa2ef75  level-b-semantics/records-protocols/protocol-superclass-dispatch/input.clj
+ba2b3c5999903e12177cbfad9f9fb34b031daaa3d9d820208f040af6d62b3478  level-b-semantics/records-protocols/record-dissoc/case.toml
+0a7e0c882db5acd0b5df2b58d32c5aab1752d0de43c1b984296cda2a4fb23a7c  level-b-semantics/records-protocols/record-dissoc/expected.stdout
+177a40a2b998c9c7bf24232682dc298b8d4b88cb9df3c16fbda30a3d71e6e258  level-b-semantics/records-protocols/record-dissoc/input.clj
 1ff6580a12395be819687607fee42c98db23d54812948496090b75e846903014  level-b-semantics/records-protocols/record-factory-type/case.toml
 0c8143316b092b347e55e683fc6e1ca7d63b82cecaf515067ac62923edf85406  level-b-semantics/records-protocols/record-factory-type/expected.stdout
 b8378ac8a805503fca3f71537aa7f7965848e4a5b4a64fef3e9a2f4d56988ec6  level-b-semantics/records-protocols/record-factory-type/input.clj
@@ -2683,7 +2705,7 @@ d9736bcd8bd834a4963beb95edb20b8775e6fd7d066fa7bc8a6f9b9ace4a0a68  level-c-stdlib
 2750afb4d7696c28000126f8c6d8de18082ded9d1d6545bc05d5a5781a2dc698  level-c-stdlib/clojure-core/drop-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/drop-invalid-arity/expected.stderr
 bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib/clojure-core/drop-invalid-arity/input.clj
-c5d5e0a2958cace8fc3a292385350735fe6d6e6cf3b6d0a7e0499b20b4f0796f  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/case.toml
+a498aefb6095ec697cb42135e6337426a88a8fb2964956933988ab6a66bc09c4  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/case.toml
 bbfad387d9dedf9ec1bc07973e3912d8b250da109a10e82673e5b634b452329f  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/expected.stdout
 1d60e3420903762398049cb072c4747e6087651ab1bd41dc2086492f3cb4355b  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/input.clj
 e120fee17ab06997a10c2a642892db249d203d610d18ddf95b0e4696e054c4eb  level-c-stdlib/clojure-core/drop/case.toml
@@ -2728,7 +2750,7 @@ e593233143845310f3d4907334d4dc4ead2f62ec24aabf6373eba8c85a9eb0f1  level-c-stdlib
 3b4754a5d3226122e4102d8401cc24a3d1e6b2ff6d9ff04a1568a8b09fd3722c  level-c-stdlib/clojure-core/fnil/case.toml
 b1f284554e4492138b488b52a10497dc997760e3729195ad073b4efe9b1848e9  level-c-stdlib/clojure-core/fnil/expected.stdout
 44ac75ba1367119b77730b72ef338682e7bfc4cee78623fd4cbe977d95a9eb8d  level-c-stdlib/clojure-core/fnil/input.clj
-b7df62d32ce19855c2869c8c6f02a284a674750468eb33fed3dbef65d1630457  level-c-stdlib/clojure-core/format-floating-point/case.toml
+8d27357dc32bb23ae62db0b4712b19a770d5ea3a7404fec55fa448a5cb4d343c  level-c-stdlib/clojure-core/format-floating-point/case.toml
 4286e2ebc76c8829b66401f59df85d4c0880da6863edfd12e50b28f6603b3c3f  level-c-stdlib/clojure-core/format-floating-point/expected.stdout
 e7de297f2c7ffc211cf05b8d5d70d69a8794585bd78b2047eeabae2b02a15d6a  level-c-stdlib/clojure-core/format-floating-point/input.clj
 5eebb7f847991c7a404130ecf6e745248c1ea64b0b01b2dbe4fb591d11f7eb11  level-c-stdlib/clojure-core/format/case.toml
@@ -3104,7 +3126,7 @@ d2a2972a6b66cc92b3dd28752f9f8e4dbe88536287fa139c44544b4c075f1472  level-c-stdlib
 6538b806a856e255958ffa7ca1083fb4b1d48549d0f20af5d8a8cf90e9f3acea  level-c-stdlib/clojure-core/read-eval-var/case.toml
 fbc52edbbd9c4674f5ac3c241da1c2cd09dc5ae76b494f65778d4523eef25333  level-c-stdlib/clojure-core/read-eval-var/expected.stdout
 5b72bd2242d254d4a397a3f14c33e98306910cdd4ff702e7c5612d7d3ff6e391  level-c-stdlib/clojure-core/read-eval-var/input.clj
-c9e01e80f2206893f242c204b032767cb64e4d411b850574823b2f813b20feba  level-c-stdlib/clojure-core/read-string-forms/case.toml
+6a308e2ce86b4734b87fa76f42966509db8b6cec852694275f18ea52adf4e87c  level-c-stdlib/clojure-core/read-string-forms/case.toml
 e3310e5ca770693f306f206d42eb7418a737b91182e827011592ce18e3a57eb7  level-c-stdlib/clojure-core/read-string-forms/expected.stdout
 859fe899efe36289272b2944aa915981573d0bc409ec2c17c36e21555d4a71b4  level-c-stdlib/clojure-core/read-string-forms/input.clj
 899002a2571fac1363ea936c11f52e91c1afa4ff1d7443f59086712c5f5d8d16  level-c-stdlib/clojure-core/readable-printing/case.toml
@@ -3215,7 +3237,7 @@ c6498bc9930a269c6a174761ce012860fd6281d21a7694cf4fe726ff679a1579  level-c-stdlib
 6bc794e9acdc1cea9c24f2b10ffeb2f8760c48eae8c369c4838666bfecf952dc  level-c-stdlib/clojure-core/select-keys/case.toml
 3f577d907fe325e94d4529cecd022c4aac9bc4540ba74d41d86a4ae4dcf7d6dc  level-c-stdlib/clojure-core/select-keys/expected.stdout
 51f0a63570f15c17a925f8a1bea90d73acd4efd60c5e1839934674e60a0f2d3f  level-c-stdlib/clojure-core/select-keys/input.clj
-467742be56b8a2c2beb84a778b00d970055356e5212b9e200fd8e03409a587ae  level-c-stdlib/clojure-core/seq-coercion-errors/case.toml
+e62f0dc0fd45c46e52df6a08aab3f910062cf120e642312f640999ba0aa84085  level-c-stdlib/clojure-core/seq-coercion-errors/case.toml
 6980002c20296f58cc2a8c6185ad9191ba6722de952d2fc9e55306e9ce848c67  level-c-stdlib/clojure-core/seq-coercion-errors/expected.stdout
 cc4ff3d4c4f0e9a90e76d83c2b1882d21ea93c16b619911caa8989033f5648c2  level-c-stdlib/clojure-core/seq-coercion-errors/input.clj
 ce3e6d938941993b6434487bf247b3bd035ffedc18166d4c1d29d4a6d729449a  level-c-stdlib/clojure-core/seq-invalid-arity/case.toml
@@ -3245,7 +3267,7 @@ de49eb780cff5f1a24f2f35751c0c248bf3f08b5bcb6ae5be21c151adbd4d1d9  level-c-stdlib
 8f71a83b35c01136725c71932934e7684731adeb6338b56b3a5d8e9aee64bff8  level-c-stdlib/clojure-core/sequential-q/case.toml
 70b34992a889b6f2bf9ddf76afc67798758b09d19dcbcf8123e04e34994e4edb  level-c-stdlib/clojure-core/sequential-q/expected.stdout
 fb1a493bd962a17548f35710c2609df744b7c16ac0046300f081737f936d8f64  level-c-stdlib/clojure-core/sequential-q/input.clj
-7251a2c8debfbcd1393d99c929f425aa1c8d76957d2942718846271c0e287706  level-c-stdlib/clojure-core/set-from-collection/case.toml
+da77accfc94ccc93e6b3061cbccb933d69648196f87e939b15c3e2cd7bc9953e  level-c-stdlib/clojure-core/set-from-collection/case.toml
 2e9bf4adeb74bde7ca4eaad88ff0ee05e13f6881c1ce01039fbb9f77c9d962e0  level-c-stdlib/clojure-core/set-from-collection/expected.stdout
 51dfe1aba3cfa8e7d9ad24f84fa134c9c687cf4e464070c2ff0d770abbd265a0  level-c-stdlib/clojure-core/set-from-collection/input.clj
 19678935e833f3e7a77ca017fba6497ced5de89cda425577bf5bafb6b618882a  level-c-stdlib/clojure-core/some-invalid-arity/case.toml
@@ -3415,7 +3437,7 @@ bb83f04f5161d4da9ee95db3e9bc394a62fbe7d6108d3614b56dc1b369ac7653  level-c-stdlib
 a98bd475b2d0fd8ba1da2de072c78cb2cc8e2a5e008982f4c3558f41e45e9436  level-c-stdlib/clojure-edn/read/tagged/case.toml
 3cc54010351ee59acd6ce8c2333d391fb4626e89341365c10f95c74effd7a144  level-c-stdlib/clojure-edn/read/tagged/expected.stdout
 6d9c7525a45e3e6c8d78f0d7f72baf40f7dc34a42201fb21fad442f3ab0f5f5e  level-c-stdlib/clojure-edn/read/tagged/input.clj
-672f17f7f31d1008a7b8603e8af2c1ef34acf8aedd0eff939f60ef2469d27de3  level-c-stdlib/clojure-edn/read_string/boundary/case.toml
+7eca78b14641801fcbad837e9f738cdb7d15b31924d9dbd86708e052b03ecc58  level-c-stdlib/clojure-edn/read_string/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-edn/read_string/boundary/expected.stdout
 1bf82eeb5c615588d7cb99a3654333e4d3f4163625ddb1dd579e0e69d905491a  level-c-stdlib/clojure-edn/read_string/boundary/input.clj
 d46027cd719d3b353fb1ca3598103761c4039be7ffc9cf30a7eafbbe6f37bd69  level-c-stdlib/clojure-edn/read_string/error/case.toml
@@ -3424,7 +3446,7 @@ e84f6a5e7aa2e533d0e66a9d4a6151f2bca86a0a4a1ce7f8a95db087aa867250  level-c-stdlib
 8abfe573b2cd5a10c314c1a0c52743810968685353fdb9bafac49442fcd58f82  level-c-stdlib/clojure-edn/read_string/normal/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-edn/read_string/normal/expected.stdout
 e0b8387feb05ead7b7337fe92f1ba37d78483115b13404e88499646c9c7e306c  level-c-stdlib/clojure-edn/read_string/normal/input.clj
-ca814b4a0c9b8f3d09988ebba4c188421ba97af6d6582a351be95f13a3ead587  level-c-stdlib/clojure-edn/read_string/tagged/case.toml
+86a1fb629643ae0ba248d4b91266578d5a7124e96b0cbde8c01357d86cd735bb  level-c-stdlib/clojure-edn/read_string/tagged/case.toml
 eeff1dcffae969f5adb64b06604f925162267853e05aa05cd27354096008ff6d  level-c-stdlib/clojure-edn/read_string/tagged/expected.stdout
 273b3126d82c7f266623a3ecb5f69db0216f15915c48a146883c83f57217d5d3  level-c-stdlib/clojure-edn/read_string/tagged/input.clj
 2fcb1c933dbdfc7cd69a3a823c0e4c094d92f63fee7229bc932f7a3561aaa6e5  level-c-stdlib/clojure-instant/read-instant/case.toml

@@ -12,6 +12,15 @@ fn the_first_form_is_read_as_data() {
 }
 
 #[test]
+fn an_invalid_subsequent_form_is_not_read() {
+    assert_eq!(read("42 ["), Ok(Value::Int(42)));
+    assert_eq!(
+        read("a^b").map(|x| clojure_value::pr_str(&x)),
+        Ok("a".into())
+    );
+}
+
+#[test]
 fn text_without_a_form_is_an_eof_error() {
     assert_eq!(
         read("  ; nothing"),
@@ -48,6 +57,14 @@ fn edn_tags_become_markers_innermost_first() {
         "[(clojure.core/__cljn-edn-tag a/b [(clojure.core/__cljn-edn-tag inst \"2020\") 1])]"
     );
     assert_eq!(read_edn("{:k 1}"), "[{:k 1}]");
+}
+
+#[test]
+fn edn_discards_clojure_only_reader_macros() {
+    assert_eq!(read_edn("'x"), "['x]");
+    for text in ["@x", "~x", "#'x", "x@y", "#\"a\"", "::x", "#? (:clj 1)"] {
+        assert_eq!(read_edn(text), "nil", "{text}");
+    }
 }
 
 #[test]

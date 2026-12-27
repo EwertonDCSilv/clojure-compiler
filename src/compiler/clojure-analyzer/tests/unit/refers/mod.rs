@@ -54,7 +54,7 @@ fn import_specs_map_short_class_names_to_full_names() {
 fn rename_maps_new_names_and_hides_the_original() {
     let refers = refers_of(
         "(ns a (:require [clojure.core :refer [inc dec] :rename {dec minus-one}] \
-         [b :rename {x y, 1 z}]))",
+         [b :refer [x] :rename {x y, 1 z}]))",
     );
     assert_eq!(
         refers.renames.get("minus-one"),

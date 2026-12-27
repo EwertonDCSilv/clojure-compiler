@@ -142,6 +142,8 @@ pub(crate) struct Runtime {
     pub(crate) sorted_empty_by: FuncId, // (kind|sorted,comparator)->sorted coll
     // ABI: runtime/50_sorted_collections.c `cljn_sorted_comparator` (#1132).
     pub(crate) sorted_comparator: FuncId, // (coll)->comparator fn|nil
+    /// Native sorted-range traversal (collection, lower, upper, flags).
+    pub(crate) sorted_range: FuncId,
     // ABI: runtime/29_bigdec.c `cljn_to_bigdec` (ADR-0027, #914).
     pub(crate) to_bigdec: FuncId, // (x)->BigDecimal|nil (cljn_to_bigdec)
     // ABI: runtime/29_bigdec.c `cljn_bigdec_integer` (ADR-0027, #914).
@@ -336,7 +338,7 @@ pub(crate) struct Runtime {
     pub(crate) conj_bang: FuncId,   // (t,x)->t
     pub(crate) assoc_bang: FuncId,  // (t,k,v)->t
     pub(crate) dissoc_bang: FuncId, // (t,k)->t
-    pub(crate) make_record: FuncId, // (type_name,map)->record
+    pub(crate) make_record: FuncId, // (type_name,map,field_keys)->record
     // Protocol and capability dispatch.
     pub(crate) type_key: FuncId, // (v)->key
     /// `cljn_protocol_key`: the type key, or the `java.lang.Class` key of a
@@ -478,6 +480,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         ratio_part: f("cljn_ratio_part"),
         sorted_empty_by: f("cljn_sorted_empty_by"),
         sorted_comparator: f("cljn_sorted_comparator"),
+        sorted_range: f("cljn_sorted_range"),
         to_bigdec: f("cljn_to_bigdec"),
         bigdec_integer: f("cljn_bigdec_integer"),
         set_not_fn_hook: f("cljn_set_not_fn_hook"),

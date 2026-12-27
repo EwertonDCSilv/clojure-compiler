@@ -44,6 +44,8 @@ pub(crate) struct NamespaceRefers {
     pub(crate) names: HashMap<String, String>,
     /// Namespaces referred wholesale (`:refer :all`, `:use` without `:only`).
     pub(crate) all: Vec<String>,
+    /// Per-library names omitted from wholesale referrals.
+    pub(crate) omitted: HashMap<String, Vec<String>>,
     /// Imported short class name -> its fully qualified name (`:import`).
     pub(crate) imports: HashMap<String, String>,
     /// `:rename` new name -> its target namespace and original name.
@@ -68,14 +70,28 @@ impl NamespaceRefers {
         for name in spec.refers.referred() {
             self.names.insert(name, spec.lib.clone());
         }
-        for (original, new) in &spec.refers.renames {
+        for (original, new) in spec.refers.renamed() {
             self.names.remove(original);
             self.renames
                 .insert(new.clone(), (spec.lib.clone(), original.clone()));
         }
         if spec.refers.all {
             self.all.push(spec.lib.clone());
+            self.omitted
+                .entry(spec.lib.clone())
+                .or_default()
+                .extend(spec.refers.omitted().cloned());
         }
+    }
+
+    /// Wholesale referrals that leave `name` available under its own spelling.
+    pub(crate) fn all_targets<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a String> {
+        self.all.iter().filter(move |target| {
+            !self
+                .omitted
+                .get(*target)
+                .is_some_and(|names| names.iter().any(|n| n == name))
+        })
     }
 
     /// Records one `:import` spec, read by the shared `ns` grammar.
@@ -235,8 +251,7 @@ impl Analyzer<'_> {
             return Some(mangle(target, name)).filter(defined);
         }
         refers
-            .all
-            .iter()
+            .all_targets(name)
             .map(|target| mangle(target, name))
             .find(defined)
     }

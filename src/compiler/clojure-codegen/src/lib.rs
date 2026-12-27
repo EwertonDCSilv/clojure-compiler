@@ -1891,8 +1891,11 @@ impl<'a> FnGen<'a> {
         self.gc_push_val(map_val);
         let tn = self.make_kw_value(type_name);
         self.gc_push_val(tn);
-        let rec = self.call2(self.rt.make_record, tn, map_val);
-        self.gc_popn(2);
+        let keys: Vec<Ast> = pairs.into_iter().map(|(keyword, _)| keyword).collect();
+        let field_keys = self.gen_set(&keys, DuplicateKeys::LastWins)?;
+        self.gc_push_val(field_keys);
+        let rec = self.call3(self.rt.make_record, tn, map_val, field_keys);
+        self.gc_popn(3);
         Ok(rec)
     }
 

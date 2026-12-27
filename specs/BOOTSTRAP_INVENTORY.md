@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 230 | 372 | 212 | 18 | 160 | 161 |
+| `fn` | 551 | 234 | 375 | 216 | 18 | 159 | 158 |
 | `macro` | 79 | 55 | 48 | 43 | 12 | 5 | 19 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
-| `var` | 49 | 9 | 11 | 4 | 5 | 7 | 33 |
-| **all** | 702 | 308 | 453 | 273 | 35 | 180 | 214 |
+| `var` | 49 | 11 | 11 | 4 | 7 | 7 | 31 |
+| **all** | 702 | 314 | 456 | 277 | 37 | 179 | 209 |
 
 ## Names
 
@@ -70,10 +70,10 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `*default-data-reader-fn*` | var | - | - |
 | `*e` | var | - | - |
 | `*err*` | var | value | - |
-| `*file*` | var | - | - |
+| `*file*` | var | value | - |
 | `*flush-on-newline*` | var | value | - |
 | `*fn-loader*` | var | - | - |
-| `*in*` | var | - | - |
+| `*in*` | var | value | - |
 | `*math-context*` | var | - | - |
 | `*ns*` | var | value | core |
 | `*out*` | var | value | - |
@@ -385,7 +385,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `isa?` | fn | - | core |
 | `iterate` | fn | value | core |
 | `iteration` | fn | - | - |
-| `iterator-seq` | fn | - | - |
+| `iterator-seq` | fn | - | core |
 | `juxt` | fn | value | core |
 | `keep` | fn | - | core |
 | `keep-indexed` | fn | - | core |
@@ -537,7 +537,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `re-seq` | fn | value | core |
 | `read` | fn | - | core |
 | `read+string` | fn | - | - |
-| `read-line` | fn | - | primitive |
+| `read-line` | fn | value | primitive |
 | `read-string` | fn | value | primitive |
 | `reader-conditional` | fn | - | core |
 | `reader-conditional?` | fn | - | core |
@@ -580,7 +580,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `reverse` | fn | value | core |
 | `reversible?` | fn | - | - |
 | `rseq` | fn | - | core |
-| `rsubseq` | fn | - | - |
+| `rsubseq` | fn | - | core |
 | `run!` | fn | - | core |
 | `satisfies?` | fn | value | - |
 | `second` | fn | value | core |
@@ -618,11 +618,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `some?` | fn | value | core |
 | `sort` | fn | value | core |
 | `sort-by` | fn | value | core |
-| `sorted-map` | fn | - | primitive |
+| `sorted-map` | fn | value | primitive |
 | `sorted-map-by` | fn | - | core |
-| `sorted-set` | fn | - | primitive |
+| `sorted-set` | fn | value | primitive |
 | `sorted-set-by` | fn | - | core |
-| `sorted?` | fn | - | primitive |
+| `sorted?` | fn | value | primitive |
 | `special-symbol?` | fn | - | core |
 | `spit` | fn | - | primitive |
 | `split-at` | fn | - | core |
@@ -637,7 +637,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `struct` | fn | - | - |
 | `struct-map` | fn | - | - |
 | `subs` | fn | - | core |
-| `subseq` | fn | - | - |
+| `subseq` | fn | - | core |
 | `subvec` | fn | value | core |
 | `supers` | fn | - | - |
 | `swap!` | fn | value | core |

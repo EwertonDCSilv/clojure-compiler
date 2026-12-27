@@ -73,6 +73,16 @@ fn environment() -> Value {
     Value::Map(clojure_value::PMap::from_pairs(entries))
 }
 
+/// Reads one process environment variable, or nil when it is absent.
+fn environment_value(value: &Value) -> Result<Value, String> {
+    let Value::Str(name) = value else {
+        return Err("getenv: esperava uma string".into());
+    };
+    Ok(std::env::var(name.as_ref())
+        .map(Value::str)
+        .unwrap_or(Value::Nil))
+}
+
 /// The value of JVM system property `name` that compiled code also reports:
 /// the build host's operating system and architecture and the JDK version.
 fn system_property(name: &str) -> Option<&'static str> {
@@ -106,13 +116,16 @@ pub(crate) fn install_natives(it: &mut Interp) {
     });
     install_member(it, "System", "getenv", |a| match a {
         [] => Ok(environment()),
-        [Value::Str(name)] => Ok(std::env::var(name.as_ref())
-            .map(Value::str)
-            .unwrap_or(Value::Nil)),
+        [name] => environment_value(name),
         _ => Err(format!(
             "System/getenv: esperava nenhum argumento ou uma string, recebeu {}",
             a.len()
         )),
+    });
+    install(it, "getenv", |args| environment_value(one("getenv", args)?));
+    install(it, "process-environment", |args| match args {
+        [] => Ok(environment()),
+        _ => Err("process-environment: esperava nenhum argumento".into()),
     });
     install_member(it, "Boolean", "valueOf", |a| {
         match one("Boolean/valueOf", a)? {

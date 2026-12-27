@@ -3,8 +3,7 @@
 //! A macro body reads text with the compiler's own reader, so it accepts the
 //! same syntax as source files and rejects reader eval (`#=`) with the same
 //! diagnostic. The first form of the text becomes data as a quoted form
-//! would. Unlike the JVM, the whole text must read: a malformed form after the
-//! first one is an error too.
+//! would. Any text after that form stays unread, as on the JVM.
 //!
 //! `__cljn-read-edn-tagged` reads the first form of an EDN text for the
 //! runtime's `__cljn-read-string-tagged` (`140_reader.c`, #1358), which
@@ -66,7 +65,7 @@ fn read_edn_tagged(args: &[Value]) -> Result<Value, String> {
         return Err("__cljn-read-edn-tagged requer uma string".to_string());
     };
     let mut markers = TagMarkers;
-    let mut reader = FormReader::new(0, text).with_data_readers(&mut markers);
+    let mut reader = FormReader::for_edn(0, text).with_data_readers(&mut markers);
     Ok(match reader.read_one() {
         Ok(form) => {
             let value = form.as_ref().map_or(Value::Nil, form_to_value);
@@ -92,10 +91,10 @@ pub(crate) enum Syntax {
 pub(crate) fn read_form_at(text: &str, position: usize, syntax: Syntax) -> Option<(Value, usize)> {
     let rest = text.get(position..)?;
     let mut markers = TagMarkers;
-    let mut reader = FormReader::new(0, rest);
-    if syntax == Syntax::TaggedEdn {
-        reader = reader.with_data_readers(&mut markers);
-    }
+    let mut reader = match syntax {
+        Syntax::Clojure => FormReader::new(0, rest),
+        Syntax::TaggedEdn => FormReader::for_edn(0, rest).with_data_readers(&mut markers),
+    };
     let form = reader.read_one().ok()??;
     let end = usize::try_from(reader.offset()).ok()?;
     Some((form_to_value(&form), position + end))
@@ -127,14 +126,10 @@ fn read_string(args: &[Value]) -> Result<Value, String> {
     let [Value::Str(text)] = args else {
         return Err("read-string requer uma string".to_string());
     };
-    let forms = clojure_reader::read_all(0, text).map_err(|diagnostics| {
-        diagnostics.items.first().map_or_else(
-            || "read-string: erro de leitura".to_string(),
-            |first| format!("read-string: {}: {}", first.code, first.message),
-        )
-    })?;
-    forms
-        .first()
+    FormReader::new(0, text)
+        .read_one()
+        .map_err(|diagnostic| format!("read-string: {}: {}", diagnostic.code, diagnostic.message))?
+        .as_ref()
         .map(form_to_value)
         .ok_or_else(|| "read-string: EOF durante a leitura".to_string())
 }

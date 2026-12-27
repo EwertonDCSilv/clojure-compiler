@@ -237,3 +237,43 @@ fn with_roots_requiring_a_loaded_or_provided_namespace_returns_nil() {
                    (require 'clojure.string :reload) (require 'n)]";
     assert_eq!(printed_with_root(&root, source), "[nil nil nil nil nil]");
 }
+
+#[test]
+fn file_binding_follows_required_sources_and_restores_the_caller() {
+    let root = TempDir::new("file-binding");
+    root.write("demo/helper.clj", "(ns demo.helper) (def source *file*)");
+    let mut it = Interp::new();
+    it.declare_source_roots(vec![root.0.clone()]);
+    let value = it
+        .eval_file(
+            "entry.clj",
+            "(ns entry (:require [demo.helper :as h])) [h/source *file*]",
+        )
+        .unwrap();
+    let helper = root.0.join("demo/helper.clj");
+    assert_eq!(
+        value,
+        Value::Vector(
+            vec![
+                Value::str(helper.to_string_lossy().into_owned()),
+                Value::str("entry.clj")
+            ]
+            .into()
+        )
+    );
+    assert!(it.eval_file("broken.clj", "unbound-source-name").is_err());
+    assert_eq!(it.get_global("*file*"), Some(&Value::str("NO_SOURCE_FILE")));
+}
+
+#[test]
+fn a_qualified_embedded_reader_wins_over_the_core_reader() {
+    let mut it = crate::test_support::with_core().unwrap();
+    it.declare_builtin_namespaces(Rc::new(HashMap::from([(
+        "clojure.edn",
+        "(ns clojure.edn) (defn read-string [opts text] [opts text])",
+    )])));
+    let value = it
+        .eval_source("test", "(clojure.edn/read-string {} \"#app/id 42\")")
+        .unwrap();
+    assert_eq!(clojure_value::pr_str(&value), "[{} \"#app/id 42\"]");
+}

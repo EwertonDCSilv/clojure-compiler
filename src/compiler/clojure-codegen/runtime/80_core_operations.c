@@ -693,7 +693,7 @@ Value cljn_count(Value v) {
         case T_SMAP: case T_SSET: return MK_FIX(((Sorted *)v)->count);
         case T_TVEC: return MK_FIX(((PVec *)v)->count);
         case T_TBOX: return cljn_count(((TBox *)v)->inner);
-        case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
+        case T_RECORD: return cljn_count(((Record *)v)->map);
         case T_JAVA: return java_collection(JAVA_COUNT, v, NIL, NIL);
     }
     return MK_FIX(count_seq(v));

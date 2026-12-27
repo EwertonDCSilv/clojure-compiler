@@ -172,6 +172,9 @@ impl Interp {
             return result;
         }
         let name = native.name.as_str();
+        if let Some(result) = self.sorted_native(name, &args, span) {
+            return result;
+        }
         if name == "count"
             && args
                 .first()
@@ -192,6 +195,9 @@ impl Interp {
         } else {
             self.realize_args(args, span)?
         };
+        if let Some(result) = self.sorted_constructor(name, &args, span) {
+            return result;
+        }
         if let Some(printed) = self.print_with_methods(name, &args, span) {
             return printed;
         }

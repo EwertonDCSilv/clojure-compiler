@@ -38,6 +38,16 @@ fn a_refer_all_names_every_var_unqualified() {
 }
 
 #[test]
+fn refer_all_keeps_async_operators_except_explicit_exclusions() {
+    let names = async_names(&read_one(
+        "(ns app (:require [clojure.core.async :refer :all :exclude (go)]))",
+    ));
+    assert!(!names.names(&sym("go"), "go"));
+    assert!(names.names(&sym("<!"), "<!"));
+    assert!(names.names(&sym("clojure.core.async/go"), "go"));
+}
+
+#[test]
 fn the_program_rewrites_blocks_under_the_latest_namespace() {
     let source = format!("{NS} (go 1) (ns other) (go 2) (def x 3)");
     let forms = clojure_reader::read_all(0, &source).expect("reader");

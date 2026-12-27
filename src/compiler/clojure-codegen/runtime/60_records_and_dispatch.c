@@ -12,11 +12,13 @@
 static int host_capabilities_registered = 0;
 static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 
-/* Allocate a record from rooted type-name and backing-map Values. O(1). */
-Value cljn_make_record(Value type_name, Value map) {
+/* Allocate a record with its declared keyword set (or NIL for no fields).
+ * GC: the caller roots all arguments. Allocates one record in O(1). */
+Value cljn_make_record(Value type_name, Value map, Value field_keys) {
     Record *r = (Record *)obj_alloc(sizeof(Record), T_RECORD);
     r->type_name = type_name;
     r->map = map;
+    r->field_keys = field_keys;
     return (Value)r;
 }
 /* The metadata of map or record `x` (#962), held by a record's backing map so
@@ -87,7 +89,8 @@ static Value coll_with_meta(Value x, Value meta) {
         return map_with_meta(x, meta);
     }
     cljn_gc_push(map_with_meta(((Record *)x)->map, meta));
-    Value record = cljn_make_record(((Record *)x)->type_name, gc_stack[gc_sp - 1]);
+    Value record = cljn_make_record(((Record *)x)->type_name, gc_stack[gc_sp - 1],
+                                    ((Record *)x)->field_keys);
     cljn_gc_popn(1);
     return record;
 }
@@ -686,7 +689,7 @@ Value cljn_assoc(Value coll, Value k, Value v) {
             Record *r = (Record *)coll;
             Value nm = cljn_map_assoc(r->map, k, v);
             cljn_gc_push(nm); /* GC: protect backing map during record allocation. */
-            Value rec = cljn_make_record(((Record *)coll)->type_name, nm);
+            Value rec = cljn_make_record(((Record *)coll)->type_name, nm, ((Record *)coll)->field_keys);
             cljn_gc_popn(1);
             return rec;
         }

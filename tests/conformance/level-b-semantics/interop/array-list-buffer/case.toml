@@ -1,0 +1,13 @@
+id = "b.interop.array_list_buffer"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "ArrayList supports the mutable buffer operations used by medley transducers."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1327"

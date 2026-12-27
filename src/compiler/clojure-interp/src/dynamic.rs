@@ -42,7 +42,11 @@ struct Bound {
 
 /// The frames pushed and not yet popped, innermost last.
 #[derive(Default)]
-pub(crate) struct Frames(Vec<Vec<Bound>>);
+pub(crate) struct Frames {
+    stack: Vec<Vec<Bound>>,
+    /// Frames at or below a source binding cannot be popped by evaluated code.
+    source_floor: usize,
+}
 
 /// Installs `thread-bound?`.
 pub(crate) fn install(it: &mut Interp) {
@@ -166,7 +170,7 @@ impl Interp {
             .into_iter()
             .map(|(var, value)| self.bind(var, value))
             .collect();
-        self.frames.0.push(frame);
+        self.frames.stack.push(frame);
         Ok(())
     }
 
@@ -207,9 +211,16 @@ impl Interp {
     ///
     /// Throws `IllegalStateException` when no frame is pushed.
     pub(crate) fn pop_frame(&mut self, span: Span) -> Result<(), Control> {
-        let Some(frame) = self.frames.0.pop() else {
+        if self.frames.stack.len() <= self.frames.source_floor {
             return Err(illegal_state("Pop without matching push".to_string(), span));
-        };
+        }
+        self.restore_frame();
+        Ok(())
+    }
+
+    /// Restores the top frame. The caller has checked that it exists.
+    fn restore_frame(&mut self) {
+        let frame = self.frames.stack.pop().expect("active binding frame");
         for bound in frame.into_iter().rev() {
             bound.var.frames.borrow_mut().pop();
             for (key, previous) in bound.saved {
@@ -219,7 +230,25 @@ impl Interp {
                 };
             }
         }
-        Ok(())
+    }
+
+    /// Binds the current source name across evaluation and restores it on exit.
+    pub(crate) fn with_source_binding<T>(
+        &mut self,
+        name: &str,
+        evaluate: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let file = self.intern_var(CORE_NS, "*file*");
+        let bound = self.bind(file, Value::str(name));
+        let depth = self.frames.stack.len();
+        self.frames.stack.push(vec![bound]);
+        let previous_floor = std::mem::replace(&mut self.frames.source_floor, depth + 1);
+        let result = evaluate(self);
+        while self.frames.stack.len() > depth {
+            self.restore_frame();
+        }
+        self.frames.source_floor = previous_floor;
+        result
     }
 
     /// Runs `body` inside a frame that binds `pairs`, and pops the frame

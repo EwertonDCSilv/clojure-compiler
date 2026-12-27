@@ -1,0 +1,13 @@
+id = "b.collections.compare_incompatible"
+level = "B"
+area = "semantics/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Natural comparisons between incompatible operands throw the JVM cast exception, including in sorting and sorted collections."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1333"
