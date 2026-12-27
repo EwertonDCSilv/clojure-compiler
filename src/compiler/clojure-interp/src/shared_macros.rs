@@ -132,9 +132,10 @@ impl Interp {
             .ok_or_else(|| Control::Err(EvalError::at(malformed_message(name, args, span), span)))
     }
 
-    /// The destructuring expansion of `(name args...)` when `name` is `let`,
-    /// `loop` or `fn` and a binding or parameter is a pattern, or `None` when
-    /// the form binds only simple symbols or is another form.
+    /// Lowers function conditions before destructuring parameters, so the
+    /// generated assertions can see the destructured names. Also expands
+    /// destructuring in `let` and `loop`. Returns `None` for a form that
+    /// needs neither lowering.
     ///
     /// # Errors
     ///
@@ -147,6 +148,13 @@ impl Interp {
         span: Span,
     ) -> Result<Option<SForm>, Control> {
         use clojure_expand::destructure;
+        if let Some(mut expanded) = clojure_expand::macros::fn_conditions::expand(name, args, span)
+        {
+            if let clojure_syntax::Form::List(forms) = &mut expanded.node {
+                forms[0] = clojure_expand::core_symbol(name, span);
+            }
+            return Ok(Some(expanded));
+        }
         let counter = self.gensym.clone();
         let mut gensym = |prefix: &str| format!("{prefix}{}", counter.next());
         let expanded = match name {

@@ -34,6 +34,9 @@ tags.
 
 ### Fixed
 
+- Compile function preconditions and postconditions during bootstrap expansion
+  using the shared syntax lowering, with regression coverage for destructured
+  parameters and qualified fn forms (#1397).
 - Raise JVM cast errors for incompatible operands in natural comparisons (#1333).
 - Honor libspec exclusions and macro renames with list and vector selections (#925).
 
