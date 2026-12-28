@@ -8,6 +8,11 @@ tags.
 
 ## [Unreleased]
 
+### Changed
+
+- Split collection metadata and sequence operations into focused core runtime
+  fragments without changing their ABI or function bodies (#1431).
+
 ## [0.0.5] - 2026-12-25
 
 ### Fixed
