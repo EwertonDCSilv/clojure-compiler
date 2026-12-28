@@ -132,7 +132,6 @@ embed_runtime_modules!(
     ("hash-sets", "../runtime/41_hash_sets.c"),
     ("hash-maps", "../runtime/42_hash_maps.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
-    ("collection-metadata", "../runtime/59_collection_metadata.c"),
     (
         "records-and-dispatch",
         "../runtime/60_records_and_dispatch.c"
@@ -141,7 +140,6 @@ embed_runtime_modules!(
     ("core-operations", "../runtime/80_core_operations.c"),
     ("long-bits", "../runtime/81_long_bits.c"),
     ("math", "../runtime/82_math.c"),
-    ("sequence-operations", "../runtime/83_sequence_operations.c"),
     ("writers", "../runtime/85_writers.c"),
     ("hasheq", "../runtime/86_hasheq.c"),
     ("double-text", "../runtime/89_double_text.c"),
