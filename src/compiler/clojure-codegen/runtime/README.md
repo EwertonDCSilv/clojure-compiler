@@ -40,11 +40,13 @@ The order is dependency-sensitive:
 | `41_hash_sets.c` | flat and hash sets |
 | `42_hash_maps.c` | array and hash maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |
+| `59_collection_metadata.c` | metadata wrappers sharing collection, symbol and list storage |
 | `60_records_and_dispatch.c` | records, protocols and generic collection dispatch |
 | `70_transients.c` | transient vectors and boxed transient maps/sets |
-| `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
+| `80_core_operations.c` | arithmetic, equality, predicates, names and mutable references |
 | `81_long_bits.c` | 64-bit Long bit operations and the `long`, `int`, `unchecked-long` and `unchecked-int` coercions of clojure.lang.RT (`cljn_bits`, #890) |
 | `82_math.c` | `java.lang.Math` statics over libm doubles with Java's NaN, infinity and -0.0 results (`cljn_math`, #996) |
+| `83_sequence_operations.c` | sequence emptiness, first/rest, seq/count and byte/object-array views |
 | `86_hasheq.c` | the JVM's `hash` (Clojure's hasheq with Murmur3) of scalars, the integer steps of collection hashes and `System/identityHashCode` (`cljn_hasheq`, #1074, #1078) |
 | `89_double_text.c` | the `Double.toString` text of doubles that printing uses: shortest round-trip digits, at least two, and the JVM's plain or `E` layout (#619) |
 | `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |

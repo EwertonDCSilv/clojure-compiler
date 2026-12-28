@@ -225,7 +225,7 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     gc_disabled--;
     return (Value)nv;
 }
-static Value coll_meta(Value x);                  /* fwd (60_records_and_dispatch.c) */
+static Value coll_meta(Value x);                  /* fwd (59_collection_metadata.c) */
 static Value coll_with_meta(Value x, Value meta); /* fwd */
 
 /* Returns the metadata of a persistent vector, map, record (#962), symbol
