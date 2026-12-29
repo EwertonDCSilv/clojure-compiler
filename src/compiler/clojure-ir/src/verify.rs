@@ -164,8 +164,18 @@ fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<
                 op.arity()
             )));
         }
+        InstructionKind::VectorOf { items }
+            if items.is_empty() || items.len() > crate::VECTOR_OF_MAX =>
+        {
+            return Err(VerifyError::new(format!(
+                "vector.of com {} itens, exige de 1 a {}",
+                items.len(),
+                crate::VECTOR_OF_MAX
+            )));
+        }
         InstructionKind::CallValue { .. }
         | InstructionKind::InlineCall { .. }
+        | InstructionKind::VectorOf { .. }
         | InstructionKind::TypeTest { .. }
         | InstructionKind::Apply { .. }
         | InstructionKind::MakeClosure { .. }

@@ -543,7 +543,9 @@ declaring the row's effects:
   become a checked `Unary` or `Binary` instead, with the row's effects. The backend
   emits its fixnum fast path inline, and its slow path calls the row's symbol, so
   the root plan stores values live across it on the slow path only (§7.2).
-  `unchecked-inc`, division, `max`/`min`, `nth`, and `get` stay runtime calls.
+  `unchecked-inc`, `quot`, `mod`, `max`, `min`, `count`, two-argument `nth`, and
+  `zero?` become an `InlineCall` the same way (#1456, see Calls). `get` and
+  three-argument `nth` stay runtime calls, as on the direct path.
   - Variadic `+`, `-`, and `*` fold from the left, as the direct path's slow path does,
     one checked `Binary` per step.
   - `(- x)` subtracts `x` from zero.
@@ -551,8 +553,11 @@ declaring the row's effects:
     a keyword literal.
 - **`Sequence`:** the direct path's call order.
   - Printing evaluates every argument before the first byte.
-  - Vectors build through one transient, because `cljn_vec_of` takes a pointer into the
-    shadow stack.
+  - A vector of one to `VECTOR_OF_MAX` (32) items is one `VectorOf { items }`
+    (#1458), whose final lowering spills the items into consecutive shadow-stack
+    slots and calls `cljn_vec_of`, as the direct path does. The verifier rejects an
+    empty or wider `VectorOf`. A longer vector builds through one transient, which
+    also matches the direct path.
   - Hash sets and maps pass untagged counts, indexes, and the uniqueness flags of
     `runtime/40_hash_collections.c` as `FixnumUnboxed` constants.
 - **Computed collection literals:** a vector, set, or map literal with a computed item
@@ -734,6 +739,8 @@ Final lowering receives verified IR and:
   - `CoreFast` (#1455) emits the direct path's fast path through the same `FnGen`
     helpers (`core_fast_values`, `char_at_values`, and the constant tests), with the
     generic call of its callee as the slow path;
+  - `VectorOf` (#1458) pushes its items on the shadow stack, which roots them
+    while `cljn_vec_of` allocates, and pops them after the call;
   - `InlineCall` (#1456) emits the direct path's fast path through the shared
     helpers (`division_values`, `extremum_values`, `count_values`, `nth_values`,
     `zero_values`, and `gen_fix_unop`), with the runtime call of its slow symbol as

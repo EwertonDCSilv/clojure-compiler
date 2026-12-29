@@ -103,6 +103,26 @@ pub(super) fn inline(
     })
 }
 
+/// The vector of the tagged `items` (#1458), built as the direct path's
+/// literal: the items are spilled in order into consecutive shadow-stack
+/// slots, and `cljn_vec_of` copies them into the tail node of one vector.
+///
+/// GC: the spilled slots root the items while `cljn_vec_of` allocates, and
+/// are popped after it returns; the vector is unrooted.
+///
+/// ABI: `cljn_vec_of(items, n)` reads `n` values from `items`, the top `n`
+/// shadow-stack slots, with `n` at most `VECTOR_OF_MAX`.
+pub(super) fn vector_of(generator: &mut FnGen<'_>, items: &[CValue]) -> CValue {
+    for &item in items {
+        generator.gc_push_val(item);
+    }
+    let count = count(generator, items.len());
+    let first = generator.inline_argv(count);
+    let vector = generator.call2(generator.rt.vec_of, first, count);
+    generator.gc_popn(items.len());
+    vector
+}
+
 /// Calls the private entry `callee` with its parameter `words` (ADR-0015).
 ///
 /// GC: a private entry has no `argv`; the call is a safepoint, so the root

@@ -151,10 +151,7 @@ fn a_value_live_across_a_try_and_the_thunks_have_roots() {
         .blocks
         .iter()
         .flat_map(|block| &block.instructions)
-        .find(|instruction| {
-            matches!(&instruction.kind,
-                InstructionKind::RuntimeCall { symbol, .. } if symbol == "cljn_persistent_bang")
-        })
+        .find(|instruction| matches!(&instruction.kind, InstructionKind::VectorOf { .. }))
         .and_then(|instruction| instruction.result)
         .expect("vector");
     assert!(

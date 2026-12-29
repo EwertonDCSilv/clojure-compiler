@@ -254,6 +254,13 @@ tags.
 
 ### Changed
 
+- The IR builds a computed vector of up to 32 items, literal or `vector`, as one
+  `VectorOf` instruction, whose final lowering calls `cljn_vec_of` over the items
+  spilled to the shadow stack, as the direct path does (#1458). It used to build
+  every vector through a transient.
+  - The lisp-bench `binary-trees` program runs 18.3 G instructions under
+    `--ir-pipeline integral`, down from 29.7 G (direct path: 18.2 G), in 1.77 s
+    instead of 4.63 s.
 - The IR lowers the primitives `unchecked-inc`, `quot`, `mod`, `max`, `min`,
   `count`, two-argument `nth`, and `zero?` as a new `InlineCall` instruction
   (#1456). A power-of-two literal divisor keeps the direct path's shift or mask.

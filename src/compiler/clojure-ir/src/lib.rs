@@ -32,7 +32,7 @@ pub use exceptions::{Invoke, Region, RegionId};
 pub use inline_op::InlineOp;
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
-    InstructionKind, Representation, Terminator, TypeTestKind, UnaryOp, ValueId,
+    InstructionKind, Representation, Terminator, TypeTestKind, UnaryOp, ValueId, VECTOR_OF_MAX,
 };
 pub use passes::{run_safe_pipeline, run_safe_pipeline_observed, PassObserver, PassReport};
 pub use print::print_module;

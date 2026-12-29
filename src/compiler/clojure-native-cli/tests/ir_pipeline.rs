@@ -119,6 +119,22 @@ const INLINE: &str = r#"(defn divs [v a b] (let [w (conj v a)] [(quot a b) (mod 
 (println (divs [] 1 0))
 "#;
 
+/// Computed vectors, which the integral pipeline builds with one `VectorOf`
+/// up to the 32 items of the tail node (#1458): an allocating item in the
+/// middle of the literal, nested literals, `vector`, literals of 32 and 33
+/// items, a literal built in a loop and one inside a `try`, with a heap value
+/// live across each.
+const VECTORS: &str = r#"(defn make [d] (if (zero? d) [nil nil] [(make (dec d)) (make (dec d))]))
+(defn check [[l r]] (if (nil? l) 1 (+ 1 (check l) (check r))))
+(defn mid [v a] (let [w (conj v a)] [a (conj w a) (str a "-" a) [a [a (vec (range 3))]] (peek w)]))
+(defn called [a b] (vector a (list a b) b))
+(defn wide [a] (let [w [a 1]] [(count [a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a]) (count [a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a]) (peek w)]))
+(defn many [n] (loop [i 0 acc []] (if (< i n) (recur (inc i) (conj acc [i (* i i) (str i)])) (count acc))))
+(defn guarded [v x] (let [w (conj v x)] (try [(conj w 1) (nth w 5)] (catch Exception e [:pego (peek w) (count [w w])]))))
+(println (check (make 10)) (mid [1] 2) (called :a :b) (wide 7))
+(println (many 2000) (guarded [] 3) (= [1 2] (vector 1 2)) (nth [(inc 0) (inc 1) (inc 2)] 2))
+"#;
+
 /// Heap values that die before allocating code, whose root slots the
 /// integral pipeline clears (#1457): finished trees across the next one, a
 /// map across the next build, a value dead before an allocating loop, one
@@ -294,6 +310,22 @@ fn inline_primitives_match_under_gc_stress() {
         String::from_utf8_lossy(&direct.stderr),
         "erro: divisão por zero\n"
     );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
+#[test]
+fn vectors_of_the_tail_width_match_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(VECTORS);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(String::from_utf8_lossy(&direct.stdout), "2047 [2 [1 2 2] 2-2 [2 [2 [0 1 2]]] 2] [:a (:a :b) :b] [32 33 1]\n2000 [:pego 3 2] true 3\n");
     for stress in ["0", "1"] {
         let integral = run(dir.path(), "integral", stress);
         assert_eq!(integral.stdout, direct.stdout, "stress {stress}");

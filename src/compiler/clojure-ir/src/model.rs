@@ -183,6 +183,12 @@ pub enum TypeTestKind {
     Map,
 }
 
+/// The most items of a [`InstructionKind::VectorOf`]: the width of the tail
+/// node of a persistent vector.
+///
+/// ABI: matches `VWIDTH` in runtime/00_types.c, which `cljn_vec_of` checks.
+pub const VECTOR_OF_MAX: usize = 32;
+
 /// Operation payload independent of result, representation, effects, and span.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum InstructionKind {
@@ -298,6 +304,14 @@ pub enum InstructionKind {
         /// Arguments in evaluation order.
         arguments: Vec<ValueId>,
     },
+    /// A vector of one to [`VECTOR_OF_MAX`] `items` (#1458): the final lowering
+    /// spills them into consecutive shadow-stack slots, which root them, and
+    /// calls `cljn_vec_of`, which copies them into the tail node of one new
+    /// vector, as the direct path does.
+    VectorOf {
+        /// Tagged items in order.
+        items: Vec<ValueId>,
+    },
     /// The primitive `op` with an inline fast path (#1456, D66): the final
     /// lowering computes the result inline when the operands allow it and
     /// otherwise makes the runtime call of [`InlineOp::slow_symbol`], whose
@@ -372,6 +386,7 @@ impl InstructionKind {
             | Self::Call { arguments, .. }
             | Self::CoreFast { arguments, .. }
             | Self::InlineCall { arguments, .. }
+            | Self::VectorOf { items: arguments }
             | Self::MakeClosure {
                 captures: arguments,
                 ..
@@ -444,6 +459,7 @@ impl InstructionKind {
             | Self::Call { arguments, .. }
             | Self::CoreFast { arguments, .. }
             | Self::InlineCall { arguments, .. }
+            | Self::VectorOf { items: arguments }
             | Self::MakeClosure {
                 captures: arguments,
                 ..

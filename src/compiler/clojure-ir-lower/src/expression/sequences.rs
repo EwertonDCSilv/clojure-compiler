@@ -2,9 +2,10 @@
 //! literals (#1435), in the direct path's order. Every argument is already
 //! evaluated, as the direct path spills them all before the first call.
 //!
-//! Vectors always build through one transient: the direct path's
-//! `cljn_vec_of` takes a pointer into the shadow stack, which no IR value
-//! names. Untagged counts, indexes, and flag words are `FixnumUnboxed`
+//! A vector of at most [`VECTOR_OF_MAX`] items is one `VectorOf` (#1458),
+//! whose final lowering spills the items into the shadow stack for
+//! `cljn_vec_of`, as the direct path does; a longer one builds through one
+//! transient. Untagged counts, indexes, and flag words are `FixnumUnboxed`
 //! constants.
 
 use super::primitive::PrimitiveCall;
@@ -13,7 +14,7 @@ use crate::collection_flags::{map_flags, set_flags, Duplicates, MapKind};
 use crate::error::LowerError;
 use crate::primitives::descriptor;
 use clojure_analyzer::{Ast, Prim};
-use clojure_ir::{Constant, Representation, ValueId};
+use clojure_ir::{Constant, InstructionKind, Representation, ValueId, VECTOR_OF_MAX};
 
 impl Lowerer<'_> {
     /// Lowers a `Sequence` row whose arguments are `values`.
@@ -132,9 +133,16 @@ impl Lowerer<'_> {
         accumulator
     }
 
-    /// A vector of `values`: the empty vector, or one transient conjoined in
-    /// order and made persistent.
+    /// A vector of `values`: the empty vector, one `VectorOf` when they fit
+    /// the tail node, or one transient conjoined in order and made persistent.
     fn vector(&mut self, call: &PrimitiveCall<'_>, values: Vec<ValueId>) -> ValueId {
+        if !values.is_empty() && values.len() <= VECTOR_OF_MAX {
+            let kind = InstructionKind::VectorOf { items: values };
+            let representation = call.row.result.representation();
+            return self
+                .builder
+                .append(kind, representation, call.row.effects, call.span);
+        }
         let empty = self.temporary(call, "cljn_vec_empty", Vec::new());
         if values.is_empty() {
             return empty;

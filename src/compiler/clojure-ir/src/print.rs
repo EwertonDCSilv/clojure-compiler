@@ -124,6 +124,7 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
         K::Call { callee, arguments } => {
             print_call(out, &format!("call.direct f{}", callee.0), arguments, None);
         }
+        K::VectorOf { items } => print_call(out, "vector.of", items, None),
         K::InlineCall { op, arguments } => {
             let head = format!("inline {} -> {}", op.mnemonic(), op.slow_symbol());
             print_call(out, &head, arguments, None);

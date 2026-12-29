@@ -239,19 +239,36 @@ fn str_and_list_follow_the_direct_path_sequence() {
     );
 }
 
+/// A computed vector of at most 32 items, literal or `vector`, is one
+/// `VectorOf` over its items, as the direct path's `cljn_vec_of` (#1458);
+/// 33 items no longer fit in the tail node and keep the transient.
+#[test]
+fn a_computed_vector_of_the_tail_width_is_one_vector_of() {
+    let wide: Vec<String> = (0..33).map(|index| format!("(inc {index})")).collect();
+    let source = format!(
+        "(defn v [a] [a 2]) (defn w [a b] (vector a b a)) (defn x [a] [{}])",
+        wide.join(" ")
+    );
+    let module = lowered(&source);
+    let printed = print_module(&module);
+    for line in [
+        "v4:tagged = vector.of(v2, v3) effects=0x3f",
+        "v5:tagged = vector.of(v3, v4, v3) effects=0x3f",
+    ] {
+        assert!(printed.contains(line), "{line}\n{printed}");
+    }
+    assert!(calls(&module, "user__v").is_empty(), "{printed}");
+    assert!(calls(&module, "user__w").is_empty(), "{printed}");
+    assert_eq!(
+        calls(&module, "user__x").last().map(String::as_str),
+        Some("cljn_persistent_bang")
+    );
+}
+
 #[test]
 fn computed_collection_literals_build_their_collection() {
     let module = lowered("(defn v [a] [a 2]) (defn s [a] #{a 1}) (defn m [a] {:k a})");
-    assert_eq!(
-        calls(&module, "user__v"),
-        [
-            "cljn_vec_empty",
-            "cljn_transient",
-            "cljn_conj_bang",
-            "cljn_conj_bang",
-            "cljn_persistent_bang"
-        ]
-    );
+    assert!(calls(&module, "user__v").is_empty());
     assert_eq!(
         calls(&module, "user__s"),
         [

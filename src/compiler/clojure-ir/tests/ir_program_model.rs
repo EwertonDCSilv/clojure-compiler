@@ -6,7 +6,7 @@ use clojure_ir::{
     plan_roots, print_module, run_safe_pipeline, verify_module, Arity, ConstId, Constant,
     CoreFastOp, DispatchTarget, Effects, FunctionAbi, FunctionBuilder, FunctionId, GlobalId,
     HeapConstant, InlineOp, InstructionKind, MethodEntry, Module, PoolItem, Representation,
-    Terminator, ValueId, VerifyOptions,
+    Terminator, ValueId, VerifyOptions, VECTOR_OF_MAX,
 };
 
 /// Effects of an operation that may run arbitrary Clojure code.
@@ -389,6 +389,23 @@ fn an_inline_call_with_a_wrong_argument_count_is_rejected() {
         rejection(&module),
         "main: inline nth recebe 1 argumentos, exige 2"
     );
+}
+
+/// A `VectorOf` holds one to `VECTOR_OF_MAX` items (#1458), the tail node
+/// that `cljn_vec_of` fills: none, or one more, is rejected.
+#[test]
+fn a_vector_of_outside_the_tail_width_is_rejected() {
+    for count in [0, VECTOR_OF_MAX + 1] {
+        let mut module = program();
+        let kind = InstructionKind::VectorOf {
+            items: vec![ValueId(2); count],
+        };
+        replace_kind(&mut module, 3, 3, kind);
+        assert_eq!(
+            rejection(&module),
+            format!("main: vector.of com {count} itens, exige de 1 a 32")
+        );
+    }
 }
 
 #[test]

@@ -48,6 +48,7 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         | InstructionKind::Call { .. }
         | InstructionKind::CoreFast { .. }
         | InstructionKind::InlineCall { .. }
+        | InstructionKind::VectorOf { .. }
         | InstructionKind::CallValue { .. }
         | InstructionKind::Apply { .. }
         | InstructionKind::FunctionRef(_)

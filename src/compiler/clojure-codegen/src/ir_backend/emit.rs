@@ -209,6 +209,10 @@ impl<'f> Emitter<'_, 'f> {
                 let arguments = self.tagged_all(arguments)?;
                 calls::core_fast(&mut self.generator, *op, entry, &arguments)
             }
+            InstructionKind::VectorOf { items } => {
+                let items = self.tagged_all(items)?;
+                calls::vector_of(&mut self.generator, &items)
+            }
             InstructionKind::InlineCall { op, arguments } => {
                 let arguments = self.tagged_all(arguments)?;
                 calls::inline(&mut self.generator, *op, &arguments).ok_or_else(|| {
