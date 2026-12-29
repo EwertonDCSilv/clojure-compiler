@@ -899,19 +899,30 @@ Since #510 (D60 and D61) it places them as late as it can:
   it, unless a forward walk in reverse postorder proves that its slot already holds
   it. A path without a safepoint stores nothing.
 - At a checked `Unary` or `Binary`, or at a `CoreFast` that may call (#1455), whose
-  only safepoint is its slow path, a sunk value gets a `SlowPathRootStore` instead, which the final lowering emits on that
-  cold path only. After the operation, the slot is not known to hold the value.
+  only safepoint is its slow path, a sunk value gets a `SlowPathRootStore` instead,
+  which the final lowering emits on that cold path only. After the operation, the
+  slot is not known to hold the value.
+- **Clears (#1457):** after the stores, a forward *may* dataflow finds the slots that
+  may still hold their value. Before a safepoint where that value is dead, a
+  `RootClear` stores nil. At a checked operation, a `SlowPathRootClear` stores nil on
+  its slow path only, and the slot may still hold the value after the operation.
+  A cleared slot is known empty until its value is stored again, so a loop clears
+  at most once per iteration and slot. Without clears, a slot kept a dead object
+  reachable until the next store or the return. On the lisp-bench `binary-trees`
+  program, the integral pipeline peaked at 372 MB against 169 MB on the direct
+  path.
 
-The collector does not move objects and slots are not reused, so a slot keeps a
-stored value until the function returns. The frame clears every slot to nil on
-entry, so a slot that no path has stored yet holds nil, never garbage. The strict
+The collector does not move objects and slots are not reused. The frame clears
+every slot to nil on entry, so a slot that no path has stored yet holds nil, never
+garbage. The strict
 verifier (`require_root_plan`) checks the placement instead of trusting it:
 
 | Invariant | Holds where | Checked by |
 | --- | --- | --- |
 | Root assigned | every heap-capable value in the live set of a safepoint has a slot, unless the caller roots it through `argv`; slots are distinct and hold no immediate | `verify_roots` |
-| Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` is followed by a checked `Unary`, `Binary`, or `CoreFast` | `prove_root_stores` |
+| Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` and `SlowPathRootClear` is followed by a checked `Unary`, `Binary`, or `CoreFast` | `prove_root_stores` |
 | Slot initialized | just before each reachable safepoint, the slot of every heap-capable live value certainly holds that value on every incoming path, unwind edges included | forward *must* dataflow in `prove_root_stores` |
+| No retention | no reachable safepoint sees a slot that may hold a value dead there (#1457); a `SlowPathRootClear` counts only at the next operation | forward *may* dataflow in `prove_no_retained_roots` |
 | Lifetime | a value is live across a safepoint when it is live after it or is its operand; an instruction's own result exists only after it and is excluded, and an invoke's result reaches only its normal successor | `analysis::safepoints` |
 
 A `SlowPathRootStore` counts only at the safepoint of the operation right after it.

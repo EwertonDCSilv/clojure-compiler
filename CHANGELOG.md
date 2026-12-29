@@ -330,6 +330,13 @@ tags.
 
 ### Fixed
 
+- The IR root plan no longer keeps dead heap objects reachable through its frame
+  slots (#1457). After placing the stores, planning stores nil into each slot whose
+  value is dead at the next safepoint, on the slow path only at a checked
+  operation, and the strict verifier proves that no safepoint retains a dead value.
+  On the lisp-bench under `--ir-pipeline integral`:
+  - `binary-trees` peaks at 174 MB, down from 372 MB (169 MB on the direct path);
+  - `hmap` runs in 0.23 s, down from 0.42 s (equal to the direct path).
 - The IR backend loads the cached `gc_sp` in the entry of every function,
   including functions without planned root slots (#1446). Before, a constant
   load in only one branch read the cached value as 0 on the other path. Its slow

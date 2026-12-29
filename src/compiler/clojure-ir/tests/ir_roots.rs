@@ -1,11 +1,13 @@
 //! Contract of root stores (#498, D40; #510, D60): root planning stores each
 //! rooted value before the safepoints that need it, and the strict verifier
 //! proves on every path that each slot holds its value at every safepoint the
-//! value is live across.
+//! value is live across. Since #1457, planning also clears a slot before a
+//! safepoint where its value is dead, and the verifier proves that no
+//! safepoint sees a slot that retains a dead value.
 
 use clojure_ir::{
-    plan_roots, print_module, verify_function, Constant, Effects, Function, FunctionBuilder,
-    InstructionKind, Module, Representation, Terminator, ValueId, VerifyOptions,
+    plan_roots, print_module, verify_function, BinaryOp, Constant, Effects, Function,
+    FunctionBuilder, InstructionKind, Module, Representation, Terminator, ValueId, VerifyOptions,
 };
 
 /// Effects of an allocating runtime call.
@@ -256,4 +258,84 @@ fn a_loop_carried_heap_value_is_stored_at_the_header() {
         strict_error(&function),
         "v1 sem root inicializado no safepoint b1 i0"
     );
+}
+
+/// `v0` is an operand of the second allocation and dead at the third, then a
+/// checked addition, whose only safepoint is its slow path, precedes a
+/// fourth allocation.
+fn dies_before_allocations() -> Function {
+    let mut builder = FunctionBuilder::new("dies");
+    let first = alloc(&mut builder, Vec::new());
+    alloc(&mut builder, vec![first]);
+    let one = builder.append(
+        InstructionKind::Constant(Constant::Fixnum(1)),
+        Representation::FixnumTagged,
+        Effects::none(),
+        None,
+    );
+    let sum = builder.append(
+        InstructionKind::Binary {
+            op: BinaryOp::Add,
+            left: one,
+            right: one,
+        },
+        Representation::UnknownTagged,
+        Effects::MAY_ALLOCATE
+            .union(Effects::MAY_SAFEPOINT)
+            .union(Effects::MAY_THROW),
+        None,
+    );
+    let last = alloc(&mut builder, vec![sum]);
+    builder.terminate(Terminator::Return(last));
+    builder.finish()
+}
+
+#[test]
+fn planning_clears_a_slot_before_safepoints_where_its_value_is_dead() {
+    let mut function = straight_line();
+    let mut dies = dies_before_allocations();
+    plan_roots(&mut function);
+    plan_roots(&mut dies);
+    verify_function(&dies, STRICT).unwrap();
+    assert!(
+        !print(&function).contains("root.clear"),
+        "{}",
+        print(&function)
+    );
+    let expected = "\
+fn dies {
+  b0():
+    v0:heap = call cljn_alloc() effects=0x0c
+    root.store r0, v0 effects=0x02
+    v1:heap = call cljn_alloc(v0) effects=0x0c
+    v2:fixnum = const.fixnum 1
+    root.clear.slow r0 effects=0x02
+    v3:tagged = add.checked v2, v2 effects=0x1c
+    root.store r1, v3 effects=0x02
+    root.clear r0 effects=0x02
+    v4:heap = call cljn_alloc(v3) effects=0x0c
+    return v4
+  roots v0=r0 v3=r1
+}
+";
+    assert_eq!(print(&dies), expected);
+}
+
+#[test]
+fn a_slot_that_retains_a_dead_value_is_rejected() {
+    let mut function = dies_before_allocations();
+    plan_roots(&mut function);
+    function.blocks[0]
+        .instructions
+        .retain(|instruction| !matches!(instruction.kind, InstructionKind::RootClear { .. }));
+    assert_eq!(
+        strict_error(&function),
+        "r0 retém v0, morto no safepoint b0 i7"
+    );
+    let mut slow = dies_before_allocations();
+    plan_roots(&mut slow);
+    slow.blocks[0].instructions.retain(|instruction| {
+        !matches!(instruction.kind, InstructionKind::SlowPathRootClear { .. })
+    });
+    assert_eq!(strict_error(&slow), "r0 retém v0, morto no safepoint b0 i4");
 }

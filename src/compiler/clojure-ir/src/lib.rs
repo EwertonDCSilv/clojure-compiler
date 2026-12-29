@@ -15,6 +15,7 @@ mod print;
 mod print_program;
 mod program;
 mod region_prune;
+mod root_clears;
 mod root_placement;
 mod root_stores;
 mod runtime_table;

@@ -127,11 +127,12 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
         .map(|(slot, value)| (value, slot as u32))
         .collect();
     crate::root_placement::place_root_stores(function, &sites);
+    crate::root_clears::place_root_clears(function);
     liveness
 }
 
 /// Position of a possible safepoint.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Site {
     /// Instruction `index` of a block.
     Instruction(BlockId, usize),

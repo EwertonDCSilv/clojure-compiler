@@ -12,6 +12,8 @@
 //! - the slow paths of checked fixnum arithmetic (#1452), on overflow, boxed
 //!   and non-fixnum numbers, and an invalid operand, match under GC stress;
 //! - so do the fast and slow paths of the core calls of `CoreFast` (#1455);
+//! - values whose root slots are cleared once dead (#1457), around loops,
+//!   landings and slow paths, keep the live ones intact under GC stress;
 //! - an uncaught exception exits the same way on both pipelines;
 //! - the flag stays out of the help, as ADR-0034 D2 requires.
 
@@ -92,6 +94,22 @@ const CORE_FAST: &str = r#"(defn bits [v x y] (let [w (conj v x)] [(bit-and x y)
 (println (parity [] 4) (parity [] -3) (parity [] 9223372036854775807) (caught #(even? 1.5)))
 (println (ch [] "abc" 1) (ch [] "ação" 1) (caught #(.charAt "abc" 5)) (ch [] "xyz" 2))
 (println (loop [i 0 acc 0] (if (< i 100000) (recur (inc i) (+ acc (bit-and i 7) (if (zero? (bit-and i 3)) 1 0))) acc)))
+"#;
+
+/// Heap values that die before allocating code, whose root slots the
+/// integral pipeline clears (#1457): finished trees across the next one, a
+/// map across the next build, a value dead before an allocating loop, one
+/// live only in a `catch`, and one dead before checked arithmetic that
+/// overflows on its slow path.
+const CLEARS: &str = r#"(defn make [d] (if (zero? d) [nil nil] [(make (dec d)) (make (dec d))]))
+(defn check [[l r]] (if (nil? l) 1 (+ 1 (check l) (check r))))
+(defn trees [n] (loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc (check (make 6)))) acc)))
+(defn maps [n] (loop [r 0 acc 0] (if (< r 3) (recur (inc r) (let [m (loop [i 0 m {}] (if (< i n) (recur (inc i) (assoc m i (* 2 i))) m))] (+ acc (get m (dec n))))) acc)))
+(defn dead-then-loop [v n] (let [w (conj v n) c (count (conj w 1))] (loop [i 0 acc []] (if (< i c) (recur (inc i) (conj acc (* i 1000000000000))) [c (count acc) (peek acc)]))))
+(defn landing [v] (let [w (conj v 7)] (try (count (conj w 1)) (vec (range 50)) (throw (ex-info "x" {})) (catch Exception e [:pego (peek w)]))))
+(defn overflowing [v] (let [w (conj v 1) z (count w)] (loop [i 0 x 4611686018427387900] (if (< i 6) (recur (inc i) (+ x 1)) [z x]))))
+(println (trees 40) (maps 300) (dead-then-loop [1 2] 30))
+(println (landing [1]) (overflowing [5]))
 "#;
 
 const FAILING: &str = "(defn f [x] (/ 10 x))\n(println (f 2))\n(println (f 0))\n";
@@ -229,6 +247,25 @@ fn core_fast_calls_match_under_gc_stress() {
     assert_eq!(
         String::from_utf8_lossy(&direct.stdout),
         "[8 14 6 4 -13 12] [255 -1 -256 -256 0 -1] [4611686018427387902 -1 -4611686018427387903 1 -4611686018427387904 4611686018427387903]\n[:erro bit operation not supported for: class clojure.lang.BigInt] [:erro bit operation not supported for: class java.lang.Double] [:erro bit operation not supported for: class java.lang.String]\n[4611686018427387904 0 0 62] [-9223372036854775808 0 0 63] [-16 -4 9223372036854775804 1] [3 3 3 64] [:erro bit operation not supported for: class clojure.lang.BigInt]\n[true false false true true false true false false 1] [false true false false true false true false false 1] [false false true false true false true false false 1] [true false false true false false true false false 1] [:erro Cannot invoke \"Object.getClass()\" because \"x\" is null]\n[false false false false false 1] [true true false false false 1] [true false true false false 1] [true false false true false 1] [true false false false true 1] [true false false false true false true false false 1] [:erro class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')]\n[true false 4] [false true -3] [false true 9223372036854775807] [:erro Argument must be an integer: 1.5]\n[b 1] [ç 1] [:erro Index 5 out of bounds for length 3] [z 2]\n375000\n"
+    );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
+#[test]
+fn cleared_root_slots_keep_live_values_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(CLEARS);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stdout),
+        "5080 1794 [4 4 3000000000000]\n[:pego 7] [2 4611686018427387906]\n"
     );
     for stress in ["0", "1"] {
         let integral = run(dir.path(), "integral", stress);

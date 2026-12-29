@@ -247,6 +247,20 @@ pub enum InstructionKind {
         /// Fixed function-local root slot.
         slot: u32,
     },
+    /// Store nil in root slot `slot`, whose value is dead at the safepoint
+    /// that follows, so the collector does not retain it (#1457).
+    RootClear {
+        /// Fixed function-local root slot.
+        slot: u32,
+    },
+    /// Store nil in root slot `slot` only on the slow path of the checked
+    /// operation that follows it (#1457), as `SlowPathRootStore` stores a
+    /// value. The fast path writes nothing, so after the operation the slot
+    /// may still hold its value.
+    SlowPathRootClear {
+        /// Fixed function-local root slot.
+        slot: u32,
+    },
     /// Materialize a heap constant of the module pool.
     LoadConstant(ConstId),
     /// Read a top-level `def` global.
@@ -331,7 +345,9 @@ impl InstructionKind {
             | Self::LoadConstant(_)
             | Self::GlobalRead(_)
             | Self::FunctionRef(_)
-            | Self::SaveState(_) => Vec::new(),
+            | Self::SaveState(_)
+            | Self::RootClear { .. }
+            | Self::SlowPathRootClear { .. } => Vec::new(),
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
@@ -396,7 +412,9 @@ impl InstructionKind {
             | Self::LoadConstant(_)
             | Self::GlobalRead(_)
             | Self::FunctionRef(_)
-            | Self::SaveState(_) => Vec::new(),
+            | Self::SaveState(_)
+            | Self::RootClear { .. }
+            | Self::SlowPathRootClear { .. } => Vec::new(),
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }

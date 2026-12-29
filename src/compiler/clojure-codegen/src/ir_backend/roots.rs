@@ -1,4 +1,4 @@
-//! Root plan of the IR backend (#507, #510).
+//! Root plan of the IR backend (#507, #510, #1457).
 //!
 //! GC: the collector may run at every safepoint, such as the slow path of a
 //! checked operation, and a heap value live across one must be in a root.
@@ -8,10 +8,13 @@
 //! - its `RootStore` comes right after its definition when a loop that does
 //!   not contain the definition needs it, else right before each safepoint
 //!   that needs it, or, at a checked operation, a `SlowPathRootStore` that the
-//!   emitter writes on the slow path only.
+//!   emitter writes on the slow path only;
+//! - a `RootClear`, or a `SlowPathRootClear` at a checked operation, stores nil
+//!   in a slot before a safepoint where its value is dead (#1457).
 //!
 //! The strict verifier then proves on every path that each such value is the
-//! content of its slot at each safepoint it crosses. The emitter opens one
+//! content of its slot at each safepoint it crosses, and that no safepoint
+//! sees a slot that retains a dead value. The emitter opens one
 //! frame of those slots in the entry, before any branch, and leaves it at
 //! every return.
 

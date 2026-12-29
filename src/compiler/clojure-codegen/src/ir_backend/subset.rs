@@ -43,6 +43,8 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         | InstructionKind::TypeTest { .. }
         | InstructionKind::RootStore { .. }
         | InstructionKind::SlowPathRootStore { .. }
+        | InstructionKind::RootClear { .. }
+        | InstructionKind::SlowPathRootClear { .. }
         | InstructionKind::Call { .. }
         | InstructionKind::CoreFast { .. }
         | InstructionKind::CallValue { .. }

@@ -18,6 +18,7 @@
 //! placement defect is a diagnostic, never a missing root. Slots stay fixed and
 //! are never reused; the frame clears each to nil on entry, so a slot that a
 //! path has not stored yet holds nil or an earlier value, never garbage.
+//! [`crate::root_clears`] then clears the slots of dead values (#1457).
 
 use crate::analysis::Site;
 use crate::verify::{dominators, predecessors, reachable_blocks};

@@ -459,5 +459,6 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
             }
         }
     }
-    crate::root_stores::prove_root_stores(function, &sites)
+    crate::root_stores::prove_root_stores(function, &sites)?;
+    crate::root_stores::prove_no_retained_roots(function, &sites)
 }

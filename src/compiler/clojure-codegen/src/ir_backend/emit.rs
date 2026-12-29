@@ -119,7 +119,11 @@ impl<'f> Emitter<'_, 'f> {
         let block = self.ir_block(id)?;
         for instruction in &block.instructions {
             self.instruction(instruction)?;
-            if !matches!(instruction.kind, InstructionKind::SlowPathRootStore { .. }) {
+            if !matches!(
+                instruction.kind,
+                InstructionKind::SlowPathRootStore { .. }
+                    | InstructionKind::SlowPathRootClear { .. }
+            ) {
                 // GC: a checked operation without a slow path, such as a
                 // comparison of proven fixnums, has no safepoint to root for.
                 self.generator.slow_path_roots.clear();
@@ -159,6 +163,17 @@ impl<'f> Emitter<'_, 'f> {
                 // follows, which the verifier requires (D60 of #510).
                 let value = self.tagged(*value)?;
                 self.generator.slow_path_roots.push((*slot, value));
+                return Ok(());
+            }
+            InstructionKind::RootClear { slot } => {
+                // GC: the slot's value is dead at the next safepoint (#1457).
+                let nil = self.generator.konst(NIL);
+                self.generator.set_frame_slot(*slot, nil);
+                return Ok(());
+            }
+            InstructionKind::SlowPathRootClear { slot } => {
+                let nil = self.generator.konst(NIL);
+                self.generator.slow_path_roots.push((*slot, nil));
                 return Ok(());
             }
             InstructionKind::TypeTest { kind, value } => {

@@ -5,6 +5,8 @@
 //! - a value live only across checked fixnum arithmetic (#1452) or a core
 //!   call with a fast path (#1455) is stored on its slow path, never on the
 //!   fast path;
+//! - a value dead before a loop that allocates has its slot cleared before the
+//!   loop's safepoints, so the collector does not retain it (#1457);
 //! - controls: a value live across an allocation, also inside a loop that does
 //!   not contain its definition, keeps one store, outside the loop.
 //!
@@ -230,4 +232,32 @@ fn a_value_live_across_a_core_fast_call_is_stored_on_its_slow_path() {
         "{:?}",
         function.blocks
     );
+}
+
+/// `w` is stored for the `conj` that reads it and is dead once `count`
+/// returns; the loop then allocates at each `conj`. Its slot is cleared
+/// before the loop's safepoints, so the collector does not retain `w` there
+/// (#1457).
+#[test]
+fn a_value_dead_before_an_allocating_loop_is_cleared() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v n) c (count (conj w 1))] (loop [i 0 acc []] (if (< i c) (recur (inc i) (conj acc i)) acc))))",
+        "f",
+    );
+    let w = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .find(|instruction| {
+            matches!(&instruction.kind, InstructionKind::RuntimeCall { symbol, .. } if symbol == "cljn_conj")
+        })
+        .and_then(|instruction| instruction.result)
+        .unwrap_or_else(|| panic!("no conj: {:?}", function.blocks));
+    let slot = function.root_slots[&w];
+    let cleared = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .any(|instruction| instruction.kind == InstructionKind::RootClear { slot });
+    assert!(cleared, "{:?}", function.blocks);
 }

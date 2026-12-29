@@ -158,6 +158,8 @@ fn verify_invoke(
         invoke.call,
         InstructionKind::RootStore { .. }
             | InstructionKind::SlowPathRootStore { .. }
+            | InstructionKind::RootClear { .. }
+            | InstructionKind::SlowPathRootClear { .. }
             | InstructionKind::GlobalDefine { .. }
             | InstructionKind::RestoreState { .. }
     ) {

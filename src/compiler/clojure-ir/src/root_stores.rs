@@ -11,8 +11,14 @@
 //! across a safepoint must be the certain content of its own slot there, or
 //! a value the caller roots through `argv`. A `SlowPathRootStore` counts only
 //! at the safepoint of the checked operation right after it.
+//!
+//! [`prove_no_retained_roots`] checks the clears of [`crate::root_clears`]
+//! (#1457) the same way: a forward *may* dataflow finds the slots that may
+//! still hold their value, and no safepoint may see one whose value is dead
+//! there. A `SlowPathRootClear` counts only at the safepoint right after it.
 
 use crate::analysis::Site;
+use crate::root_clears::MayHold;
 use crate::{BlockId, Function, Instruction, InstructionKind, ValueId, VerifyError};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,7 +31,10 @@ pub(crate) fn strip_root_stores(function: &mut Function) {
         block.instructions.retain(|instruction| {
             !matches!(
                 instruction.kind,
-                InstructionKind::RootStore { .. } | InstructionKind::SlowPathRootStore { .. }
+                InstructionKind::RootStore { .. }
+                    | InstructionKind::SlowPathRootStore { .. }
+                    | InstructionKind::RootClear { .. }
+                    | InstructionKind::SlowPathRootClear { .. }
             )
         });
     }
@@ -56,9 +65,13 @@ pub(crate) fn prove_root_stores(
         // The slow-path stores of the next instruction, a checked operation.
         let mut slow = SlotContents::new();
         for (index, instruction) in block.instructions.iter().enumerate() {
-            if let InstructionKind::SlowPathRootStore { value, slot } = instruction.kind {
-                slow.insert(slot, value);
-                continue;
+            match instruction.kind {
+                InstructionKind::SlowPathRootStore { value, slot } => {
+                    slow.insert(slot, value);
+                    continue;
+                }
+                InstructionKind::SlowPathRootClear { .. } => continue,
+                _ => {}
             }
             let at_site = contents.as_ref().map(|contents| {
                 let mut at_site = contents.clone();
@@ -82,6 +95,111 @@ pub(crate) fn prove_root_stores(
         }
     }
     Ok(())
+}
+
+/// Proves that no safepoint of `safepoints` sees a root slot that may hold a
+/// value dead there, so the collector retains no dead object through the
+/// frame (#1457). Same ordering assumption and cost as [`prove_root_stores`].
+///
+/// # Errors
+///
+/// The first slot that may hold a dead value at a safepoint, as a Portuguese
+/// diagnostic.
+pub(crate) fn prove_no_retained_roots(
+    function: &Function,
+    safepoints: &[(Site, BTreeSet<ValueId>)],
+) -> Result<(), VerifyError> {
+    let owners: BTreeMap<u32, ValueId> = function
+        .root_slots
+        .iter()
+        .map(|(value, slot)| (*slot, *value))
+        .collect();
+    let entries = may_hold_entries(function);
+    let mut sites = safepoints.iter().peekable();
+    for block in &function.blocks {
+        // An unreachable block never runs, so its safepoints need no proof.
+        let mut state = entries.get(&block.id).cloned();
+        let mut slow = MayHold::new();
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            match instruction.kind {
+                InstructionKind::SlowPathRootClear { slot } => {
+                    slow.insert(slot);
+                    continue;
+                }
+                InstructionKind::SlowPathRootStore { slot, .. } => {
+                    // The slow path may fill the slot, also after the operation.
+                    if let Some(state) = state.as_mut() {
+                        state.insert(slot);
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+            while let Some((site, live)) =
+                sites.next_if(|(site, _)| *site == Site::Instruction(block.id, index))
+            {
+                let at_site = state
+                    .as_ref()
+                    .map(|state| state.difference(&slow).copied().collect::<MayHold>());
+                check_retained(at_site.as_ref(), &owners, *site, live)?;
+            }
+            slow.clear();
+            if let Some(state) = state.as_mut() {
+                crate::root_clears::apply(state, instruction);
+            }
+        }
+        while let Some((site, live)) =
+            sites.next_if(|(site, _)| *site == Site::Terminator(block.id))
+        {
+            check_retained(state.as_ref(), &owners, *site, live)?;
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each slot of `state` holds a value of `live`; `state` is
+/// `None` in an unreachable block.
+fn check_retained(
+    state: Option<&MayHold>,
+    owners: &BTreeMap<u32, ValueId>,
+    site: Site,
+    live: &BTreeSet<ValueId>,
+) -> Result<(), VerifyError> {
+    for slot in state.into_iter().flatten() {
+        if let Some(value) = owners.get(slot).filter(|value| !live.contains(value)) {
+            return Err(VerifyError::new(format!(
+                "r{slot} retém v{}, morto no safepoint {}",
+                value.0,
+                site.name()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The slots that may hold their value at the entry of each reachable block:
+/// the union over every incoming edge, from an empty entry.
+fn may_hold_entries(function: &Function) -> BTreeMap<BlockId, MayHold> {
+    let mut entries = BTreeMap::from([(function.entry, MayHold::new())]);
+    let mut pending = vec![function.entry];
+    while let Some(id) = pending.pop() {
+        let (Some(block), Some(mut state)) = (function.block(id), entries.get(&id).cloned()) else {
+            continue;
+        };
+        for instruction in &block.instructions {
+            crate::root_clears::apply(&mut state, instruction);
+        }
+        for successor in block.terminator.successors() {
+            let previous = entries.get(&successor);
+            if previous.is_some_and(|previous| state.is_subset(previous)) {
+                continue;
+            }
+            let merged = previous.cloned().unwrap_or_default();
+            entries.insert(successor, merged.union(&state).copied().collect());
+            pending.push(successor);
+        }
+    }
+    entries
 }
 
 /// Checks one safepoint: each heap-capable value of `live` that the caller
@@ -146,17 +264,26 @@ fn check_store_targets(function: &Function) -> Result<(), VerifyError> {
     Ok(())
 }
 
-/// Checks that each run of `SlowPathRootStore` is followed by the checked
-/// `Unary` or `Binary` operation on whose slow path it is emitted.
+/// Whether `instruction` is emitted on the slow path of the next checked
+/// operation: a `SlowPathRootStore` or a `SlowPathRootClear`.
+fn is_slow_path_root(instruction: &Instruction) -> bool {
+    matches!(
+        instruction.kind,
+        InstructionKind::SlowPathRootStore { .. } | InstructionKind::SlowPathRootClear { .. }
+    )
+}
+
+/// Checks that each run of `SlowPathRootStore` and `SlowPathRootClear` is
+/// followed by the checked operation on whose slow path it is emitted.
 fn check_slow_path_stores(function: &Function) -> Result<(), VerifyError> {
     for block in &function.blocks {
         for (index, instruction) in block.instructions.iter().enumerate() {
-            if !matches!(instruction.kind, InstructionKind::SlowPathRootStore { .. }) {
+            if !is_slow_path_root(instruction) {
                 continue;
             }
             let next = block.instructions[index + 1..]
                 .iter()
-                .find(|next| !matches!(next.kind, InstructionKind::SlowPathRootStore { .. }));
+                .find(|next| !is_slow_path_root(next));
             let checked =
                 next.is_some_and(|next| next.effects.may_safepoint() && next.kind.has_slow_path());
             if !checked {
