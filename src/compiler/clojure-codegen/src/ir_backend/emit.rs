@@ -1,0 +1,321 @@
+//! Emission of one IR function of the scalar subset (#505): its blocks in
+//! reverse postorder, each IR block a Cranelift block with one `i64`
+//! parameter per block parameter.
+//!
+//! The generic entry opens with the direct path's stack check
+//! ([`FnGen::begin_checked_entry`]) and its arity dispatch reads the method
+//! arguments from `argv`. [`super::subset`] has already accepted the
+//! function, so a construct outside the subset here is an internal error.
+
+use super::scalar::{self, Operand};
+use crate::constants::NIL;
+use crate::diagnostics::single;
+use crate::{CValue, FnGen};
+use clojure_diagnostics::Diagnostics;
+use clojure_ir::{
+    BlockId, Function, Instruction, InstructionKind, MethodEntry, Representation, Terminator,
+    ValueId,
+};
+use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
+use std::collections::{HashMap, HashSet};
+
+/// Emits `function` through `generator` and finalizes it.
+///
+/// # Errors
+///
+/// An internal diagnostic when the function uses a value before its
+/// definition or a construct outside the subset, which the checks of
+/// [`super::subset`] exclude.
+pub(super) fn function(generator: FnGen<'_>, function: &Function) -> Result<(), Diagnostics> {
+    let mut emitter = Emitter {
+        generator,
+        function,
+        values: HashMap::new(),
+        blocks: HashMap::new(),
+        arguments: None,
+    };
+    let order = reverse_postorder(function);
+    let parameters = emitter.generator.begin_checked_entry();
+    emitter.bind_entry(&parameters)?;
+    for &id in &order[1..] {
+        let block = emitter.generator.builder.create_block();
+        for _ in &emitter.ir_block(id)?.parameters {
+            emitter
+                .generator
+                .builder
+                .append_block_param(block, types::I64);
+        }
+        emitter.blocks.insert(id, block);
+    }
+    for (index, &id) in order.iter().enumerate() {
+        if index > 0 {
+            emitter.enter(id)?;
+        }
+        emitter.body(id)?;
+    }
+    emitter.generator.builder.seal_all_blocks();
+    emitter.generator.finalize_entry();
+    Ok(())
+}
+
+/// The state of the emission of one function.
+struct Emitter<'g, 'f> {
+    generator: FnGen<'g>,
+    function: &'f Function,
+    /// The emitted value of every IR value defined so far.
+    values: HashMap<ValueId, CValue>,
+    /// The Cranelift block of every reachable IR block but the entry.
+    blocks: HashMap<BlockId, Block>,
+    /// `argc` and `argv` of a generic entry; `None` for the program entry.
+    arguments: Option<(CValue, CValue)>,
+}
+
+impl<'f> Emitter<'_, 'f> {
+    /// Binds the entry block parameters, `self` of a generic entry, to the
+    /// function parameters; keeps `argc` and `argv` for the arity dispatch.
+    fn bind_entry(&mut self, parameters: &[CValue]) -> Result<(), Diagnostics> {
+        let entry = self.ir_block(self.function.entry)?;
+        for (parameter, value) in entry.parameters.iter().zip(parameters) {
+            self.values.insert(parameter.value, *value);
+        }
+        if let [_, argc, argv] = parameters {
+            self.arguments = Some((*argc, *argv));
+        }
+        Ok(())
+    }
+
+    /// Switches to the block of `id` and binds its parameters.
+    fn enter(&mut self, id: BlockId) -> Result<(), Diagnostics> {
+        let block = self.cl_block(id)?;
+        self.generator.builder.switch_to_block(block);
+        let values = self.generator.builder.block_params(block).to_vec();
+        for (parameter, value) in self.ir_block(id)?.parameters.iter().zip(values) {
+            self.values.insert(parameter.value, value);
+        }
+        Ok(())
+    }
+
+    /// Emits the instructions and the terminator of block `id`.
+    fn body(&mut self, id: BlockId) -> Result<(), Diagnostics> {
+        let block = self.ir_block(id)?;
+        for instruction in &block.instructions {
+            self.instruction(instruction)?;
+        }
+        self.terminator(&block.terminator)
+    }
+
+    /// Emits `instruction` and records its result.
+    fn instruction(&mut self, instruction: &Instruction) -> Result<(), Diagnostics> {
+        let representation = instruction
+            .representation
+            .unwrap_or(Representation::UnknownTagged);
+        let value = match &instruction.kind {
+            InstructionKind::Constant(constant) => {
+                scalar::constant(&mut self.generator, constant, representation)
+            }
+            InstructionKind::Copy(source) => {
+                let source = self.operand(*source)?;
+                scalar::convert(&mut self.generator, source, representation)
+            }
+            InstructionKind::Unary { op, value } => {
+                let operand = self.operand(*value)?;
+                scalar::unary(&mut self.generator, *op, operand)
+            }
+            InstructionKind::Binary { op, left, right } => {
+                let (left, right) = (self.operand(*left)?, self.operand(*right)?);
+                scalar::binary(&mut self.generator, *op, left, right)
+            }
+            other => return Err(internal(format!("{other:?} fora do subconjunto escalar"))),
+        };
+        if let Some(result) = instruction.result {
+            self.values.insert(result, value);
+        }
+        Ok(())
+    }
+
+    /// Emits `terminator`.
+    fn terminator(&mut self, terminator: &Terminator) -> Result<(), Diagnostics> {
+        match terminator {
+            Terminator::Branch { target, arguments } => {
+                let (block, arguments) = self.edge(*target, arguments)?;
+                self.generator.builder.ins().jump(block, &arguments);
+            }
+            Terminator::CondBranch {
+                condition,
+                then_target,
+                then_arguments,
+                else_target,
+                else_arguments,
+            } => self.cond_branch(
+                *condition,
+                (*then_target, then_arguments),
+                (*else_target, else_arguments),
+            )?,
+            Terminator::Return(value) => {
+                let value = self.tagged(*value)?;
+                self.generator.builder.ins().return_(&[value]);
+            }
+            Terminator::Throw(value) => {
+                let value = self.tagged(*value)?;
+                // INVARIANT: cljn_throw unwinds and never returns; the return
+                // of its result only gives the block a terminator.
+                let result = self.generator.call1(self.generator.rt.throw_, value);
+                self.generator.builder.ins().return_(&[result]);
+            }
+            Terminator::Unreachable => {
+                self.generator.builder.ins().trap(TrapCode::unwrap_user(1));
+            }
+            Terminator::ArityDispatch(methods) => self.dispatch(methods)?,
+            other => return Err(internal(format!("{other:?} fora do subconjunto escalar"))),
+        }
+        Ok(())
+    }
+
+    /// Branches on the Clojure truth of `condition` to the `then` or the
+    /// `else` edge, each a target and its arguments.
+    fn cond_branch(
+        &mut self,
+        condition: ValueId,
+        then: (BlockId, &[ValueId]),
+        otherwise: (BlockId, &[ValueId]),
+    ) -> Result<(), Diagnostics> {
+        let condition = self.operand(condition)?;
+        let truth = scalar::truthy(&mut self.generator, condition);
+        let (then_block, then_arguments) = self.edge(then.0, then.1)?;
+        let (else_block, else_arguments) = self.edge(otherwise.0, otherwise.1)?;
+        self.generator.builder.ins().brif(
+            truth,
+            then_block,
+            &then_arguments,
+            else_block,
+            &else_arguments,
+        );
+        Ok(())
+    }
+
+    /// Continues at the first method whose fixed arity equals `argc`, with
+    /// its arguments loaded from `argv`; with none, throws the arity error.
+    fn dispatch(&mut self, methods: &[MethodEntry]) -> Result<(), Diagnostics> {
+        let (argc, argv) = self
+            .arguments
+            .ok_or_else(|| internal("despacho de aridade fora de uma entrada genérica".into()))?;
+        for method in methods {
+            let target = self.cl_block(method.target)?;
+            let (matched, next) = (self.builder_block(), self.builder_block());
+            let builder = &mut self.generator.builder;
+            let accepts =
+                builder
+                    .ins()
+                    .icmp_imm_s(IntCC::Equal, argc, i64::from(method.arity.fixed));
+            builder.ins().brif(accepts, matched, &[], next, &[]);
+            builder.switch_to_block(matched);
+            let arguments: Vec<BlockArg> = (0..method.arity.fixed)
+                .map(|index| {
+                    let offset = i32::try_from(index * 8).unwrap_or(i32::MAX);
+                    builder
+                        .ins()
+                        .load(types::I64, MemFlagsData::trusted(), argv, offset)
+                        .into()
+                })
+                .collect();
+            builder.ins().jump(target, &arguments);
+            builder.switch_to_block(next);
+        }
+        self.generator.gen_arity_error(&self.function.name, argc);
+        let nil = self.generator.konst(NIL);
+        self.generator.builder.ins().return_(&[nil]);
+        Ok(())
+    }
+
+    /// The block and arguments of the edge to `target`, each argument in the
+    /// representation of its parameter.
+    fn edge(
+        &mut self,
+        target: BlockId,
+        arguments: &[ValueId],
+    ) -> Result<(Block, Vec<BlockArg>), Diagnostics> {
+        let block = self.cl_block(target)?;
+        let parameters = &self.ir_block(target)?.parameters;
+        let mut values = Vec::with_capacity(arguments.len());
+        for (argument, parameter) in arguments.iter().zip(parameters) {
+            let operand = self.operand(*argument)?;
+            let value = scalar::convert(&mut self.generator, operand, parameter.representation);
+            values.push(value.into());
+        }
+        Ok((block, values))
+    }
+
+    /// A new Cranelift block for the dispatch chain.
+    fn builder_block(&mut self) -> Block {
+        self.generator.builder.create_block()
+    }
+
+    /// The tagged word of IR value `id`.
+    fn tagged(&mut self, id: ValueId) -> Result<CValue, Diagnostics> {
+        let operand = self.operand(id)?;
+        Ok(scalar::tagged(&mut self.generator, operand))
+    }
+
+    /// The emitted value of `id` with its IR representation.
+    fn operand(&self, id: ValueId) -> Result<Operand, Diagnostics> {
+        let value = *self
+            .values
+            .get(&id)
+            .ok_or_else(|| internal(format!("{id:?} usado antes da definição")))?;
+        let representation = *self
+            .function
+            .representations
+            .get(&id)
+            .ok_or_else(|| internal(format!("{id:?} sem representação")))?;
+        Ok(Operand {
+            value,
+            representation,
+        })
+    }
+
+    /// The IR block `id`.
+    fn ir_block(&self, id: BlockId) -> Result<&'f clojure_ir::Block, Diagnostics> {
+        self.function
+            .block(id)
+            .ok_or_else(|| internal(format!("bloco {id:?} inexistente")))
+    }
+
+    /// The Cranelift block of the reachable non-entry IR block `id`.
+    fn cl_block(&self, id: BlockId) -> Result<Block, Diagnostics> {
+        self.blocks
+            .get(&id)
+            .copied()
+            .ok_or_else(|| internal(format!("bloco {id:?} sem bloco Cranelift")))
+    }
+}
+
+/// The blocks reachable from the entry in reverse postorder, the entry
+/// first, so each block follows every block that dominates it.
+fn reverse_postorder(function: &Function) -> Vec<BlockId> {
+    let mut visited = HashSet::from([function.entry]);
+    let mut postorder = Vec::new();
+    let mut stack = vec![(function.entry, 0usize)];
+    while let Some((id, next)) = stack.pop() {
+        let successors = function
+            .block(id)
+            .map(|block| block.terminator.successors())
+            .unwrap_or_default();
+        match successors.get(next) {
+            Some(&successor) => {
+                stack.push((id, next + 1));
+                if visited.insert(successor) {
+                    stack.push((successor, 0));
+                }
+            }
+            None => postorder.push(id),
+        }
+    }
+    postorder.reverse();
+    postorder
+}
+
+/// An internal error of the backend, which the subset checks exclude.
+fn internal(message: String) -> Diagnostics {
+    single(format!("erro interno do backend IR: {message}"))
+}

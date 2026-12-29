@@ -171,7 +171,7 @@ fn unsupported_constructs_name_their_owner() {
     // Functions lower before main, so the lambda body fails first.
     assert_eq!(
         error("(fn [x] (map? x)) (map? 1)"),
-        "__lambda_0: teste de tipo de primitiva ainda não tem lowering para o IR (#505)"
+        "__lambda_0: teste de tipo de primitiva ainda não tem lowering para o IR (#1441)"
     );
 }
 

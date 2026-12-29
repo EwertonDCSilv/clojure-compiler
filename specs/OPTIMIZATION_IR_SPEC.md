@@ -80,6 +80,8 @@ The current opt-in slice delivers:
   `cljn_try` over closures of the analyzer's thunks;
 - the lowering of `def` globals, records, method registrations, and protocol and
   multimethod stubs (#504);
+- `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
+  `Module` to an object for the scalar subset of §7.2, which no build uses yet;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
   the 242 concrete primitive operations (§6.4.1);
 - active conformance execution in either mode; and
@@ -87,8 +89,9 @@ The current opt-in slice delivers:
   calculates median, MAD, and deterministic bootstrap intervals.
 
 This is not the complete pipeline drawn above. Unsupported and effectful AST regions
-still use the direct lowering, and optimized IR does not yet lower whole functions to
-Cranelift. The `safe` profile remains explicit and `none` remains the default.
+still use the direct lowering, and no build lowers whole functions from IR to
+Cranelift: the scalar backend of #505 runs only in its tests. The `safe` profile
+remains explicit and `none` remains the default.
 
 The current full A/B execution preserved all 30 checksums and passed the blocking
 performance gate. Across seven paired alternating scale-25 repetitions, aggregate
@@ -274,7 +277,7 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-**Implemented model (#496); lowering implemented (#499, #501, #1435, #503, #504) except the inline tag tests (#505).** The IR is a
+**Implemented model (#496); lowering implemented (#499, #501, #1435, #503, #504) except the inline tag tests (#1441).** The IR is a
 control-flow graph with block parameters rather than implicit AST nesting or mutable
 local slots:
 
@@ -421,7 +424,9 @@ The first model must represent:
 
 - tagged and unboxed constants;
 - numeric, boolean, comparison, and tag operations;
-- checked fixnum arithmetic with explicit overflow edges;
+- checked fixnum arithmetic whose overflow and type slow paths the final lowering
+  emits (D53 of #505): a checked `Unary` or `Binary` stays one instruction, and its
+  declared effects cover the runtime call of its slow path;
 - collection construction and access;
 - direct, indirect, primitive, and runtime calls;
 - global reads and initialization;
@@ -456,7 +461,7 @@ map. No construct is silently left in the AST.
 | the same with a non-constant item | the call sequence of `vector`, `hash-set`, or `hash-map` | **Implemented** (#1435) |
 | `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
 | `Call` of `Callee::Fn` | `Call` of the generic entry | **Implemented** (#501) |
-| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500) | **Implemented** (#1435) except inline tag tests: #505 |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500) | **Implemented** (#1435) except inline tag tests: #1441 |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | `RuntimeCall cljn_try` over closures | **Implemented** (#503, D52) |
@@ -504,7 +509,7 @@ declaring the row's effects:
 - **Computed collection literals:** a vector, set, or map literal with a computed item
   builds like `vector`, `hash-set`, or `hash-map`, except that a repeated key throws.
 - **Tag tests:** the three inline tag tests without a runtime symbol (`map?`, the
-  persistent-vector test, and the host-object test) stay errors owned by #505, which
+  persistent-vector test, and the host-object test) stay errors owned by #1441, which
   adds a tag-test instruction with its final lowering.
 - **Fast paths:** they belong to later optimizing passes and the backend.
 
@@ -664,6 +669,27 @@ Final lowering receives verified IR and:
 - lowers planned root slots to the existing shadow-stack frame ABI;
 - preserves source-related diagnostics where Cranelift supports them; and
 - emits portable Cranelift operations rather than target-specific assembly text.
+
+`compile_ir_module` (#505) implements this lowering for the scalar subset:
+- blocks, block parameters, constants, and copies, with unboxed payloads retagged at
+  a tagged use;
+- checked fixnum `inc`, `dec`, `+`, `-`, `*`, comparisons, `=`, and `not`, each with
+  the direct path's fast path and the catalog's runtime slow path (`cljn_add`, …);
+- `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
+  and `Unreachable` as a trap;
+- the generic entry with its stack check and the arity dispatch over fixed-arity
+  methods, which loads the arguments from `argv` and raises the arity error
+  otherwise.
+
+Every function is exported under its name with the generic `(self, argc, argv)`
+signature, and `main` as `__cljn_ir_main` with none. The backend emits no root
+frame, so it accepts only a function whose planned roots are values the caller
+already roots: method arguments, their copies, and block parameters fed only by them.
+Every other construct is a diagnostic naming its owner, emitted before any code:
+calls, heap operations, globals, captures, closures, private entries, variadic
+methods, and dispatch stubs are **Planned** in #506; root slots in #507; exception
+regions and `Invoke` in #1384; guards in #513; and unboxed results of checked
+operations in #516.
 
 The first equivalence milestone must support every construct accepted by the current
 direct codegen path. An unsupported IR operation is a build error in opt-in mode and

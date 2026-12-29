@@ -238,8 +238,22 @@ pub(crate) fn define_string_data(
     module: &mut ObjectModule,
     program: &Program,
 ) -> Result<HashMap<String, (DataId, usize)>, Diagnostics> {
+    define_strings(module, program_strings(program))
+}
+
+/// Defines one local data object per distinct text of `texts`, in order, and
+/// returns each text's data id and byte length; an empty text gets one NUL
+/// byte so its object is not empty.
+///
+/// # Errors
+///
+/// A declaration or definition the object module rejects.
+pub(crate) fn define_strings(
+    module: &mut ObjectModule,
+    texts: Vec<String>,
+) -> Result<HashMap<String, (DataId, usize)>, Diagnostics> {
     let mut data = HashMap::new();
-    for (i, text) in program_strings(program).into_iter().enumerate() {
+    for (i, text) in texts.into_iter().enumerate() {
         if data.contains_key(&text) {
             continue;
         }

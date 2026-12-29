@@ -38,7 +38,7 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::RegisterMulti { .. } => None,
         Ast::Call { callee, .. } => match callee {
             Callee::Prim(prim) | Callee::ProvenFixnumPrim(prim) if is_type_test(*prim) => {
-                Some(("teste de tipo de primitiva", 505))
+                Some(("teste de tipo de primitiva", 1441))
             }
             Callee::Prim(_) | Callee::ProvenFixnumPrim(_) | Callee::Fn(_) => None,
         },
@@ -46,7 +46,7 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
 }
 
 /// Whether `prim` is an inline tag test without a runtime symbol, which the
-/// IR cannot express before the backend adds a tag-test instruction (#505).
+/// IR cannot express before the backend adds a tag-test instruction (#1441).
 fn is_type_test(prim: Prim) -> bool {
     matches!(
         descriptor(prim).path,

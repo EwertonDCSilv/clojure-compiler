@@ -33,6 +33,7 @@ sources=(
   src/compiler/clojure-codegen/runtime.c
   src/compiler/clojure-codegen/tests/c/runtime_unit.c
   src/compiler/clojure-codegen/tests/c/runtime_abi.c
+  src/compiler/clojure-codegen/tests/c/ir_backend.c
   src/compiler/clojure-codegen/tests/c/runtime_errors.c
   src/compiler/clojure-codegen/tests/c/runtime_regex.c
 )

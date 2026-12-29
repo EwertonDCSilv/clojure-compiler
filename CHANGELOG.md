@@ -9,9 +9,19 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-codegen` compiles a verified IR module to an object for the scalar subset
+  (#505), without the AST emitter. No build uses the backend yet.
+  - It covers blocks and their parameters, constants, checked fixnum arithmetic and
+    comparison, `=`, `not`, branches, `return`, `throw`, and the arity dispatch of the
+    generic entry.
+  - Each checked operation keeps the direct path's runtime slow path, such as
+    `cljn_add` on an overflow; the IR does not model that edge.
+  - Any other construct is a diagnostic naming the issue that owns it, and nothing is
+    emitted. Without root frames (#507), only values the caller already roots may stay
+    live across a slow path.
 - `clojure-ir-lower` lowers `def` globals, records, method registrations, and protocol
   and multimethod stubs (#504). No build uses the lowering yet, and every analyzer
-  construct except the three inline tag tests (#505) now lowers.
+  construct except the three inline tag tests (#1441) now lowers.
   - Globals initialize in source order. Every read is a state read, never a constant.
   - A record builds its field map and then `cljn_make_record`, as the direct path does.
   - Registrations declare every effect, so they keep their order around the calls
