@@ -454,6 +454,27 @@ tags.
     with equal instructions. The cause is code layout: the difference persists
     with `CLJN_GC_OFF=1` and vanishes when both sides are rebuilt or their
     functions are aligned to 64 bytes.
+- Generated code allocates cons cells and the boxed doubles of float literals
+  inline (#1172): `cons` onto nil, the empty list or a cons, and every float
+  literal, check the budgets, pop the size class's free list and write the
+  object without a runtime call. `cljn_cons` and `cljn_float_from_bits` stay as
+  the cold slow path for a spent budget, an empty free list or a tail that must
+  become a seq. The runtime exports its allocator state as the ABI data
+  `cljn_alloc_state`, whose layout `runtime/00_types.c` asserts. The
+  optimization stats count these sites as `inline_allocations`.
+  - Measured against the generational collector above (`--ir-pipeline
+    integral`, median of 3), per case, lisp CPU and instructions: cons 115 → 94
+    ms (−21.4% instructions), hof 438 → 361 ms (−6.8%), spectral-norm 312 → 257
+    ms (−5.5%), destructive 219 → 184 ms (−11.1%), fibfp 158 → 139 ms (−7.5%),
+    browse 190 → 176 ms (−5.0%), float 429 → 409 ms (−4.4%), ctak 308 → 288 ms.
+  - Against the candidate before #1173, ctak (+1.1%), hof (−8.1%) and
+    spectral-norm (−6.5%) no longer exceed the CPU gate. Every benchmark output
+    is unchanged; no case exceeds the gate on instructions or RSS. nbody takes
+    2.4% more CPU with 1.5% fewer instructions (five interleaved pairs).
+    exercism knapsack (+3.2%) and rewrite-clj extreme-long-tokens (+4.4%)
+    take more CPU than that candidate with equal instructions, as they did
+    before this change. Both sides rebuilt, the gap is 2.1% and 1.0%; with
+    functions aligned to 64 bytes, 0.5% and −2.0%.
 - A direct call to the fixed arities of `bit-and`, `bit-or`, `bit-xor`,
   `bit-and-not`, `bit-not`, `bit-shift-left`, `bit-shift-right`,
   `unsigned-bit-shift-right`, `pos?`, `neg?` and `==` computes the result inline

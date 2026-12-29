@@ -204,6 +204,31 @@ fn private_module() -> Module {
     module
 }
 
+/// `cons` and float literals allocate inline on both paths (#1172): cells on
+/// a nil, empty-list or cons tail take the fast path, a vector tail the
+/// runtime's slow path, and thousands of cells and boxed doubles across
+/// collections print as on the direct path,
+/// normally and under GC stress, where every allocation takes the slow path.
+#[test]
+fn inline_cons_cells_survive_collections() {
+    let source = "(defn build [n acc] (if (= n 0) acc (recur (dec n) (cons n acc))))\n\
+                  (defn total [s acc] (if (seq s) (recur (rest s) (+ acc (first s))) acc))\n\
+                  (defn halves [n acc] (if (= n 0) acc (recur (dec n) (+ acc 0.5))))\n\
+                  (println (count (build 5000 nil)) (first (build 3 '())) \
+                  (cons 0 [1 2]) (cons 1 (cons 2 nil)) (total (build 5000 nil) 0) (halves 5000 0.25))";
+    let (status, stdout, stderr) = agree(source, "inline-cons");
+    assert_eq!(
+        (status, stdout.as_str(), stderr.as_str()),
+        (Some(0), "5000 1 (0 1 2) (1 2) 12502500 2500.25\n", "")
+    );
+    let program = program(source);
+    let direct = compile_program(&program, CodegenOptions::default()).expect("direct");
+    let module = lower_program(&program).expect("lowering");
+    let ir = compile_ir_program(&module, CodegenOptions::default()).expect("IR");
+    assert!(direct.stats.inline_allocations > 0);
+    assert!(ir.object.stats.inline_allocations > 0);
+}
+
 #[test]
 fn a_private_entry_takes_unboxed_and_tagged_words() {
     let compiled = compile_ir_program(&private_module(), CodegenOptions::default())

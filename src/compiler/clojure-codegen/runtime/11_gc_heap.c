@@ -60,6 +60,10 @@ typedef struct HeapSlab {
     uint32_t limit;           /* granule index past the last object bumped */
 } HeapSlab;
 
+/* ABI: src/inline_alloc.rs sets allocation bits inline with this layout (#1172). */
+_Static_assert(sizeof(HeapBitBlock) == 4096 && offsetof(HeapSlab, bits) == 0 && HEAP_BLOCK_WORDS == 256
+                   && HEAP_SLAB_BYTES == ((size_t)1 << 20),
+               "inline allocation-bit layout");
 /* The allocation word `w` of slab `s`: bits of granules 64w..64w+63. Pure. */
 static inline uint64_t *heap_alloc_word(HeapSlab *s, size_t w) {
     return &s->bits[w / HEAP_BLOCK_WORDS].alloc[w % HEAP_BLOCK_WORDS];
@@ -82,7 +86,8 @@ static inline uint8_t *heap_cards(HeapSlab *s) {
 }
 
 static HeapSlab *heap_slabs[NSZC]; /* every slab of each class, newest first */
-static Obj *freelist[NSZC];
+/* Each class's free slots, in cljn_alloc_state for the inline allocation (#1172). */
+#define freelist (cljn_alloc_state.freelist)
 static Obj *heap_large = NULL; /* direct allocations, linked by next_all */
 static size_t heap_large_count = 0;
 

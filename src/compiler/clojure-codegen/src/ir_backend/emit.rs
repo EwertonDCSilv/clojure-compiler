@@ -331,12 +331,21 @@ impl<'f> Emitter<'_, 'f> {
     /// the value the direct path gives such a primitive, as `(newline)`.
     fn runtime_call(&mut self, symbol: &str, arguments: &[ValueId]) -> Result<CValue, Diagnostics> {
         let mut words = Vec::with_capacity(arguments.len());
+        let mut tagged = true;
         for &argument in arguments {
             let operand = self.operand(argument)?;
             words.push(match operand.representation {
-                Representation::FixnumUnboxed => operand.value,
+                Representation::FixnumUnboxed => {
+                    tagged = false;
+                    operand.value
+                }
                 _ => scalar::tagged(&mut self.generator, operand),
             });
+        }
+        // #1172: a cons of tagged values allocates inline, `cljn_cons` being
+        // its slow path; the root plan already treats the call as a safepoint.
+        if let ("cljn_cons", [head, tail], true) = (symbol, words.as_slice(), tagged) {
+            return Ok(self.generator.cons_values(*head, *tail));
         }
         let result = runtime::call(&mut self.generator, symbol, &words).map_err(internal)?;
         Ok(result.unwrap_or_else(|| self.generator.konst(NIL)))

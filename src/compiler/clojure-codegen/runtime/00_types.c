@@ -107,6 +107,36 @@ typedef struct Obj {
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 
+/* Non-moving allocator (11_gc_heap.c, #1316): objects of at most SZC_MAX bytes
+ * live in slabs segregated by 16-byte size class and swept by bitmap; larger ones
+ * are direct allocations with szc == 0. */
+#define SZC_GRAN 16
+#define SZC_MAX 512
+#define NSZC (SZC_MAX / SZC_GRAN + 1)
+/* Object and byte counts: an allocation budget or the allocations charged to it. */
+typedef struct { size_t objects, bytes; } GcBudget;
+/*
+ * The allocation state that obj_alloc keeps and generated code's inline
+ * allocation reads and writes (#1172): the objects and bytes allocated since
+ * the last collection, the budget that starts the next one, and the free list
+ * of every size class.
+ * ABI: data `cljn_alloc_state` of runtime/abi.tsv; src/inline_alloc.rs reads
+ * these offsets, fixed by the asserts below.
+ * INVARIANT: `budget` is {0, 0} under CLJN_GC_STRESS, so every inline
+ * allocation reaches obj_alloc, and unlimited under CLJN_GC_OFF.
+ */
+typedef struct {
+    size_t objects;      /* allocations since the last collection */
+    size_t bytes;        /* their bytes, size-class rounded */
+    GcBudget budget;     /* a collection is due when either count reaches it */
+    Obj *freelist[NSZC]; /* free slots of each class, linked by next_all */
+} CljnAllocState;
+_Static_assert(offsetof(CljnAllocState, objects) == 0, "inline allocation layout");
+_Static_assert(offsetof(CljnAllocState, bytes) == 8, "inline allocation layout");
+_Static_assert(offsetof(CljnAllocState, budget) == 16, "inline allocation layout");
+_Static_assert(offsetof(CljnAllocState, freelist) == 32, "inline allocation layout");
+_Static_assert(offsetof(Obj, next_all) == 8, "inline allocation layout");
+
 /*
  * Generational write barrier (ADR-0035, #1173).
  *
@@ -176,6 +206,9 @@ _Static_assert(offsetof(Str, data) == 24, "Str data layout");
 typedef struct { Str s; Value meta; } MetaSym;
 #define SYM_META_FLAG 1u
 typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fields are GC edges. */
+/* ABI: src/inline_alloc.rs allocates cells inline at these offsets (#1172). */
+_Static_assert(sizeof(Cons) == 32 && offsetof(Cons, head) == 16 && offsetof(Cons, tail) == 24,
+               "inline cons layout");
 /* A T_CONS cell carrying metadata (ADR-0028, #978): the first cell of a list or
  * cons with metadata, marked by CONS_META_FLAG in `h.hash`, which cons cells do
  * not otherwise use. Its tail is shared with the plain list. INVARIANT: plain
@@ -246,6 +279,7 @@ typedef struct { Obj h; int32_t kind; int32_t closed; Value src; int64_t pos; vo
 typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */
 /* Boxed IEEE-754 double. GC leaf; arithmetic promotes fixnums to this. */
 typedef struct { Obj h; double d; } Float; /* T_FLOAT */
+_Static_assert(sizeof(Float) == 24 && offsetof(Float, d) == 16, "inline float box layout (#1172)");
 /* Boxed 64-bit Long outside the fixnum range (ADR-0026). GC leaf. */
 typedef struct { Obj h; int64_t v; } Long; /* T_LONG */
 /* Arbitrary-precision integer (ADR-0027): `sign` (-1, 0 or 1), the class

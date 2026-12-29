@@ -358,6 +358,25 @@ static int test_gc_marked_bytes_scale_the_byte_budget(void) {
     return 0;
 }
 
+/* The budget generated code checks before an inline allocation (#1172): the
+ * policy's under normal collection, zero under CLJN_GC_STRESS so every
+ * allocation calls the runtime and collects, and unbounded under CLJN_GC_OFF. */
+static int test_gc_mode_budget_routes_inline_allocation(void) {
+    int saved_stress = gc_stress, saved_off = gc_off;
+    GcBudget policy = {7, 9};
+    gc_stress = 0;
+    gc_off = 0;
+    CHECK(gc_mode_budget(policy).objects == 7 && gc_mode_budget(policy).bytes == 9);
+    gc_stress = 1;
+    CHECK(gc_mode_budget(policy).objects == 0 && gc_mode_budget(policy).bytes == 0);
+    gc_off = 1;
+    CHECK(gc_mode_budget(policy).objects == SIZE_MAX && gc_mode_budget(policy).bytes == SIZE_MAX);
+    gc_stress = saved_stress;
+    gc_off = saved_off;
+    CHECK(offsetof(CljnAllocState, budget) == 16 && &cljn_alloc_state.budget == &gc_budget);
+    return 0;
+}
+
 /* A small live heap keeps the base budgets; a live heap of k base budgets of
  * objects and bytes scales both budgets by k + 1, so the next collection waits for at least as
  * many allocations as survived (#1010). */
@@ -4433,6 +4452,7 @@ int main(void) {
     CHECK(test_gc_budget_scales_with_the_live_heap() == 0);
     CHECK(test_gc_budgets_scale_with_live_objects_and_bytes() == 0);
     CHECK(test_gc_marked_bytes_scale_the_byte_budget() == 0);
+    CHECK(test_gc_mode_budget_routes_inline_allocation() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_gc_root_markers_register_once_and_run_each_collection() == 0);

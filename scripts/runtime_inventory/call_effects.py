@@ -48,14 +48,14 @@ PURE_LIBRARY = frozenset("""
 """.split())
 # The references of a process-fatal diagnostic.
 FATAL_REFERENCES = frozenset({"stderr", "fprintf", "fputc", "fwrite", "exit", "_exit"})
-# Writable globals that no program observes: the collector, its stacks, the
-# stack guard, the HTTP server's signal plumbing, scratch buffers, interning
+# Writable globals that no program observes: the collector, its stacks and
+# allocation state (`cljn_alloc_state`, #1172), the stack guard, the HTTP server's signal plumbing, scratch buffers, interning
 # and constant caches, and the exception handler chain of `try`.
 INTERNAL_PREFIXES = ("gc_", "heap_", "alloc_", "stack_guard", "g_http")
 INTERNAL_DATA = frozenset({
     "freelist", "cljn_stack_limit", "int_text_buf", "int_text_cap", "kw_table",
     "cljn_const_cache", "const_hi", "handler_top", "exception_value",
-    "duplicate_key_text",
+    "duplicate_key_text", "cljn_alloc_state",
 })
 # The effects, in column order.
 ORDER = ("throw", "io", "state")

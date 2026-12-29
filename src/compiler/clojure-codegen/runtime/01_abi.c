@@ -47,6 +47,7 @@ extern Value gc_stack[];
 extern Value cljn_const_cache[];
 void cljn_const_register(Value id, Value v);
 extern int64_t gc_sp;
+extern CljnAllocState cljn_alloc_state;
 Value cljn_make_fn(Value code, Value arity, Value nfree);
 void cljn_fn_set_free(Value fn, Value i, Value v);
 Value cljn_fn_free(Value fn, Value i);

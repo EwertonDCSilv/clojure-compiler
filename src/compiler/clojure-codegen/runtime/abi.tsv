@@ -52,6 +52,7 @@ data	gc_stack	Value	[]	-	-
 data	cljn_const_cache	Value	[]	-	-
 fn	cljn_const_register	void	Value id, Value v	noalloc	none
 data	gc_sp	int64_t		-	-
+data	cljn_alloc_state	CljnAllocState		-	-
 fn	cljn_make_fn	Value	Value code, Value arity, Value nfree	alloc	none
 fn	cljn_fn_set_free	void	Value fn, Value i, Value v	noalloc	none
 fn	cljn_fn_free	Value	Value fn, Value i	noalloc	none

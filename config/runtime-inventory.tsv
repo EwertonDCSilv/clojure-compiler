@@ -56,8 +56,7 @@ define	105_class_hierarchy.c	class_symbol_isa	local
 define	105_class_hierarchy.c	cljn_class_code	export
 define	105_class_hierarchy.c	cljn_class_isa	export
 define	105_class_hierarchy.c	protocol_ancestor_impl	local
-define	10_gc.c	alloc_bytes_since_gc	local
-define	10_gc.c	alloc_since_gc	local
+define	10_gc.c	cljn_alloc_state	export
 define	10_gc.c	cljn_const_cache	export
 define	10_gc.c	cljn_const_register	export
 define	10_gc.c	cljn_gc_enter	export
@@ -72,7 +71,6 @@ define	10_gc.c	cons_meta_p	local
 define	10_gc.c	cons_with_meta	local
 define	10_gc.c	const_hi	local
 define	10_gc.c	die	local
-define	10_gc.c	gc_budget	local
 define	10_gc.c	gc_budget_after	local
 define	10_gc.c	gc_budget_scale_after	local
 define	10_gc.c	gc_budget_spent	local
@@ -95,6 +93,7 @@ define	10_gc.c	gc_mark_transient_vector	local
 define	10_gc.c	gc_marked_granules	local
 define	10_gc.c	gc_marked_objects	local
 define	10_gc.c	gc_marked_text_bytes	local
+define	10_gc.c	gc_mode_budget	local
 define	10_gc.c	gc_module_finalizers	local
 define	10_gc.c	gc_needs_finalize	local
 define	10_gc.c	gc_off	local
@@ -139,7 +138,6 @@ define	110_multimethods.c	multi_isa_hook	local
 define	110_multimethods.c	multi_isa_method	local
 define	110_multimethods.c	multi_keys	local
 define	110_multimethods.c	multi_table	local
-define	11_gc_heap.c	freelist	local
 define	11_gc_heap.c	heap_after_mark	local
 define	11_gc_heap.c	heap_alloc_large	local
 define	11_gc_heap.c	heap_alloc_small	local
@@ -1528,14 +1526,15 @@ require	110_multimethods.c	60_records_and_dispatch.c	method_table
 require	110_multimethods.c	80_core_operations.c	cljn_equal_raw
 require	110_multimethods.c	90_print.c	sb_init
 require	110_multimethods.c	90_print.c	write_native
+require	11_gc_heap.c	10_gc.c	cljn_alloc_state
 require	11_gc_heap.c	10_gc.c	die
 require	11_gc_heap.c	10_gc.c	gc_finalize
 require	11_gc_heap.c	10_gc.c	gc_needs_finalize
 require	11_gc_heap.c	10_gc.c	xalloc
 require	120_test_introspection.c	11_gc_heap.c	heap_live_objects
 require	120_test_introspection.c	12_gc_generations.c	gc_collect_major
+require	12_gc_generations.c	10_gc.c	cljn_alloc_state
 require	12_gc_generations.c	10_gc.c	die
-require	12_gc_generations.c	10_gc.c	gc_budget
 require	12_gc_generations.c	10_gc.c	gc_budget_after
 require	12_gc_generations.c	10_gc.c	gc_finish_collection
 require	12_gc_generations.c	10_gc.c	gc_mark
@@ -1544,6 +1543,7 @@ require	12_gc_generations.c	10_gc.c	gc_mark_sets_old
 require	12_gc_generations.c	10_gc.c	gc_marked_granules
 require	12_gc_generations.c	10_gc.c	gc_marked_objects
 require	12_gc_generations.c	10_gc.c	gc_marked_text_bytes
+require	12_gc_generations.c	10_gc.c	gc_mode_budget
 require	12_gc_generations.c	10_gc.c	gc_retraced_granules
 require	12_gc_generations.c	10_gc.c	gc_retraced_objects
 require	12_gc_generations.c	10_gc.c	gc_stress

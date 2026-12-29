@@ -25,9 +25,9 @@ fragments outside it refer to, which a module boundary must expose or root.
 | `00_types.c` | 3 | 0 | — | — |
 | `01_abi.c` | 0 | 0 | — | — |
 | `02_internal.c` | 5 | 0 | `90_print.c` (1) | — |
-| `10_gc.c` | 65 | 12 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (1), `102_stack_guard.c` (1), `11_gc_heap.c` (5), `12_gc_generations.c` (4), `20_values_and_functions.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `90_print.c` (1), `98_host_objects.c` (2) | libc.so.6 (10), libgcc (1) |
-| `11_gc_heap.c` | 22 | 0 | `10_gc.c` (4) | libc.so.6 (4), libgcc (1) |
-| `12_gc_generations.c` | 27 | 0 | `10_gc.c` (15), `11_gc_heap.c` (10) | libc.so.6 (4) |
+| `10_gc.c` | 64 | 13 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (1), `102_stack_guard.c` (1), `11_gc_heap.c` (5), `12_gc_generations.c` (4), `20_values_and_functions.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `90_print.c` (1), `98_host_objects.c` (2) | libc.so.6 (10), libgcc (1) |
+| `11_gc_heap.c` | 21 | 0 | `10_gc.c` (5) | libc.so.6 (4), libgcc (1) |
+| `12_gc_generations.c` | 27 | 0 | `10_gc.c` (16), `11_gc_heap.c` (10) | libc.so.6 (4) |
 | `20_values_and_functions.c` | 41 | 16 | `00_types.c` (1), `02_internal.c` (1), `100_exceptions.c` (5), `10_gc.c` (9), `11_gc_heap.c` (1), `30_vector.c` (1), `40_hash_collections.c` (1), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (4), `80_core_operations.c` (4), `86_hasheq.c` (1), `95_strings.c` (1), `98_host_objects.c` (8) | libc.so.6 (10) |
 | `25_bigint.c` | 31 | 2 | `00_types.c` (1), `10_gc.c` (4), `20_values_and_functions.c` (7) | libc.so.6 (7) |
 | `26_bigint_division.c` | 12 | 0 | `00_types.c` (1), `10_gc.c` (1), `20_values_and_functions.c` (5), `25_bigint.c` (8) | libc.so.6 (4) |

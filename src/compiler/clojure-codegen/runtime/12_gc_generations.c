@@ -394,7 +394,7 @@ static int gc_policy_after_collection(int major, size_t objects, size_t bytes, s
     gc_gen = major ? gc_gen_after_major(gc_gen, marked, gc_mark_sets_old)
                    : gc_gen_after_minor(gc_gen, marked, allocated);
     gc_gen.collections++;
-    gc_budget = gc_gen_young_budget(gc_gen);
+    gc_budget = gc_mode_budget(gc_gen_young_budget(gc_gen));
     return gc_major_due(gc_gen, gc_stress > 0);
 }
 

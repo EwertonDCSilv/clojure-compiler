@@ -59,6 +59,7 @@ mod constants;
 mod diagnostics;
 mod function_constants;
 mod gc_frame;
+mod inline_alloc;
 mod ir_adapter;
 mod ir_backend;
 mod jvm_bridge;
@@ -1488,7 +1489,7 @@ impl<'a> FnGen<'a> {
             // It is heap-capable and must satisfy the `expr_pushes` root invariant.
             Ast::Float(x) => {
                 let bits = self.builder.ins().iconst(types::I64, x.to_bits() as i64);
-                let v = self.call1(self.rt.float_from_bits, bits);
+                let v = self.float_box_values(bits);
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -2746,7 +2747,13 @@ impl<'a> FnGen<'a> {
             // Integer division with fixnum fast paths.
             Prim::Quot | Prim::Mod => self.gen_division(prim, args),
             Prim::Eq => self.gen_equality(args),
-            Prim::Cons => self.bin(self.rt.cons, args),
+            Prim::Cons => {
+                let (head, pushed_head) = self.operand(&args[0])?;
+                let (tail, pushed_tail) = self.operand(&args[1])?;
+                let cell = self.cons_values(head, tail);
+                self.gc_popn(usize::from(pushed_head) + usize::from(pushed_tail));
+                Ok(cell)
+            }
             // Unary operations.
             Prim::Inc => self.fix_una(args, 1, self.rt.inc, true),
             Prim::UncheckedInc => self.fix_una(args, 1, self.rt.unchecked_inc, true),
@@ -2995,7 +3002,7 @@ impl<'a> FnGen<'a> {
         let mut acc = self.call0(self.rt.empty);
         self.gc_push_val(acc); // Root the accumulator.
         for v in vals.iter().rev() {
-            acc = self.call2(self.rt.cons, *v, acc); // Both inputs are rooted.
+            acc = self.cons_values(*v, acc); // Both inputs are rooted.
             self.gc_popn(1); // Remove the previous accumulator.
             self.gc_push_val(acc); // Root the new accumulator.
         }

@@ -64,8 +64,11 @@ pub(crate) struct Runtime {
     // GC shadow-stack frame operations.
     pub(crate) gc_enter: FuncId, // (slot_count) -> base.
     // GC: push/pop/set lower to direct stores in these exported globals.
-    pub(crate) gc_stack_data: DataId,    // Value gc_stack[]
-    pub(crate) gc_sp_data: DataId,       // int64_t gc_sp
+    pub(crate) gc_stack_data: DataId, // Value gc_stack[]
+    pub(crate) gc_sp_data: DataId,    // int64_t gc_sp
+    /// ABI: `cljn_alloc_state` (runtime/00_types.c), read and written by the
+    /// inline allocation of `crate::inline_alloc` (#1172).
+    pub(crate) alloc_state_data: DataId,
     pub(crate) const_cache_data: DataId, // Value cljn_const_cache[]
     pub(crate) const_register: FuncId,   // (id,v)->void
     // First-class function objects.
@@ -429,6 +432,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         const_cache_data: abi.data("cljn_const_cache"),
         const_register: f("cljn_const_register"),
         gc_sp_data: abi.data("gc_sp"),
+        alloc_state_data: abi.data("cljn_alloc_state"),
         make_fn: f("cljn_make_fn"),
         set_free: f("cljn_fn_set_free"),
         fn_free: f("cljn_fn_free"),

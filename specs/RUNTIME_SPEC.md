@@ -452,6 +452,15 @@ shadow stack.
 The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
 segregated by size class, with allocation and mark bitmaps; a collection marks and
 sweeps every slab by its bitmaps, putting each dead slot on its class's free list.
+Generated code allocates cons cells and the boxed doubles of float literals inline
+(#1172): it checks both budgets in `cljn_alloc_state`, pops the class's free list,
+sets the slot's allocation bit, writes the header and the fields, and charges the
+counters. A spent budget, an empty free list or a cons tail that is not nil, the
+empty list or a cons calls `cljn_cons` or `cljn_float_from_bits` in a cold block,
+where a collection can run. The runtime keeps the budget at zero before
+`gc_init_env` and under `CLJN_GC_STRESS`, so every allocation takes the call there,
+and at its maximum under `CLJN_GC_OFF`. The layout of `cljn_alloc_state` is ABI:
+the static asserts of `runtime/00_types.c` pin it for `src/inline_alloc.rs`.
 
 The heap has two generations without moving objects
 ([ADR-0035](adr/0035-non-moving-young-generation.md), #1173, #1174;
@@ -469,8 +478,9 @@ The heap has two generations without moving objects
   `cljn_fn_set_free`, `cljn_set_push` and `cljn_map_init` fill only an object that
   generated code allocated just before, with no safepoint between; `conj!` and
   `assoc!` store into the tail of a transient vector without a barrier, and every
-  collection traces that tail again. Generated code stores into the shadow stack
-  only. `make gc-write-inventory-check` fails on any other store and keeps
+  collection traces that tail again. Generated code stores into the shadow stack,
+  and into the fields of a cons cell or a boxed double it has just allocated
+  inline, which is young. `make gc-write-inventory-check` fails on any other store and keeps
   `config/gc-write-inventory.tsv` current;
 - a minor collection marks from the roots and from the old objects on dirty cards,
   stops at old objects and frees only dead young ones; the survivors become old;

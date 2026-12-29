@@ -61,12 +61,17 @@ static Value gc_lazy_class = NIL;
  */
 #define GC_OBJECT_BUDGET ((size_t)100000)
 #define GC_BYTE_BUDGET ((size_t)3 << 20) /* 3 MiB */
-static size_t alloc_since_gc = 0;
-static size_t alloc_bytes_since_gc = 0;
-/* Precomputed limits from the survivors of the last collection. Both limits
- * are immutable between collections, so allocation safepoints only compare. */
-typedef struct { size_t objects, bytes; } GcBudget;
-static GcBudget gc_budget = {GC_OBJECT_BUDGET, GC_BYTE_BUDGET};
+/* The allocation counters and the budget live in cljn_alloc_state (00_types.c),
+ * which generated code's inline allocation shares (#1172). The budget holds
+ * precomputed limits from the survivors of the last collection, immutable
+ * between collections, so allocation safepoints only compare. It is {0, 0}
+ * until gc_init_env reads the collector switches, so the first allocation
+ * reaches obj_alloc, which reads them.
+ * ABI: data `cljn_alloc_state` of runtime/abi.tsv. */
+CljnAllocState cljn_alloc_state;
+#define alloc_since_gc (cljn_alloc_state.objects)
+#define alloc_bytes_since_gc (cljn_alloc_state.bytes)
+#define gc_budget (cljn_alloc_state.budget)
 /* The generation policy (12_gc_generations.c, #1174) sets the budget after
  * every collection: fwd. `objects` and `bytes` are the objects the collection
  * marked besides those it re-traced, `allocated` the objects allocated since
@@ -177,12 +182,8 @@ static int gc_off = -1;
 CLJN_INTERNAL JvmBridgeHooks jvm_hooks;
 CLJN_INTERNAL int gc_disabled = 0;
 
-/* Non-moving allocator (11_gc_heap.c, #1316): objects of at most SZC_MAX bytes
- * live in slabs segregated by 16-byte size class and swept by bitmap; larger ones
- * are direct allocations with szc == 0. */
-#define SZC_GRAN 16
-#define SZC_MAX 512
-#define NSZC (SZC_MAX / SZC_GRAN + 1)
+/* The non-moving allocator (11_gc_heap.c, #1316); its size classes are in
+ * 00_types.c. */
 static Obj *heap_alloc_small(unsigned c);  /* fwd (11_gc_heap.c) */
 static Obj *heap_alloc_large(size_t size); /* fwd (11_gc_heap.c) */
 static int heap_test_and_mark(Obj *o);     /* fwd (11_gc_heap.c) */
@@ -195,6 +196,16 @@ static int gc_env_switch(const char *name) {
     const char *e = getenv(name);
     return (e && e[0] && e[0] != '0') ? 1 : 0;
 }
+/* The budget the allocators compare against for policy budget `budget`: none
+ * under CLJN_GC_STRESS, so every allocation, generated code's inline ones
+ * included, reaches obj_alloc, which collects; no limit under CLJN_GC_OFF, so
+ * an inline allocation never needs obj_alloc for the budget (#1172). */
+static GcBudget gc_mode_budget(GcBudget budget) {
+    if (gc_off > 0) {
+        return (GcBudget){SIZE_MAX, SIZE_MAX};
+    }
+    return gc_stress > 0 ? (GcBudget){0, 0} : budget;
+}
 /* Read the collector switches once: CLJN_GC_STRESS collects at every
  * safepoint, CLJN_GC_OFF disables collection and CLJN_GC_VERIFY checks the
  * write barrier at every collection (ADR-0035). */
@@ -202,6 +213,7 @@ static void gc_init_env(void) {
     gc_stress = gc_env_switch("CLJN_GC_STRESS");
     gc_off = gc_env_switch("CLJN_GC_OFF");
     gc_verify = gc_env_switch("CLJN_GC_VERIFY");
+    gc_budget = gc_mode_budget((GcBudget){GC_OBJECT_BUDGET, GC_BYTE_BUDGET});
 }
 /* Explicit safepoint taken by compound operations before they enter a no-GC
  * region: collects in stress mode or when a budget is spent, unless collection

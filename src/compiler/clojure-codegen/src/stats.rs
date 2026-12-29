@@ -37,6 +37,9 @@ pub struct OptimizationStats {
     /// Tests of an `if` that branch on the flag of a comparison or predicate
     /// instead of a materialized `true` or `false` (#1161).
     pub flag_branches: u64,
+    /// Allocations emitted inline, the runtime allocation kept only on the
+    /// slow path (#1172).
+    pub inline_allocations: u64,
 }
 
 impl OptimizationStats {
@@ -58,7 +61,8 @@ impl OptimizationStats {
                 "  \"runtime_abi_calls\": {},\n",
                 "  \"gc_sp_global_stores\": {},\n",
                 "  \"inline_core_calls\": {},\n",
-                "  \"flag_branches\": {}\n",
+                "  \"flag_branches\": {},\n",
+                "  \"inline_allocations\": {}\n",
                 "}}\n"
             ),
             self.generic_entries,
@@ -74,6 +78,7 @@ impl OptimizationStats {
             self.gc_sp_global_stores,
             self.inline_core_calls,
             self.flag_branches,
+            self.inline_allocations,
         )
     }
 }
