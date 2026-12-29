@@ -24,13 +24,13 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::Loop { .. }
         | Ast::Recur(_) => None,
         Ast::VecLit(_) | Ast::SetLit(_) | Ast::MapLit(_) if is_constant(ast) => None,
-        Ast::VecLit(_) => Some(("VecLit com item não constante", 500)),
-        Ast::SetLit(_) => Some(("SetLit com item não constante", 500)),
-        Ast::MapLit(_) => Some(("MapLit com item não constante", 500)),
+        Ast::VecLit(_) => Some(("VecLit com item não constante", 501)),
+        Ast::SetLit(_) => Some(("SetLit com item não constante", 501)),
+        Ast::MapLit(_) => Some(("MapLit com item não constante", 501)),
         Ast::Call { callee, .. } => match callee {
             Callee::Prim(Prim::Throw) => None,
             Callee::Prim(Prim::Try) => Some(("try", 503)),
-            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) => Some(("Call de primitiva", 500)),
+            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) => Some(("Call de primitiva", 501)),
             Callee::Fn(_) => Some(("Call", 501)),
         },
         Ast::CallValue { .. } => Some(("CallValue", 501)),
@@ -40,7 +40,7 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         Ast::MakeFn { .. } => Some(("MakeFn", 501)),
         Ast::GlobalRef(_) => Some(("GlobalRef", 504)),
         Ast::DefGlobal { .. } => Some(("DefGlobal", 504)),
-        Ast::MakeRecord { .. } => Some(("MakeRecord", 500)),
+        Ast::MakeRecord { .. } => Some(("MakeRecord", 504)),
         Ast::RegisterMethod { .. } => Some(("RegisterMethod", 504)),
         Ast::RegisterMulti { .. } => Some(("RegisterMulti", 504)),
     }

@@ -8,6 +8,11 @@
 //! its lowering ([`lowering_owner`]); nothing is left silently unlowered. The
 //! lowering performs no optimization.
 //!
+//! [`descriptor`] catalogs every concrete primitive operation (#500, D44–D45):
+//! its arity, result fact, minimum effects, error class, and the path the direct
+//! backend takes. [`PRIMITIVES`] lists the operations. No lowering consumes the
+//! catalog yet.
+//!
 //! # Examples
 //!
 //! ```
@@ -29,9 +34,14 @@ mod coverage;
 mod error;
 mod expression;
 mod function;
+mod primitives;
 
 pub use coverage::lowering_owner;
 pub use error::{LowerError, LowerErrorKind};
+pub use primitives::{
+    descriptor, Control, ErrorClass, FastPath, PrimArity, PrimDescriptor, PrimPath, PrimResult,
+    PRIMITIVES,
+};
 
 use clojure_analyzer::Program;
 use clojure_ir::{verify_module, Module, VerifyOptions};

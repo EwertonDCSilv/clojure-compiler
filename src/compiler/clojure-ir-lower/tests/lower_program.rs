@@ -170,7 +170,7 @@ fn unsupported_constructs_name_their_owner() {
     for (source, message) in [
         (
             "(+ 1 2)",
-            "main: Call de primitiva ainda não tem lowering para o IR (#500)",
+            "main: Call de primitiva ainda não tem lowering para o IR (#501)",
         ),
         // Functions lower before main, so the lambda body fails first.
         (
@@ -183,7 +183,7 @@ fn unsupported_constructs_name_their_owner() {
         ),
         (
             "(let [a 1] [a])",
-            "main: VecLit com item não constante ainda não tem lowering para o IR (#500)",
+            "main: VecLit com item não constante ainda não tem lowering para o IR (#501)",
         ),
     ] {
         assert_eq!(error(source), message, "{source}");
@@ -279,7 +279,7 @@ fn the_coverage_map_names_every_ast_family() {
         (Ast::Int(1), None),
         (Ast::Str("s".into()), None),
         (constant, None),
-        (computed, Some(500)),
+        (computed, Some(501)),
         (Ast::Local(0), None),
         (Ast::Recur(Vec::new()), None),
         (throw, None),

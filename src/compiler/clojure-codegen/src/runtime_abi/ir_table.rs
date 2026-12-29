@@ -60,3 +60,7 @@ fn descriptor(entry: &AbiEntry) -> Option<RuntimeDescriptor> {
         minimum,
     })
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/runtime_abi/ir_table/mod.rs"]
+mod tests;

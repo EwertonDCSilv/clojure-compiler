@@ -71,6 +71,8 @@ The current opt-in slice delivers:
   programs (literals and the constant pool, locals, `do`, `let`, `if`, `loop`,
   `recur`, `throw`, method arity dispatch, and `main`) into a verified `Module`; no
   build uses it yet;
+- the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
+  the 242 concrete primitive operations (§6.4.1), which no lowering consumes yet;
 - active conformance execution in either mode; and
 - `benchmarks/cormen/compare-ir.sh`, which records paired alternating samples and
   calculates median, MAD, and deterministic bootstrap intervals.
@@ -419,17 +421,58 @@ map. No construct is silently left in the AST.
 | `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
 | `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | **Implemented** (#499) |
 | `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | **Implemented** (#499) |
-| the same with a non-constant item | collection-construction primitive | #500 |
+| the same with a non-constant item | collection-construction primitive call | #501 |
 | `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
 | `Call` of `Callee::Fn` | `Call` | #501 |
-| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | primitive-table operation | #500 |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | the catalog row's path (#500) | #501 |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | #501 |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | exception regions | #497, #503 |
-| `MakeRecord`, `RegisterMethod`, `RegisterMulti` | primitive-table operations | #500, #504 |
+| `MakeRecord`, `RegisterMethod`, `RegisterMulti` | runtime calls | #504 |
 
 `LoadConstant` declares the effects of the backend's constant cache: the evaluation
 that builds the constant reads state, allocates, and may reach a safepoint.
+
+#### 6.4.1 Primitive catalog
+
+`clojure-ir-lower` owns the primitive taxonomy (D44 of #500). `descriptor(prim)`
+returns a `PrimDescriptor` for each concrete operation: a top-level `Prim` variant
+or one operation of a parameterized family (`StringOp`, `QueryOp`, `RefOp`,
+`BuilderOp`, `HostObjectOp`, `RegexOp`, `PrintOp`). `PRIMITIVES` lists the 242
+operations. The catalog is a match with no wildcard arm, so a new operation without
+a row does not compile. A test also parses the analyzer sources and fails on an
+operation that `PRIMITIVES` omits.
+
+A descriptor is declarative (D45) and names no Cranelift item:
+
+| Field | Contents |
+| --- | --- |
+| `arity` | accepted argument counts: exact, either of two, at least *n*, even, odd and at least 3, or any |
+| `result` | `Value`, `Fixnum`, `Immediate` (boolean or nil), or `NoReturn` |
+| `effects` | the minimum `Effects` of §6.3 that a lowering must declare |
+| `errors` | `None`, `Catchable` (a Clojure exception that `try` can catch), or `Fatal` (process exit) |
+| `path` | how the direct backend lowers the operation today |
+
+The path matrix:
+
+| Path | Operations | Meaning |
+| --- | ---: | --- |
+| `Runtime(symbol)` | 201 | one call of a runtime symbol |
+| `ByArity` | 3 | a runtime symbol chosen by argument count |
+| `Inline { fast, slow }` | 24 | an inline fast path (fixnum arithmetic with an overflow edge, comparison, division, equality, bounds-checked `nth`, keyword lookup, count, type test) that keeps every `slow` runtime symbol for its guard failures |
+| `Sequence` | 12 | an ordered sequence of runtime calls |
+| `Control` | 2 | `Throw` and `Try`, which become terminators and regions (§6.5) |
+
+Only `ProcessControl` is `Fatal`. Operations that may run Clojure code declare every
+effect: forcing a lazy sequence (`first`, `rest`, `seq`), protocol and multimethod
+dispatch, and the thunks of `try`, `with-out-str`, and `binding`.
+
+The direct path does not read the catalog (D6). Codegen tests keep the two in step:
+every symbol of a row exists in `runtime/abi.tsv`, the row's effects include the
+symbol's minimum effects, the C parameter count of a `Runtime` or `ByArity` symbol
+matches, the result fact equals the direct path's fixnum and immediate
+classifications, and compiling each operation at each sample arity imports a symbol
+of its row. Lowering a call through its descriptor is **Planned** in #501.
 
 ### 6.5 Terminators
 
