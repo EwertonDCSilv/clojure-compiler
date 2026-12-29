@@ -9,6 +9,17 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The IR backend compiles runtime calls, heap constants, and `def` globals (#1445).
+  No build uses the backend yet.
+  - A `RuntimeCall` calls its `runtime/abi.tsv` import, with unboxed counts and flag
+    words as machine words. The backend rejects a symbol, argument count, or effect
+    set that the ABI does not declare, before emitting anything.
+  - A heap constant uses the direct path's literal code and constant cache, and a
+    global uses its `cljn_global_get` and `cljn_global_set`.
+  - Every primitive of the catalog now compiles in the backend. A C harness, also
+    under GC stress, runs constant and computed collection literals, lookups,
+    `str`, and globals, and the bounds and type errors match the runtime
+    function's.
 - The IR backend compiles calls and closures (#1444). No build uses the backend yet.
   - `Call`, `CallValue`, `Apply`, `FunctionRef`, `MakeClosure`, and `Capture` emit
     the direct path's runtime calls, with every call argument on the shadow stack.

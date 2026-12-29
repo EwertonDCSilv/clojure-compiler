@@ -1,6 +1,6 @@
-//! Backend from the optimization IR to Cranelift for the scalar subset
-//! (#505, D53–D54): it compiles a verified [`clojure_ir::Module`] to an
-//! object without the AST emitter of `lib.rs`.
+//! Backend from the optimization IR to Cranelift (#505, D53–D54): it
+//! compiles a verified [`clojure_ir::Module`] to an object without the AST
+//! emitter of `lib.rs`.
 //!
 //! The subset is:
 //! - blocks and block parameters;
@@ -8,7 +8,10 @@
 //! - checked fixnum arithmetic, comparison, equality, and `not`;
 //! - the inline type tests of maps, persistent vectors, and host objects (#1441);
 //! - `Branch`, `CondBranch`, `Return`, `Throw`, and `Unreachable`;
-//! - the generic entry's arity dispatch over fixed-arity methods.
+//! - the generic entry's arity dispatch over fixed-arity methods;
+//! - calls and closures (#1444);
+//! - runtime calls, heap constants of the module pool, and `def` globals
+//!   (#1445).
 //!
 //! Each checked operation keeps the direct path's slow path (D53): the fixnum
 //! fast path, then a call of the catalog's runtime symbol, such as `cljn_add`,
@@ -19,9 +22,10 @@
 //! diagnostics and no object:
 //! - the module must pass `verify_module`;
 //! - every construct must be in the subset, or the diagnostic names the issue
-//!   that owns it (#1444 calls and closures; #1445 runtime calls, constants
-//!   and globals; #1446 private entries, variadic methods and dispatch stubs;
-//!   #1384 exception regions; #513 guards; #516 unboxed results);
+//!   that owns it (#1446 private entries, variadic methods and dispatch
+//!   stubs; #1384 exception regions; #513 guards; #516 unboxed results);
+//! - every runtime call must name a function of `runtime/abi.tsv` with its
+//!   argument count and at least its effects;
 //! - the root plan must pass the strict verifier (see [`roots`]).
 //!
 //! GC: a function with planned roots enters one shadow-stack frame of them in
@@ -38,6 +42,7 @@
 mod calls;
 mod emit;
 mod roots;
+mod runtime;
 mod scalar;
 mod subset;
 
@@ -75,7 +80,7 @@ pub struct IrObject {
 /// # Errors
 ///
 /// One diagnostic when `module` fails `verify_module`, or one per function
-/// outside the scalar subset. Nothing is emitted in either case.
+/// outside the subset. Nothing is emitted in either case.
 pub fn compile_ir_module(
     module: &Module,
     options: CodegenOptions,
@@ -94,6 +99,7 @@ pub fn compile_ir_module(
         .functions
         .iter()
         .map(|function| crate::arity_error::jvm_fn_name(&function.name))
+        .chain(runtime::texts(&module.constants))
         .collect();
     let strings = define_strings(&mut object, names)?;
     let functions = function_entries(&planned, &ids);
@@ -105,7 +111,7 @@ pub fn compile_ir_module(
             strings: &strings,
             functions: &functions,
             sites: &sites,
-            module: &planned,
+            module,
         };
         let clif = define_function(&mut object, function, ids[index], shared, &mut emitted)?;
         emitted.clif.push((symbols[index].clone(), clif));
@@ -135,8 +141,8 @@ struct Shared<'a> {
     /// The constant-cache slots, shared by the module so that a function
     /// reference keeps one slot and one identity.
     sites: &'a ConstSites,
-    /// Every function of the module with its root plan, by `FunctionId`.
-    module: &'a [Function],
+    /// The module: its functions by `FunctionId` and its constant pool.
+    module: &'a Module,
 }
 
 /// The entry and callable arity of each function of `module`, declared as
@@ -170,7 +176,7 @@ struct Emitted {
 }
 
 /// Every function of `module` with its root plan, or a diagnostic for each
-/// function outside the scalar subset.
+/// function outside the subset.
 fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
     let mut planned = Vec::with_capacity(module.functions.len());

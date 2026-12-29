@@ -81,9 +81,9 @@ The current opt-in slice delivers:
 - the lowering of `def` globals, records, method registrations, and protocol and
   multimethod stubs (#504);
 - `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
-  `Module` to an object for the scalar subset of §7.2, with the conservative root
-  frame of `plan_roots` (#507) and the calls and closures of #1444, which no build
-  uses yet;
+  `Module` to an object for the subset of §7.2, with the conservative root frame of
+  `plan_roots` (#507), the calls and closures of #1444, and the runtime calls, heap
+  constants, and globals of #1445, which no build uses yet;
 - the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
   every analyzer construct now lowers;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
@@ -678,7 +678,7 @@ Final lowering receives verified IR and:
 - preserves source-related diagnostics where Cranelift supports them; and
 - emits portable Cranelift operations rather than target-specific assembly text.
 
-`compile_ir_module` (#505) implements this lowering for the scalar subset:
+`compile_ir_module` (#505) implements this lowering for the following subset:
 - blocks, block parameters, constants, and copies, with unboxed payloads retagged at
   a tagged use;
 - checked fixnum `inc`, `dec`, `+`, `-`, `*`, comparisons, `=`, and `not`, each with
@@ -691,13 +691,24 @@ Final lowering receives verified IR and:
   - `FunctionRef` is the direct path's cached function constant;
   - `MakeClosure` is `cljn_make_fn` followed by `cljn_fn_set_free` for each
     capture, and `Capture` is `cljn_fn_free`;
+- runtime calls, heap constants, and globals (#1445):
+  - `RuntimeCall` calls the import of its symbol, declared from `runtime/abi.tsv`,
+    with an unboxed fixnum argument as the machine word the parameter expects; the
+    value of a `void` function is nil, as on the direct path;
+  - `LoadConstant` rebuilds the pool entry as its analyzer literal and emits the
+    direct path's literal code, so it keeps that path's constant cache and
+    construction;
+  - `GlobalRead` and `GlobalDefine` are `cljn_global_get` and `cljn_global_set` on
+    the global's raw index;
 - `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
   and `Unreachable` as a trap;
 - the generic entry with its stack check and the arity dispatch over fixed-arity
   methods, which loads the arguments from `argv` and raises the arity error
   otherwise.
 
-Every function is exported under its name with the generic `(self, argc, argv)`
+Before any emission, every runtime call must name a function of `runtime/abi.tsv`
+with its argument count and at least its effects (`verify_runtime_calls`). Every
+function is exported under its name with the generic `(self, argc, argv)`
 signature, and `main` as `__cljn_ir_main` with none. A call pushes its callee and
 arguments on the shadow stack, so `argv` points into roots for the whole call, and
 pops them after it returns.
@@ -715,7 +726,6 @@ the caller roots `argv`, and no store is elided.
 
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
-- runtime calls, heap constants, and globals in #1445;
 - private entries, variadic methods, and dispatch stubs in #1446;
 - exception regions and `Invoke` in #1384;
 - guards in #513;

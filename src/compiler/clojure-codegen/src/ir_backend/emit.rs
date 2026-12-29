@@ -1,4 +1,4 @@
-//! Emission of one IR function of the scalar subset (#505): its blocks in
+//! Emission of one IR function of the backend's subset (#505): its blocks in
 //! reverse postorder, each IR block a Cranelift block with one `i64`
 //! parameter per block parameter.
 //!
@@ -8,14 +8,15 @@
 //! function, so a construct outside the subset here is an internal error.
 
 use super::calls;
+use super::runtime;
 use super::scalar::{self, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
 use clojure_ir::{
-    BlockId, Function, FunctionId, Instruction, InstructionKind, MethodEntry, Representation,
-    Terminator, ValueId,
+    BlockId, Function, FunctionId, Instruction, InstructionKind, MethodEntry, Module,
+    Representation, Terminator, ValueId,
 };
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
@@ -32,7 +33,7 @@ use std::collections::{HashMap, HashSet};
 pub(super) fn function(
     generator: FnGen<'_>,
     function: &Function,
-    module: &[Function],
+    module: &Module,
 ) -> Result<(), Diagnostics> {
     let mut emitter = Emitter {
         generator,
@@ -76,8 +77,8 @@ pub(super) fn function(
 struct Emitter<'g, 'f> {
     generator: FnGen<'g>,
     function: &'f Function,
-    /// Every function of the module, by `FunctionId`.
-    module: &'f [Function],
+    /// The module: its functions by `FunctionId` and its constant pool.
+    module: &'f Module,
     /// The emitted value of every IR value defined so far.
     values: HashMap<ValueId, CValue>,
     /// The Cranelift block of every reachable IR block but the entry.
@@ -150,6 +151,13 @@ impl<'f> Emitter<'_, 'f> {
                 let operand = self.operand(*value)?;
                 scalar::type_test(&mut self.generator, *kind, operand)
             }
+            kind @ (InstructionKind::RuntimeCall { .. }
+            | InstructionKind::LoadConstant(_)
+            | InstructionKind::GlobalRead(_)
+            | InstructionKind::GlobalDefine { .. }) => match self.runtime(kind)? {
+                Some(value) => value,
+                None => return Ok(()),
+            },
             other => self.call(other)?,
         };
         if let Some(result) = instruction.result {
@@ -204,9 +212,49 @@ impl<'f> Emitter<'_, 'f> {
         })
     }
 
+    /// Emits the runtime call, constant load, or global access `kind`
+    /// ([`super::runtime`]); its value, or `None` for a global definition.
+    fn runtime(&mut self, kind: &InstructionKind) -> Result<Option<CValue>, Diagnostics> {
+        Ok(Some(match kind {
+            InstructionKind::RuntimeCall { symbol, arguments } => {
+                self.runtime_call(symbol, arguments)?
+            }
+            InstructionKind::LoadConstant(id) => {
+                runtime::constant(&mut self.generator, &self.module.constants, *id)
+                    .map_err(internal)?
+            }
+            InstructionKind::GlobalRead(global) => {
+                runtime::global_read(&mut self.generator, global.0)
+            }
+            InstructionKind::GlobalDefine { global, value } => {
+                let value = self.tagged(*value)?;
+                runtime::global_define(&mut self.generator, global.0, value);
+                return Ok(None);
+            }
+            other => return Err(internal(format!("{other:?} não é acesso ao runtime"))),
+        }))
+    }
+
+    /// Calls the runtime function `symbol` on `arguments`, an unboxed fixnum
+    /// argument as its machine word. The value of a `void` function is nil,
+    /// the value the direct path gives such a primitive, as `(newline)`.
+    fn runtime_call(&mut self, symbol: &str, arguments: &[ValueId]) -> Result<CValue, Diagnostics> {
+        let mut words = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            let operand = self.operand(argument)?;
+            words.push(match operand.representation {
+                Representation::FixnumUnboxed => operand.value,
+                _ => scalar::tagged(&mut self.generator, operand),
+            });
+        }
+        let result = runtime::call(&mut self.generator, symbol, &words).map_err(internal)?;
+        Ok(result.unwrap_or_else(|| self.generator.konst(NIL)))
+    }
+
     /// The function `id` of the module.
     fn function_at(&self, id: FunctionId) -> Result<&'f Function, Diagnostics> {
         self.module
+            .functions
             .get(id.0 as usize)
             .ok_or_else(|| internal(format!("função f{} inexistente", id.0)))
     }

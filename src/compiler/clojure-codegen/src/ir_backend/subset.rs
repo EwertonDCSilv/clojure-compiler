@@ -1,15 +1,17 @@
-//! The scalar subset that the IR backend compiles (#505), and the owner of
-//! every construct outside it.
+//! The subset that the IR backend compiles (#505), and the owner of every
+//! construct outside it.
 //!
 //! The check runs on a verified function before any emission and returns it
 //! with its root plan ([`roots::plan`]), so the emitter may rely on it: every
-//! instruction and terminator it meets is in the subset, and every heap value
-//! live across a safepoint has a proven root slot.
+//! instruction and terminator it meets is in the subset, every runtime call
+//! names an ABI function with its argument count and minimum effects, and
+//! every heap value live across a safepoint has a proven root slot.
 
 use super::roots;
+use crate::runtime_abi::AbiRuntimeTable;
 use clojure_ir::{
-    BinaryOp, Function, FunctionAbi, Instruction, InstructionKind, Representation, Terminator,
-    UnaryOp,
+    verify_runtime_calls, BinaryOp, Function, FunctionAbi, Instruction, InstructionKind,
+    Representation, Terminator, UnaryOp,
 };
 
 /// `function` with its root plan when it is in the subset; otherwise the
@@ -27,6 +29,7 @@ pub(super) fn check(function: &Function) -> Result<Function, String> {
         }
         check_terminator(&block.terminator)?;
     }
+    verify_runtime_calls(function, AbiRuntimeTable::shared()).map_err(|error| error.to_string())?;
     roots::plan(function)
 }
 
@@ -47,14 +50,14 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         | InstructionKind::Apply { .. }
         | InstructionKind::FunctionRef(_)
         | InstructionKind::MakeClosure { .. }
-        | InstructionKind::Capture { .. } => None,
+        | InstructionKind::Capture { .. }
+        | InstructionKind::LoadConstant(_)
+        | InstructionKind::GlobalRead(_)
+        | InstructionKind::GlobalDefine { .. } => None,
+        InstructionKind::RuntimeCall { .. } => return check_runtime_result(instruction),
         InstructionKind::Unary { op, .. } => return check_result(instruction, *op != UnaryOp::Not),
         InstructionKind::Binary { op, .. } => return check_result(instruction, is_arithmetic(*op)),
         InstructionKind::Guard { .. } => Some(("Guard", 513)),
-        InstructionKind::RuntimeCall { .. } => Some(("RuntimeCall", 1445)),
-        InstructionKind::LoadConstant(_) => Some(("LoadConstant", 1445)),
-        InstructionKind::GlobalRead(_) => Some(("GlobalRead", 1445)),
-        InstructionKind::GlobalDefine { .. } => Some(("GlobalDefine", 1445)),
         InstructionKind::SaveState(_) => Some(("SaveState", 1384)),
         InstructionKind::RestoreState { .. } => Some(("RestoreState", 1384)),
     };
@@ -73,6 +76,17 @@ fn check_result(instruction: &Instruction, checked: bool) -> Result<(), String> 
         );
     }
     Ok(())
+}
+
+/// `Ok` unless a runtime call declares an unboxed or state result: a runtime
+/// function returns a tagged value.
+fn check_runtime_result(instruction: &Instruction) -> Result<(), String> {
+    match instruction.representation {
+        Some(Representation::FixnumUnboxed | Representation::State) => {
+            Err("resultado não tagged de RuntimeCall".to_owned())
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Whether `op` is checked arithmetic, whose slow path may box its result.

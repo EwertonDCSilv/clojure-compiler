@@ -9,8 +9,8 @@ mod ir_support;
 
 use clojure_codegen::{compile_ir_module, CodegenOptions};
 use clojure_ir::{
-    Arity, BinaryOp, Constant, Effects, Function, FunctionBuilder, FunctionId, InstructionKind,
-    MethodEntry, Module, Representation, Terminator, TypeTestKind, UnaryOp,
+    Arity, BinaryOp, Constant, Effects, Function, FunctionBuilder, FunctionId, GuardKind,
+    InstructionKind, MethodEntry, Module, Representation, Terminator, TypeTestKind, UnaryOp,
 };
 use ir_support::{
     checked, clif_of, fixnum, function, module, rejection, Harness, FIX_MAX, SLOW_PATH,
@@ -283,21 +283,20 @@ fn invalid_ir_is_a_diagnostic() {
 
 #[test]
 fn constructs_outside_the_scalar_subset_name_their_owner() {
-    let runtime_call = function("ir_call", 1, |builder, parameters| {
-        let result = builder.append(
-            InstructionKind::RuntimeCall {
-                symbol: "cljn_first".into(),
-                arguments: vec![parameters[0]],
+    let guard = function("ir_guard", 1, |builder, parameters| {
+        builder.append_effect(
+            InstructionKind::Guard {
+                kind: GuardKind::IsFixnum,
+                value: parameters[0],
             },
-            Representation::UnknownTagged,
-            Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
+            Effects::MAY_THROW,
             None,
         );
-        builder.terminate(Terminator::Return(result));
+        builder.terminate(Terminator::Return(parameters[0]));
     });
     assert_eq!(
-        rejection(&module(vec![runtime_call])),
-        "ir_call: RuntimeCall ainda não tem backend IR (#1445)"
+        rejection(&module(vec![guard])),
+        "ir_guard: Guard ainda não tem backend IR (#513)"
     );
     let mut variadic = FunctionBuilder::new("ir_rest");
     variadic.add_entry_parameter(Representation::CallableTagged);
