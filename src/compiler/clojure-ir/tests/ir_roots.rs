@@ -1,6 +1,7 @@
-//! Contract of root stores (#498, D40): root planning stores each rooted value
-//! right after its definition, and the strict verifier proves on every path
-//! that each slot holds its value at every safepoint the value is live across.
+//! Contract of root stores (#498, D40; #510, D60): root planning stores each
+//! rooted value before the safepoints that need it, and the strict verifier
+//! proves on every path that each slot holds its value at every safepoint the
+//! value is live across.
 
 use clojure_ir::{
     plan_roots, print_module, verify_function, Constant, Effects, Function, FunctionBuilder,
@@ -85,7 +86,7 @@ fn a_complete_slot_map_without_stores_is_rejected() {
 }
 
 #[test]
-fn planning_stores_each_rooted_value_after_its_definition() {
+fn planning_stores_each_value_before_its_first_safepoint() {
     let mut function = straight_line();
     plan_roots(&mut function);
     verify_function(&function, STRICT).unwrap();
@@ -194,9 +195,20 @@ fn a_store_on_only_one_branch_is_rejected() {
 #[test]
 fn a_store_dominating_the_join_is_accepted() {
     let mut function = store_on_one_branch();
+    let store = function.blocks[1].instructions.remove(0);
+    function.blocks[0].instructions.insert(1, store);
+    assert_eq!(stores(&function, 0), vec![1]);
+    verify_function(&function, STRICT).unwrap();
+}
+
+#[test]
+fn planning_sinks_a_store_to_the_only_safepoint_that_needs_it() {
+    let mut function = store_on_one_branch();
     function.blocks[1].instructions.clear();
     plan_roots(&mut function);
-    assert_eq!(stores(&function, 0), vec![1]);
+    // v0 crosses only the join's allocation: neither branch stores it.
+    assert_eq!(stores(&function, 0), Vec::<usize>::new());
+    assert_eq!(stores(&function, 3), vec![0]);
     verify_function(&function, STRICT).unwrap();
 }
 

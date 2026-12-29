@@ -328,11 +328,13 @@ fn constructs_outside_the_backend_name_their_owner() {
 fn a_heap_value_live_across_a_slow_path_gets_a_root_frame() {
     let compiled = compile_ir_module(&scalar_module(), CodegenOptions::default())
         .unwrap_or_else(|errors| panic!("{:?}", errors.items));
-    // The conservative plan roots every heap-capable value live across a
-    // slow path, method arguments included: `ir_add`, `ir_mul`, `ir_add5`,
-    // `ir_max`, `ir_spread`, and `ir_climb` enter a frame; the truth, `not`,
-    // and type tests, which have no slow path, and `main` do not.
-    assert_eq!(compiled.object.stats.root_frame_entries, 6);
+    // The plan roots each heap-capable value live across a slow path, except
+    // the arguments that the caller's `argv` roots (D61 of #510): only
+    // `ir_spread`, whose sum crosses the slow path of the doubling, and
+    // `ir_climb`, whose loop carries new values, enter a frame. `ir_max` loops
+    // over its arguments only, and `ir_add`, `ir_mul`, and `ir_add5` use only
+    // their arguments.
+    assert_eq!(compiled.object.stats.root_frame_entries, 2);
     let spread = clif_of(&scalar_module(), "ir_spread");
     // Each return, the arity error's included, follows the store that
     // restores `gc_sp` to the frame base.

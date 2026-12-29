@@ -314,7 +314,7 @@ fn main {
 }
 
 #[test]
-fn liveness_roots_method_values_used_by_a_call_but_not_dead_self() {
+fn liveness_roots_call_operands_but_not_argv_arguments_or_dead_self() {
     let mut module = program();
     for function in &mut module.functions {
         plan_roots(function);
@@ -327,10 +327,12 @@ fn liveness_roots_method_values_used_by_a_call_but_not_dead_self() {
     )
     .unwrap();
     let roots = &module.functions[0].root_slots;
-    // x (v1) and the captured callee (v4) are operands of the call safepoint;
-    // self (v0) is dead after the capture read, so it needs no slot.
-    assert!(roots.contains_key(&ValueId(1)) && roots.contains_key(&ValueId(4)));
-    assert!(!roots.contains_key(&ValueId(0)));
+    // The captured callee (v4) is an operand of the call safepoint. x (v1) is
+    // one too, but the arity dispatch loads it from `argv`, which the caller
+    // roots (D61 of #510); self (v0) is dead after the capture read. Neither
+    // needs a slot.
+    assert!(roots.contains_key(&ValueId(4)));
+    assert!(!roots.contains_key(&ValueId(1)) && !roots.contains_key(&ValueId(0)));
 }
 
 #[test]

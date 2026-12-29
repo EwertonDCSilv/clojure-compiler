@@ -146,6 +146,18 @@ impl FnGen<'_> {
         true
     }
 
+    /// Stores the IR backend's slow-path roots (D60 of #510) at the start of
+    /// a checked operation's slow path, before its runtime call. The direct
+    /// path never sets any, so this emits nothing there.
+    ///
+    /// GC: the slow path is the operation's only safepoint, so the roots are
+    /// visible whenever the collector can run; the fast path writes nothing.
+    pub(crate) fn store_slow_path_roots(&mut self) {
+        for (slot, value) in std::mem::take(&mut self.slow_path_roots) {
+            self.set_frame_slot(slot, value);
+        }
+    }
+
     /// Stores the cached `gc_sp` to the global so that GC or callee functions
     /// see the current root depth. Called before every call; elided when the
     /// global already holds the cached value in this block (#483).

@@ -748,11 +748,13 @@ Roots (#507). The backend runs `plan_roots` on each function, and the strict ver
 - enters one frame of them in its entry block, after the stack check and before the
   arity dispatch, through the direct path's `enter_frame`, which initializes the
   cached `gc_sp` there and clears every slot to nil;
-- stores each planned value in its slot right after its definition;
+- emits each `RootStore` where the plan places it (§10), and each
+  `SlowPathRootStore` at the start of the slow path of the checked operation after
+  it, before the runtime call (#510);
 - leaves the frame at every return; a `throw` leaves it to the runtime's unwinding.
 
-The plan is conservative: method arguments get slots like any other value, although
-the caller roots `argv`, and no store is elided.
+An argument loaded from `argv` gets no slot, because the caller roots `argv` for the
+whole call (D61 of #510).
 
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
@@ -859,24 +861,39 @@ The IR keeps `MaySafepoint` explicit. Liveness runs after transformations and as
 fixed root slots. Slots are not reused yet; interval coloring needs its own proof and
 issue. Final lowering may clear dead roots before a later safepoint.
 
-Root stores are explicit (D40 of #498). `plan_roots` replaces any earlier stores, then
-stores each rooted value with `RootStore` right after its definition:
+Root stores are explicit (D40 of #498). `plan_roots` replaces any earlier stores.
+Since #510 (D60 and D61) it places them as late as it can:
 
-- after the instruction that produces it;
-- at the start of the block whose parameter it is, for a block parameter;
-- after the leading `RestoreState` of a landing block, for the thrown value.
+- A value that the caller roots gets no slot: in a tagged function, a fixed argument
+  that the arity dispatch loads from `argv` into a method block reached only from
+  that dispatch, and a block parameter or copy that only ever holds such arguments.
+  Every caller passes `argv` in the shadow stack for the whole call. The rest list
+  of a variadic method and every value of a private entry are not exempt.
+- A value with a safepoint in a natural loop that does not contain its definition is
+  *hoisted*: stored once, right after its definition (after the instruction that
+  produces it, at the start of its block for a parameter, after the leading
+  `RestoreState` of a landing block for the thrown value), so the loop does not
+  repeat the store.
+- Every other value is *sunk*: a `RootStore` right before each safepoint that needs
+  it, unless a forward walk in reverse postorder proves that its slot already holds
+  it. A path without a safepoint stores nothing.
+- At a checked `Unary` or `Binary`, whose only safepoint is its slow path, a sunk
+  value gets a `SlowPathRootStore` instead, which the final lowering emits on that
+  cold path only. After the operation, the slot is not known to hold the value.
 
-The collector does not move objects and slots are not reused, so a slot keeps its
-value from that store until the function returns. The strict verifier
-(`require_root_plan`) checks this instead of trusting it:
+The collector does not move objects and slots are not reused, so a slot keeps a
+stored value until the function returns. The frame clears every slot to nil on
+entry, so a slot that no path has stored yet holds nil, never garbage. The strict
+verifier (`require_root_plan`) checks the placement instead of trusting it:
 
 | Invariant | Holds where | Checked by |
 | --- | --- | --- |
-| Root assigned | every heap-capable value in the live set of a safepoint has a slot; slots are distinct and hold no immediate | `verify_roots` |
-| Store emitted | each `RootStore` writes its value's own slot | `prove_root_stores` |
+| Root assigned | every heap-capable value in the live set of a safepoint has a slot, unless the caller roots it through `argv`; slots are distinct and hold no immediate | `verify_roots` |
+| Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` is followed by a checked `Unary` or `Binary` | `prove_root_stores` |
 | Slot initialized | just before each reachable safepoint, the slot of every heap-capable live value certainly holds that value on every incoming path, unwind edges included | forward *must* dataflow in `prove_root_stores` |
 | Lifetime | a value is live across a safepoint when it is live after it or is its operand; an instruction's own result exists only after it and is excluded, and an invoke's result reaches only its normal successor | `analysis::safepoints` |
 
+A `SlowPathRootStore` counts only at the safepoint of the operation right after it.
 The dataflow starts with no slot known at the entry, applies each `RootStore`, and
 keeps at a join only the slots that hold the same value on every predecessor. The
 iteration terminates because a block's contents only shrink after its first visit.

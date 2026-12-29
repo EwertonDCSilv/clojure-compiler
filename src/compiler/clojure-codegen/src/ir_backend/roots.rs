@@ -1,17 +1,19 @@
-//! Root plan of the IR backend (#507).
+//! Root plan of the IR backend (#507, #510).
 //!
 //! GC: the collector may run at every safepoint, such as the slow path of a
 //! checked operation, and a heap value live across one must be in a root.
-//! The backend plans its roots with `clojure-ir`'s conservative
-//! [`plan_roots`]:
-//! - each heap-capable value live across a safepoint gets its own slot;
-//! - a `RootStore` follows the definition of each such value.
+//! The backend plans its roots with `clojure-ir`'s [`plan_roots`]:
+//! - each heap-capable value live across a safepoint gets its own slot, except
+//!   an argument loaded from `argv`, which the caller roots;
+//! - its `RootStore` comes right after its definition when a loop that does
+//!   not contain the definition needs it, else right before each safepoint
+//!   that needs it, or, at a checked operation, a `SlowPathRootStore` that the
+//!   emitter writes on the slow path only.
 //!
 //! The strict verifier then proves on every path that each such value is the
 //! content of its slot at each safepoint it crosses. The emitter opens one
 //! frame of those slots in the entry, before any branch, and leaves it at
-//! every return. Method arguments are planned like any other value, although
-//! the caller already roots `argv`: this slice does not optimize stores.
+//! every return.
 
 use clojure_ir::{plan_roots, verify_function, Function, VerifyOptions};
 

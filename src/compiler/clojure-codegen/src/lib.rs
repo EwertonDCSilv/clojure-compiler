@@ -539,6 +539,9 @@ struct FnGen<'a> {
     sp_global: Option<(Block, CValue)>,
     /// The root slot stores of the current block since its last call (#483).
     slot_stores: shadow_stack::SlotStores,
+    /// Root stores that the next checked operation emits on its slow path
+    /// only (IR backend, D60 of #510); always empty on the direct path.
+    slow_path_roots: Vec<(u32, CValue)>,
     /// Compact source-local to shadow-stack slot mapping.
     root_slots: HashMap<u32, u32>,
     /// Current closure `self`, used to read capture slots.
@@ -588,6 +591,7 @@ impl<'a> FnGen<'a> {
             gc_sp_var: None,
             sp_global: None,
             slot_stores: shadow_stack::SlotStores::default(),
+            slow_path_roots: Vec::new(),
             root_slots: HashMap::new(),
             self_var: None,
             next_const,
@@ -2306,6 +2310,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2398,6 +2403,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2432,6 +2438,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call1(slow, a);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2535,6 +2542,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 

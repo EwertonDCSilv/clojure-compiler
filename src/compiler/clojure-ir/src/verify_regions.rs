@@ -157,6 +157,7 @@ fn verify_invoke(
     if matches!(
         invoke.call,
         InstructionKind::RootStore { .. }
+            | InstructionKind::SlowPathRootStore { .. }
             | InstructionKind::GlobalDefine { .. }
             | InstructionKind::RestoreState { .. }
     ) {

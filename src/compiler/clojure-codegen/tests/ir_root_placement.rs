@@ -1,0 +1,147 @@
+//! Placement of the IR root stores (#510, D60 and D61), on functions lowered
+//! from `.clj` source and planned by `plan_roots`:
+//! - a path without a safepoint stores nothing;
+//! - an argument loaded from `argv`, which the caller roots, gets no slot;
+//! - controls: a value live across an allocation, also inside a loop that does
+//!   not contain its definition, keeps one store, outside the loop.
+//!
+//! The strict verifier proves every plan (`require_root_plan`).
+
+use clojure_analyzer::analyze;
+use clojure_ir::{plan_roots, verify_function, Function, InstructionKind, ValueId, VerifyOptions};
+use clojure_ir_lower::lower_program;
+
+/// The planned function `user__{name}` of `source`, proven by the strict
+/// verifier.
+fn planned(source: &str, name: &str) -> Function {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let program = analyze(&forms).unwrap_or_else(|errors| panic!("analyzer: {:?}", errors.items));
+    let module = lower_program(&program).unwrap_or_else(|error| panic!("lowering: {error}"));
+    let target = format!("user__{name}");
+    let mut function = module
+        .functions
+        .into_iter()
+        .find(|function| function.name == target)
+        .unwrap_or_else(|| panic!("{target} not lowered"));
+    plan_roots(&mut function);
+    let strict = VerifyOptions {
+        require_root_plan: true,
+    };
+    verify_function(&function, strict).unwrap_or_else(|error| panic!("{target}: {error}"));
+    function
+}
+
+/// The blocks that hold a `RootStore`, one entry per store, in block order.
+fn store_blocks(function: &Function) -> Vec<u32> {
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| {
+            block
+                .instructions
+                .iter()
+                .filter(|instruction| matches!(instruction.kind, InstructionKind::RootStore { .. }))
+                .map(move |_| block.id.0)
+        })
+        .collect()
+}
+
+/// The block that defines `value` as an instruction result.
+fn definition_block(function: &Function, value: ValueId) -> u32 {
+    function
+        .blocks
+        .iter()
+        .find(|block| {
+            block
+                .instructions
+                .iter()
+                .any(|instruction| instruction.result == Some(value))
+        })
+        .map(|block| block.id.0)
+        .unwrap_or_else(|| panic!("v{} undefined", value.0))
+}
+
+/// `nil?` has no safepoint: the argument crosses only `count`, as its operand,
+/// and the caller's `argv` roots it, so the function stores nothing.
+#[test]
+fn an_argument_crossing_only_one_branch_is_never_stored() {
+    let function = planned("(defn f [v] (if (nil? v) 0 (count v)))", "f");
+    assert!(function.root_slots.is_empty(), "{:?}", function.root_slots);
+    assert_eq!(store_blocks(&function), Vec::<u32>::new());
+}
+
+/// `w` crosses only the `conj` of the else branch: its store is there, not
+/// after its definition, so the then branch runs without a store.
+#[test]
+fn a_store_sinks_into_the_only_branch_with_a_safepoint() {
+    let function = planned(
+        "(defn f [v x] (let [w (conj v 1)] (if (nil? x) 0 (count (conj w 2)))))",
+        "f",
+    );
+    // `w`, the first slotted value, and the `conj` result that `count` takes
+    // are both stored in the else branch only.
+    let (&w, _) = function.root_slots.iter().next().expect("w has a slot");
+    let stores = store_blocks(&function);
+    assert_eq!(stores.len(), 2, "{stores:?}");
+    assert!(stores.iter().all(|block| *block == stores[0]), "{stores:?}");
+    assert_ne!(stores[0], definition_block(&function, w));
+}
+
+/// Control: `w` is an operand of the `conj` that allocates and is returned
+/// after it, so it keeps its one store, before that `conj`.
+#[test]
+fn a_value_live_across_an_allocation_keeps_its_store() {
+    let function = planned("(defn f [v] (let [w (conj v 1)] (conj w 2) w))", "f");
+    assert_eq!(store_blocks(&function).len(), 1);
+}
+
+/// Control: `w` crosses the `count` inside a loop that does not contain its
+/// definition, so it is stored once, after its definition, not on every
+/// iteration.
+#[test]
+fn a_value_used_in_a_loop_is_stored_once_outside_it() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v 1)] (loop [i 0] (if (< i n) (do (count w) (recur (inc i))) w))))",
+        "f",
+    );
+    let w = function
+        .root_slots
+        .keys()
+        .copied()
+        .find(|value| {
+            function.blocks.iter().flat_map(|block| &block.instructions).any(|instruction| {
+                instruction.result == Some(*value)
+                    && matches!(&instruction.kind, InstructionKind::RuntimeCall { symbol, .. } if symbol.contains("conj"))
+            })
+        })
+        .expect("w has a slot");
+    let stores: Vec<u32> = function
+        .blocks
+        .iter()
+        .flat_map(|block| {
+            block
+                .instructions
+                .iter()
+                .filter_map(move |instruction| match instruction.kind {
+                    InstructionKind::RootStore { value, .. } if value == w => Some(block.id.0),
+                    _ => None,
+                })
+        })
+        .collect();
+    assert_eq!(stores, vec![definition_block(&function, w)]);
+}
+
+/// A variadic method's rest list is allocated by the callee, so it is no
+/// `argv` argument: live across an allocation, it keeps its slot, while the
+/// fixed argument `a` does not need one.
+#[test]
+fn a_rest_list_is_rooted_by_the_callee() {
+    let function = planned("(defn f [a & xs] (conj [a] 1) xs)", "f");
+    let parameters: Vec<ValueId> = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.parameters.iter().map(|parameter| parameter.value))
+        .filter(|value| function.root_slots.contains_key(value))
+        .collect();
+    assert_eq!(parameters.len(), 1, "{:?}", function.root_slots);
+}

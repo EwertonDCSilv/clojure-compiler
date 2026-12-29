@@ -254,6 +254,22 @@ tags.
 
 ### Changed
 
+- The IR root plan stores heap values as late as it can (#510). A path without a
+  safepoint stores nothing.
+  - An argument that the generic entry loads from `argv` gets no slot, because the
+    caller roots `argv` for the whole call. The rest list of a variadic method and
+    the values of a private entry keep theirs.
+  - A value is stored right before each safepoint that needs it. A value that a
+    loop needs but defines outside the loop is still stored once, after its
+    definition.
+  - At a checked `Unary` or `Binary`, the new `SlowPathRootStore` stores the value
+    on the slow path only, which is the operation's only safepoint. The lowering
+    does not produce these operations yet, so for now this applies only to
+    hand-built IR (D62).
+  - The strict verifier proves the new placement, and the integral pipeline
+    survives GC stress with heap values in one branch, arguments, captures,
+    results, `finally`, and loops.
+
 - Native executables built on x86-64 require a CPU with POPCNT: on one
   without it they exit with status 1 and the diagnostic `erro: este processador
   não tem a extensão POPCNT, que este binário exige (x86-64 com POPCNT,

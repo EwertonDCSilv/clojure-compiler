@@ -92,8 +92,15 @@ pub fn compute_liveness(function: &Function) -> Liveness {
 }
 
 /// Assigns deterministic root slots to heap-capable values crossing safepoints
-/// and stores each rooted value in its slot right after its definition (D40).
-/// Earlier root stores are replaced, so planning again changes nothing.
+/// and places their stores (D40, D60 and D61 of #510). Earlier root stores are
+/// replaced, so planning again changes nothing.
+///
+/// - A value the caller roots through `argv` gets no slot.
+/// - A value with a safepoint in a loop that does not contain its definition
+///   is stored right after its definition.
+/// - Any other value is stored right before each safepoint that needs it and
+///   whose slot may not already hold it; at a checked operation, on its slow
+///   path only.
 ///
 /// GC: unknown tagged values are heap-capable. Slots are unique in this initial
 /// implementation; later interval coloring may reuse them without changing the
@@ -102,13 +109,16 @@ pub fn compute_liveness(function: &Function) -> Liveness {
 pub fn plan_roots(function: &mut Function) -> Liveness {
     crate::root_stores::strip_root_stores(function);
     let liveness = compute_liveness(function);
+    let rooted_by_caller = crate::root_placement::argv_rooted(function);
+    let sites = safepoints(function, &liveness);
     let mut needs_root = BTreeSet::new();
-    for (_, live) in safepoints(function, &liveness) {
-        needs_root.extend(live.into_iter().filter(|value| {
-            function
-                .representations
-                .get(value)
-                .is_some_and(|representation| representation.is_heap_capable())
+    for (_, live) in &sites {
+        needs_root.extend(live.iter().copied().filter(|value| {
+            !rooted_by_caller.contains(value)
+                && function
+                    .representations
+                    .get(value)
+                    .is_some_and(|representation| representation.is_heap_capable())
         }));
     }
     function.root_slots = needs_root
@@ -116,7 +126,7 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
         .enumerate()
         .map(|(slot, value)| (value, slot as u32))
         .collect();
-    crate::root_stores::insert_root_stores(function);
+    crate::root_placement::place_root_stores(function, &sites);
     liveness
 }
 

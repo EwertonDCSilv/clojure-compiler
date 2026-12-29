@@ -7,6 +7,8 @@
 //! - stdout, stderr and the exit status equal the direct pipeline's, also under
 //!   `CLJN_GC_STRESS=1`, for a program that exercises closures, protocols,
 //!   multimethods, variadic functions, exceptions, atoms and lazy sequences;
+//! - heap values that the late root stores of #510 cover, in a branch, an
+//!   argument or capture, a result, a `finally` and a loop, survive GC stress;
 //! - an uncaught exception exits the same way on both pipelines;
 //! - the flag stays out of the help, as ADR-0034 D2 requires.
 
@@ -35,6 +37,19 @@ const PROGRAM: &str = r#"(ns pipeline.core)
   (println @counter (into {} (map (fn [k] [k (name k)]) [:a :b])) (if (seq []) :a :a))
   (binding [*out* *err*] (println "to stderr")))
 (-main)
+"#;
+
+/// Heap values that the root plan of #510 stores late or not at all: live in
+/// one branch only, an argument and a capture that `argv` and the closure
+/// root, a result built across allocations, a value a `finally` reads, and a
+/// value defined before a loop that allocates.
+const ROOTS: &str = r#"(defn branch [v x] (let [w (conj v x)] (if (nil? x) 0 (count (conj w (vec (range 50)))))))
+(defn capture [v] (let [w (conj v 1)] (fn [n] (count (conj w (vec (range n)))))))
+(defn result [n] (let [a (vec (range n)) b (into [] (map inc a))] [(count a) (reduce + b)]))
+(defn guarded [v] (let [w (conj v 7)] (try (count (vec (range 100))) (finally (println (peek w))))))
+(defn looped [v n] (let [w (conj v 9)] (loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc (count (conj w i)))) [acc (peek w)]))))
+(println (branch [1] nil) (branch [1] 2) ((capture [0]) 30) (result 40))
+(println (guarded [1]) (looped [1 2] 25))
 "#;
 
 const FAILING: &str = "(defn f [x] (/ 10 x))\n(println (f 2))\n(println (f 0))\n";
@@ -115,6 +130,27 @@ fn the_integral_pipeline_builds_through_the_ir_and_matches_the_direct_one() {
             "9 circle other :box\n0 6 10\n(11 12 13) (1 3 5 7 9)\nboom 1\n1 {:a a, :b b} :a\n"
         );
         assert_eq!(String::from_utf8_lossy(&direct.stderr), "to stderr\n");
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
+/// The late root stores of #510 keep every heap value of [`ROOTS`] alive under
+/// GC stress: the integral executable prints what the direct one does.
+#[test]
+fn late_root_stores_keep_heap_values_alive_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(ROOTS);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stdout),
+        "0 3 3 [40 820]\n7\n100 [100 9]\n"
+    );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
         assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
         assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
         assert_eq!(integral.status.code(), direct.status.code());

@@ -236,6 +236,16 @@ pub enum InstructionKind {
         /// Fixed function-local root slot.
         slot: u32,
     },
+    /// Store a heap-capable value in its root slot only on the slow path of
+    /// the checked `Unary` or `Binary` operation that follows it (D60 of
+    /// #510). The fast path writes nothing, so after the operation the slot is
+    /// not known to hold the value.
+    SlowPathRootStore {
+        /// Value made visible to the collector on the slow path.
+        value: ValueId,
+        /// Fixed function-local root slot.
+        slot: u32,
+    },
     /// Materialize a heap constant of the module pool.
     LoadConstant(ConstId),
     /// Read a top-level `def` global.
@@ -314,6 +324,7 @@ impl InstructionKind {
             | Self::Guard { value, .. }
             | Self::TypeTest { value, .. }
             | Self::RootStore { value, .. }
+            | Self::SlowPathRootStore { value, .. }
             | Self::GlobalDefine { value, .. }
             | Self::Capture { closure: value, .. }
             | Self::RestoreState { state: value, .. } => vec![*value],
@@ -367,6 +378,7 @@ impl InstructionKind {
             | Self::Guard { value, .. }
             | Self::TypeTest { value, .. }
             | Self::RootStore { value, .. }
+            | Self::SlowPathRootStore { value, .. }
             | Self::GlobalDefine { value, .. }
             | Self::Capture { closure: value, .. }
             | Self::RestoreState { state: value, .. } => vec![value],

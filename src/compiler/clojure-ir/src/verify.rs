@@ -239,7 +239,7 @@ fn require_representation(
 }
 
 /// Blocks reachable from the entry; an edge to a missing block is an error.
-fn reachable_blocks(
+pub(crate) fn reachable_blocks(
     function: &Function,
     blocks: &BTreeMap<BlockId, &crate::Block>,
 ) -> Result<BTreeSet<BlockId>, VerifyError> {
@@ -258,7 +258,7 @@ fn reachable_blocks(
 }
 
 /// Predecessors of every block; an edge to a missing block is an error.
-fn predecessors(
+pub(crate) fn predecessors(
     function: &Function,
     blocks: &BTreeMap<BlockId, &crate::Block>,
 ) -> Result<BTreeMap<BlockId, BTreeSet<BlockId>>, VerifyError> {
@@ -281,7 +281,7 @@ fn predecessors(
 }
 
 /// Dominator sets of the reachable blocks, by iterative data flow.
-fn dominators(
+pub(crate) fn dominators(
     entry: BlockId,
     reachable: &BTreeSet<BlockId>,
     predecessors: &BTreeMap<BlockId, BTreeSet<BlockId>>,
@@ -445,8 +445,9 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
         }
     }
     let sites = safepoints(function, &liveness);
+    let exempt = crate::root_placement::argv_rooted(function);
     for (site, live) in &sites {
-        for value in live {
+        for value in live.iter().filter(|value| !exempt.contains(value)) {
             if function.representations[value].is_heap_capable()
                 && !function.root_slots.contains_key(value)
             {

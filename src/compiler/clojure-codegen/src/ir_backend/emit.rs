@@ -119,6 +119,11 @@ impl<'f> Emitter<'_, 'f> {
         let block = self.ir_block(id)?;
         for instruction in &block.instructions {
             self.instruction(instruction)?;
+            if !matches!(instruction.kind, InstructionKind::SlowPathRootStore { .. }) {
+                // GC: a checked operation without a slow path, such as a
+                // comparison of proven fixnums, has no safepoint to root for.
+                self.generator.slow_path_roots.clear();
+            }
         }
         self.terminator(&block.terminator)
     }
@@ -147,6 +152,13 @@ impl<'f> Emitter<'_, 'f> {
             InstructionKind::RootStore { value, slot } => {
                 let value = self.tagged(*value)?;
                 self.generator.set_frame_slot(*slot, value);
+                return Ok(());
+            }
+            InstructionKind::SlowPathRootStore { value, slot } => {
+                // GC: emitted in the slow path of the checked operation that
+                // follows, which the verifier requires (D60 of #510).
+                let value = self.tagged(*value)?;
+                self.generator.slow_path_roots.push((*slot, value));
                 return Ok(());
             }
             InstructionKind::TypeTest { kind, value } => {

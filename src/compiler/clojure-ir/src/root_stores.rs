@@ -1,74 +1,34 @@
-//! Root stores of the GC plan (D40 of #498).
+//! Proof of the root stores of the GC plan (D40 of #498, D60 and D61 of #510).
 //!
-//! A rooted value is stored in its slot right after its definition: after the
-//! instruction that produces it, or at the start of the block whose parameter
-//! it is, behind a landing block's leading `RestoreState`. The collector does
-//! not move objects and slots are never reused, so a slot keeps its value from
-//! that store until the function returns.
+//! [`crate::root_placement`] places the stores: after a definition, before a
+//! safepoint, or on a checked operation's slow path only. Slots are never
+//! reused and the collector does not move objects, so a slot keeps a stored
+//! value until another store of the same value or the function's return.
 //!
-//! GC: [`prove_root_stores`] checks that claim instead of trusting it. A
+//! GC: [`prove_root_stores`] checks the placement instead of trusting it. A
 //! forward *must* dataflow over every reachable edge, unwind edges included,
-//! finds which value each slot certainly holds; every heap-capable value live
-//! across a safepoint must be the certain content of its own slot there.
+//! finds which value each slot certainly holds. Every heap-capable value live
+//! across a safepoint must be the certain content of its own slot there, or
+//! a value the caller roots through `argv`. A `SlowPathRootStore` counts only
+//! at the safepoint of the checked operation right after it.
 
 use crate::analysis::Site;
-use crate::{BlockId, Effects, Function, Instruction, InstructionKind, ValueId, VerifyError};
+use crate::{BlockId, Function, Instruction, InstructionKind, ValueId, VerifyError};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The value each root slot certainly holds at one program point.
 type SlotContents = BTreeMap<u32, ValueId>;
 
-/// Removes every `RootStore` of `function`, so planning can start over.
+/// Removes every root store of `function`, so planning can start over.
 pub(crate) fn strip_root_stores(function: &mut Function) {
     for block in &mut function.blocks {
-        block
-            .instructions
-            .retain(|instruction| !matches!(instruction.kind, InstructionKind::RootStore { .. }));
+        block.instructions.retain(|instruction| {
+            !matches!(
+                instruction.kind,
+                InstructionKind::RootStore { .. } | InstructionKind::SlowPathRootStore { .. }
+            )
+        });
     }
-}
-
-/// Inserts one `RootStore` right after the definition of each value that
-/// `function.root_slots` assigns a slot.
-pub(crate) fn insert_root_stores(function: &mut Function) {
-    let slots = &function.root_slots;
-    for block in &mut function.blocks {
-        let mut parameters: Vec<_> = block
-            .parameters
-            .iter()
-            .filter_map(|parameter| store(slots, parameter.value))
-            .collect();
-        let leading = block
-            .instructions
-            .iter()
-            .take_while(|instruction| {
-                matches!(instruction.kind, InstructionKind::RestoreState { .. })
-            })
-            .count();
-        let original = std::mem::take(&mut block.instructions);
-        let mut instructions = Vec::with_capacity(original.len() + parameters.len());
-        for (index, instruction) in original.into_iter().enumerate() {
-            if index == leading {
-                instructions.append(&mut parameters);
-            }
-            let stored = instruction.result.and_then(|value| store(slots, value));
-            instructions.push(instruction);
-            instructions.extend(stored);
-        }
-        instructions.append(&mut parameters);
-        block.instructions = instructions;
-    }
-}
-
-/// The store of `value` in its slot, or `None` when it has no slot.
-fn store(slots: &BTreeMap<ValueId, u32>, value: ValueId) -> Option<Instruction> {
-    let slot = *slots.get(&value)?;
-    Some(Instruction {
-        result: None,
-        kind: InstructionKind::RootStore { value, slot },
-        representation: None,
-        effects: Effects::WRITES_STATE,
-        span: None,
-    })
 }
 
 /// Proves that at every site of `safepoints` each heap-capable live value is
@@ -86,17 +46,31 @@ pub(crate) fn prove_root_stores(
     safepoints: &[(Site, BTreeSet<ValueId>)],
 ) -> Result<(), VerifyError> {
     check_store_targets(function)?;
+    check_slow_path_stores(function)?;
     let entries = entry_contents(function);
+    let exempt = crate::root_placement::argv_rooted(function);
     let mut sites = safepoints.iter().peekable();
     for block in &function.blocks {
         // An unreachable block never runs, so its safepoints need no proof.
         let mut contents = entries.get(&block.id).cloned();
+        // The slow-path stores of the next instruction, a checked operation.
+        let mut slow = SlotContents::new();
         for (index, instruction) in block.instructions.iter().enumerate() {
+            if let InstructionKind::SlowPathRootStore { value, slot } = instruction.kind {
+                slow.insert(slot, value);
+                continue;
+            }
+            let at_site = contents.as_ref().map(|contents| {
+                let mut at_site = contents.clone();
+                at_site.extend(std::mem::take(&mut slow));
+                at_site
+            });
             while let Some((site, live)) =
                 sites.next_if(|(site, _)| *site == Site::Instruction(block.id, index))
             {
-                check_site(function, contents.as_ref(), *site, live)?;
+                check_site(function, at_site.as_ref(), *site, live, &exempt)?;
             }
+            slow.clear();
             if let Some(contents) = contents.as_mut() {
                 apply(contents, instruction);
             }
@@ -104,29 +78,34 @@ pub(crate) fn prove_root_stores(
         while let Some((site, live)) =
             sites.next_if(|(site, _)| *site == Site::Terminator(block.id))
         {
-            check_site(function, contents.as_ref(), *site, live)?;
+            check_site(function, contents.as_ref(), *site, live, &exempt)?;
         }
     }
     Ok(())
 }
 
-/// Checks one safepoint: each heap-capable value of `live` is the content of
-/// its slot. `contents` is `None` in an unreachable block.
+/// Checks one safepoint: each heap-capable value of `live` that the caller
+/// does not root (`exempt`) is the content of its slot. `contents` is `None` in
+/// an unreachable block.
 fn check_site(
     function: &Function,
     contents: Option<&SlotContents>,
     site: Site,
     live: &BTreeSet<ValueId>,
+    exempt: &BTreeSet<ValueId>,
 ) -> Result<(), VerifyError> {
     let Some(contents) = contents else {
         return Ok(());
     };
-    let heap = live.iter().filter(|value| {
-        function
-            .representations
-            .get(value)
-            .is_some_and(|representation| representation.is_heap_capable())
-    });
+    let heap = live
+        .iter()
+        .filter(|value| !exempt.contains(value))
+        .filter(|value| {
+            function
+                .representations
+                .get(value)
+                .is_some_and(|representation| representation.is_heap_capable())
+        });
     for value in heap {
         let slot = function.root_slots.get(value);
         if slot.and_then(|slot| contents.get(slot)) != Some(value) {
@@ -140,10 +119,12 @@ fn check_site(
     Ok(())
 }
 
-/// Checks that each `RootStore` writes its value's own slot.
+/// Checks that each root store writes its value's own slot.
 fn check_store_targets(function: &Function) -> Result<(), VerifyError> {
     for instruction in function.blocks.iter().flat_map(|block| &block.instructions) {
-        let InstructionKind::RootStore { value, slot } = instruction.kind else {
+        let (InstructionKind::RootStore { value, slot }
+        | InstructionKind::SlowPathRootStore { value, slot }) = instruction.kind
+        else {
             continue;
         };
         match function.root_slots.get(&value) {
@@ -159,6 +140,35 @@ fn check_store_targets(function: &Function) -> Result<(), VerifyError> {
                     "root.store r{slot} recebe v{}, que não tem root slot",
                     value.0
                 )))
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each run of `SlowPathRootStore` is followed by the checked
+/// `Unary` or `Binary` operation on whose slow path it is emitted.
+fn check_slow_path_stores(function: &Function) -> Result<(), VerifyError> {
+    for block in &function.blocks {
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            if !matches!(instruction.kind, InstructionKind::SlowPathRootStore { .. }) {
+                continue;
+            }
+            let next = block.instructions[index + 1..]
+                .iter()
+                .find(|next| !matches!(next.kind, InstructionKind::SlowPathRootStore { .. }));
+            let checked = next.is_some_and(|next| {
+                next.effects.may_safepoint()
+                    && matches!(
+                        next.kind,
+                        InstructionKind::Unary { .. } | InstructionKind::Binary { .. }
+                    )
+            });
+            if !checked {
+                return Err(VerifyError::new(format!(
+                    "root.store.slow em b{} i{index} sem operação checked em seguida",
+                    block.id.0
+                )));
             }
         }
     }

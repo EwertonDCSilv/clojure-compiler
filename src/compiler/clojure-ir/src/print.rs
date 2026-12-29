@@ -106,6 +106,9 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
             print_call(out, &format!("call {symbol}"), arguments, None);
         }
         K::RootStore { value, slot } => emit(out, format_args!("root.store r{slot}, v{}", value.0)),
+        K::SlowPathRootStore { value, slot } => {
+            emit(out, format_args!("root.store.slow r{slot}, v{}", value.0))
+        }
         K::LoadConstant(id) => emit(out, format_args!("const.load c{}", id.0)),
         K::GlobalRead(id) => emit(out, format_args!("global.read g{}", id.0)),
         K::GlobalDefine { global, value } => {
