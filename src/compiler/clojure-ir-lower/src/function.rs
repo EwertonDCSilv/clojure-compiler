@@ -3,13 +3,15 @@
 //! A function's entry takes `self` and ends in `ArityDispatch`; each method
 //! block forwards its arguments to a header block whose parameters bind the
 //! method's slots, so a method `recur` re-enters the header, not the dispatch.
-//! Parameters occupy slots `0..n`, then the rest sequence. Lambdas (captures,
-//! closures) belong to #501 and protocol or multimethod stubs to #504; the
-//! ADR-0015 private entry is an optimization of #501, and the generic entry
-//! lowered here stays valid without it.
+//! Parameters occupy slots `0..n`, then the rest sequence, which the generic
+//! entry builds (D48). A lambda's `self` is the closure whose captures its
+//! body reads (#501). Protocol and multimethod stubs belong to #504. No
+//! ADR-0015 private entry is chosen: the generic entry lowered here is valid
+//! for every caller.
 
 use crate::error::{LowerError, LowerErrorKind};
 use crate::expression::Lowerer;
+use crate::linkage::Linkage;
 use clojure_analyzer::{Ast, Dispatch, FnMethod, Function as AstFunction};
 use clojure_ir::{
     Arity, Constant, Effects, Function, InstructionKind, MethodEntry, Module, Representation,
@@ -20,14 +22,14 @@ use clojure_ir::{
 ///
 /// # Errors
 ///
-/// A lambda, a dispatch stub, or the first unsupported construct of a body.
+/// A dispatch stub, or the first unsupported construct of a body.
 pub(crate) fn lower_function(
     function: &AstFunction,
     module: &mut Module,
+    linkage: &mut Linkage,
 ) -> Result<Function, LowerError> {
-    let mut lowerer = Lowerer::new(&function.name, function.span, module);
+    let mut lowerer = Lowerer::new(&function.name, function.span, module, linkage);
     let not_yet = match function.dispatch {
-        _ if function.is_lambda => Some(("lambda", 501)),
         Dispatch::None => None,
         Dispatch::Protocol { .. } => Some(("stub de protocolo", 504)),
         Dispatch::Multi { .. } => Some(("stub de multimétodo", 504)),
@@ -35,11 +37,27 @@ pub(crate) fn lower_function(
     if let Some((construct, owner)) = not_yet {
         return Err(lowerer.error(LowerErrorKind::Unsupported { construct, owner }));
     }
-    lowerer
+    let this = lowerer
         .builder
         .add_entry_parameter(Representation::CallableTagged);
-    let entries: Vec<MethodEntry> = function
-        .methods
+    if function.is_lambda {
+        lowerer.enter_closure(this);
+    }
+    let entries = method_entries(&mut lowerer, &function.methods);
+    lowerer
+        .builder
+        .terminate(Terminator::ArityDispatch(entries.clone()));
+    for (method, entry) in function.methods.iter().zip(&entries) {
+        lower_method(&mut lowerer, method, entry)?;
+    }
+    let captures = lowerer.captures_read();
+    lowerer.builder.set_captures(captures);
+    Ok(lowerer.builder.finish())
+}
+
+/// One method block per method of `methods`, in order, with its arity.
+fn method_entries(lowerer: &mut Lowerer<'_>, methods: &[FnMethod]) -> Vec<MethodEntry> {
+    methods
         .iter()
         .map(|method| {
             let arity = Arity {
@@ -49,14 +67,7 @@ pub(crate) fn lower_function(
             let target = lowerer.builder.create_method_block(arity);
             MethodEntry { arity, target }
         })
-        .collect();
-    lowerer
-        .builder
-        .terminate(Terminator::ArityDispatch(entries.clone()));
-    for (method, entry) in function.methods.iter().zip(&entries) {
-        lower_method(&mut lowerer, method, entry)?;
-    }
-    Ok(lowerer.builder.finish())
+        .collect()
 }
 
 /// Lowers one method body behind the header that its block enters.
@@ -88,8 +99,12 @@ fn lower_method(
 /// # Errors
 ///
 /// The first unsupported construct or invalid form.
-pub(crate) fn lower_main(body: &[Ast], module: &mut Module) -> Result<Function, LowerError> {
-    let mut lowerer = Lowerer::new("main", None, module);
+pub(crate) fn lower_main(
+    body: &[Ast],
+    module: &mut Module,
+    linkage: &mut Linkage,
+) -> Result<Function, LowerError> {
+    let mut lowerer = Lowerer::new("main", None, module, linkage);
     for form in body {
         if lowerer.expression(form)?.is_none() {
             return Ok(lowerer.builder.finish());

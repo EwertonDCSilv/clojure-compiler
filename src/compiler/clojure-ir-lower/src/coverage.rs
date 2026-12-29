@@ -22,22 +22,22 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::Do(_)
         | Ast::Let { .. }
         | Ast::Loop { .. }
-        | Ast::Recur(_) => None,
+        | Ast::Recur(_)
+        | Ast::CallValue { .. }
+        | Ast::Apply { .. }
+        | Ast::Capture(_)
+        | Ast::FnRef(_)
+        | Ast::MakeFn { .. } => None,
         Ast::VecLit(_) | Ast::SetLit(_) | Ast::MapLit(_) if is_constant(ast) => None,
-        Ast::VecLit(_) => Some(("VecLit com item não constante", 501)),
-        Ast::SetLit(_) => Some(("SetLit com item não constante", 501)),
-        Ast::MapLit(_) => Some(("MapLit com item não constante", 501)),
+        Ast::VecLit(_) => Some(("VecLit com item não constante", 1435)),
+        Ast::SetLit(_) => Some(("SetLit com item não constante", 1435)),
+        Ast::MapLit(_) => Some(("MapLit com item não constante", 1435)),
         Ast::Call { callee, .. } => match callee {
             Callee::Prim(Prim::Throw) => None,
             Callee::Prim(Prim::Try) => Some(("try", 503)),
-            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) => Some(("Call de primitiva", 501)),
-            Callee::Fn(_) => Some(("Call", 501)),
+            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) => Some(("Call de primitiva", 1435)),
+            Callee::Fn(_) => None,
         },
-        Ast::CallValue { .. } => Some(("CallValue", 501)),
-        Ast::Apply { .. } => Some(("Apply", 501)),
-        Ast::Capture(_) => Some(("Capture", 501)),
-        Ast::FnRef(_) => Some(("FnRef", 501)),
-        Ast::MakeFn { .. } => Some(("MakeFn", 501)),
         Ast::GlobalRef(_) => Some(("GlobalRef", 504)),
         Ast::DefGlobal { .. } => Some(("DefGlobal", 504)),
         Ast::MakeRecord { .. } => Some(("MakeRecord", 504)),

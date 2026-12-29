@@ -1,5 +1,6 @@
 //! Lowering of values and control flow into SSA blocks: literals, locals,
-//! `do`, `let`, `if`, `loop`, `recur` and `throw`.
+//! `do`, `let`, `if`, `loop`, `recur` and `throw`; [`calls`] lowers calls,
+//! function values, closures, and captures.
 //!
 //! Analyzer locals are mutable slots; the lowering maps each slot to the SSA
 //! value bound to it in the current scope. `if` joins through a block
@@ -10,6 +11,7 @@
 use crate::constants::{immediate, pool_item};
 use crate::coverage::unsupported;
 use crate::error::{LowerError, LowerErrorKind};
+use crate::linkage::Linkage;
 use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_ir::{
     BlockId, Effects, FunctionBuilder, InstructionKind, Module, PoolItem, Representation,
@@ -17,6 +19,8 @@ use clojure_ir::{
 };
 use clojure_span::Span;
 use std::collections::BTreeMap;
+
+mod calls;
 
 /// The result of lowering an expression: its value in the current block, or
 /// `None` when control left the block (`recur`, `throw`), which ends it.
@@ -38,25 +42,51 @@ pub(crate) struct Lowerer<'m> {
     /// The function being built.
     pub(crate) builder: FunctionBuilder,
     module: &'m mut Module,
+    linkage: &'m mut Linkage,
     name: String,
     span: Option<Span>,
     locals: BTreeMap<u32, ValueId>,
     targets: Vec<RecurTarget>,
+    /// The running closure (`self`) whose captures the body reads; `None`
+    /// outside a lambda.
+    closure: Option<ValueId>,
+    /// One past the highest capture index the body reads.
+    captures_read: u32,
 }
 
 impl<'m> Lowerer<'m> {
-    /// A lowerer of function `name`, interning constants into `module`.
-    pub(crate) fn new(name: &str, span: Option<Span>, module: &'m mut Module) -> Self {
+    /// A lowerer of function `name`, interning constants into `module` and
+    /// resolving functions through `linkage`.
+    pub(crate) fn new(
+        name: &str,
+        span: Option<Span>,
+        module: &'m mut Module,
+        linkage: &'m mut Linkage,
+    ) -> Self {
         let mut builder = FunctionBuilder::new(name);
         builder.set_span(span);
         Self {
             builder,
             module,
+            linkage,
             name: name.to_owned(),
             span,
             locals: BTreeMap::new(),
             targets: Vec::new(),
+            closure: None,
+            captures_read: 0,
         }
+    }
+
+    /// Makes `this`, the `self` entry parameter, the closure whose captures
+    /// the body reads.
+    pub(crate) fn enter_closure(&mut self, this: ValueId) {
+        self.closure = Some(this);
+    }
+
+    /// One past the highest capture index the body read.
+    pub(crate) fn captures_read(&self) -> u32 {
+        self.captures_read
     }
 
     /// An error of `kind` in this function.
@@ -108,6 +138,26 @@ impl<'m> Lowerer<'m> {
                 args,
                 span,
             } => self.throw(args, *span),
+            Ast::Call {
+                callee: Callee::Fn(name),
+                args,
+                span,
+            } => self.direct_call(name, args, *span),
+            Ast::CallValue { f, args, span } => self.call_value(f, args, *span),
+            Ast::Apply {
+                f,
+                fixed,
+                coll,
+                span,
+            } => self.apply(f, fixed, coll, *span),
+            Ast::FnRef(name) => self.function_ref(name),
+            Ast::MakeFn {
+                lambda,
+                captures,
+                span,
+                ..
+            } => self.make_closure(lambda, captures, *span),
+            Ast::Capture(index) => self.capture(*index),
             _ => Ok(Some(self.literal(ast)?)),
         }
     }

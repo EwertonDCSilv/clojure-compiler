@@ -4,7 +4,9 @@
 //!
 //! [`lower_program`] lowers values and control flow: literals, locals, `do`,
 //! `let`, `if`, `loop`, `recur`, `throw`, method parameters and arity dispatch,
-//! and `main`. Every other construct is an error naming the issue that owns
+//! and `main`. It also lowers direct and indirect calls, `apply`, function
+//! values, closures, and captures through the generic entry (#501). Every
+//! other construct is an error naming the issue that owns
 //! its lowering ([`lowering_owner`]); nothing is left silently unlowered. The
 //! lowering performs no optimization.
 //!
@@ -34,6 +36,7 @@ mod coverage;
 mod error;
 mod expression;
 mod function;
+mod linkage;
 mod primitives;
 
 pub use coverage::lowering_owner;
@@ -58,12 +61,14 @@ pub fn lower_program(program: &Program) -> Result<Module, LowerError> {
         global_count: program.global_count,
         ..Module::default()
     };
+    let mut linkage = linkage::Linkage::of(program);
     for function in &program.functions {
-        let lowered = function::lower_function(function, &mut module)?;
+        let lowered = function::lower_function(function, &mut module, &mut linkage)?;
         module.add_function(lowered);
     }
-    let main = function::lower_main(&program.main_body, &mut module)?;
+    let main = function::lower_main(&program.main_body, &mut module, &mut linkage)?;
     module.main = Some(module.add_function(main));
+    linkage.assign_captures(&mut module);
     verify_module(&module, VerifyOptions::default()).map_err(|error| LowerError {
         function: String::from("módulo"),
         kind: LowerErrorKind::Invalid(error.to_string()),

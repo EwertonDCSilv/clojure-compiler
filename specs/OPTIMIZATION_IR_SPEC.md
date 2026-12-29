@@ -71,6 +71,9 @@ The current opt-in slice delivers:
   programs (literals and the constant pool, locals, `do`, `let`, `if`, `loop`,
   `recur`, `throw`, method arity dispatch, and `main`) into a verified `Module`; no
   build uses it yet;
+- in the same crate, the lowering of calls (#501): direct calls through the generic
+  entry, calls of function values, `apply`, function references, closures, and
+  capture reads;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
   the 242 concrete primitive operations (§6.4.1), which no lowering consumes yet;
 - active conformance execution in either mode; and
@@ -265,7 +268,7 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-**Implemented model (#496); lowering Planned (#499, #501, #503, #504).** The IR is a
+**Implemented model (#496); lowering partly implemented (#499, #501), Planned (#1435, #503, #504).** The IR is a
 control-flow graph with block parameters rather than implicit AST nesting or mutable
 local slots:
 
@@ -410,28 +413,47 @@ map. No construct is silently left in the AST.
 
 | Analyzer construct | IR representation | Lowering |
 | --- | --- | --- |
-| `Program.functions`, `Function` | tagged `Function`, `FunctionId` by order | **Implemented** (#499) except lambdas: #501 |
+| `Program.functions`, `Function` | tagged `Function`, `FunctionId` by order | **Implemented** (#499, lambdas #501) |
 | `FnMethod` (`params`, `rest`) | method block of `ArityDispatch`, then a header that method `recur` re-enters | **Implemented** (#499) |
-| `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | #501 |
-| `FnRef` | `FunctionRef` | #501 |
+| `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | **Implemented** (#501) |
+| `FnRef` | `FunctionRef` | **Implemented** (#501) |
 | `Dispatch::Protocol`, `Dispatch::Multi` | `ForwardDispatch` | #504 |
-| `MethodOptimization.specialized_fixnum_abi` | private `Function` | #501 |
+| `MethodOptimization.specialized_fixnum_abi` | private `Function` | **Planned**: an optimization; #501 chooses no private entry |
 | `Program.main_body`, `main_local_count` | `Module.main` | **Implemented** (#499) |
 | `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | #504 |
 | `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
 | `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | **Implemented** (#499) |
 | `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | **Implemented** (#499) |
-| the same with a non-constant item | collection-construction primitive call | #501 |
+| the same with a non-constant item | collection-construction primitive call | #1435 |
 | `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
-| `Call` of `Callee::Fn` | `Call` | #501 |
-| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | the catalog row's path (#500) | #501 |
-| `CallValue`, `Apply` | `CallValue`, `Apply` | #501 |
+| `Call` of `Callee::Fn` | `Call` of the generic entry | **Implemented** (#501) |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | the catalog row's path (#500) | #1435 |
+| `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | exception regions | #497, #503 |
 | `MakeRecord`, `RegisterMethod`, `RegisterMulti` | runtime calls | #504 |
 
 `LoadConstant` declares the effects of the backend's constant cache: the evaluation
 that builds the constant reads state, allocates, and may reach a safepoint.
+
+Calls (#501). The callee is evaluated first, then the arguments from left to right, as
+in the direct path:
+
+- **Direct calls:** a `Call` of `Callee::Fn` targets the generic tagged entry. This
+  includes a function calling itself (D47).
+- **Run-time checks:** arity and callability are checked at run time, so a call with a
+  wrong argument count or a non-callable value still lowers.
+- **Rest sequence:** the caller passes only tagged values. The callee's entry builds
+  the rest sequence (D48).
+- **Call effects:** `Call`, `CallValue`, and `Apply` declare every effect.
+- **Closure effects:** `MakeClosure` allocates (`MayAllocate | MaySafepoint`).
+- **Function references:** `FunctionRef` has the effects of the constant cache, like
+  `LoadConstant`.
+- **Captures:** `Capture` reads the `self` parameter of a lambda and is pure. A capture
+  outside a lambda is an error.
+- **Capture count:** a lambda declares the capture count that its `MakeFn` passes. A
+  lambda that is never constructed declares one more than the highest index it reads.
+  The verifier rejects a construction and a body that disagree.
 
 #### 6.4.1 Primitive catalog
 
@@ -472,7 +494,7 @@ every symbol of a row exists in `runtime/abi.tsv`, the row's effects include the
 symbol's minimum effects, the C parameter count of a `Runtime` or `ByArity` symbol
 matches, the result fact equals the direct path's fixnum and immediate
 classifications, and compiling each operation at each sample arity imports a symbol
-of its row. Lowering a call through its descriptor is **Planned** in #501.
+of its row. Lowering a call through its descriptor is **Planned** in #1435.
 
 ### 6.5 Terminators
 

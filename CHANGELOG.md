@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-ir-lower` lowers calls, function values, closures, and captures (#501).
+  No build uses the lowering yet.
+  - Lowered: direct calls through the generic entry (including a function calling
+    itself), calls of function values, `apply`, references to functions, closures,
+    and capture reads.
+  - The callee is evaluated first, then the arguments from left to right.
+  - Arity and callability stay checked at run time, and the called function builds
+    any rest sequence.
+  - A capture outside a closure, or a call naming no function of the program, is a
+    lowering error.
 - `clojure-ir-lower` catalogs all 242 concrete primitive operations (#500). No
   lowering consumes the catalog yet.
   - Each operation has one descriptor: accepted arity, result fact, minimum effects,
@@ -17,8 +27,8 @@ tags.
   - An operation without a descriptor does not compile. Codegen tests check every
     descriptor against `runtime/abi.tsv`, the direct path's result facts, and the
     symbols each operation actually imports.
-  - Calls of primitives, collection literals with computed items, and `MakeRecord`
-    now name #501 and #504 as the issues that own their lowering.
+  - Calls of primitives and collection literals with computed items now name #1435
+    as the issue that owns their lowering, and `MakeRecord` names #504.
 - New crate `clojure-ir-lower` lowers whole analyzer programs into the optimization
   IR (#499). No build uses it yet.
   - Lowered: literals (fixnums, booleans and nil as immediates; other literals,

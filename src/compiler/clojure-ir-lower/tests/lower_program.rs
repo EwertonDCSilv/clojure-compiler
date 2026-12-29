@@ -3,7 +3,7 @@
 //! parameters and `recur`, the constant pool, `throw`, the coverage map of
 //! [`Ast`], and the errors for unsupported constructs and invalid input.
 
-use clojure_analyzer::{analyze, Ast, Callee, FnMethod, Function, Prim, Program};
+use clojure_analyzer::{analyze, Ast, Callee, Function, Prim, Program};
 use clojure_ir::{
     print_module, verify_module, InstructionKind, Module, Representation, Terminator, VerifyOptions,
 };
@@ -170,12 +170,12 @@ fn unsupported_constructs_name_their_owner() {
     for (source, message) in [
         (
             "(+ 1 2)",
-            "main: Call de primitiva ainda não tem lowering para o IR (#501)",
+            "main: Call de primitiva ainda não tem lowering para o IR (#1435)",
         ),
         // Functions lower before main, so the lambda body fails first.
         (
-            "(fn [] 1)",
-            "__lambda_0: lambda ainda não tem lowering para o IR (#501)",
+            "(fn [] (+ 1 2))",
+            "__lambda_0: Call de primitiva ainda não tem lowering para o IR (#1435)",
         ),
         (
             "(def x 1)",
@@ -183,7 +183,7 @@ fn unsupported_constructs_name_their_owner() {
         ),
         (
             "(let [a 1] [a])",
-            "main: VecLit com item não constante ainda não tem lowering para o IR (#501)",
+            "main: VecLit com item não constante ainda não tem lowering para o IR (#1435)",
         ),
     ] {
         assert_eq!(error(source), message, "{source}");
@@ -232,28 +232,27 @@ fn invalid_input_is_an_error() {
 }
 
 #[test]
-fn a_protocol_stub_or_a_lambda_is_not_lowered_yet() {
-    let method = FnMethod {
-        params: vec!["x".into()],
-        rest: None,
-        body: Ast::Local(0),
-        optimization: Default::default(),
-        span: None,
+fn a_dispatch_stub_is_not_lowered_yet() {
+    let protocol = clojure_analyzer::Dispatch::Protocol {
+        mid: 1,
+        missing: String::new(),
     };
-    let lambda = Function {
-        name: "user__fn_1".into(),
-        methods: vec![method],
-        local_count: 1,
-        is_lambda: true,
-        dispatch: clojure_analyzer::Dispatch::None,
-        span: None,
-    };
-    let mut program = main_only(Ast::Nil);
-    program.functions.push(lambda);
-    assert_eq!(
-        lower_program(&program).unwrap_err().to_string(),
-        "user__fn_1: lambda ainda não tem lowering para o IR (#501)"
-    );
+    for (dispatch, message) in [
+        (
+            protocol,
+            "user__m: stub de protocolo ainda não tem lowering para o IR (#504)",
+        ),
+        (
+            clojure_analyzer::Dispatch::Multi(1),
+            "user__m: stub de multimétodo ainda não tem lowering para o IR (#504)",
+        ),
+    ] {
+        let mut program = main_only(Ast::Nil);
+        program
+            .functions
+            .push(Function::stub("user__m".into(), dispatch, None));
+        assert_eq!(lower_program(&program).unwrap_err().to_string(), message);
+    }
 }
 
 #[test]
@@ -279,13 +278,13 @@ fn the_coverage_map_names_every_ast_family() {
         (Ast::Int(1), None),
         (Ast::Str("s".into()), None),
         (constant, None),
-        (computed, Some(501)),
+        (computed, Some(1435)),
         (Ast::Local(0), None),
         (Ast::Recur(Vec::new()), None),
         (throw, None),
         (try_call, Some(503)),
-        (call, Some(501)),
-        (Ast::Capture(0), Some(501)),
+        (call, None),
+        (Ast::Capture(0), None),
         (Ast::GlobalRef(0), Some(504)),
     ];
     for (ast, owner) in cases {

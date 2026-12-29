@@ -377,7 +377,7 @@ Listados na ordem do pipeline. Os contratos de cada componente estão indexados 
 | `clojure-interp` | Interpretador de bootstrap usado por `eval`, `run` e pela infraestrutura de macros |
 | `clojure-analyzer` | Expansão de macros, resolução léxica, closures, `recur`, records, protocolos e análise de transients |
 | `clojure-ir` | IR escalar opcional com verificação (`--ir-opt safe`) |
-| `clojure-ir-lower` | lowering AST → IR do programa inteiro, para valores e controle de fluxo, e catálogo de primitivas; ainda não usado pelos builds |
+| `clojure-ir-lower` | lowering AST → IR do programa inteiro, para valores, controle de fluxo, chamadas e closures, e catálogo de primitivas; ainda não usado pelos builds |
 | `clojure-codegen` | Lowering Cranelift, frames de GC e emissão de objeto; o runtime C embutido fica em `runtime/` |
 | `clojure-native-cli` | Comandos `read`, `eval`, `run` e `build`; embute o subconjunto compilado de `clojure.core` (`src/core_compiled.clj`) |
 | `clojure-test-support` | Runner de conformidade, schema de fixtures, oracle, checksums e relatórios |

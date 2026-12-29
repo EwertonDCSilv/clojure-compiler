@@ -27,6 +27,10 @@ pub enum LowerErrorKind {
     UnboundLocal(u32),
     /// A `throw` with other than one argument.
     ThrowArity(usize),
+    /// A capture read outside a lambda, which has no closure to read.
+    CaptureOutsideClosure(u32),
+    /// A call or function value naming no function of the program.
+    UnknownFunction(String),
     /// The verifier rejected the lowered module: a lowering defect.
     Invalid(String),
 }
@@ -63,6 +67,12 @@ impl fmt::Display for LowerError {
                 write!(formatter, "local {slot} lido antes da definição")
             }
             LowerErrorKind::ThrowArity(count) => write!(formatter, "throw com {count} argumentos"),
+            LowerErrorKind::CaptureOutsideClosure(index) => {
+                write!(formatter, "captura {index} fora de uma closure")
+            }
+            LowerErrorKind::UnknownFunction(name) => {
+                write!(formatter, "função {name} inexistente no programa")
+            }
             LowerErrorKind::Invalid(message) => {
                 write!(formatter, "IR inválida após o lowering: {message}")
             }
