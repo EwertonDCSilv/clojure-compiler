@@ -9,8 +9,21 @@ tags.
 ## [Unreleased]
 
 ### Added
-- The IR backend compiles whole programs (#1446). No build selects the backend yet
-  (#508).
+- `clojure-native build --ir-pipeline integral` (#508), a diagnostic flag that the
+  help does not list, compiles the whole program, compiled core included, through
+  the IR lowering and the IR backend, with no pass. No default and no public mode
+  changes: `--ir-opt none` and `safe` keep the direct emitter.
+  - A lowering failure fails the build with `E0120` (`modo IR integral: …`) and
+    writes no object. There is no fallback to the direct emitter.
+  - The flag rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`, which it
+    would otherwise ignore.
+  - The conformance runner forwards `--ir-pipeline` to every native build.
+  - Conformance gives the same result in `none`, `integral`, and `safe`: 1642 of
+    1642 active cases pass, 28 xfail fail as declared, and there is no unexpected
+    pass. A CLI test checks that the integral executable carries the IR backend's
+    `__cljn_ir_main` and prints what the direct one prints, also under GC stress.
+- The IR backend compiles whole programs (#1446). `--ir-pipeline integral` selects
+  the backend (#508).
   - `compile_ir_program` adds the process entry `main`, which does what the direct
     path's does.
   - The backend compiles variadic methods, private entries, and protocol and

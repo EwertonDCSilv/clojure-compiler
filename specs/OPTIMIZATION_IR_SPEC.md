@@ -84,7 +84,10 @@ The current opt-in slice delivers:
   `Module` to an object for the subset of §7.2, with the conservative root frame of
   `plan_roots` (#507), the calls and closures of #1444, the runtime calls, heap
   constants, and globals of #1445, and the entries, dispatch stubs, and process
-  entry of #1446 (`compile_ir_program`), which no build uses yet;
+  entry of #1446 (`compile_ir_program`), which only the integral pipeline uses;
+- the diagnostic integral pipeline (#508, §4.1): `build --ir-pipeline integral`
+  lowers the whole program to the IR and compiles it with that backend, with no pass
+  and no fallback;
 - the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
   every analyzer construct now lowers;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
@@ -175,6 +178,21 @@ clojure-native build app.clj -o app-adr15 \
 
 `adr15` requires `--ir-opt safe` and is not part of the admitted `safe` manifest. Its
 first blocking Cormen run did not satisfy the promotion gate.
+
+**Implemented, diagnostic (#508):** `build --ir-pipeline direct|integral` selects the
+pipeline that lowers the analyzed program. It is the IR baseline of ADR-0034 D2, a
+harness configuration, so the help does not list it and no default changes:
+
+- `direct`, the default, is the analyzer-AST emitter, which every public mode uses,
+  `--ir-opt safe` included;
+- `integral` lowers the whole program, compiled core included, with
+  `clojure-ir-lower` and compiles the module with `compile_ir_program`, with no pass.
+  A lowering failure is the build error `E0120` (`modo IR integral: …`), and no
+  object is written; there is no fallback to the direct emitter. Because it runs no
+  pass, it rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`.
+
+The conformance runner forwards the same flag to every native build
+(`make compatibility CONFORMANCE_ARGS='--ir-pipeline integral'`).
 
 The existing Cranelift option remains independent:
 
@@ -445,8 +463,8 @@ The model may grow only when the verifier, printer, final lowering, effects, and
 are updated together.
 
 Analyzer AST to IR map (#496). Every model row is implemented. A lowering marked
-**Implemented** is done by the `clojure-ir-lower` crate (#499), which no build uses
-yet. Every construct lowers since #1441. A future construct without a lowering must
+**Implemented** is done by the `clojure-ir-lower` crate (#499), which only the
+integral pipeline (#508, §4.1) uses. Every construct lowers since #1441. A future construct without a lowering must
 name its owner issue: `lower_program` returns an error naming that issue (D43), and
 `lowering_owner` exposes the map. No construct is silently left in the AST.
 
@@ -720,8 +738,8 @@ signature, and `main` as `__cljn_ir_main` with none. `compile_ir_program` also
 defines the process entry `main(argc, argv)`, which stores the arguments with
 `cljn_set_args`, runs `__cljn_ir_main`, and returns 0, as the direct path's `main`
 does. A whole `.clj` program compiled this way, without the AST emitter, matches
-the direct path's stdout, stderr, and status in the backend's tests (#1446); no
-build selects the backend yet (#508). A call pushes its callee and
+the direct path's stdout, stderr, and status in the backend's tests (#1446), and
+`build --ir-pipeline integral` selects it (#508, §4.1). A call pushes its callee and
 arguments on the shadow stack, so `argv` points into roots for the whole call, and
 pops them after it returns.
 

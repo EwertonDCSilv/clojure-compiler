@@ -254,9 +254,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let build_args::BuildArgs {
         path,
         output,
-        optimization_level,
-        ir_optimization,
-        ir_experiment,
+        codegen,
         reports,
         mut source_paths,
         resource_roots,
@@ -326,12 +324,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     // compiled core, so code generation lowers only the rest (#662).
     clojure_analyzer::prune_unreachable_functions(&mut program);
     // Stage 3: lower the analyzed program to a host object.
-    let codegen_options = clojure_codegen::CodegenOptions {
-        optimization_level: optimization_level.unwrap_or(clojure_codegen::OptimizationLevel::None),
-        ir_optimization: ir_optimization.unwrap_or(clojure_codegen::IrOptimizationMode::None),
-        ir_experiment: ir_experiment.unwrap_or(clojure_codegen::IrExperiment::None),
-    };
-    let compiled = match build_reports::compile(&program, codegen_options, &reports) {
+    let compiled = match build_reports::compile(&program, &codegen, &reports) {
         Ok(compiled) => compiled,
         Err(d) => {
             eprintln!("{}", d.render(&sm));

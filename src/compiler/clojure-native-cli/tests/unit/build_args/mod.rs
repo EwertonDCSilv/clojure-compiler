@@ -38,6 +38,14 @@ fn rejected_arguments_keep_their_messages() {
             "--ir-experiment x",
             "experimento de IR inválido `x`; esperado: none ou adr15",
         ),
+        (
+            "--ir-pipeline",
+            "--ir-pipeline requer um valor: direct ou integral",
+        ),
+        (
+            "--ir-pipeline safe",
+            "pipeline de IR inválido `safe`; esperado: direct ou integral",
+        ),
         ("--ir-stats", "--ir-stats requer um caminho de saída"),
         ("--link-report", "--link-report requer um caminho de saída"),
         ("--source-path", "--source-path requer um diretório"),
@@ -67,9 +75,12 @@ fn accepted_arguments_fill_every_field() {
         BuildArgs {
             path: "a.clj".into(),
             output: Some("out".into()),
-            optimization_level: Some(OptimizationLevel::Speed),
-            ir_optimization: Some(IrOptimizationMode::Safe),
-            ir_experiment: Some(IrExperiment::None),
+            codegen: CodegenArgs {
+                optimization_level: Some(OptimizationLevel::Speed),
+                ir_optimization: Some(IrOptimizationMode::Safe),
+                ir_experiment: Some(IrExperiment::None),
+                ir_pipeline: None,
+            },
             reports: Requested {
                 ir_stats: Some("s.json".into()),
                 link_report: Some("l.txt".into()),
@@ -111,4 +122,46 @@ fn ir_dump_requires_safe_ir_and_a_path() {
     ] {
         assert_eq!(error(input), message, "{input}");
     }
+}
+
+/// #508: `--ir-pipeline` takes `direct` or `integral`, and the integral
+/// pipeline, which runs no pass, rejects the options it would ignore.
+#[test]
+fn the_integral_pipeline_rejects_options_it_would_ignore() {
+    for (input, pipeline) in [
+        ("a.clj --ir-pipeline integral", IrPipeline::Integral),
+        (
+            "a.clj --ir-pipeline integral --ir-opt none",
+            IrPipeline::Integral,
+        ),
+        (
+            "a.clj --ir-pipeline integral --ir-experiment none --opt-level speed",
+            IrPipeline::Integral,
+        ),
+        (
+            "a.clj --ir-pipeline direct --ir-opt safe",
+            IrPipeline::Direct,
+        ),
+    ] {
+        let build = parse(&args(input)).expect(input);
+        assert_eq!(build.codegen.ir_pipeline, Some(pipeline), "{input}");
+    }
+    let message = "--ir-pipeline integral não aceita --ir-opt safe, --ir-experiment nem --ir-dump";
+    for input in [
+        "a.clj --ir-pipeline integral --ir-opt safe",
+        "a.clj --ir-opt safe --ir-experiment adr15 --ir-pipeline integral",
+        "a.clj --ir-pipeline integral --ir-experiment adr15",
+        "a.clj --ir-pipeline integral --ir-opt safe --ir-dump d.txt",
+    ] {
+        assert_eq!(error(input), message, "{input}");
+    }
+}
+
+/// Omitted code-generation flags take their defaults.
+#[test]
+fn omitted_codegen_flags_take_their_defaults() {
+    let options = CodegenArgs::default().options();
+    assert_eq!(options.optimization_level, OptimizationLevel::None);
+    assert_eq!(options.ir_optimization, IrOptimizationMode::None);
+    assert_eq!(options.ir_experiment, IrExperiment::None);
 }

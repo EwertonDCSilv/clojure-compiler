@@ -274,6 +274,7 @@ fn verification_rejects_invalid_worker_counts_and_missing_compilers() {
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     };
     for jobs in [0, MAX_JOBS + 1] {
         options.jobs = jobs;

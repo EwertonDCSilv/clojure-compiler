@@ -27,6 +27,7 @@ struct Common {
     java: PathBuf,
     ir_optimization: Option<String>,
     ir_experiment: Option<String>,
+    ir_pipeline: Option<String>,
 }
 
 /// Entry point: exits successfully only when the command succeeded.
@@ -69,6 +70,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 filters: common.filters,
                 ir_optimization: common.ir_optimization,
                 ir_experiment: common.ir_experiment,
+                ir_pipeline: common.ir_pipeline,
             })?;
             for line in blocking_case_lines(&report.cases) {
                 println!("{line}");
@@ -286,6 +288,7 @@ fn parse_common(args: &[String]) -> Result<Common, String> {
         java: PathBuf::from("java"),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     };
     let mut index = 0;
     while index < args.len() {
@@ -309,22 +312,9 @@ fn parse_common(args: &[String]) -> Result<Common, String> {
             "--shard" => common.filters.shard = Some(Shard::parse(value)?),
             "--classpath" => common.classpath = Some(value.clone()),
             "--java" => common.java = PathBuf::from(value),
-            "--ir-opt" => match value.as_str() {
-                "none" | "safe" => common.ir_optimization = Some(value.clone()),
-                _ => {
-                    return Err(format!(
-                        "invalid --ir-opt value `{value}`; expected none or safe"
-                    ))
-                }
-            },
-            "--ir-experiment" => match value.as_str() {
-                "none" | "adr15" => common.ir_experiment = Some(value.clone()),
-                _ => {
-                    return Err(format!(
-                        "invalid --ir-experiment value `{value}`; expected none or adr15"
-                    ))
-                }
-            },
+            "--ir-opt" | "--ir-experiment" | "--ir-pipeline" => {
+                parse_ir_flag(&mut common, flag, value)?;
+            }
             _ => return Err(format!("unknown option `{flag}`")),
         }
         index += 2;
@@ -340,12 +330,36 @@ fn parse_common(args: &[String]) -> Result<Common, String> {
     Ok(common)
 }
 
+/// Stores the value of the IR flag `flag` in `common`: `--ir-opt none|safe`,
+/// `--ir-experiment none|adr15` or `--ir-pipeline direct|integral`.
+///
+/// # Errors
+///
+/// Returns a message naming the flag and its accepted values when `value` is
+/// not one of them.
+fn parse_ir_flag(common: &mut Common, flag: &str, value: &str) -> Result<(), String> {
+    let (slot, accepted) = match flag {
+        "--ir-opt" => (&mut common.ir_optimization, ["none", "safe"]),
+        "--ir-experiment" => (&mut common.ir_experiment, ["none", "adr15"]),
+        _ => (&mut common.ir_pipeline, ["direct", "integral"]),
+    };
+    if !accepted.contains(&value) {
+        return Err(format!(
+            "invalid {flag} value `{value}`; expected {} or {}",
+            accepted[0], accepted[1]
+        ));
+    }
+    *slot = Some(value.to_string());
+    Ok(())
+}
+
 /// Prints the command-line usage.
 fn print_usage() {
     println!(
         "clojure-conformance\n\n\
          Usage:\n\
            clojure-conformance verify [filters] [--jobs 1..4] [--ir-opt none|safe] [--ir-experiment none|adr15]\n\
+         \x20   [--ir-pipeline direct|integral]\n\
            clojure-conformance list [filters]\n\
            clojure-conformance reader-coverage [--json] [--catalog PATH]\n\
            clojure-conformance oracle --check [filters] [--classpath PATH]\n\

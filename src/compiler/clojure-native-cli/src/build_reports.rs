@@ -1,10 +1,13 @@
 //! The optional report files of `clojure-native build`: the structural
 //! lowering metrics (`--ir-stats`), the runtime link report
-//! (`--link-report`, #1211) and the optimization-IR dump (`--ir-dump`, #494).
+//! (`--link-report`, #1211) and the optimization-IR dump (`--ir-dump`, #494),
+//! and the pipeline that compiles the program: the direct emitter or the
+//! integral IR (`--ir-pipeline`, #508).
 
+use crate::build_args::{CodegenArgs, IrPipeline};
 use clojure_analyzer::Program;
 use clojure_codegen::{CodegenOptions, CompiledObject};
-use clojure_diagnostics::Diagnostics;
+use clojure_diagnostics::{Diagnostic, Diagnostics};
 use std::path::{Path, PathBuf};
 
 /// The report files one build asked for.
@@ -20,22 +23,50 @@ pub(crate) struct Requested {
     pub ir_dump_function: Option<String>,
 }
 
-/// Compiles `program`, with the optimization-IR dump when `reports` asks for
-/// one; the object is the same either way.
+/// Compiles `program` through the pipeline `codegen` selects, with the
+/// optimization-IR dump when `reports` asks for one; the object is the same
+/// with and without the dump.
 ///
 /// # Errors
 ///
-/// The code-generation diagnostics.
+/// The code-generation diagnostics, and for the integral pipeline the
+/// lowering failure as well.
 pub(crate) fn compile(
     program: &Program,
-    options: CodegenOptions,
+    codegen: &CodegenArgs,
     reports: &Requested,
 ) -> Result<CompiledObject, Diagnostics> {
+    let options = codegen.options();
+    if codegen.ir_pipeline == Some(IrPipeline::Integral) {
+        return compile_integral(program, options);
+    }
     if reports.ir_dump.is_none() {
         return clojure_codegen::compile_program(program, options);
     }
     let function = reports.ir_dump_function.as_deref();
     clojure_codegen::compile_program_with_ir_dump(program, options, function)
+}
+
+/// Lowers the whole of `program` to the IR and compiles the module with the
+/// IR backend, with no pass and no fallback: a construct either path cannot
+/// handle fails the build, and no object is produced (ADR-0034 D2).
+///
+/// # Errors
+///
+/// `E0120` with the Portuguese lowering message and its span, or the
+/// backend's diagnostics.
+fn compile_integral(
+    program: &Program,
+    options: CodegenOptions,
+) -> Result<CompiledObject, Diagnostics> {
+    let module = clojure_ir_lower::lower_program(program).map_err(|error| {
+        let diagnostic = Diagnostic::error("E0120", format!("modo IR integral: {error}"));
+        match error.span {
+            Some(span) => diagnostic.with_span(span),
+            None => diagnostic,
+        }
+    })?;
+    clojure_codegen::compile_ir_program(&module, options).map(|compiled| compiled.object)
 }
 
 /// Writes report `contents` to `path`, creating its parent directory.
@@ -88,3 +119,7 @@ pub(crate) fn write_requested(compiled: &CompiledObject, reports: &Requested) ->
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/build_reports/mod.rs"]
+mod tests;

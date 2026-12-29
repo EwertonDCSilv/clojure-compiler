@@ -133,6 +133,7 @@ dependencies = [
  "clojure-diagnostics",
  "clojure-expand",
  "clojure-interp",
+ "clojure-ir-lower",
  "clojure-reader",
  "clojure-span",
  "clojure-syntax",

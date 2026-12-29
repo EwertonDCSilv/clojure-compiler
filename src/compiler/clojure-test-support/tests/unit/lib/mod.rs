@@ -475,6 +475,7 @@ chmod +x "$output"
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify process fixture");
     assert!(report.success, "{:?}", report.cases);
@@ -628,6 +629,7 @@ chmod +x "$output"
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify");
     assert!(report.success, "{:?}", report.cases);
@@ -692,6 +694,7 @@ fn verify_forwards_the_optional_ir_profile_and_experiment_to_build_targets() {
         filters: Filters::default(),
         ir_optimization: Some("safe".to_string()),
         ir_experiment: Some("adr15".to_string()),
+        ir_pipeline: Some("integral".to_string()),
     })
     .expect("verify safe profile");
 
@@ -699,6 +702,7 @@ fn verify_forwards_the_optional_ir_profile_and_experiment_to_build_targets() {
     let arguments = fs::read_to_string(arguments).expect("compiler arguments");
     assert!(arguments.contains("--ir-opt safe"), "{arguments}");
     assert!(arguments.contains("--ir-experiment adr15"), "{arguments}");
+    assert!(arguments.contains("--ir-pipeline integral"), "{arguments}");
 }
 
 #[cfg(unix)]
@@ -726,6 +730,7 @@ fn xfail_that_passes_fails_the_suite() {
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify");
     assert!(!report.success);
@@ -872,6 +877,7 @@ chmod +x "$output"
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify source-root fixture");
     assert!(report.success, "{:?}", report.cases);
