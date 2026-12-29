@@ -1007,12 +1007,18 @@ impl<'a> FnGen<'a> {
     }
     /// Writes a local root slot as `gc_stack[base + slot] = v`.
     fn gc_set_local(&mut self, slot: u32, v: CValue) {
-        let base_var = self.frame_base.expect("frame_base definido");
-        let base = self.builder.use_var(base_var);
         let root_slot = *self
             .root_slots
             .get(&slot)
             .expect("slot heap-capable precisa de root planejado");
+        self.set_frame_slot(root_slot, v);
+    }
+    /// Writes frame slot `root_slot` as `gc_stack[base + root_slot] = v`.
+    ///
+    /// INVARIANT: the function entered its frame ([`FnGen::enter_frame`]).
+    fn set_frame_slot(&mut self, root_slot: u32, v: CValue) {
+        let base_var = self.frame_base.expect("frame_base definido");
+        let base = self.builder.use_var(base_var);
         if self.store_slot(SlotKind::Frame, (base, i64::from(root_slot)), v) {
             self.stats.borrow_mut().root_stores += 1;
         }
@@ -1063,13 +1069,22 @@ impl<'a> FnGen<'a> {
     /// with `CLJN_GC_STRESS=1`, which collects on a live stack whose reported
     /// depth is wrong, freeing depended-upon roots and corrupting the heap).
     fn enter_planned_frame(&mut self, result_rooted: bool) {
+        self.enter_frame(self.root_slots.len(), result_rooted);
+    }
+    /// Initializes the cached `gc_sp` and, when [`gc_frame::needs_gc_frame`]
+    /// requires it, enters a frame of `slots` cleared root slots whose base
+    /// [`FnGen::leave_frame`] restores. The IR backend opens its planned frame
+    /// through it too (#507).
+    ///
+    /// GC: call it in the entry block, before any branch (D1 of ADR-0018).
+    fn enter_frame(&mut self, slots: usize, result_rooted: bool) {
         self.ensure_sp_var();
-        if !gc_frame::needs_gc_frame(self.root_slots.len(), result_rooted) {
+        if !gc_frame::needs_gc_frame(slots, result_rooted) {
             return;
         }
-        self.stats.borrow_mut().root_slots += self.root_slots.len() as u64;
+        self.stats.borrow_mut().root_slots += slots as u64;
         self.stats.borrow_mut().root_frame_entries += 1;
-        let base = self.inline_gc_enter(self.root_slots.len());
+        let base = self.inline_gc_enter(slots);
         let base_var = self.builder.declare_var(types::I64);
         self.builder.def_var(base_var, base);
         self.frame_base = Some(base_var);

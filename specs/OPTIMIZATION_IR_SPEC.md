@@ -81,7 +81,8 @@ The current opt-in slice delivers:
 - the lowering of `def` globals, records, method registrations, and protocol and
   multimethod stubs (#504);
 - `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
-  `Module` to an object for the scalar subset of §7.2, which no build uses yet;
+  `Module` to an object for the scalar subset of §7.2, with the conservative root
+  frame of `plan_roots` (#507), which no build uses yet;
 - the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
   every analyzer construct now lowers;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
@@ -689,14 +690,27 @@ Final lowering receives verified IR and:
   otherwise.
 
 Every function is exported under its name with the generic `(self, argc, argv)`
-signature, and `main` as `__cljn_ir_main` with none. The backend emits no root
-frame, so it accepts only a function whose planned roots are values the caller
-already roots: method arguments, their copies, and block parameters fed only by them.
-Every other construct is a diagnostic naming its owner, emitted before any code:
-calls, heap operations, globals, captures, closures, private entries, variadic
-methods, and dispatch stubs are **Planned** in #506; root slots in #507; exception
-regions and `Invoke` in #1384; guards in #513; and unboxed results of checked
-operations in #516.
+signature, and `main` as `__cljn_ir_main` with none.
+
+Roots (#507). The backend runs `plan_roots` on each function, and the strict verifier
+(`require_root_plan`) must prove the plan. A function with planned slots:
+- enters one frame of them in its entry block, after the stack check and before the
+  arity dispatch, through the direct path's `enter_frame`, which initializes the
+  cached `gc_sp` there and clears every slot to nil;
+- stores each planned value in its slot right after its definition;
+- leaves the frame at every return; a `throw` leaves it to the runtime's unwinding.
+
+The plan is conservative: method arguments get slots like any other value, although
+the caller roots `argv`, and no store is elided.
+
+Every other construct is a diagnostic naming its owner, emitted before any code. They
+are **Planned** as follows:
+- calls and closures in #1444;
+- runtime calls, heap constants, and globals in #1445;
+- private entries, variadic methods, and dispatch stubs in #1446;
+- exception regions and `Invoke` in #1384;
+- guards in #513;
+- unboxed results of checked operations in #516.
 
 The first equivalence milestone must support every construct accepted by the current
 direct codegen path. An unsupported IR operation is a build error in opt-in mode and

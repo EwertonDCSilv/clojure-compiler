@@ -37,6 +37,12 @@ pub(super) fn function(generator: FnGen<'_>, function: &Function) -> Result<(), 
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
+    // GC: the frame opens in the entry, which dominates every root store.
+    if !function.root_slots.is_empty() {
+        emitter
+            .generator
+            .enter_frame(function.root_slots.len(), false);
+    }
     emitter.bind_entry(&parameters)?;
     for &id in &order[1..] {
         let block = emitter.generator.builder.create_block();
@@ -126,6 +132,11 @@ impl<'f> Emitter<'_, 'f> {
                 let (left, right) = (self.operand(*left)?, self.operand(*right)?);
                 scalar::binary(&mut self.generator, *op, left, right)
             }
+            InstructionKind::RootStore { value, slot } => {
+                let value = self.tagged(*value)?;
+                self.generator.set_frame_slot(*slot, value);
+                return Ok(());
+            }
             InstructionKind::TypeTest { kind, value } => {
                 let operand = self.operand(*value)?;
                 scalar::type_test(&mut self.generator, *kind, operand)
@@ -158,6 +169,7 @@ impl<'f> Emitter<'_, 'f> {
             )?,
             Terminator::Return(value) => {
                 let value = self.tagged(*value)?;
+                self.generator.leave_frame();
                 self.generator.builder.ins().return_(&[value]);
             }
             Terminator::Throw(value) => {
@@ -227,7 +239,10 @@ impl<'f> Emitter<'_, 'f> {
             builder.switch_to_block(next);
         }
         self.generator.gen_arity_error(&self.function.name, argc);
+        // INVARIANT: the arity error never returns; leaving the frame keeps
+        // every return balanced all the same.
         let nil = self.generator.konst(NIL);
+        self.generator.leave_frame();
         self.generator.builder.ins().return_(&[nil]);
         Ok(())
     }

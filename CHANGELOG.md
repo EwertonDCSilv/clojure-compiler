@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The IR backend roots heap values live across safepoints (#507). No build uses
+  the backend yet.
+  - It plans roots with `plan_roots`, and the strict verifier must prove the plan.
+  - It enters one shadow-stack frame in the entry, stores each value in its slot
+    after its definition, and leaves the frame at every return.
+  - It no longer limits a function to values its caller already roots. A C harness
+    under GC stress checks a heap value live across an allocation it is not an
+    operand of, and a loop-carried accumulator.
+  - Constructs still outside the backend now name the slices of #506: #1444, #1445,
+    and #1446.
 - The optimization IR gains the pure `TypeTest` instruction (#1441). `map?`, the
   persistent-vector test, and the host-object test lower to it, so every analyzer
   construct now lowers. No build uses the lowering or the backend yet.

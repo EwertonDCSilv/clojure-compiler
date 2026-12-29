@@ -1,9 +1,10 @@
 //! The scalar subset that the IR backend compiles (#505), and the owner of
 //! every construct outside it.
 //!
-//! The check runs on a verified function before any emission, so the
-//! emitter may rely on it: every instruction and terminator it meets is in
-//! the subset, and no value needs a root.
+//! The check runs on a verified function before any emission and returns it
+//! with its root plan ([`roots::plan`]), so the emitter may rely on it: every
+//! instruction and terminator it meets is in the subset, and every heap value
+//! live across a safepoint has a proven root slot.
 
 use super::roots;
 use clojure_ir::{
@@ -11,11 +12,11 @@ use clojure_ir::{
     UnaryOp,
 };
 
-/// `Ok` when `function` is in the subset; otherwise the reason, in the
-/// diagnostic's words.
-pub(super) fn check(function: &Function) -> Result<(), String> {
+/// `function` with its root plan when it is in the subset; otherwise the
+/// reason, in the diagnostic's words.
+pub(super) fn check(function: &Function) -> Result<Function, String> {
     if function.abi != FunctionAbi::Tagged {
-        return Err(unsupported("entrada privada", 506));
+        return Err(unsupported("entrada privada", 1446));
     }
     if !function.regions.is_empty() {
         return Err(unsupported("região de exceção", 1384));
@@ -26,7 +27,7 @@ pub(super) fn check(function: &Function) -> Result<(), String> {
         }
         check_terminator(&block.terminator)?;
     }
-    roots::check(function)
+    roots::plan(function)
 }
 
 /// The diagnostic of `construct`, owned by issue `owner`.
@@ -39,21 +40,21 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
     let owner = match &instruction.kind {
         InstructionKind::Constant(_)
         | InstructionKind::Copy(_)
-        | InstructionKind::TypeTest { .. } => None,
+        | InstructionKind::TypeTest { .. }
+        | InstructionKind::RootStore { .. } => None,
         InstructionKind::Unary { op, .. } => return check_result(instruction, *op != UnaryOp::Not),
         InstructionKind::Binary { op, .. } => return check_result(instruction, is_arithmetic(*op)),
         InstructionKind::Guard { .. } => Some(("Guard", 513)),
-        InstructionKind::RuntimeCall { .. } => Some(("RuntimeCall", 506)),
-        InstructionKind::LoadConstant(_) => Some(("LoadConstant", 506)),
-        InstructionKind::GlobalRead(_) => Some(("GlobalRead", 506)),
-        InstructionKind::GlobalDefine { .. } => Some(("GlobalDefine", 506)),
-        InstructionKind::Capture { .. } => Some(("Capture", 506)),
-        InstructionKind::FunctionRef(_) => Some(("FunctionRef", 506)),
-        InstructionKind::MakeClosure { .. } => Some(("MakeClosure", 506)),
-        InstructionKind::Call { .. } => Some(("Call", 506)),
-        InstructionKind::CallValue { .. } => Some(("CallValue", 506)),
-        InstructionKind::Apply { .. } => Some(("Apply", 506)),
-        InstructionKind::RootStore { .. } => Some(("RootStore", 507)),
+        InstructionKind::RuntimeCall { .. } => Some(("RuntimeCall", 1445)),
+        InstructionKind::LoadConstant(_) => Some(("LoadConstant", 1445)),
+        InstructionKind::GlobalRead(_) => Some(("GlobalRead", 1445)),
+        InstructionKind::GlobalDefine { .. } => Some(("GlobalDefine", 1445)),
+        InstructionKind::Capture { .. } => Some(("Capture", 1444)),
+        InstructionKind::FunctionRef(_) => Some(("FunctionRef", 1444)),
+        InstructionKind::MakeClosure { .. } => Some(("MakeClosure", 1444)),
+        InstructionKind::Call { .. } => Some(("Call", 1444)),
+        InstructionKind::CallValue { .. } => Some(("CallValue", 1444)),
+        InstructionKind::Apply { .. } => Some(("Apply", 1444)),
         InstructionKind::SaveState(_) => Some(("SaveState", 1384)),
         InstructionKind::RestoreState { .. } => Some(("RestoreState", 1384)),
     };
@@ -83,9 +84,9 @@ fn is_arithmetic(op: BinaryOp) -> bool {
 fn check_terminator(terminator: &Terminator) -> Result<(), String> {
     match terminator {
         Terminator::ArityDispatch(methods) if methods.iter().any(|m| m.arity.variadic) => {
-            Err(unsupported("método variádico", 506))
+            Err(unsupported("método variádico", 1446))
         }
-        Terminator::ForwardDispatch(_) => Err(unsupported("ForwardDispatch", 506)),
+        Terminator::ForwardDispatch(_) => Err(unsupported("ForwardDispatch", 1446)),
         Terminator::Invoke(_) => Err(unsupported("Invoke", 1384)),
         Terminator::ArityDispatch(_)
         | Terminator::Branch { .. }

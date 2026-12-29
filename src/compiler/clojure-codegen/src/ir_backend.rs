@@ -19,13 +19,15 @@
 //! diagnostics and no object:
 //! - the module must pass `verify_module`;
 //! - every construct must be in the subset, or the diagnostic names the issue
-//!   that owns it (#506 calls, heap, globals and dispatch; #507 roots and
-//!   handlers; #1384 exception regions; #513 guards; #516 unboxed results);
-//! - no heap value may need a root (see [`roots`]).
+//!   that owns it (#1444 calls and closures; #1445 runtime calls, constants
+//!   and globals; #1446 private entries, variadic methods and dispatch stubs;
+//!   #1384 exception regions; #513 guards; #516 unboxed results);
+//! - the root plan must pass the strict verifier (see [`roots`]).
 //!
-//! GC: the backend emits no shadow-stack frame. That is sound only because
-//! every heap value live across a safepoint is one the caller roots, a method
-//! argument read from `argv` ([`roots::caller_rooted`]).
+//! GC: a function with planned roots enters one shadow-stack frame of them in
+//! its entry, before any branch, stores each planned value in its slot right
+//! after its definition, and leaves the frame at every return (#507). A
+//! `throw` leaves it to the runtime's unwinding, as on the direct path.
 //!
 //! ABI: each function is exported under its IR name with the generic
 //! `(self, argc, argv) -> Value` signature. The program entry `main` is
@@ -79,7 +81,7 @@ pub fn compile_ir_module(
 ) -> Result<IrObject, Diagnostics> {
     verify_module(module, VerifyOptions::default())
         .map_err(|error| single(format!("IR inválida: {error}")))?;
-    check_subset(module)?;
+    let planned = check_subset(module)?;
     let mut object = object_module(options)?;
     let symbols: Vec<String> = (0..module.functions.len())
         .map(|index| symbol(module, index))
@@ -94,7 +96,7 @@ pub fn compile_ir_module(
         .collect();
     let strings = define_strings(&mut object, names)?;
     let mut emitted = Emitted::default();
-    for (index, function) in module.functions.iter().enumerate() {
+    for (index, function) in planned.iter().enumerate() {
         let shared = Shared {
             runtime: &runtime,
             strings: &strings,
@@ -132,21 +134,24 @@ struct Emitted {
     clif: Vec<(String, String)>,
 }
 
-/// Rejects every function outside the scalar subset, with every reason.
-fn check_subset(module: &Module) -> Result<(), Diagnostics> {
+/// Every function of `module` with its root plan, or a diagnostic for each
+/// function outside the scalar subset.
+fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
+    let mut planned = Vec::with_capacity(module.functions.len());
     for function in &module.functions {
-        if let Err(reason) = subset::check(function) {
-            diagnostics.push(Diagnostic::error(
+        match subset::check(function) {
+            Ok(function) => planned.push(function),
+            Err(reason) => diagnostics.push(Diagnostic::error(
                 "E0120",
                 format!("{}: {reason}", function.name),
-            ));
+            )),
         }
     }
     if diagnostics.has_errors() {
         Err(diagnostics)
     } else {
-        Ok(())
+        Ok(planned)
     }
 }
 

@@ -173,6 +173,89 @@ fn type_test(name: &str, kind: TypeTestKind) -> Function {
     })
 }
 
+/// The checked binary `op` on `left` and `right`, with its slow path.
+fn checked(builder: &mut FunctionBuilder, op: BinaryOp, left: ValueId, right: ValueId) -> ValueId {
+    builder.append(
+        InstructionKind::Binary { op, left, right },
+        Representation::UnknownTagged,
+        SLOW_PATH,
+        None,
+    )
+}
+
+/// A tagged fixnum constant.
+fn fixnum(builder: &mut FunctionBuilder, value: i64) -> ValueId {
+    builder.append(
+        InstructionKind::Constant(Constant::Fixnum(value)),
+        Representation::FixnumTagged,
+        Effects::none(),
+        None,
+    )
+}
+
+/// `(fn [a b] (let [s (+ a b) t (+ a a)] (- s t)))`: `s` lives across the
+/// slow path of `t`, which allocates when both overflow, without being one
+/// of its operands.
+fn spread() -> Function {
+    function("ir_spread", 2, |builder, parameters| {
+        let sum = checked(builder, BinaryOp::Add, parameters[0], parameters[1]);
+        let double = checked(builder, BinaryOp::Add, parameters[0], parameters[0]);
+        let difference = checked(builder, BinaryOp::Sub, sum, double);
+        builder.terminate(Terminator::Return(difference));
+    })
+}
+
+/// The largest fixnum payload, as in the runtime.
+const FIX_MAX: i64 = (1 << 62) - 1;
+
+/// `(fn [x n] (loop [acc x i n] (if (> i FIX_MAX) (recur (+ acc 1) (- i 1)) acc)))`:
+/// the loop carries `acc` across the slow path of `(- i 1)`, which allocates
+/// while `i` is a heap integer.
+fn climb() -> Function {
+    function("ir_climb", 2, |builder, parameters| {
+        let tagged = Representation::UnknownTagged;
+        let header = builder.create_block(&[tagged, tagged]);
+        builder.terminate(Terminator::Branch {
+            target: header,
+            arguments: parameters.clone(),
+        });
+        builder.switch_to_block(header);
+        let [acc, i] = builder.parameters(header)[..] else {
+            unreachable!("two loop parameters")
+        };
+        let limit = fixnum(builder, FIX_MAX);
+        let above = builder.append(
+            InstructionKind::Binary {
+                op: BinaryOp::GreaterThan,
+                left: i,
+                right: limit,
+            },
+            Representation::BooleanImmediate,
+            SLOW_PATH,
+            None,
+        );
+        let again = builder.create_block(&[]);
+        let done = builder.create_block(&[]);
+        builder.terminate(Terminator::CondBranch {
+            condition: above,
+            then_target: again,
+            then_arguments: Vec::new(),
+            else_target: done,
+            else_arguments: Vec::new(),
+        });
+        builder.switch_to_block(again);
+        let one = fixnum(builder, 1);
+        let next_acc = checked(builder, BinaryOp::Add, acc, one);
+        let next_i = checked(builder, BinaryOp::Sub, i, one);
+        builder.terminate(Terminator::Branch {
+            target: header,
+            arguments: vec![next_acc, next_i],
+        });
+        builder.switch_to_block(done);
+        builder.terminate(Terminator::Return(acc));
+    })
+}
+
 /// A `main` that returns nil.
 fn main_function() -> Function {
     let mut builder = FunctionBuilder::new("main");
@@ -209,6 +292,8 @@ fn scalar_module() -> Module {
         type_test("ir_vectorp", TypeTestKind::PersistentVector),
         type_test("ir_hostp", TypeTestKind::HostObject),
         type_test("ir_mapp", TypeTestKind::Map),
+        spread(),
+        climb(),
     ])
 }
 
@@ -298,6 +383,8 @@ fn the_clif_keeps_the_slow_path_of_a_checked_operation() {
             "ir_vectorp",
             "ir_hostp",
             "ir_mapp",
+            "ir_spread",
+            "ir_climb",
             "__cljn_ir_main"
         ]
     );
@@ -330,7 +417,7 @@ fn constructs_outside_the_scalar_subset_name_their_owner() {
     });
     assert_eq!(
         rejection(&module(vec![runtime_call])),
-        "ir_call: RuntimeCall ainda não tem backend IR (#506)"
+        "ir_call: RuntimeCall ainda não tem backend IR (#1445)"
     );
     let mut variadic = FunctionBuilder::new("ir_rest");
     variadic.add_entry_parameter(Representation::CallableTagged);
@@ -344,41 +431,33 @@ fn constructs_outside_the_scalar_subset_name_their_owner() {
     variadic.terminate(Terminator::Return(rest));
     assert_eq!(
         rejection(&module(vec![variadic.finish()])),
-        "ir_rest: método variádico ainda não tem backend IR (#506)"
+        "ir_rest: método variádico ainda não tem backend IR (#1446)"
     );
 }
 
 #[test]
-fn a_heap_value_live_across_a_slow_path_needs_the_root_backend() {
-    // (fn [a b] (let [s (+ a b)] (+ s s))): `s` lives across the second
-    // addition's slow path, and no caller roots it.
-    let twice = function("ir_twice", 2, |builder, parameters| {
-        let sum = builder.append(
-            InstructionKind::Binary {
-                op: BinaryOp::Add,
-                left: parameters[0],
-                right: parameters[1],
-            },
-            Representation::UnknownTagged,
-            SLOW_PATH,
-            None,
+fn a_heap_value_live_across_a_slow_path_gets_a_root_frame() {
+    let compiled = compile_ir_module(&scalar_module(), CodegenOptions::default())
+        .unwrap_or_else(|errors| panic!("{:?}", errors.items));
+    // The conservative plan roots every heap-capable value live across a
+    // slow path, method arguments included: `ir_add`, `ir_mul`, `ir_add5`,
+    // `ir_max`, `ir_spread`, and `ir_climb` enter a frame; the truth, `not`,
+    // and type tests, which have no slow path, and `main` do not.
+    assert_eq!(compiled.object.stats.root_frame_entries, 6);
+    let spread = clif_of(&scalar_module(), "ir_spread");
+    // Each return, the arity error's included, follows the store that
+    // restores `gc_sp` to the frame base.
+    let lines: Vec<&str> = spread.lines().map(str::trim).collect();
+    let returns: Vec<usize> = (0..lines.len())
+        .filter(|&index| lines[index].starts_with("return"))
+        .collect();
+    assert_eq!(returns.len(), 2, "{spread}");
+    for index in returns {
+        assert!(
+            lines[index - 1].starts_with("store.i64 notrap aligned"),
+            "{spread}"
         );
-        let again = builder.append(
-            InstructionKind::Binary {
-                op: BinaryOp::Add,
-                left: sum,
-                right: sum,
-            },
-            Representation::UnknownTagged,
-            SLOW_PATH,
-            None,
-        );
-        builder.terminate(Terminator::Return(again));
-    });
-    assert_eq!(
-        rejection(&module(vec![twice])),
-        "ir_twice: v3 precisa de raiz através de um safepoint, o que ainda não tem backend IR (#507)"
-    );
+    }
 }
 
 #[test]
@@ -408,9 +487,9 @@ fn an_unboxed_result_of_a_checked_operation_is_rejected() {
     );
 }
 
-/// The CLIF of `name` in the scalar module.
-fn clif_of(name: &str) -> String {
-    let compiled = compile_ir_module(&scalar_module(), CodegenOptions::default()).unwrap();
+/// The CLIF of `name` in `module`.
+fn clif_of(module: &Module, name: &str) -> String {
+    let compiled = compile_ir_module(module, CodegenOptions::default()).unwrap();
     compiled
         .clif
         .into_iter()
@@ -426,9 +505,16 @@ fn clif_of(name: &str) -> String {
 #[test]
 fn each_type_test_matches_its_golden_clif() {
     let golden = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/ir_backend");
+    // A module of only the type tests, so the function ids in the CLIF do
+    // not depend on the other functions of the harness.
+    let type_test_module = module(vec![
+        type_test("ir_vectorp", TypeTestKind::PersistentVector),
+        type_test("ir_hostp", TypeTestKind::HostObject),
+        type_test("ir_mapp", TypeTestKind::Map),
+    ]);
     for name in ["ir_vectorp", "ir_hostp", "ir_mapp"] {
         let path = golden.join(format!("{name}.clif"));
-        let clif = clif_of(name);
+        let clif = clif_of(&type_test_module, name);
         if std::env::var_os("CLJN_IR_BACKEND_DUMP").is_some() {
             std::fs::write(&path, &clif).unwrap();
         }

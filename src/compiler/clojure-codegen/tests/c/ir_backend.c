@@ -45,6 +45,8 @@ Value ir_max(Value self, int64_t argc, Value *argv);
 Value ir_vectorp(Value self, int64_t argc, Value *argv);
 Value ir_hostp(Value self, int64_t argc, Value *argv);
 Value ir_mapp(Value self, int64_t argc, Value *argv);
+Value ir_spread(Value self, int64_t argc, Value *argv);
+Value ir_climb(Value self, int64_t argc, Value *argv);
 
 #define CHECK(condition)                                                        \
     do {                                                                        \
@@ -167,8 +169,28 @@ static int test_type_tests(void) {
     return 0;
 }
 
+/* Heap values live across slow paths, which the root frame keeps (#507):
+ * `s` of `ir_spread` across the allocation of `t`, and the accumulator of
+ * `ir_climb` across each allocation of `i - 1`. Neither is an operand of the
+ * allocating call, so under CLJN_GC_STRESS=1, which collects at every
+ * allocation, an unrooted value would be freed and its cell reused. */
+static int test_roots(void) {
+    CHECK(FIX(call2(ir_spread, MK_FIX(FIX_MAX), MK_FIX(5))) == 5 - FIX_MAX);
+    CHECK(FIX(call2(ir_spread, MK_FIX(2), MK_FIX(5))) == 3);
+    Value base = cljn_gc_enter(2);
+    Value n = cljn_add(MK_FIX(FIX_MAX), MK_FIX(3));
+    cljn_gc_set(0, n);
+    Value expected = cljn_add(MK_FIX(FIX_MAX), MK_FIX(3));
+    cljn_gc_set(1, expected);
+    CHECK(cljn_eq(call2(ir_climb, MK_FIX(FIX_MAX), n), expected) == TRUEV);
+    CHECK(FIX(call2(ir_climb, MK_FIX(1), n)) == 4);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
-    if (test_checked_arithmetic() || test_truthiness() || test_loop() || test_type_tests()) {
+    if (test_checked_arithmetic() || test_truthiness() || test_loop() || test_type_tests() ||
+        test_roots()) {
         return 1;
     }
     printf("ir backend harness: ok\n");
