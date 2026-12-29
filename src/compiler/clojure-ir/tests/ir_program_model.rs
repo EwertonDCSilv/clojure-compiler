@@ -4,9 +4,9 @@
 
 use clojure_ir::{
     plan_roots, print_module, run_safe_pipeline, verify_module, Arity, ConstId, Constant,
-    DispatchTarget, Effects, FunctionAbi, FunctionBuilder, FunctionId, GlobalId, HeapConstant,
-    InstructionKind, MethodEntry, Module, PoolItem, Representation, Terminator, ValueId,
-    VerifyOptions,
+    CoreFastOp, DispatchTarget, Effects, FunctionAbi, FunctionBuilder, FunctionId, GlobalId,
+    HeapConstant, InstructionKind, MethodEntry, Module, PoolItem, Representation, Terminator,
+    ValueId, VerifyOptions,
 };
 
 /// Effects of an operation that may run arbitrary Clojure code.
@@ -356,6 +356,23 @@ fn unknown_constant_global_and_function_references_are_rejected() {
         InstructionKind::FunctionRef(FunctionId(7)),
     );
     assert_eq!(rejection(&module), "main: função f7 inexistente");
+}
+
+/// A `CoreFast` must call, on its slow path, the compiled-core function of
+/// its operation with that arity (#1455); `user__adder` is neither.
+#[test]
+fn a_core_fast_call_of_another_function_is_rejected() {
+    let mut module = program();
+    let kind = InstructionKind::CoreFast {
+        op: CoreFastOp::BitNot,
+        callee: FunctionId(0),
+        arguments: vec![ValueId(2)],
+    };
+    replace_kind(&mut module, 3, 3, kind);
+    assert_eq!(
+        rejection(&module),
+        "main: core.fast bit-not com 1 argumentos não corresponde a f0 (user__adder)"
+    );
 }
 
 #[test]

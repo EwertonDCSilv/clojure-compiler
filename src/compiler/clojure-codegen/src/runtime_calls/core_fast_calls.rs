@@ -14,6 +14,11 @@
 //! evaluated, so a boxed Long, a Byte, a BigInt, a double or a non-number keeps
 //! the core's exact result or exception.
 //!
+//! The table of arities is `clojure_ir::CoreFastOp`, which the IR shares: the
+//! IR backend emits its `CoreFast` instruction through
+//! [`FnGen::core_fast_values`], the same fast and slow paths on evaluated
+//! values (#1455).
+//!
 //! INVARIANT: a fixnum is tagged as `(n << 1) | 1` with `n` in the 63-bit
 //! range. AND and OR of two tagged fixnums are tagged fixnums of the AND and
 //! OR of their values; XOR, AND-NOT and NOT clear the tag bit, which is set
@@ -32,68 +37,16 @@ use clojure_analyzer::Ast;
 use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder};
+use cranelift_module::FuncId;
 
-/// A compiled-core function arity with an inline fixnum fast path.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CoreFastOp {
-    /// `(bit-and x y)`.
-    BitAnd,
-    /// `(bit-or x y)`.
-    BitOr,
-    /// `(bit-xor x y)`.
-    BitXor,
-    /// `(bit-and-not x y)`.
-    BitAndNot,
-    /// `(bit-not x)`.
-    BitNot,
-    /// `(bit-shift-left x n)`.
-    ShiftLeft,
-    /// `(bit-shift-right x n)`.
-    ShiftRight,
-    /// `(unsigned-bit-shift-right x n)`.
-    UnsignedShiftRight,
-    /// `(pos? x)`.
-    Pos,
-    /// `(neg? x)`.
-    Neg,
-    /// `(== x y)`.
-    NumEq,
-    /// `(zero? x)`.
-    Zero,
-    /// `(even? x)`.
-    Even,
-    /// `(odd? x)`.
-    Odd,
-    /// `(integer? x)`: a fixnum is an integer.
-    IsInteger,
-    /// `(reduced? x)`: a fixnum is not a `Reduced`.
-    IsReduced,
-}
+pub(crate) use clojure_ir::CoreFastOp;
 
-/// The fast operation of a direct call to the function with linkage name
-/// `name` and `argc` arguments; `None` for any other function or arity.
+/// The fixnum fast operation of a direct call to the function with linkage
+/// name `name` and `argc` arguments; `None` for any other function or arity,
+/// and for the constant tests and `.charAt`, which have their own lowering.
+/// The table is [`CoreFastOp::of`], shared with the IR (#1455).
 pub(crate) fn core_fast_op(name: &str, argc: usize) -> Option<CoreFastOp> {
-    use CoreFastOp::*;
-    let (op, arity) = match name.strip_prefix("clojure_core__")? {
-        "bit-and" => (BitAnd, 2),
-        "bit-or" => (BitOr, 2),
-        "bit-xor" => (BitXor, 2),
-        "bit-and-not" => (BitAndNot, 2),
-        "bit-not" => (BitNot, 1),
-        "bit-shift-left" => (ShiftLeft, 2),
-        "bit-shift-right" => (ShiftRight, 2),
-        "unsigned-bit-shift-right" => (UnsignedShiftRight, 2),
-        "pos?" => (Pos, 1),
-        "neg?" => (Neg, 1),
-        "==" => (NumEq, 2),
-        "zero?" => (Zero, 1),
-        "even?" => (Even, 1),
-        "odd?" => (Odd, 1),
-        "integer?" => (IsInteger, 1),
-        "reduced?" => (IsReduced, 1),
-        _ => return None,
-    };
-    (arity == argc).then_some(op)
+    CoreFastOp::of(name, argc).filter(|op| !op.is_pure() && *op != CoreFastOp::CharAt)
 }
 
 impl FnGen<'_> {
@@ -127,9 +80,33 @@ impl FnGen<'_> {
             roots += usize::from(pushed);
             values.push(value);
         }
-        let fixnums = match values[..] {
-            [x] => self.fix_guard(x),
-            [x, y] => self.fix_both_guard(x, y),
+        // INVARIANT: the caller lowers calls to declared top-level functions,
+        // each with an entry in `fn_ids`.
+        let (callee, _) = self.fn_ids[name];
+        let result = self.core_fast_values(op, &values, callee);
+        self.gc_popn(roots);
+        Ok(Some(result))
+    }
+
+    /// The result of the fixnum fast operation `op` on the evaluated `values`:
+    /// computed inline when every value is a fixnum (and a shift result stays
+    /// in range), else by the generic call of `callee`, the compiled-core
+    /// function. Shared by the direct path and the IR backend (#1455).
+    ///
+    /// GC: the caller keeps `values` rooted; the slow path stores the pending
+    /// slow-path roots of the IR backend first, and roots its arguments in the
+    /// contiguous `argv` slots of the call.
+    pub(crate) fn core_fast_values(
+        &mut self,
+        op: CoreFastOp,
+        values: &[CValue],
+        callee: FuncId,
+    ) -> CValue {
+        let fixnums = match values {
+            [x] => self.fix_guard(*x),
+            [x, y] => self.fix_both_guard(*x, *y),
+            // INVARIANT: every `CoreFastOp` arity is one or two, and both
+            // callers pass exactly that many values.
             _ => unreachable!("core fast operations take one or two operands"),
         };
         let fast = self.builder.create_block();
@@ -140,7 +117,7 @@ impl FnGen<'_> {
 
         self.builder.switch_to_block(fast);
         self.builder.seal_block(fast);
-        let (result, fits) = self.core_fast_value(op, &values);
+        let (result, fits) = self.core_fast_value(op, values);
         match fits {
             Some(fits) => self
                 .builder
@@ -151,13 +128,13 @@ impl FnGen<'_> {
 
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
-        let general = self.core_slow_call(name, &values);
+        self.store_slow_path_roots();
+        let general = self.core_slow_call_to(callee, values);
         self.builder.ins().jump(merge, &[general.into()]);
 
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(roots);
-        Ok(Some(self.builder.block_params(merge)[0]))
+        self.builder.block_params(merge)[0]
     }
 
     /// `true` or `false` as `argument` compares with `word` by `cc`: the
@@ -253,7 +230,7 @@ impl FnGen<'_> {
     }
 
     /// `true` or `false` as the condition `holds` is set.
-    fn boolean(&mut self, holds: CValue) -> CValue {
+    pub(crate) fn boolean(&mut self, holds: CValue) -> CValue {
         let truev = self.konst(TRUEV);
         let falsev = self.konst(FALSEV);
         self.builder.ins().select(holds, truev, falsev)
@@ -265,6 +242,12 @@ impl FnGen<'_> {
         // INVARIANT: the caller lowers calls to declared top-level functions,
         // each with an entry in `fn_ids`.
         let (id, _) = self.fn_ids[name];
+        self.core_slow_call_to(id, values)
+    }
+
+    /// The generic call of the function `id` with the evaluated `values`,
+    /// rooted in contiguous `argv` slots for the duration of the call.
+    pub(crate) fn core_slow_call_to(&mut self, id: FuncId, values: &[CValue]) -> CValue {
         for value in values {
             self.gc_push_val(*value);
         }

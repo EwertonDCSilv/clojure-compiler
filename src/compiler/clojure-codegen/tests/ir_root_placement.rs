@@ -2,8 +2,9 @@
 //! from `.clj` source and planned by `plan_roots`:
 //! - a path without a safepoint stores nothing;
 //! - an argument loaded from `argv`, which the caller roots, gets no slot;
-//! - a value live only across checked fixnum arithmetic (#1452) is stored on
-//!   its slow path, never on the fast path;
+//! - a value live only across checked fixnum arithmetic (#1452) or a core
+//!   call with a fast path (#1455) is stored on its slow path, never on the
+//!   fast path;
 //! - controls: a value live across an allocation, also inside a loop that does
 //!   not contain its definition, keeps one store, outside the loop.
 //!
@@ -11,7 +12,8 @@
 
 use clojure_analyzer::analyze;
 use clojure_ir::{
-    plan_roots, verify_function, BinaryOp, Function, InstructionKind, ValueId, VerifyOptions,
+    plan_roots, verify_function, BinaryOp, CoreFastOp, Function, InstructionKind, ValueId,
+    VerifyOptions,
 };
 use clojure_ir_lower::lower_program;
 
@@ -195,4 +197,37 @@ fn a_value_live_across_checked_arithmetic_is_stored_on_its_slow_path() {
 /// Whether `instruction` is a `SlowPathRootStore`.
 fn is_slow_store(instruction: &clojure_ir::Instruction) -> bool {
     matches!(instruction.kind, InstructionKind::SlowPathRootStore { .. })
+}
+
+/// `w` crosses only `(bit-and n 7)`, a direct call to the compiled core with
+/// an inline fast path (#1455, D65): its only store is the
+/// `SlowPathRootStore` right before that call, as for checked arithmetic.
+#[test]
+fn a_value_live_across_a_core_fast_call_is_stored_on_its_slow_path() {
+    let function = planned(
+        "(ns clojure.core) (defn bit-and [x y] (conj [] x y))
+         (ns user) (defn f [v n] (let [w (conj v n) m (bit-and n 7)] (if (nil? w) m 0)))",
+        "f",
+    );
+    assert_eq!(store_blocks(&function), Vec::<u32>::new());
+    let instructions: Vec<_> = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .collect();
+    let slow: Vec<_> = (0..instructions.len())
+        .filter(|&index| is_slow_store(instructions[index]))
+        .collect();
+    assert_eq!(slow.len(), 1, "{:?}", function.blocks);
+    assert!(
+        matches!(
+            instructions[slow[0] + 1].kind,
+            InstructionKind::CoreFast {
+                op: CoreFastOp::BitAnd,
+                ..
+            }
+        ),
+        "{:?}",
+        function.blocks
+    );
 }

@@ -409,11 +409,7 @@ fn is_checked(function: &Function, block: BlockId, index: usize) -> bool {
         .block(block)
         .and_then(|block| block.instructions.get(index))
         .is_some_and(|instruction| {
-            instruction.effects.may_safepoint()
-                && matches!(
-                    instruction.kind,
-                    InstructionKind::Unary { .. } | InstructionKind::Binary { .. }
-                )
+            instruction.effects.may_safepoint() && instruction.kind.has_slow_path()
         })
 }
 

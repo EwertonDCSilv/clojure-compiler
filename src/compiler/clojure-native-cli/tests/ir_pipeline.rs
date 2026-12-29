@@ -11,6 +11,7 @@
 //!   argument or capture, a result, a `finally` and a loop, survive GC stress;
 //! - the slow paths of checked fixnum arithmetic (#1452), on overflow, boxed
 //!   and non-fixnum numbers, and an invalid operand, match under GC stress;
+//! - so do the fast and slow paths of the core calls of `CoreFast` (#1455);
 //! - an uncaught exception exits the same way on both pipelines;
 //! - the flag stays out of the help, as ADR-0034 D2 requires.
 
@@ -69,6 +70,28 @@ const CHECKED: &str = r#"(defn grow [v n] (let [w (conj v n) m (+ n 1)] [(peek w
 (println (mixed [1] 1.5) (mixed [1] 1) (mixed [1] 9007199254740993N))
 (println (bad [] "a") (bad [] nil) (bad [] 2))
 (println (sum 100000) (<= 1 2.0) (>= 3 3) (> 1/2 0.4))
+"#;
+
+/// Direct calls to compiled-core arities with an inline fast path, which the
+/// integral pipeline lowers as `CoreFast` (#1455): bit operations, shifts at
+/// and past the fixnum range, numeric predicates, constant tests, and ASCII
+/// and non-ASCII `.charAt`, with the slow path's results and exceptions for
+/// bigints, doubles, strings, and nil, and a heap value live across each.
+const CORE_FAST: &str = r#"(defn bits [v x y] (let [w (conj v x)] [(bit-and x y) (bit-or x y) (bit-xor x y) (bit-and-not x y) (bit-not x) (peek w)]))
+(defn shifts [v x n] (let [w (conj v n)] [(bit-shift-left x n) (bit-shift-right x n) (unsigned-bit-shift-right x n) (peek w)]))
+(defn preds [v x] (let [w (conj v x)] [(pos? x) (neg? x) (zero? x) (== x 2) (integer? x) (reduced? x) (some? x) (true? x) (false? x) (count w)]))
+(defn tests [v x] (let [w (conj v x)] [(some? x) (true? x) (false? x) (integer? x) (reduced? x) (count w)]))
+(defn parity [v x] (let [w (conj v x)] [(even? x) (odd? x) (peek w)]))
+(defn ch [v s i] (let [w (conj v i)] [(.charAt s i) (peek w)]))
+(defn caught [f] (try (f) (catch Exception e [:erro (ex-message e)])))
+(println (bits [] 12 10) (bits [] -1 255) (bits [] 4611686018427387903 -2))
+(println (caught #(bits [] 12N 10)) (caught #(bit-and 1.5 2)) (caught #(bit-not "a")))
+(println (shifts [] 1 62) (shifts [] 1 63) (shifts [] -8 1) (shifts [] 3 64) (caught #(shifts [] 5N 2)))
+(println (preds [] 2) (preds [] -3) (preds [] 0) (preds [] 2.0) (caught #(preds [] nil)))
+(println (tests [] nil) (tests [] true) (tests [] false) (tests [] 7) (tests [] (reduced 1)) (preds [] 9223372036854775807) (caught #(pos? "a")))
+(println (parity [] 4) (parity [] -3) (parity [] 9223372036854775807) (caught #(even? 1.5)))
+(println (ch [] "abc" 1) (ch [] "ação" 1) (caught #(.charAt "abc" 5)) (ch [] "xyz" 2))
+(println (loop [i 0 acc 0] (if (< i 100000) (recur (inc i) (+ acc (bit-and i 7) (if (zero? (bit-and i 3)) 1 0))) acc)))
 "#;
 
 const FAILING: &str = "(defn f [x] (/ 10 x))\n(println (f 2))\n(println (f 0))\n";
@@ -187,6 +210,25 @@ fn checked_arithmetic_slow_paths_match_under_gc_stress() {
     assert_eq!(
         String::from_utf8_lossy(&direct.stdout),
         "[4611686018427387903 4611686018427387904] [-4611686018427387904 -4611686018427387903]\n[1 9223372030926249001 9223372030926249002 -9223372030926249002] [2 4611686018427387904 4611686018427387905 -4611686018427387905] [:overflow 4294967296 long overflow]\n[2.5 true true 1.5] [2 true true 1] [9007199254740994N false true 9007199254740993N]\n[:erro 5] [:erro 5] 3\n333328333350000 true true true\n"
+    );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
+#[test]
+fn core_fast_calls_match_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(CORE_FAST);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stdout),
+        "[8 14 6 4 -13 12] [255 -1 -256 -256 0 -1] [4611686018427387902 -1 -4611686018427387903 1 -4611686018427387904 4611686018427387903]\n[:erro bit operation not supported for: class clojure.lang.BigInt] [:erro bit operation not supported for: class java.lang.Double] [:erro bit operation not supported for: class java.lang.String]\n[4611686018427387904 0 0 62] [-9223372036854775808 0 0 63] [-16 -4 9223372036854775804 1] [3 3 3 64] [:erro bit operation not supported for: class clojure.lang.BigInt]\n[true false false true true false true false false 1] [false true false false true false true false false 1] [false false true false true false true false false 1] [true false false true false false true false false 1] [:erro Cannot invoke \"Object.getClass()\" because \"x\" is null]\n[false false false false false 1] [true true false false false 1] [true false true false false 1] [true false false true false 1] [true false false false true 1] [true false false false true false true false false 1] [:erro class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')]\n[true false 4] [false true -3] [false true 9223372036854775807] [:erro Argument must be an integer: 1.5]\n[b 1] [ç 1] [:erro Index 5 out of bounds for length 3] [z 2]\n375000\n"
     );
     for stress in ["0", "1"] {
         let integral = run(dir.path(), "integral", stress);

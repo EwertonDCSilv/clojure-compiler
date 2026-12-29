@@ -7,6 +7,7 @@
 
 mod analysis;
 mod builder;
+mod core_fast;
 mod exceptions;
 mod model;
 mod passes;
@@ -24,6 +25,7 @@ mod verify_regions;
 
 pub use analysis::{compute_liveness, plan_roots, Liveness};
 pub use builder::FunctionBuilder;
+pub use core_fast::CoreFastOp;
 pub use exceptions::{Invoke, Region, RegionId};
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,

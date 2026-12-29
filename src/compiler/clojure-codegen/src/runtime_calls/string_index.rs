@@ -15,6 +15,7 @@ use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::MemFlagsData as M;
 use cranelift_codegen::ir::{types, Block, InstBuilder};
+use cranelift_module::FuncId;
 
 /// The linkage name of the compiled-core `.charAt`, `__cljn-host-charAt-1`.
 const CHAR_AT: &str = "clojure_core____cljn-host-charAt-1";
@@ -111,6 +112,22 @@ impl FnGen<'_> {
         self.stats.borrow_mut().inline_core_calls += 1;
         let (coll, coll_pushed) = self.operand(string)?;
         let (idx, idx_pushed) = self.operand(index)?;
+        // INVARIANT: the caller lowers calls to declared top-level functions,
+        // each with an entry in `fn_ids`.
+        let (callee, _) = self.fn_ids[name];
+        let char = self.char_at_values(coll, idx, callee);
+        self.gc_popn(usize::from(coll_pushed) + usize::from(idx_pushed));
+        Ok(Some(char))
+    }
+
+    /// The Char at fixnum `idx` of the ASCII string `coll`, read inline, or
+    /// the result of the generic call of `callee`, the compiled-core
+    /// `.charAt`, for any other operands. Shared by the direct path and the
+    /// IR backend (#1455).
+    ///
+    /// GC: the caller keeps `coll` and `idx` rooted; the slow path stores the
+    /// pending slow-path roots of the IR backend first.
+    pub(crate) fn char_at_values(&mut self, coll: CValue, idx: CValue, callee: FuncId) -> CValue {
         let string_b = self.builder.create_block();
         let slow = self.builder.create_block();
         let merge = self.builder.create_block();
@@ -121,13 +138,13 @@ impl FnGen<'_> {
 
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
-        let general = self.core_slow_call(name, &[coll, idx]);
+        self.store_slow_path_roots();
+        let general = self.core_slow_call_to(callee, &[coll, idx]);
         self.builder.ins().jump(merge, &[general.into()]);
 
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(usize::from(coll_pushed) + usize::from(idx_pushed));
-        Ok(Some(self.builder.block_params(merge)[0]))
+        self.builder.block_params(merge)[0]
     }
 }
 

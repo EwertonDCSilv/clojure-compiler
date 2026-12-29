@@ -254,6 +254,14 @@ tags.
 
 ### Changed
 
+- The IR lowers direct calls to the compiled-core arities that have an inline fast
+  path on the direct path as a new `CoreFast` instruction (#1455). These are the
+  bit operations and shifts, `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`,
+  `integer?`, `reduced?`, `some?`, `true?`, `false?`, and `.charAt`.
+  - The IR backend emits the same fast path through the direct path's helpers,
+    and stores live heap values only on the slow path.
+  - The lisp-bench `loop` program runs 9.6 G instructions under
+    `--ir-pipeline integral`, down from 55.8 G.
 - The IR lowering turns the checked fixnum arithmetic and comparison of `+`, `-`,
   `*`, `inc`, `dec`, `<`, `<=`, `>`, `>=`, and `=` into checked `Unary`/`Binary`
   instructions (#1452), instead of runtime calls. The integral pipeline therefore

@@ -157,13 +157,8 @@ fn check_slow_path_stores(function: &Function) -> Result<(), VerifyError> {
             let next = block.instructions[index + 1..]
                 .iter()
                 .find(|next| !matches!(next.kind, InstructionKind::SlowPathRootStore { .. }));
-            let checked = next.is_some_and(|next| {
-                next.effects.may_safepoint()
-                    && matches!(
-                        next.kind,
-                        InstructionKind::Unary { .. } | InstructionKind::Binary { .. }
-                    )
-            });
+            let checked =
+                next.is_some_and(|next| next.effects.may_safepoint() && next.kind.has_slow_path());
             if !checked {
                 return Err(VerifyError::new(format!(
                     "root.store.slow em b{} i{index} sem operação checked em seguida",

@@ -185,6 +185,15 @@ impl<'f> Emitter<'_, 'f> {
     fn call(&mut self, kind: &InstructionKind) -> Result<CValue, Diagnostics> {
         Ok(match kind {
             InstructionKind::Call { callee, arguments } => self.direct_call(*callee, arguments)?,
+            InstructionKind::CoreFast {
+                op,
+                callee,
+                arguments,
+            } => {
+                let (entry, _) = self.entry(*callee)?;
+                let arguments = self.tagged_all(arguments)?;
+                calls::core_fast(&mut self.generator, *op, entry, &arguments)
+            }
             InstructionKind::CallValue { callee, arguments } => {
                 let callee = self.tagged(*callee)?;
                 let arguments = self.tagged_all(arguments)?;

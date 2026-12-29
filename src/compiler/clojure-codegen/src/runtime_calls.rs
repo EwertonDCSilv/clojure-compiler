@@ -21,7 +21,7 @@ mod promoting_arith;
 mod string_index;
 mod type_tests;
 
-pub(crate) use branch_conditions::Targets;
+pub(crate) use branch_conditions::{constant_test, Targets};
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};

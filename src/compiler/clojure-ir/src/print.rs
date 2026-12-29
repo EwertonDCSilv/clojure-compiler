@@ -122,6 +122,14 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
         K::Call { callee, arguments } => {
             print_call(out, &format!("call.direct f{}", callee.0), arguments, None);
         }
+        K::CoreFast {
+            op,
+            callee,
+            arguments,
+        } => {
+            let head = format!("core.fast {} f{}", op.core_name(), callee.0);
+            print_call(out, &head, arguments, None);
+        }
         K::CallValue { callee, arguments } => {
             print_call(out, &format!("call.value v{}", callee.0), arguments, None);
         }

@@ -5,13 +5,14 @@
 //! the direct path. Every call goes through the generic tagged entry, a call
 //! of a function to itself included (D47): arity and callability stay checked
 //! at run time, and the callee builds any rest sequence (D48). A call may run
-//! any code, so it declares every effect.
+//! any code, so it declares every effect. A direct call to a compiled-core
+//! arity with an inline fast path becomes a `CoreFast` instead (#1455, D65).
 
 use super::{Flow, Lowerer, CONSTANT_CACHE};
 use crate::constants::is_constant;
 use crate::error::{LowerError, LowerErrorKind};
 use clojure_analyzer::{Ast, Callee};
-use clojure_ir::{Effects, FunctionId, InstructionKind, Representation, ValueId};
+use clojure_ir::{CoreFastOp, Effects, FunctionId, InstructionKind, Representation, ValueId};
 use clojure_span::Span;
 
 /// Effects of a call: the callee may run any code.
@@ -109,8 +110,34 @@ impl Lowerer<'_> {
         let Some(arguments) = self.values(arguments)? else {
             return Ok(None);
         };
+        if let Some(op) = CoreFastOp::of(name, arguments.len()) {
+            return Ok(Some(self.core_fast(op, callee, arguments, span)));
+        }
         let kind = InstructionKind::Call { callee, arguments };
         Ok(self.call_instruction(kind, span))
+    }
+
+    /// The `CoreFast` of `op` (#1455, D65): a tagged boolean without effects
+    /// for a pure constant test, else a tagged value with every effect of the
+    /// call that its slow path makes.
+    fn core_fast(
+        &mut self,
+        op: CoreFastOp,
+        callee: FunctionId,
+        arguments: Vec<ValueId>,
+        span: Option<Span>,
+    ) -> ValueId {
+        let (representation, effects) = if op.is_pure() {
+            (Representation::BooleanImmediate, Effects::none())
+        } else {
+            (Representation::UnknownTagged, CALL)
+        };
+        let kind = InstructionKind::CoreFast {
+            op,
+            callee,
+            arguments,
+        };
+        self.builder.append(kind, representation, effects, span)
     }
 
     /// Lowers a call of the value of `callee` through the callable ABI.

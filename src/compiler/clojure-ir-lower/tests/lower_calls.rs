@@ -241,3 +241,25 @@ fn a_call_of_a_variadic_multi_arity_function_passes_every_argument() {
         "{printed}"
     );
 }
+
+/// A direct call to a compiled-core arity with a fast path lowers as
+/// `CoreFast` (#1455, D65): with every call effect when its slow path calls,
+/// as a pure boolean for a constant test. Another arity of the same function,
+/// and a function outside `clojure.core`, stay `call.direct`.
+#[test]
+fn a_core_arity_with_a_fast_path_lowers_as_core_fast() {
+    let module = lowered(
+        "(ns clojure.core) (defn bit-and ([x y] x) ([x y z] x)) (defn some? [x] x)
+         (ns user) (defn bit-not [x] x)
+         (defn f [x] [(bit-and x 7) (some? x) (bit-and x 1 2) (bit-not x)])",
+    );
+    let printed = print_module(&module);
+    for line in [
+        "v4:tagged = core.fast bit-and f0(v2, v3) effects=0x3f",
+        "v5:bool = core.fast some? f1(v2)",
+        "v8:tagged = call.direct f0(v2, v6, v7) effects=0x3f",
+        "v9:tagged = call.direct f2(v2) effects=0x3f",
+    ] {
+        assert!(printed.contains(line), "{line}\n{printed}");
+    }
+}

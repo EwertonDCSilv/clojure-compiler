@@ -4,8 +4,8 @@
 
 use crate::verify::require_tagged;
 use crate::{
-    verify_function, Function, FunctionAbi, FunctionId, InstructionKind, Module, Representation,
-    ValueId, VerifyError, VerifyOptions,
+    verify_function, CoreFastOp, Function, FunctionAbi, FunctionId, InstructionKind, Module,
+    Representation, ValueId, VerifyError, VerifyOptions,
 };
 use std::collections::BTreeSet;
 
@@ -118,6 +118,11 @@ fn verify_references(module: &Module, function: &Function) -> Result<(), VerifyE
             InstructionKind::Call { callee, arguments } => {
                 verify_call(module, function, *callee, arguments)?;
             }
+            InstructionKind::CoreFast {
+                op,
+                callee,
+                arguments,
+            } => verify_core_fast(module, function, *op, *callee, arguments)?,
             _ => {}
         }
     }
@@ -150,6 +155,33 @@ fn verify_function_value(
         ))),
         _ => Ok(()),
     }
+}
+
+/// Checks that a `CoreFast` of `op` calls, on its slow path, the tagged
+/// compiled-core function whose linkage name and arity are those of `op`
+/// (#1455), with tagged arguments.
+fn verify_core_fast(
+    module: &Module,
+    caller: &Function,
+    op: CoreFastOp,
+    id: FunctionId,
+    arguments: &[ValueId],
+) -> Result<(), VerifyError> {
+    let target = callee(module, id)?;
+    if target.abi != FunctionAbi::Tagged
+        || CoreFastOp::of(&target.name, arguments.len()) != Some(op)
+    {
+        return Err(VerifyError::new(format!(
+            "core.fast {} com {} argumentos não corresponde a f{} ({})",
+            op.core_name(),
+            arguments.len(),
+            id.0,
+            target.name
+        )));
+    }
+    arguments
+        .iter()
+        .try_for_each(|value| require_tagged(caller, *value))
 }
 
 /// Checks a direct call: tagged arguments for a generic entry, whose arity is

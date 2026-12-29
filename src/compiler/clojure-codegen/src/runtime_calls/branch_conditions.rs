@@ -69,13 +69,19 @@ fn comparison_cc(prim: Prim) -> Option<IntCC> {
 /// The word comparison of compiled-core `some?`, `true?` or `false?` with
 /// one argument, which compare their operand with one constant, or `None`.
 pub(super) fn core_constant_test(name: &str, argc: usize) -> Option<(IntCC, i64)> {
-    let test = match name.strip_prefix("clojure_core__")? {
-        "some?" => (IntCC::NotEqual, NIL),
-        "true?" => (IntCC::Equal, TRUEV),
-        "false?" => (IntCC::Equal, FALSEV),
-        _ => return None,
-    };
-    (argc == 1).then_some(test)
+    CoreFastOp::of(name, argc).and_then(constant_test)
+}
+
+/// The comparison and word of the constant test `op` (`some?`, `true?` or
+/// `false?`); `None` for any other operation. Shared with the IR backend
+/// (#1455).
+pub(crate) fn constant_test(op: CoreFastOp) -> Option<(IntCC, i64)> {
+    match op {
+        CoreFastOp::IsSome => Some((IntCC::NotEqual, NIL)),
+        CoreFastOp::IsTrue => Some((IntCC::Equal, TRUEV)),
+        CoreFastOp::IsFalse => Some((IntCC::Equal, FALSEV)),
+        _ => None,
+    }
 }
 
 /// Whether `name` with `argc` arguments is a compiled-core predicate with an

@@ -13,7 +13,9 @@
 //! `nil` as `self`, as the direct path does for a top-level function.
 
 use crate::constants::NIL;
+use crate::runtime_calls::constant_test;
 use crate::{CValue, FnGen};
+use clojure_ir::CoreFastOp;
 use cranelift_codegen::ir::{types, AbiParam, InstBuilder};
 use cranelift_module::{FuncId, Module as _};
 
@@ -33,6 +35,36 @@ pub(super) fn direct(generator: &mut FnGen<'_>, callee: FuncId, arguments: &[CVa
     let result = generator.builder.inst_results(call)[0];
     generator.gc_popn(arguments.len());
     result
+}
+
+/// The value of the `CoreFast` of `op` on the tagged `arguments` (#1455,
+/// D65), with the direct path's inline fast path: a word comparison for a
+/// constant test, the ASCII read for `.charAt`, and the fixnum operation for
+/// the others, whose slow path is the generic call of `callee`.
+///
+/// GC: the slow path first stores the pending `SlowPathRootStore`s, then
+/// roots the arguments in `argv` for the call; the fast path never
+/// allocates.
+pub(super) fn core_fast(
+    generator: &mut FnGen<'_>,
+    op: CoreFastOp,
+    callee: FuncId,
+    arguments: &[CValue],
+) -> CValue {
+    generator.stats.borrow_mut().inline_core_calls += 1;
+    if let Some((condition, word)) = constant_test(op) {
+        // INVARIANT: the module verifier accepted the `CoreFast`, so a
+        // constant test has exactly its one argument.
+        let holds = generator
+            .builder
+            .ins()
+            .icmp_imm_s(condition, arguments[0], word);
+        return generator.boolean(holds);
+    }
+    match (op, arguments) {
+        (CoreFastOp::CharAt, [coll, idx]) => generator.char_at_values(*coll, *idx, callee),
+        _ => generator.core_fast_values(op, arguments, callee),
+    }
 }
 
 /// Calls the private entry `callee` with its parameter `words` (ADR-0015).

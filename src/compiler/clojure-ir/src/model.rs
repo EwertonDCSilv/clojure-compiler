@@ -1,8 +1,8 @@
 //! Core identifiers, effects, values, instructions, and CFG containers.
 
 use crate::{
-    ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, Invoke, MethodEntry, Region,
-    RegionId,
+    ConstId, CoreFastOp, DispatchTarget, FunctionAbi, FunctionId, GlobalId, Invoke, MethodEntry,
+    Region, RegionId,
 };
 use clojure_span::Span;
 use std::collections::BTreeMap;
@@ -237,9 +237,10 @@ pub enum InstructionKind {
         slot: u32,
     },
     /// Store a heap-capable value in its root slot only on the slow path of
-    /// the checked `Unary` or `Binary` operation that follows it (D60 of
-    /// #510). The fast path writes nothing, so after the operation the slot is
-    /// not known to hold the value.
+    /// the checked operation that follows it (D60 of #510): a checked `Unary`
+    /// or `Binary`, or a `CoreFast` that may call (#1455). The fast path
+    /// writes nothing, so after the operation the slot is not known to hold
+    /// the value.
     SlowPathRootStore {
         /// Value made visible to the collector on the slow path.
         value: ValueId,
@@ -281,6 +282,18 @@ pub enum InstructionKind {
         /// Called function.
         callee: FunctionId,
         /// Arguments in evaluation order.
+        arguments: Vec<ValueId>,
+    },
+    /// Direct call of the compiled-core arity `op` (#1455, D65), whose final
+    /// lowering computes the result inline when the operands allow it and
+    /// otherwise calls the generic entry of `callee`, as `Call` does. A pure
+    /// `op` never calls.
+    CoreFast {
+        /// The fast operation.
+        op: CoreFastOp,
+        /// The compiled-core function called on the slow path.
+        callee: FunctionId,
+        /// Tagged arguments in evaluation order.
         arguments: Vec<ValueId>,
     },
     /// Indirect call of a tagged value through the generic callable ABI.
@@ -331,6 +344,7 @@ impl InstructionKind {
             Self::Binary { left, right, .. } => vec![*left, *right],
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
+            | Self::CoreFast { arguments, .. }
             | Self::MakeClosure {
                 captures: arguments,
                 ..
@@ -347,6 +361,16 @@ impl InstructionKind {
                 .chain(std::iter::once(*sequence))
                 .collect(),
         }
+    }
+
+    /// Whether the operation has an inline fast path and a slow path that
+    /// alone may reach a safepoint: a `Unary`, a `Binary`, or a `CoreFast`.
+    /// Whether it reaches one at all is the instruction's `MAY_SAFEPOINT`.
+    pub(crate) fn has_slow_path(&self) -> bool {
+        matches!(
+            self,
+            Self::Unary { .. } | Self::Binary { .. } | Self::CoreFast { .. }
+        )
     }
 
     /// Rewrites operands according to a canonical replacement map.
@@ -385,6 +409,7 @@ impl InstructionKind {
             Self::Binary { left, right, .. } => vec![left, right],
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
+            | Self::CoreFast { arguments, .. }
             | Self::MakeClosure {
                 captures: arguments,
                 ..
