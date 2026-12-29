@@ -38,6 +38,18 @@ impl FnGen<'_> {
     /// Propagates argument lowering failures.
     pub(crate) fn gen_count_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(&args[0])?;
+        let count = self.count_values(value);
+        self.gc_popn(pushed as usize);
+        Ok(count)
+    }
+
+    /// The count of the evaluated `value`: the count field of either vector
+    /// layout, else `cljn_count`. Shared by the direct path and the IR
+    /// backend (#1456).
+    ///
+    /// GC: the caller keeps `value` rooted; the slow path stores the pending
+    /// slow-path roots of the IR backend first.
+    pub(crate) fn count_values(&mut self, value: CValue) -> CValue {
         let header = self.builder.create_block();
         let vector = self.builder.create_block();
         let slow = self.builder.create_block();
@@ -62,12 +74,12 @@ impl FnGen<'_> {
 
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
+        self.store_slow_path_roots();
         let result = self.call1(self.rt.count, value);
         self.builder.ins().jump(merge, &[result.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(pushed as usize);
-        Ok(self.builder.block_params(merge)[0])
+        self.builder.block_params(merge)[0]
     }
 
     /// Lowers a call of the inline type-test primitive `prim` to `true` or

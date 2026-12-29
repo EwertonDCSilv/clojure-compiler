@@ -11,8 +11,11 @@
 //! `inc`, `dec`, `<`, `<=`, `>`, `>=` and `=` become a checked `Unary` or
 //! `Binary`, one per step of a fold, whose fast path the backend emits inline
 //! and whose slow path calls the row's symbol, as on the direct path. The
-//! instruction keeps the row's effects and result. Other fast paths, such as
-//! `nth` of a vector or `get` of a keyword, stay runtime calls.
+//! instruction keeps the row's effects and result. The other rows with an
+//! inline fast path on the direct path (`unchecked-inc`, `quot`, `mod`, `max`,
+//! `min`, `count`, two-argument `nth`, `zero?`) become an `InlineCall` the
+//! same way (#1456, D66). `get` and three-argument `nth` stay runtime calls,
+//! as on the direct path.
 //!
 //! The three inline type tests without a runtime symbol (`map?`, the
 //! persistent-vector test, and the host-object test) become the pure
@@ -29,7 +32,8 @@ use crate::error::{LowerError, LowerErrorKind};
 use crate::primitives::{descriptor, Control, FastPath, PrimDescriptor, PrimPath};
 use clojure_analyzer::{Ast, HostObjectOp, Prim, QueryOp};
 use clojure_ir::{
-    BinaryOp, Constant, Effects, InstructionKind, Representation, TypeTestKind, UnaryOp, ValueId,
+    BinaryOp, Constant, Effects, InlineOp, InstructionKind, Representation, TypeTestKind, UnaryOp,
+    ValueId,
 };
 use clojure_span::Span;
 
@@ -107,6 +111,16 @@ impl Lowerer<'_> {
             FastPath::TypeTest => return self.type_test(call, values),
             _ => 0,
         };
+        if let Some(op) = inline_op(call, values.len()) {
+            let kind = InstructionKind::InlineCall {
+                op,
+                arguments: values,
+            };
+            let representation = call.row.result.representation();
+            return Ok(self
+                .builder
+                .append(kind, representation, call.row.effects, call.span));
+        }
         match slow.get(choice) {
             Some(symbol) => Ok(self.scalar(call, symbol, values)),
             None => Err(call.defect(self, "slow path sem símbolo")),
@@ -290,4 +304,27 @@ fn checked_kind(prim: Prim, values: &[ValueId]) -> Option<InstructionKind> {
         Prim::Eq => binary(BinaryOp::Equal),
         _ => None,
     }
+}
+
+/// The inline primitive of `call` with `count` arguments (#1456, D66):
+/// `unchecked-inc`, `quot` and `mod` (by a power-of-two literal when the
+/// divisor is one), `max`, `min`, `count`, two-argument `nth`, and `zero?`.
+/// `None` for any other primitive or count, which stays a runtime call.
+fn inline_op(call: &PrimitiveCall<'_>, count: usize) -> Option<InlineOp> {
+    let divisor = || match call.arguments.get(1) {
+        Some(Ast::Int(divisor)) => Some(*divisor),
+        _ => None,
+    };
+    let op = match call.prim {
+        Prim::UncheckedInc => InlineOp::UncheckedInc,
+        Prim::Quot => InlineOp::division(true, divisor()),
+        Prim::Mod => InlineOp::division(false, divisor()),
+        Prim::Max => InlineOp::Max,
+        Prim::Min => InlineOp::Min,
+        Prim::Count => InlineOp::Count,
+        Prim::Nth => InlineOp::Nth,
+        Prim::Query(QueryOp::ZeroP) => InlineOp::IsZero,
+        _ => return None,
+    };
+    (op.arity() == count).then_some(op)
 }

@@ -9,6 +9,7 @@ mod analysis;
 mod builder;
 mod core_fast;
 mod exceptions;
+mod inline_op;
 mod model;
 mod passes;
 mod print;
@@ -28,6 +29,7 @@ pub use analysis::{compute_liveness, plan_roots, Liveness};
 pub use builder::FunctionBuilder;
 pub use core_fast::CoreFastOp;
 pub use exceptions::{Invoke, Region, RegionId};
+pub use inline_op::InlineOp;
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
     InstructionKind, Representation, Terminator, TypeTestKind, UnaryOp, ValueId,

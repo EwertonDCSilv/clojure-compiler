@@ -254,6 +254,13 @@ tags.
 
 ### Changed
 
+- The IR lowers the primitives `unchecked-inc`, `quot`, `mod`, `max`, `min`,
+  `count`, two-argument `nth`, and `zero?` as a new `InlineCall` instruction
+  (#1456). A power-of-two literal divisor keeps the direct path's shift or mask.
+  - The IR backend emits the direct path's fast path through the same helpers,
+    with the runtime call as the slow path, and stores live heap values only there.
+  - The lisp-bench `vec` program runs 1.74 G instructions under
+    `--ir-pipeline integral`, down from 2.07 G (direct path: 1.72 G).
 - The IR lowers direct calls to the compiled-core arities that have an inline fast
   path on the direct path as a new `CoreFast` instruction (#1455). These are the
   bit operations and shifts, `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`,

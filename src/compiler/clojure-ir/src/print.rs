@@ -124,6 +124,10 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
         K::Call { callee, arguments } => {
             print_call(out, &format!("call.direct f{}", callee.0), arguments, None);
         }
+        K::InlineCall { op, arguments } => {
+            let head = format!("inline {} -> {}", op.mnemonic(), op.slow_symbol());
+            print_call(out, &head, arguments, None);
+        }
         K::CoreFast {
             op,
             callee,

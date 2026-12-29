@@ -15,7 +15,7 @@
 use crate::constants::NIL;
 use crate::runtime_calls::constant_test;
 use crate::{CValue, FnGen};
-use clojure_ir::CoreFastOp;
+use clojure_ir::{CoreFastOp, InlineOp};
 use cranelift_codegen::ir::{types, AbiParam, InstBuilder};
 use cranelift_module::{FuncId, Module as _};
 
@@ -65,6 +65,42 @@ pub(super) fn core_fast(
         (CoreFastOp::CharAt, [coll, idx]) => generator.char_at_values(*coll, *idx, callee),
         _ => generator.core_fast_values(op, arguments, callee),
     }
+}
+
+/// The value of the `InlineCall` of `op` on the tagged `arguments` (#1456,
+/// D66), with the direct path's inline fast path and the runtime call of
+/// [`InlineOp::slow_symbol`] as its slow path; `None` when the argument count
+/// is not the arity of `op`, which the module verifier rejects.
+///
+/// GC: every slow path first stores the pending `SlowPathRootStore`s, then
+/// roots the arguments for the call; the fast paths never allocate.
+pub(super) fn inline(
+    generator: &mut FnGen<'_>,
+    op: InlineOp,
+    arguments: &[CValue],
+) -> Option<CValue> {
+    Some(match (op, arguments) {
+        (InlineOp::UncheckedInc, [value]) => {
+            let slow = generator.rt.unchecked_inc;
+            generator.gen_fix_unop(*value, 1, slow, true)
+        }
+        (InlineOp::Quot | InlineOp::Mod, [a, b]) => {
+            generator.division_values(*a, *b, op == InlineOp::Quot, None)
+        }
+        (InlineOp::QuotByPowerOfTwo(divisor), [a, b]) => {
+            generator.division_values(*a, *b, true, Some(divisor))
+        }
+        (InlineOp::ModByPowerOfTwo(divisor), [a, b]) => {
+            generator.division_values(*a, *b, false, Some(divisor))
+        }
+        (InlineOp::Max | InlineOp::Min, [a, b]) => {
+            generator.extremum_values(*a, *b, op == InlineOp::Max)
+        }
+        (InlineOp::Count, [value]) => generator.count_values(*value),
+        (InlineOp::Nth, [coll, idx]) => generator.nth_values(*coll, *idx),
+        (InlineOp::IsZero, [value]) => generator.zero_values(*value),
+        _ => return None,
+    })
 }
 
 /// Calls the private entry `callee` with its parameter `words` (ADR-0015).

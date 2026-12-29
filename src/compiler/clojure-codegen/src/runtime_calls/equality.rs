@@ -71,6 +71,19 @@ impl FnGen<'_> {
     /// Propagates operand lowering failures.
     pub(crate) fn gen_zero_predicate(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(&args[0])?;
+        let result = self.zero_values(value);
+        self.gc_popn(pushed as usize);
+        Ok(result)
+    }
+
+    /// `zero?` of the evaluated `value`: compared inline for an immediate,
+    /// else `cljn_zerop`. Shared by the direct path and the IR backend
+    /// (#1456).
+    ///
+    /// GC: the caller keeps `value` rooted; the slow path stores the pending
+    /// slow-path roots of the IR backend first.
+    pub(crate) fn zero_values(&mut self, value: CValue) -> CValue {
+        // INVARIANT: zero is in the fixnum range, so it has literal equals.
         let zero = fixnum_literal_equals(0).expect("zero is a fixnum");
         let equal = self.equals_literal_immediate(value, zero);
         let pointer = self.is_heap_pointer(value);
@@ -87,12 +100,12 @@ impl FnGen<'_> {
         self.builder.ins().jump(merge, &[result.into()]);
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
+        self.store_slow_path_roots();
         let result = self.call1(self.rt.zerop, value);
         self.builder.ins().jump(merge, &[result.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(pushed as usize);
-        Ok(self.builder.block_params(merge)[0])
+        self.builder.block_params(merge)[0]
     }
 
     /// Compares `other` with a fixnum literal: inline for immediates, through

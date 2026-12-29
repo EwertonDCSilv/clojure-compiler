@@ -81,10 +81,7 @@ pub use jvm_bridge::{JVM_BRIDGE_C, JVM_BRIDGE_JAVA};
 pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, OptimizationLevel};
 pub use stats::OptimizationStats;
 
-use constants::{
-    char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
-    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
-};
+use constants::{char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, TRUEV};
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
 use runtime_calls::Targets;
@@ -1712,154 +1709,6 @@ impl<'a> FnGen<'a> {
         Ok(acc)
     }
 
-    /// Emits the inline fast path for two-argument `(nth vector index)`.
-    ///
-    /// A persistent or transient vector with an in-range fixnum index reads its
-    /// shared tail/trie layout directly, and an ASCII string its byte (#1386).
-    /// Other cases call `cljn_nth` for nil,
-    /// capabilities, sequences and errors; the fallback can allocate.
-    fn gen_nth_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
-        let (coll, coll_pushed) = self.operand(&args[0])?;
-        let (idx, idx_pushed) = self.operand(&args[1])?;
-        let type_b = self.builder.create_block();
-        let vec_b = self.builder.create_block();
-        let inb_b = self.builder.create_block();
-        let tail_b = self.builder.create_block();
-        let trie_b = self.builder.create_block();
-        let loop_b = self.builder.create_block();
-        self.builder.append_block_param(loop_b, types::I64); // node
-        self.builder.append_block_param(loop_b, types::I64); // level
-        let descend_b = self.builder.create_block();
-        let leaf_b = self.builder.create_block();
-        let slow_b = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64); // resultado
-
-        let pre = self.heap_and_fixnum_guard(coll, idx);
-        self.builder.ins().brif(pre, type_b, &[], slow_b, &[]);
-
-        // Reading the type byte is safe only after the pointer guard.
-        self.builder.switch_to_block(type_b);
-        self.builder.seal_block(type_b);
-        let ty = self.builder.ins().load(types::I8, M::trusted(), coll, 0);
-        let is_vec = self.vector_layout_guard(ty);
-        let str_b = self.builder.create_block(); // ASCII strings (#1386)
-        self.builder.ins().brif(is_vec, vec_b, &[], str_b, &[]);
-        self.string_index_block(str_b, (coll, idx), slow_b, merge);
-
-        // Unbox and bounds-check; the slow arity-2 path throws out of bounds.
-        self.builder.switch_to_block(vec_b);
-        self.builder.seal_block(vec_b);
-        let i = self.builder.ins().sshr_imm_s(idx, 1);
-        let count = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_COUNT);
-        // A negative index is also out of bounds in unsigned ordering.
-        let oob = self
-            .builder
-            .ins()
-            .icmp(IntCC::UnsignedGreaterThanOrEqual, i, count);
-        self.builder.ins().brif(oob, slow_b, &[], inb_b, &[]);
-
-        // In-bounds path selects tail or trie storage.
-        self.builder.switch_to_block(inb_b);
-        self.builder.seal_block(inb_b);
-        let tail_len = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_TAILLEN);
-        let tailoff = self.builder.ins().isub(count, tail_len);
-        let in_tail = self
-            .builder
-            .ins()
-            .icmp(IntCC::SignedGreaterThanOrEqual, i, tailoff);
-        self.builder.ins().brif(in_tail, tail_b, &[], trie_b, &[]);
-
-        // Tail fast path: tail->slots[i - tailoff].
-        self.builder.switch_to_block(tail_b);
-        self.builder.seal_block(tail_b);
-        let tail = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_TAIL);
-        let ti = self.builder.ins().isub(i, tailoff);
-        let toff = self.builder.ins().ishl_imm_s(ti, 3);
-        let taddr = self.builder.ins().iadd(tail, toff);
-        let tres = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), taddr, VNODE_SLOTS);
-        self.builder.ins().jump(merge, &[tres.into()]);
-
-        // Trie path begins at root and shift.
-        self.builder.switch_to_block(trie_b);
-        self.builder.seal_block(trie_b);
-        let root = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_ROOT);
-        let shift = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_SHIFT);
-        self.builder
-            .ins()
-            .jump(loop_b, &[root.into(), shift.into()]);
-
-        // Walk internal nodes until the leaf level.
-        self.builder.switch_to_block(loop_b);
-        let node = self.builder.block_params(loop_b)[0];
-        let level = self.builder.block_params(loop_b)[1];
-        let more = self
-            .builder
-            .ins()
-            .icmp_imm_s(IntCC::SignedGreaterThan, level, 0);
-        self.builder.ins().brif(more, descend_b, &[], leaf_b, &[]);
-
-        // Select five index bits per trie level.
-        self.builder.switch_to_block(descend_b);
-        self.builder.seal_block(descend_b);
-        let sh = self.builder.ins().sshr(i, level);
-        let sub = self.builder.ins().band_imm_s(sh, 31);
-        let soff = self.builder.ins().ishl_imm_s(sub, 3);
-        let saddr = self.builder.ins().iadd(node, soff);
-        let child = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), saddr, VNODE_SLOTS);
-        let level2 = self.builder.ins().iadd_imm_s(level, -5);
-        self.builder
-            .ins()
-            .jump(loop_b, &[child.into(), level2.into()]);
-        self.builder.seal_block(loop_b); // preds: trie_b, descend_b
-
-        // Read the leaf slot.
-        self.builder.switch_to_block(leaf_b);
-        self.builder.seal_block(leaf_b);
-        let slot = self.builder.ins().band_imm_s(i, 31);
-        let loff = self.builder.ins().ishl_imm_s(slot, 3);
-        let laddr = self.builder.ins().iadd(node, loff);
-        let lres = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), laddr, VNODE_SLOTS);
-        self.builder.ins().jump(merge, &[lres.into()]);
-
-        // Slow path owns complete type/bounds semantics and diagnostics.
-        self.builder.switch_to_block(slow_b);
-        self.builder.seal_block(slow_b);
-        let sres = self.call2(self.rt.p_nth, coll, idx);
-        self.builder.ins().jump(merge, &[sres.into()]);
-
-        // Merge the fast and slow Values.
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        let res = self.builder.block_params(merge)[0];
-        self.gc_popn(coll_pushed as usize + idx_pushed as usize);
-        Ok(res)
-    }
-
     /// Lowers variadic assoc by evaluating all operands before a left fold.
     ///
     /// GC: heap operands and the current accumulator stay rooted across every
@@ -2501,6 +2350,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 

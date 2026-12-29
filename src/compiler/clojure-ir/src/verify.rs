@@ -156,7 +156,16 @@ fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<
                 "teste de tipo {result} precisa de resultado BooleanImmediate"
             )));
         }
+        InstructionKind::InlineCall { op, arguments } if arguments.len() != op.arity() => {
+            return Err(VerifyError::new(format!(
+                "inline {} recebe {} argumentos, exige {}",
+                op.mnemonic(),
+                arguments.len(),
+                op.arity()
+            )));
+        }
         InstructionKind::CallValue { .. }
+        | InstructionKind::InlineCall { .. }
         | InstructionKind::TypeTest { .. }
         | InstructionKind::Apply { .. }
         | InstructionKind::MakeClosure { .. }

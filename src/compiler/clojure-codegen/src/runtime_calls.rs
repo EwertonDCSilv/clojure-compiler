@@ -20,6 +20,7 @@ mod extremum;
 mod promoting_arith;
 mod string_index;
 mod type_tests;
+mod vector_nth;
 
 pub(crate) use branch_conditions::{constant_test, Targets};
 

@@ -485,7 +485,7 @@ name its owner issue: `lower_program` returns an error naming that issue (D43), 
 | the same with a non-constant item | the call sequence of `vector`, `hash-set`, or `hash-map` | **Implemented** (#1435) |
 | `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
 | `Call` of `Callee::Fn` | `Call` of the generic entry; `CoreFast` for a compiled-core arity with an inline fast path | **Implemented** (#501, `CoreFast` #1455) |
-| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500); `TypeTest` for the three inline type tests | **Implemented** (#1435, type tests #1441) |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500); `TypeTest` for the three inline type tests; `InlineCall` for a primitive with an inline fast path | **Implemented** (#1435, type tests #1441, `InlineCall` #1456) |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | `RuntimeCall cljn_try` over closures | **Implemented** (#503, D52) |
@@ -514,6 +514,14 @@ in the direct path:
   - `some?`, `true?`, and `false?` never call. They are pure, with a boolean result.
   - The module verifier checks that `callee` is the tagged compiled-core function
     whose linkage name and arity are those of `op`.
+- **Inline primitives (#1456, D66):** a call of `unchecked-inc`, `quot`, `mod`,
+  `max`, `min`, `count`, two-argument `nth`, or `zero?` becomes
+  `InlineCall { op, arguments }`, with the representation and effects of its
+  catalog row. A `quot` or `mod` whose divisor is a positive power-of-two literal
+  selects the shift or mask of the direct path (`quot.pow2(8)`). The slow path is
+  the runtime call of `InlineOp::slow_symbol`, so the instruction stores no symbol;
+  the verifier checks the argument count of `op` and the runtime table checks the
+  symbol's signature.
 - **Call effects:** `Call`, `CallValue`, and `Apply` declare every effect.
 - **Closure effects:** `MakeClosure` allocates (`MayAllocate | MaySafepoint`).
 - **Function references:** `FunctionRef` has the effects of the constant cache, like
@@ -726,6 +734,10 @@ Final lowering receives verified IR and:
   - `CoreFast` (#1455) emits the direct path's fast path through the same `FnGen`
     helpers (`core_fast_values`, `char_at_values`, and the constant tests), with the
     generic call of its callee as the slow path;
+  - `InlineCall` (#1456) emits the direct path's fast path through the shared
+    helpers (`division_values`, `extremum_values`, `count_values`, `nth_values`,
+    `zero_values`, and `gen_fix_unop`), with the runtime call of its slow symbol as
+    the slow path;
   - `CallValue` and `Apply` call through `cljn_as_fn` and the entry `cljn_fn_code`
     returns, and `Apply` spreads its sequence with `cljn_spread_args`;
   - `FunctionRef` is the direct path's cached function constant;
@@ -771,7 +783,7 @@ Roots (#507). The backend runs `plan_roots` on each function, and the strict ver
   cached `gc_sp` there and clears every slot to nil;
 - emits each `RootStore` where the plan places it (§10), and each
   `SlowPathRootStore` at the start of the slow path of the checked operation or
-  `CoreFast` after it, before the call (#510, #1455);
+  `CoreFast` or `InlineCall` after it, before the call (#510, #1455, #1456);
 - leaves the frame at every return; a `throw` leaves it to the runtime's unwinding.
 
 An argument loaded from `argv` gets no slot, because the caller roots `argv` for the
@@ -898,7 +910,8 @@ Since #510 (D60 and D61) it places them as late as it can:
 - Every other value is *sunk*: a `RootStore` right before each safepoint that needs
   it, unless a forward walk in reverse postorder proves that its slot already holds
   it. A path without a safepoint stores nothing.
-- At a checked `Unary` or `Binary`, or at a `CoreFast` that may call (#1455), whose
+- At a checked `Unary` or `Binary`, or at a `CoreFast` or `InlineCall` that may call
+  (#1455, #1456), whose
   only safepoint is its slow path, a sunk value gets a `SlowPathRootStore` instead,
   which the final lowering emits on that cold path only. After the operation, the
   slot is not known to hold the value.
@@ -920,7 +933,7 @@ verifier (`require_root_plan`) checks the placement instead of trusting it:
 | Invariant | Holds where | Checked by |
 | --- | --- | --- |
 | Root assigned | every heap-capable value in the live set of a safepoint has a slot, unless the caller roots it through `argv`; slots are distinct and hold no immediate | `verify_roots` |
-| Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` and `SlowPathRootClear` is followed by a checked `Unary`, `Binary`, or `CoreFast` | `prove_root_stores` |
+| Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` and `SlowPathRootClear` is followed by a checked `Unary`, `Binary`, `CoreFast`, or `InlineCall` | `prove_root_stores` |
 | Slot initialized | just before each reachable safepoint, the slot of every heap-capable live value certainly holds that value on every incoming path, unwind edges included | forward *must* dataflow in `prove_root_stores` |
 | No retention | no reachable safepoint sees a slot that may hold a value dead there (#1457); a `SlowPathRootClear` counts only at the next operation | forward *may* dataflow in `prove_no_retained_roots` |
 | Lifetime | a value is live across a safepoint when it is live after it or is its operand; an instruction's own result exists only after it and is excluded, and an invoke's result reaches only its normal successor | `analysis::safepoints` |

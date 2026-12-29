@@ -5,8 +5,8 @@
 use clojure_ir::{
     plan_roots, print_module, run_safe_pipeline, verify_module, Arity, ConstId, Constant,
     CoreFastOp, DispatchTarget, Effects, FunctionAbi, FunctionBuilder, FunctionId, GlobalId,
-    HeapConstant, InstructionKind, MethodEntry, Module, PoolItem, Representation, Terminator,
-    ValueId, VerifyOptions,
+    HeapConstant, InlineOp, InstructionKind, MethodEntry, Module, PoolItem, Representation,
+    Terminator, ValueId, VerifyOptions,
 };
 
 /// Effects of an operation that may run arbitrary Clojure code.
@@ -372,6 +372,22 @@ fn a_core_fast_call_of_another_function_is_rejected() {
     assert_eq!(
         rejection(&module),
         "main: core.fast bit-not com 1 argumentos não corresponde a f0 (user__adder)"
+    );
+}
+
+/// An `InlineCall` takes exactly the arguments of its operation (#1456,
+/// D66): `nth` with one is rejected.
+#[test]
+fn an_inline_call_with_a_wrong_argument_count_is_rejected() {
+    let mut module = program();
+    let kind = InstructionKind::InlineCall {
+        op: InlineOp::Nth,
+        arguments: vec![ValueId(2)],
+    };
+    replace_kind(&mut module, 3, 3, kind);
+    assert_eq!(
+        rejection(&module),
+        "main: inline nth recebe 1 argumentos, exige 2"
     );
 }
 

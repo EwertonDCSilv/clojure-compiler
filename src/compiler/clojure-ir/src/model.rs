@@ -1,8 +1,8 @@
 //! Core identifiers, effects, values, instructions, and CFG containers.
 
 use crate::{
-    ConstId, CoreFastOp, DispatchTarget, FunctionAbi, FunctionId, GlobalId, Invoke, MethodEntry,
-    Region, RegionId,
+    ConstId, CoreFastOp, DispatchTarget, FunctionAbi, FunctionId, GlobalId, InlineOp, Invoke,
+    MethodEntry, Region, RegionId,
 };
 use clojure_span::Span;
 use std::collections::BTreeMap;
@@ -298,6 +298,16 @@ pub enum InstructionKind {
         /// Arguments in evaluation order.
         arguments: Vec<ValueId>,
     },
+    /// The primitive `op` with an inline fast path (#1456, D66): the final
+    /// lowering computes the result inline when the operands allow it and
+    /// otherwise makes the runtime call of [`InlineOp::slow_symbol`], whose
+    /// effects the instruction declares.
+    InlineCall {
+        /// The primitive.
+        op: InlineOp,
+        /// Tagged arguments in evaluation order.
+        arguments: Vec<ValueId>,
+    },
     /// Direct call of the compiled-core arity `op` (#1455, D65), whose final
     /// lowering computes the result inline when the operands allow it and
     /// otherwise calls the generic entry of `callee`, as `Call` does. A pure
@@ -361,6 +371,7 @@ impl InstructionKind {
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
             | Self::CoreFast { arguments, .. }
+            | Self::InlineCall { arguments, .. }
             | Self::MakeClosure {
                 captures: arguments,
                 ..
@@ -380,12 +391,16 @@ impl InstructionKind {
     }
 
     /// Whether the operation has an inline fast path and a slow path that
-    /// alone may reach a safepoint: a `Unary`, a `Binary`, or a `CoreFast`.
+    /// alone may reach a safepoint: a `Unary`, a `Binary`, a `CoreFast`, or an
+    /// `InlineCall`.
     /// Whether it reaches one at all is the instruction's `MAY_SAFEPOINT`.
     pub(crate) fn has_slow_path(&self) -> bool {
         matches!(
             self,
-            Self::Unary { .. } | Self::Binary { .. } | Self::CoreFast { .. }
+            Self::Unary { .. }
+                | Self::Binary { .. }
+                | Self::CoreFast { .. }
+                | Self::InlineCall { .. }
         )
     }
 
@@ -428,6 +443,7 @@ impl InstructionKind {
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
             | Self::CoreFast { arguments, .. }
+            | Self::InlineCall { arguments, .. }
             | Self::MakeClosure {
                 captures: arguments,
                 ..

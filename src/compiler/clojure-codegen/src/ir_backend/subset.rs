@@ -47,6 +47,7 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         | InstructionKind::SlowPathRootClear { .. }
         | InstructionKind::Call { .. }
         | InstructionKind::CoreFast { .. }
+        | InstructionKind::InlineCall { .. }
         | InstructionKind::CallValue { .. }
         | InstructionKind::Apply { .. }
         | InstructionKind::FunctionRef(_)

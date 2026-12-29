@@ -2,9 +2,9 @@
 //! from `.clj` source and planned by `plan_roots`:
 //! - a path without a safepoint stores nothing;
 //! - an argument loaded from `argv`, which the caller roots, gets no slot;
-//! - a value live only across checked fixnum arithmetic (#1452) or a core
-//!   call with a fast path (#1455) is stored on its slow path, never on the
-//!   fast path;
+//! - a value live only across checked fixnum arithmetic (#1452), a core call
+//!   with a fast path (#1455), or an inline primitive such as `max`, `count`
+//!   or `nth` (#1456) is stored on its slow path, never on the fast path;
 //! - a value dead before a loop that allocates has its slot cleared before the
 //!   loop's safepoints, so the collector does not retain it (#1457);
 //! - controls: a value live across an allocation, also inside a loop that does
@@ -86,13 +86,20 @@ fn a_store_sinks_into_the_only_branch_with_a_safepoint() {
         "(defn f [v x] (let [w (conj v 1)] (if (nil? x) 0 (count (conj w 2)))))",
         "f",
     );
-    // `w`, the first slotted value, and the `conj` result that `count` takes
-    // are both stored in the else branch only.
+    // `w`, the first slotted value, is stored in the else branch only; the
+    // `conj` result that the inline `count` takes (#1456) is stored on the
+    // slow path of `count` alone.
     let (&w, _) = function.root_slots.iter().next().expect("w has a slot");
     let stores = store_blocks(&function);
-    assert_eq!(stores.len(), 2, "{stores:?}");
-    assert!(stores.iter().all(|block| *block == stores[0]), "{stores:?}");
+    assert_eq!(stores.len(), 1, "{stores:?}");
     assert_ne!(stores[0], definition_block(&function, w));
+    let slow = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .filter(|instruction| is_slow_store(instruction))
+        .count();
+    assert_eq!(slow, 1, "{:?}", function.blocks);
 }
 
 /// Control: `w` is an operand of the `conj` that allocates and is returned
@@ -260,4 +267,43 @@ fn a_value_dead_before_an_allocating_loop_is_cleared() {
         .flat_map(|block| block.instructions.iter())
         .any(|instruction| instruction.kind == InstructionKind::RootClear { slot });
     assert!(cleared, "{:?}", function.blocks);
+}
+
+/// `w` crosses `(max n 7)`, `(quot n 4)`, `(count v)` and `(nth v 0)`, inline
+/// primitives with a fast path (#1456, D66): each is preceded by a
+/// `SlowPathRootStore` of `w`, and no fast path stores anything.
+#[test]
+fn a_value_live_across_inline_primitives_is_stored_on_their_slow_paths() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v n) a (max n 7) b (quot n 4) c (count v) d (nth v 0)] (if (nil? w) d (+ a b c))))",
+        "f",
+    );
+    assert_eq!(store_blocks(&function), Vec::<u32>::new());
+    let w = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .find(|instruction| {
+            matches!(&instruction.kind, InstructionKind::RuntimeCall { symbol, .. } if symbol == "cljn_conj")
+        })
+        .and_then(|instruction| instruction.result)
+        .unwrap_or_else(|| panic!("no conj: {:?}", function.blocks));
+    let mut inline_calls = 0;
+    for block in &function.blocks {
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            if !matches!(instruction.kind, InstructionKind::InlineCall { .. }) {
+                continue;
+            }
+            inline_calls += 1;
+            let run = block.instructions[..index]
+                .iter()
+                .rev()
+                .take_while(|before| is_slow_store(before));
+            let stores_w = run
+                .into_iter()
+                .any(|before| matches!(before.kind, InstructionKind::SlowPathRootStore { value, .. } if value == w));
+            assert!(stores_w, "i{index}: {:?}", block.instructions);
+        }
+    }
+    assert_eq!(inline_calls, 4, "{:?}", function.blocks);
 }

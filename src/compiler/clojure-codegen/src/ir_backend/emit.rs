@@ -209,6 +209,12 @@ impl<'f> Emitter<'_, 'f> {
                 let arguments = self.tagged_all(arguments)?;
                 calls::core_fast(&mut self.generator, *op, entry, &arguments)
             }
+            InstructionKind::InlineCall { op, arguments } => {
+                let arguments = self.tagged_all(arguments)?;
+                calls::inline(&mut self.generator, *op, &arguments).ok_or_else(|| {
+                    internal(format!("inline {} com aridade inválida", op.mnemonic()))
+                })?
+            }
             InstructionKind::CallValue { callee, arguments } => {
                 let callee = self.tagged(*callee)?;
                 let arguments = self.tagged_all(arguments)?;

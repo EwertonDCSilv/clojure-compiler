@@ -96,6 +96,29 @@ const CORE_FAST: &str = r#"(defn bits [v x y] (let [w (conj v x)] [(bit-and x y)
 (println (loop [i 0 acc 0] (if (< i 100000) (recur (inc i) (+ acc (bit-and i 7) (if (zero? (bit-and i 3)) 1 0))) acc)))
 "#;
 
+/// Inline primitives with a fast path, which the integral pipeline lowers as
+/// `InlineCall` (#1456): `quot` and `mod` by a variable and by a power of two
+/// with negative operands, longs past the fixnum range, a zero divisor,
+/// doubles and bigints; `max`/`min` across numeric types; `count` and `nth`
+/// of vectors, tries, lists, strings, maps and nil, out of bounds; `zero?`
+/// and wrapping `unchecked-inc`, with a heap value live across each. The
+/// zero divisor ends the program: neither pipeline lets `catch` take it yet.
+const INLINE: &str = r#"(defn divs [v a b] (let [w (conj v a)] [(quot a b) (mod a b) (quot a 8) (mod a 8) (peek w)]))
+(defn ext [v a b] (let [w (conj v a)] [(max a b) (min a b) (peek w)]))
+(defn cnt [v x] (let [w (conj v 1)] [(count x) (peek w)]))
+(defn at [v c i] (let [w (conj v i)] [(nth c i) (peek w)]))
+(defn z [v x] (let [w (conj v x)] [(zero? x) (unchecked-inc x) (peek w)]))
+(defn caught [f] (try (f) (catch Exception e [:erro (ex-message e)])))
+(println (divs [] 17 5) (divs [] -17 5) (divs [] 17 -5) (divs [] -17 -5) (divs [] 9223372036854775807 2))
+(println (divs [] 17N 5) (caught #(divs [] 17.5 5)) (caught #(divs [] "a" 2)))
+(println (ext [] 1 2) (ext [] 2.5 1) (ext [] -1 1.5) (ext [] 5N 3) (caught #(ext [] nil 1)))
+(println (cnt [] [1 2 3]) (cnt [] '(1 2)) (cnt [] nil) (cnt [] "abcd") (cnt [] {:a 1}) (cnt [] (vec (range 100))) (caught #(cnt [] 5)))
+(println (at [] [10 20 30] 1) (at [] (vec (range 1000)) 777) (at [] "abc" 2) (at [] '(1 2 3) 2) (caught #(at [] [1] 5)) (caught #(at [] [1] -1)))
+(println (z [] 0) (z [] 0.0) (z [] 0N) (z [] 3) (z [] 9223372036854775807) (z [] 1.5) (caught #(z [] nil)))
+(println (loop [i 0 acc 0] (if (< i 100000) (recur (inc i) (+ acc (quot i 3) (mod i 16) (max i 5) (min i 2) (count [i]) (nth [i 1] 1) (if (zero? (mod i 7)) 1 0))) acc)))
+(println (divs [] 1 0))
+"#;
+
 /// Heap values that die before allocating code, whose root slots the
 /// integral pipeline clears (#1457): finished trees across the next one, a
 /// map across the next build, a value dead before an allocating loop, one
@@ -247,6 +270,29 @@ fn core_fast_calls_match_under_gc_stress() {
     assert_eq!(
         String::from_utf8_lossy(&direct.stdout),
         "[8 14 6 4 -13 12] [255 -1 -256 -256 0 -1] [4611686018427387902 -1 -4611686018427387903 1 -4611686018427387904 4611686018427387903]\n[:erro bit operation not supported for: class clojure.lang.BigInt] [:erro bit operation not supported for: class java.lang.Double] [:erro bit operation not supported for: class java.lang.String]\n[4611686018427387904 0 0 62] [-9223372036854775808 0 0 63] [-16 -4 9223372036854775804 1] [3 3 3 64] [:erro bit operation not supported for: class clojure.lang.BigInt]\n[true false false true true false true false false 1] [false true false false true false true false false 1] [false false true false true false true false false 1] [true false false true false false true false false 1] [:erro Cannot invoke \"Object.getClass()\" because \"x\" is null]\n[false false false false false 1] [true true false false false 1] [true false true false false 1] [true false false true false 1] [true false false false true 1] [true false false false true false true false false 1] [:erro class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')]\n[true false 4] [false true -3] [false true 9223372036854775807] [:erro Argument must be an integer: 1.5]\n[b 1] [ç 1] [:erro Index 5 out of bounds for length 3] [z 2]\n375000\n"
+    );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
+#[test]
+fn inline_primitives_match_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(INLINE);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stdout),
+        "[3 2 2 1 17] [-3 3 -2 7 -17] [-3 -3 2 1 17] [3 -2 -2 7 -17] [4611686018427387903 1 1152921504606846975 7 9223372036854775807]\n[3N 2N 2N 1N 17N] [:erro class java.lang.Double cannot be cast to class java.lang.Number (java.lang.Double and java.lang.Number are in module java.base of loader 'bootstrap')] [:erro class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')]\n[2 1 1] [2.5 1 2.5] [1.5 -1 -1] [5N 3 5N] [:erro Cannot invoke \"Object.getClass()\" because \"x\" is null]\n[3 1] [2 1] [0 1] [4 1] [1 1] [100 1] [:erro count not supported on this type: Long]\n[20 1] [777 777] [c 2] [3 2] [:erro nil] [:erro nil]\n[true 1 0] [true 1.0 0.0] [true 1N 0N] [false 4 3] [false -9223372036854775808 9223372036854775807] [false 2.5 1.5] [:erro Cannot invoke \"Object.getClass()\" because \"x\" is null]\n6667730965\n"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stderr),
+        "erro: divisão por zero\n"
     );
     for stress in ["0", "1"] {
         let integral = run(dir.path(), "integral", stress);

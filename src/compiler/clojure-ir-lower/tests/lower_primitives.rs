@@ -179,6 +179,29 @@ fn variadic_arithmetic_folds_left_through_checked_binaries() {
     );
 }
 
+/// The inline primitives with a fast path lower as `InlineCall` (#1456,
+/// D66), naming their runtime slow path: a power-of-two literal divisor
+/// selects the shift or mask, and `zero?` keeps the call's effects.
+#[test]
+fn inline_primitives_lower_as_inline_calls() {
+    let module = lowered(
+        "(defn f [v n] [(max n 7) (min n 1) (quot n 8) (mod n 3) (count v) (nth v 0) (zero? n) (unchecked-inc n)])",
+    );
+    let printed = print_module(&module);
+    for line in [
+        "v6:tagged = inline max -> cljn_max2(v4, v5) effects=0x1c",
+        "v8:tagged = inline min -> cljn_min2(v4, v7) effects=0x1c",
+        "v10:tagged = inline quot.pow2(8) -> cljn_quot(v4, v9) effects=0x1c",
+        "v12:tagged = inline mod -> cljn_mod(v4, v11) effects=0x1c",
+        "v13:fixnum = inline count -> cljn_count(v3) effects=0x3f",
+        "v15:tagged = inline nth -> cljn_nth(v3, v14) effects=0x3f",
+        "v16:tagged = inline zero? -> cljn_zerop(v4) effects=0x10",
+        "v17:tagged = inline unchecked-inc -> cljn_unchecked_inc(v4) effects=0x1c",
+    ] {
+        assert!(printed.contains(line), "{line}\n{printed}");
+    }
+}
+
 #[test]
 fn println_evaluates_every_argument_before_printing() {
     let module = lowered("(defn f [a b] (println a b))");

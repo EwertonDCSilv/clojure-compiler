@@ -49,8 +49,11 @@ fn verify_call(
     effects: Effects,
     table: &dyn RuntimeTable,
 ) -> Result<(), VerifyError> {
-    let InstructionKind::RuntimeCall { symbol, arguments } = kind else {
-        return Ok(());
+    let (symbol, arguments) = match kind {
+        InstructionKind::RuntimeCall { symbol, arguments } => (symbol.as_str(), arguments),
+        // The slow path of an inline primitive is its runtime call (#1456).
+        InstructionKind::InlineCall { op, arguments } => (op.slow_symbol(), arguments),
+        _ => return Ok(()),
     };
     let Some(descriptor) = table.descriptor(symbol) else {
         return Err(VerifyError::new(format!(
