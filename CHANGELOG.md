@@ -9,6 +9,14 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The IR backend compiles calls and closures (#1444). No build uses the backend yet.
+  - `Call`, `CallValue`, `Apply`, `FunctionRef`, `MakeClosure`, and `Capture` emit
+    the direct path's runtime calls, with every call argument on the shadow stack.
+  - A C harness, also under GC stress, checks direct and recursive calls, function
+    values, a keyword called on a map, `apply`, and closures over fixnum and heap
+    captures, and that arity and non-callable errors are the runtime's.
+  - Runtime calls, heap constants, and globals (#1445) and private entries,
+    variadic methods, and dispatch stubs (#1446) remain outside the backend.
 - The IR backend roots heap values live across safepoints (#507). No build uses
   the backend yet.
   - It plans roots with `plan_roots`, and the strict verifier must prove the plan.

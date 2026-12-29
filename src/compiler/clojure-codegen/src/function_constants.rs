@@ -53,7 +53,7 @@ impl FnGen<'_> {
     /// Loads, or builds and caches, the capture-free value of generated
     /// function `function` with callable `arity`. Builds a fresh value at each
     /// evaluation once the cache is full. Does not push the result.
-    fn function_constant(&mut self, function: &str, arity: usize) -> CValue {
+    pub(crate) fn function_constant(&mut self, function: &str, arity: usize) -> CValue {
         let Some(id) = self.next_const.function(function) else {
             return self.build_function(function, arity);
         };

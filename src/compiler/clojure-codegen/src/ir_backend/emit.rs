@@ -7,17 +7,19 @@
 //! arguments from `argv`. [`super::subset`] has already accepted the
 //! function, so a construct outside the subset here is an internal error.
 
+use super::calls;
 use super::scalar::{self, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
 use clojure_ir::{
-    BlockId, Function, Instruction, InstructionKind, MethodEntry, Representation, Terminator,
-    ValueId,
+    BlockId, Function, FunctionId, Instruction, InstructionKind, MethodEntry, Representation,
+    Terminator, ValueId,
 };
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
+use cranelift_module::FuncId;
 use std::collections::{HashMap, HashSet};
 
 /// Emits `function` through `generator` and finalizes it.
@@ -27,10 +29,15 @@ use std::collections::{HashMap, HashSet};
 /// An internal diagnostic when the function uses a value before its
 /// definition or a construct outside the subset, which the checks of
 /// [`super::subset`] exclude.
-pub(super) fn function(generator: FnGen<'_>, function: &Function) -> Result<(), Diagnostics> {
+pub(super) fn function(
+    generator: FnGen<'_>,
+    function: &Function,
+    module: &[Function],
+) -> Result<(), Diagnostics> {
     let mut emitter = Emitter {
         generator,
         function,
+        module,
         values: HashMap::new(),
         blocks: HashMap::new(),
         arguments: None,
@@ -69,6 +76,8 @@ pub(super) fn function(generator: FnGen<'_>, function: &Function) -> Result<(), 
 struct Emitter<'g, 'f> {
     generator: FnGen<'g>,
     function: &'f Function,
+    /// Every function of the module, by `FunctionId`.
+    module: &'f [Function],
     /// The emitted value of every IR value defined so far.
     values: HashMap<ValueId, CValue>,
     /// The Cranelift block of every reachable IR block but the entry.
@@ -141,12 +150,80 @@ impl<'f> Emitter<'_, 'f> {
                 let operand = self.operand(*value)?;
                 scalar::type_test(&mut self.generator, *kind, operand)
             }
-            other => return Err(internal(format!("{other:?} fora do subconjunto escalar"))),
+            other => self.call(other)?,
         };
         if let Some(result) = instruction.result {
             self.values.insert(result, value);
         }
         Ok(())
+    }
+
+    /// Emits the call or closure instruction `kind` and returns its value
+    /// ([`super::calls`]).
+    fn call(&mut self, kind: &InstructionKind) -> Result<CValue, Diagnostics> {
+        Ok(match kind {
+            InstructionKind::Call { callee, arguments } => {
+                let (callee, _) = self.entry(*callee)?;
+                let arguments = self.tagged_all(arguments)?;
+                calls::direct(&mut self.generator, callee, &arguments)
+            }
+            InstructionKind::CallValue { callee, arguments } => {
+                let callee = self.tagged(*callee)?;
+                let arguments = self.tagged_all(arguments)?;
+                calls::value(&mut self.generator, callee, &arguments)
+            }
+            InstructionKind::Apply {
+                callee,
+                fixed,
+                sequence,
+            } => {
+                let callee = self.tagged(*callee)?;
+                let fixed = self.tagged_all(fixed)?;
+                let sequence = self.tagged(*sequence)?;
+                calls::apply(&mut self.generator, callee, &fixed, sequence)
+            }
+            InstructionKind::FunctionRef(function) => {
+                let name = &self.function_at(*function)?.name;
+                let (_, arity) = self.entry(*function)?;
+                self.generator.function_constant(name, arity)
+            }
+            InstructionKind::MakeClosure { function, captures } => {
+                let (entry, arity) = self.entry(*function)?;
+                let captures = self.tagged_all(captures)?;
+                calls::closure(&mut self.generator, entry, arity, &captures)
+            }
+            InstructionKind::Capture { closure, index } => {
+                let closure = self.tagged(*closure)?;
+                calls::capture(&mut self.generator, closure, *index)
+            }
+            other => {
+                return Err(internal(format!(
+                    "{other:?} fora do subconjunto do backend"
+                )))
+            }
+        })
+    }
+
+    /// The function `id` of the module.
+    fn function_at(&self, id: FunctionId) -> Result<&'f Function, Diagnostics> {
+        self.module
+            .get(id.0 as usize)
+            .ok_or_else(|| internal(format!("função f{} inexistente", id.0)))
+    }
+
+    /// The generic entry and callable arity of function `id`.
+    fn entry(&self, id: FunctionId) -> Result<(FuncId, usize), Diagnostics> {
+        let name = &self.function_at(id)?.name;
+        self.generator
+            .fn_ids
+            .get(name)
+            .copied()
+            .ok_or_else(|| internal(format!("função {name} sem entrada declarada")))
+    }
+
+    /// The tagged words of IR values `ids`, in order.
+    fn tagged_all(&mut self, ids: &[ValueId]) -> Result<Vec<CValue>, Diagnostics> {
+        ids.iter().map(|&id| self.tagged(id)).collect()
     }
 
     /// Emits `terminator`.

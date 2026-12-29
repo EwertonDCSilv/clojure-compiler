@@ -35,6 +35,7 @@
 //! value. It does not initialize the runtime as the direct path's C `main`
 //! does; the integral IR mode (#508) owns that.
 
+mod calls;
 mod emit;
 mod roots;
 mod scalar;
@@ -95,11 +96,16 @@ pub fn compile_ir_module(
         .map(|function| crate::arity_error::jvm_fn_name(&function.name))
         .collect();
     let strings = define_strings(&mut object, names)?;
+    let functions = function_entries(&planned, &ids);
+    let sites = ConstSites::default();
     let mut emitted = Emitted::default();
     for (index, function) in planned.iter().enumerate() {
         let shared = Shared {
             runtime: &runtime,
             strings: &strings,
+            functions: &functions,
+            sites: &sites,
+            module: &planned,
         };
         let clif = define_function(&mut object, function, ids[index], shared, &mut emitted)?;
         emitted.clif.push((symbols[index].clone(), clif));
@@ -124,6 +130,35 @@ pub fn compile_ir_module(
 struct Shared<'a> {
     runtime: &'a Runtime,
     strings: &'a HashMap<String, (DataId, usize)>,
+    /// The entry and callable arity of each function, by IR name.
+    functions: &'a HashMap<String, (FuncId, usize)>,
+    /// The constant-cache slots, shared by the module so that a function
+    /// reference keeps one slot and one identity.
+    sites: &'a ConstSites,
+    /// Every function of the module with its root plan, by `FunctionId`.
+    module: &'a [Function],
+}
+
+/// The entry and callable arity of each function of `module`, declared as
+/// `ids`, by IR name. The arity is that of the first method, as the direct
+/// path stores it in a function object, which the runtime does not read.
+fn function_entries(module: &[Function], ids: &[FuncId]) -> HashMap<String, (FuncId, usize)> {
+    module
+        .iter()
+        .zip(ids)
+        .map(|(function, id)| (function.name.clone(), (*id, first_arity(function))))
+        .collect()
+}
+
+/// The fixed parameter count of the first method of `function`, or 0.
+fn first_arity(function: &Function) -> usize {
+    let entry = function.block(function.entry);
+    match entry.map(|block| &block.terminator) {
+        Some(clojure_ir::Terminator::ArityDispatch(methods)) => methods
+            .first()
+            .map_or(0, |method| method.arity.fixed as usize),
+        _ => 0,
+    }
 }
 
 /// What the definitions accumulate.
@@ -235,22 +270,21 @@ fn define_function(
         .signature
         .clone();
     let mut builder_context = FunctionBuilderContext::new();
-    let (no_functions, no_entries) = (HashMap::new(), HashMap::new());
-    let sites = ConstSites::default();
+    let no_entries = HashMap::new();
     let generator = FnGen::new(
         object,
         &mut context.func,
         &mut builder_context,
         pointer,
         shared.runtime,
-        &no_functions,
+        shared.functions,
         &no_entries,
         shared.strings,
-        &sites,
+        shared.sites,
         false,
         &emitted.stats,
     );
-    emit::function(generator, function)?;
+    emit::function(generator, function, shared.module)?;
     let clif = context.func.display().to_string();
     runtime_imports::define(object, id, &mut context, &mut emitted.imports)
         .map_err(|error| single(format!("define_function {}: {error}", function.name)))?;

@@ -21,6 +21,7 @@ typedef intptr_t Value;
 
 Value cljn_gc_enter(Value nslots);
 void cljn_gc_leave(Value base);
+/* `index` is an absolute shadow-stack slot: callers add their frame base. */
 void cljn_gc_set(Value index, Value value);
 Value cljn_add(Value a, Value b);
 Value cljn_mul(Value a, Value b);
@@ -60,8 +61,8 @@ Value ir_climb(Value self, int64_t argc, Value *argv);
 /* Calls the two-argument entry `f` with `a` and `b` rooted in the shadow stack. */
 static Value call2(Value (*f)(Value, int64_t, Value *), Value a, Value b) {
     Value base = cljn_gc_enter(2);
-    cljn_gc_set(0, a);
-    cljn_gc_set(1, b);
+    cljn_gc_set(base + 0, a);
+    cljn_gc_set(base + 1, b);
     Value argv[2] = {a, b};
     Value result = f(NIL, 2, argv);
     cljn_gc_leave(base);
@@ -71,7 +72,7 @@ static Value call2(Value (*f)(Value, int64_t, Value *), Value a, Value b) {
 /* Calls the one-argument entry `f` with `a`. */
 static Value call1(Value (*f)(Value, int64_t, Value *), Value a) {
     Value base = cljn_gc_enter(1);
-    cljn_gc_set(0, a);
+    cljn_gc_set(base + 0, a);
     Value argv[1] = {a};
     Value result = f(NIL, 1, argv);
     cljn_gc_leave(base);
@@ -117,30 +118,30 @@ static int test_loop(void) {
 
 /* Writes to `values` the heap values of the type tests: the four map types of
  * `cljn_mapp` (array, hash, sorted, record), a vector, and a host object.
- * GC: each is rooted in slots 0..5 of the caller's open frame before the next
- * allocation. */
+ * GC: each is rooted in slots 0..5 of the caller's open frame at `base`
+ * before the next allocation. */
 enum { TYPE_VALUES = 6 };
-static void type_values(Value *values) {
+static void type_values(Value base, Value *values) {
     Value map = cljn_map_alloc(MK_FIX(0));
-    cljn_gc_set(0, map);
+    cljn_gc_set(base + 0, map);
     Value hash = map;
-    cljn_gc_set(1, hash);
+    cljn_gc_set(base + 1, hash);
     for (int key = 0; key < 9; key++) {
         hash = cljn_assoc(hash, MK_FIX(key), MK_FIX(key));
-        cljn_gc_set(1, hash);
+        cljn_gc_set(base + 1, hash);
     }
     Value sorted = cljn_sorted_map_empty();
-    cljn_gc_set(2, sorted);
+    cljn_gc_set(base + 2, sorted);
     Value type = cljn_kw("R", 1);
-    cljn_gc_set(3, type);
+    cljn_gc_set(base + 3, type);
     Value record = cljn_make_record(type, map);
-    cljn_gc_set(3, record);
+    cljn_gc_set(base + 3, record);
     Value vector = cljn_vec_empty();
-    cljn_gc_set(4, vector);
+    cljn_gc_set(base + 4, vector);
     Value cls = cljn_sym("Host", 4);
-    cljn_gc_set(5, cls);
+    cljn_gc_set(base + 5, cls);
     Value host = cljn_host_object_new(cls, vector);
-    cljn_gc_set(5, host);
+    cljn_gc_set(base + 5, host);
     Value all[TYPE_VALUES] = {map, hash, sorted, record, vector, host};
     for (int i = 0; i < TYPE_VALUES; i++) {
         values[i] = all[i];
@@ -154,7 +155,7 @@ static void type_values(Value *values) {
 static int test_type_tests(void) {
     Value base = cljn_gc_enter(TYPE_VALUES);
     Value values[TYPE_VALUES + 2];
-    type_values(values);
+    type_values(base, values);
     values[TYPE_VALUES] = NIL;
     values[TYPE_VALUES + 1] = MK_FIX(7);
     CHECK(cljn_mapp(values[1]) == TRUEV);
@@ -179,9 +180,9 @@ static int test_roots(void) {
     CHECK(FIX(call2(ir_spread, MK_FIX(2), MK_FIX(5))) == 3);
     Value base = cljn_gc_enter(2);
     Value n = cljn_add(MK_FIX(FIX_MAX), MK_FIX(3));
-    cljn_gc_set(0, n);
+    cljn_gc_set(base + 0, n);
     Value expected = cljn_add(MK_FIX(FIX_MAX), MK_FIX(3));
-    cljn_gc_set(1, expected);
+    cljn_gc_set(base + 1, expected);
     CHECK(cljn_eq(call2(ir_climb, MK_FIX(FIX_MAX), n), expected) == TRUEV);
     CHECK(FIX(call2(ir_climb, MK_FIX(1), n)) == 4);
     cljn_gc_leave(base);

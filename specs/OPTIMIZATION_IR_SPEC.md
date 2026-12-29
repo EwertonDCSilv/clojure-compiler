@@ -82,7 +82,8 @@ The current opt-in slice delivers:
   multimethod stubs (#504);
 - `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
   `Module` to an object for the scalar subset of §7.2, with the conservative root
-  frame of `plan_roots` (#507), which no build uses yet;
+  frame of `plan_roots` (#507) and the calls and closures of #1444, which no build
+  uses yet;
 - the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
   every analyzer construct now lowers;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
@@ -683,6 +684,13 @@ Final lowering receives verified IR and:
 - checked fixnum `inc`, `dec`, `+`, `-`, `*`, comparisons, `=`, and `not`, each with
   the direct path's fast path and the catalog's runtime slow path (`cljn_add`, …);
 - `TypeTest` (#1441), through the direct path's pointer guard and type-byte test;
+- calls and closures (#1444), in the direct path's sequence of runtime calls:
+  - `Call` calls the callee's generic entry directly, with `nil` as `self`;
+  - `CallValue` and `Apply` call through `cljn_as_fn` and the entry `cljn_fn_code`
+    returns, and `Apply` spreads its sequence with `cljn_spread_args`;
+  - `FunctionRef` is the direct path's cached function constant;
+  - `MakeClosure` is `cljn_make_fn` followed by `cljn_fn_set_free` for each
+    capture, and `Capture` is `cljn_fn_free`;
 - `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
   and `Unreachable` as a trap;
 - the generic entry with its stack check and the arity dispatch over fixed-arity
@@ -690,7 +698,9 @@ Final lowering receives verified IR and:
   otherwise.
 
 Every function is exported under its name with the generic `(self, argc, argv)`
-signature, and `main` as `__cljn_ir_main` with none.
+signature, and `main` as `__cljn_ir_main` with none. A call pushes its callee and
+arguments on the shadow stack, so `argv` points into roots for the whole call, and
+pops them after it returns.
 
 Roots (#507). The backend runs `plan_roots` on each function, and the strict verifier
 (`require_root_plan`) must prove the plan. A function with planned slots:
@@ -705,7 +715,6 @@ the caller roots `argv`, and no store is elided.
 
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
-- calls and closures in #1444;
 - runtime calls, heap constants, and globals in #1445;
 - private entries, variadic methods, and dispatch stubs in #1446;
 - exception regions and `Invoke` in #1384;

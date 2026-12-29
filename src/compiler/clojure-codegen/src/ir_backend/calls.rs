@@ -1,0 +1,124 @@
+//! Emission of the IR backend's calls and closures (#1444), in the direct
+//! path's order of runtime calls.
+//!
+//! GC: every argument of a call is pushed on the shadow stack, so `argv`
+//! points into roots for the whole call, and the pushes are popped after it
+//! returns, leaving the depth unchanged. The result is unrooted; a root store
+//! of the plan follows it when it lives across a later safepoint. The
+//! operands of a closure construction, an allocating safepoint, are in frame
+//! slots of the plan, so the captures are rooted while `cljn_make_fn` runs,
+//! and `cljn_fn_set_free` does not allocate.
+//!
+//! ABI: every entry is `(self, argc, argv) -> Value`. A direct call passes
+//! `nil` as `self`, as the direct path does for a top-level function.
+
+use crate::constants::NIL;
+use crate::{CValue, FnGen};
+use cranelift_codegen::ir::{types, AbiParam, InstBuilder};
+use cranelift_module::{FuncId, Module as _};
+
+/// Calls the generic entry `callee` with the tagged `arguments`.
+pub(super) fn direct(generator: &mut FnGen<'_>, callee: FuncId, arguments: &[CValue]) -> CValue {
+    generator.stats.borrow_mut().generic_direct_calls += 1;
+    for &argument in arguments {
+        generator.gc_push_val(argument);
+    }
+    let argc = count(generator, arguments.len());
+    let argv = generator.inline_argv(argc);
+    let nil = generator.konst(NIL);
+    let function = generator.func_ref(callee);
+    generator.flush_sp();
+    let call = generator.builder.ins().call(function, &[nil, argc, argv]);
+    generator.sync_sp();
+    let result = generator.builder.inst_results(call)[0];
+    generator.gc_popn(arguments.len());
+    result
+}
+
+/// Calls the value `callee` with the tagged `arguments` through
+/// `cljn_as_fn`, which wraps a keyword or a collection and rejects any other
+/// value that is not a function.
+pub(super) fn value(generator: &mut FnGen<'_>, callee: CValue, arguments: &[CValue]) -> CValue {
+    generator.gc_push_val(callee);
+    for &argument in arguments {
+        generator.gc_push_val(argument);
+    }
+    let callee = generator.call1(generator.rt.as_fn, callee);
+    let argc = count(generator, arguments.len());
+    let result = indirect(generator, callee, argc);
+    generator.gc_popn(1 + arguments.len());
+    result
+}
+
+/// `(apply callee fixed… sequence)`: `cljn_spread_args` pushes the elements
+/// of `sequence` above the fixed arguments and returns the total count.
+pub(super) fn apply(
+    generator: &mut FnGen<'_>,
+    callee: CValue,
+    fixed: &[CValue],
+    sequence: CValue,
+) -> CValue {
+    generator.gc_push_val(callee);
+    for &argument in fixed {
+        generator.gc_push_val(argument);
+    }
+    let fixed_count = count(generator, fixed.len());
+    let total = generator.call2(generator.rt.spread_args, fixed_count, sequence);
+    let callee = generator.call1(generator.rt.as_fn, callee);
+    let result = indirect(generator, callee, total);
+    // Pop the callee, the fixed arguments, and the spread elements.
+    let pushed = generator.builder.ins().iadd_imm_s(total, 1);
+    generator.gc_popn_val(pushed);
+    result
+}
+
+/// A closure of the generic entry `function`, of callable `arity`, over the
+/// tagged `captures`, in capture order.
+pub(super) fn closure(
+    generator: &mut FnGen<'_>,
+    function: FuncId,
+    arity: usize,
+    captures: &[CValue],
+) -> CValue {
+    let code = generator.func_addr(function);
+    let arity = count(generator, arity);
+    let free = count(generator, captures.len());
+    let value = generator.call3(generator.rt.make_fn, code, arity, free);
+    for (index, &capture) in captures.iter().enumerate() {
+        let index = count(generator, index);
+        generator.call_void3(generator.rt.set_free, value, index, capture);
+    }
+    value
+}
+
+/// Capture `index` of the running closure `closure`.
+pub(super) fn capture(generator: &mut FnGen<'_>, closure: CValue, index: u32) -> CValue {
+    let index = generator.builder.ins().iconst(types::I64, i64::from(index));
+    generator.call2(generator.rt.fn_free, closure, index)
+}
+
+/// Calls the function value `callee` with the `argc` arguments on top of the
+/// shadow stack.
+fn indirect(generator: &mut FnGen<'_>, callee: CValue, argc: CValue) -> CValue {
+    let argv = generator.inline_argv(argc);
+    let code = generator.call1(generator.rt.fn_code, callee);
+    let mut signature = generator.module.make_signature();
+    signature.params.push(AbiParam::new(types::I64));
+    signature.params.push(AbiParam::new(types::I64));
+    signature.params.push(AbiParam::new(generator.ptr));
+    signature.returns.push(AbiParam::new(types::I64));
+    let signature = generator.builder.import_signature(signature);
+    generator.flush_sp();
+    let call = generator
+        .builder
+        .ins()
+        .call_indirect(signature, code, &[callee, argc, argv]);
+    generator.sync_sp();
+    generator.builder.inst_results(call)[0]
+}
+
+/// The `i64` constant `value`.
+fn count(generator: &mut FnGen<'_>, value: usize) -> CValue {
+    let value = i64::try_from(value).unwrap_or(i64::MAX);
+    generator.builder.ins().iconst(types::I64, value)
+}

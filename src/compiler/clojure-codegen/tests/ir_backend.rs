@@ -4,38 +4,18 @@
 //! the CLIF keeps each checked operation's slow path, and invalid or
 //! unsupported IR is a diagnostic, never a panic or a partial object.
 
+#[allow(dead_code)]
+mod ir_support;
+
 use clojure_codegen::{compile_ir_module, CodegenOptions};
 use clojure_ir::{
     Arity, BinaryOp, Constant, Effects, Function, FunctionBuilder, FunctionId, InstructionKind,
-    MethodEntry, Module, Representation, Terminator, TypeTestKind, UnaryOp, ValueId,
+    MethodEntry, Module, Representation, Terminator, TypeTestKind, UnaryOp,
+};
+use ir_support::{
+    checked, clif_of, fixnum, function, module, rejection, Harness, FIX_MAX, SLOW_PATH,
 };
 use std::path::PathBuf;
-use std::process::Command;
-
-/// Effects of a checked operation whose slow path may allocate and throw.
-const SLOW_PATH: Effects = Effects::MAY_ALLOCATE
-    .union(Effects::MAY_SAFEPOINT)
-    .union(Effects::MAY_THROW);
-
-/// A tagged function `name` with one method of `fixed` parameters; `body`
-/// fills the method block, receiving the builder and the parameters.
-fn function(
-    name: &str,
-    fixed: u32,
-    body: impl FnOnce(&mut FunctionBuilder, Vec<ValueId>),
-) -> Function {
-    let mut builder = FunctionBuilder::new(name);
-    builder.add_entry_parameter(Representation::CallableTagged);
-    let method = builder.create_method_block(Arity::fixed(fixed));
-    builder.terminate(Terminator::ArityDispatch(vec![MethodEntry::new(
-        Arity::fixed(fixed),
-        method,
-    )]));
-    builder.switch_to_block(method);
-    let parameters = builder.parameters(method);
-    body(&mut builder, parameters);
-    builder.finish()
-}
 
 /// `(fn [a b] (op a b))` for a checked arithmetic `op`.
 fn arithmetic(name: &str, op: BinaryOp) -> Function {
@@ -173,26 +153,6 @@ fn type_test(name: &str, kind: TypeTestKind) -> Function {
     })
 }
 
-/// The checked binary `op` on `left` and `right`, with its slow path.
-fn checked(builder: &mut FunctionBuilder, op: BinaryOp, left: ValueId, right: ValueId) -> ValueId {
-    builder.append(
-        InstructionKind::Binary { op, left, right },
-        Representation::UnknownTagged,
-        SLOW_PATH,
-        None,
-    )
-}
-
-/// A tagged fixnum constant.
-fn fixnum(builder: &mut FunctionBuilder, value: i64) -> ValueId {
-    builder.append(
-        InstructionKind::Constant(Constant::Fixnum(value)),
-        Representation::FixnumTagged,
-        Effects::none(),
-        None,
-    )
-}
-
 /// `(fn [a b] (let [s (+ a b) t (+ a a)] (- s t)))`: `s` lives across the
 /// slow path of `t`, which allocates when both overflow, without being one
 /// of its operands.
@@ -204,9 +164,6 @@ fn spread() -> Function {
         builder.terminate(Terminator::Return(difference));
     })
 }
-
-/// The largest fixnum payload, as in the runtime.
-const FIX_MAX: i64 = (1 << 62) - 1;
 
 /// `(fn [x n] (loop [acc x i n] (if (> i FIX_MAX) (recur (+ acc 1) (- i 1)) acc)))`:
 /// the loop carries `acc` across the slow path of `(- i 1)`, which allocates
@@ -256,30 +213,6 @@ fn climb() -> Function {
     })
 }
 
-/// A `main` that returns nil.
-fn main_function() -> Function {
-    let mut builder = FunctionBuilder::new("main");
-    let nil = builder.append(
-        InstructionKind::Constant(Constant::Nil),
-        Representation::NilImmediate,
-        Effects::none(),
-        None,
-    );
-    builder.terminate(Terminator::Return(nil));
-    builder.finish()
-}
-
-/// A module of `functions` and a `main` that returns nil.
-fn module(functions: Vec<Function>) -> Module {
-    let mut module = Module::default();
-    for function in functions {
-        module.add_function(function);
-    }
-    let main = module.add_function(main_function());
-    module.main = Some(main);
-    module
-}
-
 /// The scalar module the C harness calls.
 fn scalar_module() -> Module {
     module(vec![
@@ -297,62 +230,9 @@ fn scalar_module() -> Module {
     ])
 }
 
-/// The error message of compiling `module`.
-fn rejection(module: &Module) -> String {
-    let errors = compile_ir_module(module, CodegenOptions::default())
-        .err()
-        .expect("the module is rejected");
-    errors
-        .items
-        .iter()
-        .map(|diagnostic| diagnostic.message.clone())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 #[test]
 fn the_scalar_subset_runs_through_the_c_harness() {
-    let compiled = compile_ir_module(&scalar_module(), CodegenOptions::default())
-        .unwrap_or_else(|errors| panic!("{:?}", errors.items));
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let directory = std::env::temp_dir().join(format!("cljn-ir-backend-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
-    let object = directory.join("ir.o");
-    std::fs::write(&object, &compiled.object.object).unwrap();
-    let executable = directory.join("ir_backend");
-    let cc = std::env::var_os("CC").unwrap_or_else(|| "cc".into());
-    let build = Command::new(cc)
-        .args(["-std=c11", "-O0", "-g", "-Wall", "-Wextra", "-Werror"])
-        .arg("-Wno-misleading-indentation")
-        .arg(manifest.join("runtime/runtime_all.c"))
-        .arg(manifest.join("tests/c/ir_backend.c"))
-        .arg(&object)
-        .arg("-o")
-        .arg(&executable)
-        .arg("-lm")
-        .output()
-        .expect("invoca o compilador C");
-    assert!(
-        build.status.success(),
-        "{}",
-        String::from_utf8_lossy(&build.stderr)
-    );
-    for environment in [None, Some(("CLJN_GC_STRESS", "1"))] {
-        let mut command = Command::new(&executable);
-        command.envs(environment);
-        let run = command.output().expect("executa o harness");
-        assert!(
-            run.status.success(),
-            "{:?}\n{}",
-            environment,
-            String::from_utf8_lossy(&run.stderr)
-        );
-        assert_eq!(
-            String::from_utf8_lossy(&run.stdout),
-            "ir backend harness: ok\n"
-        );
-    }
-    let _ = std::fs::remove_dir_all(&directory);
+    Harness::build(&scalar_module(), "ir_backend").expect_ok("ir backend harness: ok\n");
 }
 
 #[test]
@@ -485,17 +365,6 @@ fn an_unboxed_result_of_a_checked_operation_is_rejected() {
         rejection(&module(vec![unboxed])),
         "ir_unboxed: resultado unboxed de operação checked exige prova de intervalo (#516)"
     );
-}
-
-/// The CLIF of `name` in `module`.
-fn clif_of(module: &Module, name: &str) -> String {
-    let compiled = compile_ir_module(module, CodegenOptions::default()).unwrap();
-    compiled
-        .clif
-        .into_iter()
-        .find(|(symbol, _)| symbol == name)
-        .map(|(_, clif)| clif)
-        .unwrap_or_else(|| panic!("CLIF of {name}"))
 }
 
 /// Each type test's CLIF equals its golden in `tests/golden/ir_backend`: the

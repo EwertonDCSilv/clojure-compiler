@@ -41,7 +41,13 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         InstructionKind::Constant(_)
         | InstructionKind::Copy(_)
         | InstructionKind::TypeTest { .. }
-        | InstructionKind::RootStore { .. } => None,
+        | InstructionKind::RootStore { .. }
+        | InstructionKind::Call { .. }
+        | InstructionKind::CallValue { .. }
+        | InstructionKind::Apply { .. }
+        | InstructionKind::FunctionRef(_)
+        | InstructionKind::MakeClosure { .. }
+        | InstructionKind::Capture { .. } => None,
         InstructionKind::Unary { op, .. } => return check_result(instruction, *op != UnaryOp::Not),
         InstructionKind::Binary { op, .. } => return check_result(instruction, is_arithmetic(*op)),
         InstructionKind::Guard { .. } => Some(("Guard", 513)),
@@ -49,12 +55,6 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         InstructionKind::LoadConstant(_) => Some(("LoadConstant", 1445)),
         InstructionKind::GlobalRead(_) => Some(("GlobalRead", 1445)),
         InstructionKind::GlobalDefine { .. } => Some(("GlobalDefine", 1445)),
-        InstructionKind::Capture { .. } => Some(("Capture", 1444)),
-        InstructionKind::FunctionRef(_) => Some(("FunctionRef", 1444)),
-        InstructionKind::MakeClosure { .. } => Some(("MakeClosure", 1444)),
-        InstructionKind::Call { .. } => Some(("Call", 1444)),
-        InstructionKind::CallValue { .. } => Some(("CallValue", 1444)),
-        InstructionKind::Apply { .. } => Some(("Apply", 1444)),
         InstructionKind::SaveState(_) => Some(("SaveState", 1384)),
         InstructionKind::RestoreState { .. } => Some(("RestoreState", 1384)),
     };
