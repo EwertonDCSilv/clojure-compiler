@@ -22,6 +22,7 @@ use clojure_span::Span;
 use std::collections::BTreeMap;
 
 mod calls;
+mod globals;
 mod primitive;
 mod sequences;
 

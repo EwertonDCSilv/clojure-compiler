@@ -15,7 +15,7 @@ use clojure_ir::{Effects, FunctionId, InstructionKind, Representation, ValueId};
 use clojure_span::Span;
 
 /// Effects of a call: the callee may run any code.
-const CALL: Effects = Effects::READS_STATE
+pub(super) const CALL: Effects = Effects::READS_STATE
     .union(Effects::WRITES_STATE)
     .union(Effects::MAY_ALLOCATE)
     .union(Effects::MAY_SAFEPOINT)
@@ -27,7 +27,8 @@ const CLOSURE: Effects = Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT);
 
 impl Lowerer<'_> {
     /// Lowers a form that produces a value without control flow: a call, a
-    /// function value, a closure, a capture, or a literal.
+    /// function value, a closure, a capture, a global access, a record, a
+    /// registration, or a literal.
     pub(super) fn value(&mut self, ast: &Ast) -> Result<Flow, LowerError> {
         match ast {
             Ast::Call { callee, args, span } => match callee {
@@ -51,6 +52,18 @@ impl Lowerer<'_> {
                 ..
             } => self.make_closure(lambda, captures, *span),
             Ast::Capture(index) => self.capture(*index),
+            Ast::GlobalRef(index) => Ok(Some(self.global_read(*index))),
+            Ast::DefGlobal { index, value, span } => self.global_define(*index, value, *span),
+            Ast::MakeRecord { type_name, fields } => self.make_record(type_name, fields),
+            Ast::RegisterMethod {
+                method_id,
+                key,
+                impl_fn,
+            } => self.register_method(*method_id, key, impl_fn),
+            Ast::RegisterMulti {
+                method_id,
+                dispatch_fn,
+            } => self.register_multi(*method_id, dispatch_fn),
             Ast::VecLit(_) | Ast::SetLit(_) | Ast::MapLit(_) if !is_constant(ast) => {
                 self.collection_literal(ast)
             }

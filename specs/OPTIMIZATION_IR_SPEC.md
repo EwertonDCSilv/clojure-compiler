@@ -78,6 +78,8 @@ The current opt-in slice delivers:
   operation's row, without fast paths, and computed collection literals;
 - the lowering of `try`, `catch`, and `finally` (#503) as the runtime call
   `cljn_try` over closures of the analyzer's thunks;
+- the lowering of `def` globals, records, method registrations, and protocol and
+  multimethod stubs (#504);
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
   the 242 concrete primitive operations (§6.4.1);
 - active conformance execution in either mode; and
@@ -272,7 +274,7 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-**Implemented model (#496); lowering partly implemented (#499, #501, #1435, #503), Planned (#504).** The IR is a
+**Implemented model (#496); lowering implemented (#499, #501, #1435, #503, #504) except the inline tag tests (#505).** The IR is a
 control-flow graph with block parameters rather than implicit AST nesting or mutable
 local slots:
 
@@ -444,10 +446,10 @@ map. No construct is silently left in the AST.
 | `FnMethod` (`params`, `rest`) | method block of `ArityDispatch`, then a header that method `recur` re-enters | **Implemented** (#499) |
 | `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | **Implemented** (#501) |
 | `FnRef` | `FunctionRef` | **Implemented** (#501) |
-| `Dispatch::Protocol`, `Dispatch::Multi` | `ForwardDispatch` | #504 |
+| `Dispatch::Protocol`, `Dispatch::Multi` | an entry that ends in `ForwardDispatch` | **Implemented** (#504) |
 | `MethodOptimization.specialized_fixnum_abi` | private `Function` | **Planned**: an optimization; #501 chooses no private entry |
 | `Program.main_body`, `main_local_count` | `Module.main` | **Implemented** (#499) |
-| `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | #504 |
+| `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | **Implemented** (#504) |
 | `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
 | `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | **Implemented** (#499) |
 | `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | **Implemented** (#499) |
@@ -458,7 +460,7 @@ map. No construct is silently left in the AST.
 | `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | `RuntimeCall cljn_try` over closures | **Implemented** (#503, D52) |
-| `MakeRecord`, `RegisterMethod`, `RegisterMulti` | runtime calls | #504 |
+| `MakeRecord`, `RegisterMethod`, `RegisterMulti` | runtime calls | **Implemented** (#504) |
 
 `LoadConstant` declares the effects of the backend's constant cache: the evaluation
 that builds the constant reads state, allocates, and may reach a safepoint.
@@ -532,6 +534,27 @@ On the caller's side, the call is a safepoint, so the root plan roots its three
 closure operands, along with every heap value live after it. An exception that leaves
 `cljn_try` unwinds the caller's frame too, through an enclosing handler that restores
 its own saved depth.
+
+Globals, records, and dispatch (#504):
+
+- **Globals:** `main` initializes the globals in source order. A `DefGlobal` evaluates
+  its value, then `GlobalDefine` writes state and the form yields nil. The global's
+  slot is a permanent root. Every `GlobalRef` is a `GlobalRead` that reads state, so
+  no pass may treat it as a constant: a later `def` can run between two reads.
+- **Records:** `MakeRecord` evaluates its fields in declaration order and builds their
+  map as the direct path does. The map is `cljn_map_alloc` and `cljn_map_set` of an
+  array map of any size, with `cljn_map_unique` only when two field names can repeat.
+  Then the record type's keyword constant is loaded, and `cljn_make_record` builds the
+  record.
+- **Registrations:** `RegisterMethod` calls `cljn_register_method(method, key,
+  implementation)`, and `RegisterMulti` calls `cljn_multi_register(method, dispatch)`.
+  Each passes the identifier as a `FixnumUnboxed` constant and yields nil. Both calls
+  declare every effect, so they keep their order relative to the calls whose dispatch
+  they change.
+- **Stubs:** a protocol-method or multimethod stub is a function whose only block
+  takes `self` and ends in `ForwardDispatch`. It forwards the received arguments to
+  the protocol lookup, with the missing-implementation message, or to the multimethod
+  dispatcher with its `:default` fallback.
 
 #### 6.4.1 Primitive catalog
 

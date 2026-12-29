@@ -5,7 +5,8 @@
 
 use clojure_analyzer::{analyze, Ast, Callee, Function, Prim, Program};
 use clojure_ir::{
-    print_module, verify_module, InstructionKind, Module, Representation, Terminator, VerifyOptions,
+    print_module, verify_module, DispatchTarget, InstructionKind, Module, Representation,
+    Terminator, VerifyOptions,
 };
 use clojure_ir_lower::{lower_program, lowering_owner, LowerErrorKind};
 
@@ -167,19 +168,11 @@ fn a_join_reached_only_by_recur_or_throw_is_not_created() {
 
 #[test]
 fn unsupported_constructs_name_their_owner() {
-    for (source, message) in [
-        // Functions lower before main, so the lambda body fails first.
-        (
-            "(fn [x] (map? x))",
-            "__lambda_0: teste de tipo de primitiva ainda não tem lowering para o IR (#505)",
-        ),
-        (
-            "(def x 1)",
-            "main: DefGlobal ainda não tem lowering para o IR (#504)",
-        ),
-    ] {
-        assert_eq!(error(source), message, "{source}");
-    }
+    // Functions lower before main, so the lambda body fails first.
+    assert_eq!(
+        error("(fn [x] (map? x)) (map? 1)"),
+        "__lambda_0: teste de tipo de primitiva ainda não tem lowering para o IR (#505)"
+    );
 }
 
 /// A program whose main is `body`.
@@ -224,26 +217,36 @@ fn invalid_input_is_an_error() {
 }
 
 #[test]
-fn a_dispatch_stub_is_not_lowered_yet() {
+fn a_dispatch_stub_has_only_an_entry_that_forwards() {
     let protocol = clojure_analyzer::Dispatch::Protocol {
         mid: 1,
-        missing: String::new(),
+        missing: "sem método: ".into(),
     };
-    for (dispatch, message) in [
+    for (dispatch, target) in [
         (
             protocol,
-            "user__m: stub de protocolo ainda não tem lowering para o IR (#504)",
+            DispatchTarget::Protocol {
+                method_id: 1,
+                missing: "sem método: ".into(),
+            },
         ),
         (
-            clojure_analyzer::Dispatch::Multi(1),
-            "user__m: stub de multimétodo ainda não tem lowering para o IR (#504)",
+            clojure_analyzer::Dispatch::Multi(2),
+            DispatchTarget::Multi { method_id: 2 },
         ),
     ] {
         let mut program = main_only(Ast::Nil);
         program
             .functions
             .push(Function::stub("user__m".into(), dispatch, None));
-        assert_eq!(lower_program(&program).unwrap_err().to_string(), message);
+        let module = lower_program(&program).unwrap();
+        verify_module(&module, VerifyOptions::default()).unwrap();
+        let stub = &module.functions[0];
+        assert_eq!(stub.blocks.len(), 1);
+        assert_eq!(
+            stub.blocks[0].terminator,
+            Terminator::ForwardDispatch(target)
+        );
     }
 }
 
@@ -277,7 +280,7 @@ fn the_coverage_map_names_every_ast_family() {
         (try_call, None),
         (call, None),
         (Ast::Capture(0), None),
-        (Ast::GlobalRef(0), Some(504)),
+        (Ast::GlobalRef(0), None),
     ];
     for (ast, owner) in cases {
         assert_eq!(lowering_owner(&ast), owner, "{ast:?}");

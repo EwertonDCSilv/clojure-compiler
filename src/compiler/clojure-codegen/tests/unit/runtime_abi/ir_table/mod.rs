@@ -3,7 +3,8 @@
 //! `runtime/abi.tsv` with the row's arity and at least its GC effects, the
 //! result facts match the ones the direct path uses, and compiling each
 //! primitive imports a symbol its row names. The IR lowering of every
-//! primitive call and computed collection literal (#1435) satisfies the ABI.
+//! primitive call and computed collection literal (#1435), record, and
+//! registration (#504) satisfies the ABI.
 
 use super::AbiRuntimeTable;
 use crate::value::{prim_fixnum_result, prim_imm_result};
@@ -190,5 +191,30 @@ fn every_lowered_primitive_call_satisfies_the_abi() {
     ] {
         let case = format!("{literal:?}");
         check_lowered_calls(&returning(literal, 1), &case);
+    }
+}
+
+#[test]
+fn lowered_records_and_registrations_satisfy_the_abi() {
+    let local = || Box::new(Ast::Local(0));
+    for body in [
+        Ast::MakeRecord {
+            type_name: "R".into(),
+            fields: vec![("a".into(), Ast::Local(0)), ("b".into(), Ast::Int(2))],
+        },
+        Ast::RegisterMethod {
+            method_id: 3,
+            key: Box::new(Ast::Keyword("k".into())),
+            impl_fn: local(),
+        },
+        Ast::RegisterMulti {
+            method_id: 4,
+            dispatch_fn: local(),
+        },
+    ] {
+        let case = format!("{body:?}");
+        let program = returning(body, 1);
+        assert!(lower_program(&program).is_ok(), "{case} lowers");
+        check_lowered_calls(&program, &case);
     }
 }

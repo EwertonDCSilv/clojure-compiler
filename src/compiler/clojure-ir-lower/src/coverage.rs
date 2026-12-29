@@ -30,18 +30,18 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::MakeFn { .. }
         | Ast::VecLit(_)
         | Ast::SetLit(_)
-        | Ast::MapLit(_) => None,
+        | Ast::MapLit(_)
+        | Ast::GlobalRef(_)
+        | Ast::DefGlobal { .. }
+        | Ast::MakeRecord { .. }
+        | Ast::RegisterMethod { .. }
+        | Ast::RegisterMulti { .. } => None,
         Ast::Call { callee, .. } => match callee {
             Callee::Prim(prim) | Callee::ProvenFixnumPrim(prim) if is_type_test(*prim) => {
                 Some(("teste de tipo de primitiva", 505))
             }
             Callee::Prim(_) | Callee::ProvenFixnumPrim(_) | Callee::Fn(_) => None,
         },
-        Ast::GlobalRef(_) => Some(("GlobalRef", 504)),
-        Ast::DefGlobal { .. } => Some(("DefGlobal", 504)),
-        Ast::MakeRecord { .. } => Some(("MakeRecord", 504)),
-        Ast::RegisterMethod { .. } => Some(("RegisterMethod", 504)),
-        Ast::RegisterMulti { .. } => Some(("RegisterMulti", 504)),
     }
 }
 

@@ -5,17 +5,18 @@
 //! method's slots, so a method `recur` re-enters the header, not the dispatch.
 //! Parameters occupy slots `0..n`, then the rest sequence, which the generic
 //! entry builds (D48). A lambda's `self` is the closure whose captures its
-//! body reads (#501). Protocol and multimethod stubs belong to #504. No
+//! body reads (#501). A protocol-method or multimethod stub has only its
+//! entry, which ends in `ForwardDispatch` to the runtime dispatcher (#504). No
 //! ADR-0015 private entry is chosen: the generic entry lowered here is valid
 //! for every caller.
 
-use crate::error::{LowerError, LowerErrorKind};
+use crate::error::LowerError;
 use crate::expression::Lowerer;
 use crate::linkage::Linkage;
 use clojure_analyzer::{Ast, Dispatch, FnMethod, Function as AstFunction};
 use clojure_ir::{
-    Arity, Constant, Effects, Function, InstructionKind, MethodEntry, Module, Representation,
-    Terminator,
+    Arity, Constant, DispatchTarget, Effects, Function, InstructionKind, MethodEntry, Module,
+    Representation, Terminator,
 };
 
 /// Lowers `function` into one tagged IR function.
@@ -29,17 +30,15 @@ pub(crate) fn lower_function(
     linkage: &mut Linkage,
 ) -> Result<Function, LowerError> {
     let mut lowerer = Lowerer::new(&function.name, function.span, module, linkage);
-    let not_yet = match function.dispatch {
-        Dispatch::None => None,
-        Dispatch::Protocol { .. } => Some(("stub de protocolo", 504)),
-        Dispatch::Multi { .. } => Some(("stub de multimétodo", 504)),
-    };
-    if let Some((construct, owner)) = not_yet {
-        return Err(lowerer.error(LowerErrorKind::Unsupported { construct, owner }));
-    }
     let this = lowerer
         .builder
         .add_entry_parameter(Representation::CallableTagged);
+    if let Some(target) = dispatch_target(&function.dispatch) {
+        lowerer
+            .builder
+            .terminate(Terminator::ForwardDispatch(target));
+        return Ok(lowerer.builder.finish());
+    }
     if function.is_lambda {
         lowerer.enter_closure(this);
     }
@@ -53,6 +52,19 @@ pub(crate) fn lower_function(
     let captures = lowerer.captures_read();
     lowerer.builder.set_captures(captures);
     Ok(lowerer.builder.finish())
+}
+
+/// The runtime dispatcher a protocol-method or multimethod stub forwards its
+/// arguments to, or `None` for an ordinary function.
+fn dispatch_target(dispatch: &Dispatch) -> Option<DispatchTarget> {
+    match dispatch {
+        Dispatch::None => None,
+        Dispatch::Protocol { mid, missing } => Some(DispatchTarget::Protocol {
+            method_id: *mid,
+            missing: missing.clone(),
+        }),
+        Dispatch::Multi(mid) => Some(DispatchTarget::Multi { method_id: *mid }),
+    }
 }
 
 /// One method block per method of `methods`, in order, with its arity.

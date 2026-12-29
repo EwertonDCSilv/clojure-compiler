@@ -5,8 +5,10 @@
 //! [`lower_program`] lowers values and control flow: literals, locals, `do`,
 //! `let`, `if`, `loop`, `recur`, `throw`, method parameters and arity dispatch,
 //! and `main`. It also lowers direct and indirect calls, `apply`, function
-//! values, closures, and captures through the generic entry (#501). Every
-//! other construct is an error naming the issue that owns
+//! values, closures, and captures through the generic entry (#501), and
+//! `def` globals, records, method registrations, and protocol and
+//! multimethod stubs (#504). Every other construct is an error naming the
+//! issue that owns
 //! its lowering ([`lowering_owner`]); nothing is left silently unlowered. The
 //! lowering performs no optimization.
 //!

@@ -9,6 +9,14 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-ir-lower` lowers `def` globals, records, method registrations, and protocol
+  and multimethod stubs (#504). No build uses the lowering yet, and every analyzer
+  construct except the three inline tag tests (#505) now lowers.
+  - Globals initialize in source order. Every read is a state read, never a constant.
+  - A record builds its field map and then `cljn_make_record`, as the direct path does.
+  - Registrations declare every effect, so they keep their order around the calls
+    whose dispatch they change.
+  - A stub is a single entry block that forwards to the runtime dispatcher.
 - `clojure-ir-lower` lowers `try`, `catch`, and `finally` (#503). No build uses the
   lowering yet.
   - As on the direct path, the analyzer's three thunks become closures, a missing

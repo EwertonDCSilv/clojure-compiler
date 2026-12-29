@@ -165,7 +165,7 @@ impl Lowerer<'_> {
 
     /// A map of the alternating keys and values of `values`, finished by the
     /// uniqueness pass when its keys need one.
-    fn hash_map(
+    pub(super) fn hash_map(
         &mut self,
         call: &PrimitiveCall<'_>,
         values: Vec<ValueId>,
@@ -222,7 +222,7 @@ impl Lowerer<'_> {
     }
 
     /// An untagged count, index, or flag word passed to the runtime.
-    fn untagged(&mut self, value: i64) -> ValueId {
+    pub(super) fn untagged(&mut self, value: i64) -> ValueId {
         self.constant(Constant::Fixnum(value), Representation::FixnumUnboxed)
     }
 }
