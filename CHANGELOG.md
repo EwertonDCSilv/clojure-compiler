@@ -20,6 +20,17 @@ tags.
   `erro: CLJN_GC_VERIFY: barreira de escrita ausente` when the full mark reaches an
   object the minor marking missed, naming its type and the type of an object that
   holds it. The C harnesses run under `CLJN_GC_STRESS=1 CLJN_GC_VERIFY=1` too.
+- `scripts/perf-compare-table.py` and `scripts/perf-compare-charts.py` (#1174) compare
+  three compilers case by case from recorded benchmark data: master (a recorded A/B),
+  a base candidate and a candidate. The table gives one Markdown row per case of the
+  five suites, with instructions, CPU and maximum RSS of each side, the candidate's
+  change against the other two, its output against the base and its gate D72 verdict.
+  The charts draw one PNG per suite with both changes per case (matplotlib). Nothing
+  is aggregated. `make perf-compare` (or `perf-compare-table`, `perf-compare-charts`)
+  runs them with `PERF_MASTER_DIR`, `PERF_BASE_DIR`, `PERF_CANDIDATE_DIR`, the
+  `PERF_CONFIG_*` texts and `PERF_COMPARE_OUT` (default `target/perf-compare`);
+  `PERF_COMPARE_PYTHON` names an interpreter with matplotlib.
+  `make test-perf-compare` runs their unit contracts.
 - `make gc-write-inventory` and `make gc-write-inventory-check` (#1173) scan the C
   runtime for stores of a Value into a heap object. The check fails on a store that
   does not go through `GC_WRITE`, `GC_INIT` or `GC_DIRTY`, and keeps
