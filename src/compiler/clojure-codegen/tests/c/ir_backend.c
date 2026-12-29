@@ -25,6 +25,16 @@ void cljn_gc_set(Value index, Value value);
 Value cljn_add(Value a, Value b);
 Value cljn_mul(Value a, Value b);
 Value cljn_eq(Value a, Value b);
+Value cljn_map_alloc(Value n);
+Value cljn_vec_empty(void);
+Value cljn_sym(const char *p, long len);
+Value cljn_host_object_new(Value cls, Value fields);
+Value cljn_mapp(Value x);
+Value cljn_assoc(Value coll, Value k, Value v);
+Value cljn_sorted_map_empty(void);
+Value cljn_kw(const char *p, long len);
+Value cljn_make_record(Value type_name, Value map);
+Value cljn_vectorp(Value x);
 
 Value ir_add(Value self, int64_t argc, Value *argv);
 Value ir_mul(Value self, int64_t argc, Value *argv);
@@ -32,6 +42,9 @@ Value ir_add5(Value self, int64_t argc, Value *argv);
 Value ir_truth(Value self, int64_t argc, Value *argv);
 Value ir_not(Value self, int64_t argc, Value *argv);
 Value ir_max(Value self, int64_t argc, Value *argv);
+Value ir_vectorp(Value self, int64_t argc, Value *argv);
+Value ir_hostp(Value self, int64_t argc, Value *argv);
+Value ir_mapp(Value self, int64_t argc, Value *argv);
 
 #define CHECK(condition)                                                        \
     do {                                                                        \
@@ -100,8 +113,62 @@ static int test_loop(void) {
     return 0;
 }
 
+/* Writes to `values` the heap values of the type tests: the four map types of
+ * `cljn_mapp` (array, hash, sorted, record), a vector, and a host object.
+ * GC: each is rooted in slots 0..5 of the caller's open frame before the next
+ * allocation. */
+enum { TYPE_VALUES = 6 };
+static void type_values(Value *values) {
+    Value map = cljn_map_alloc(MK_FIX(0));
+    cljn_gc_set(0, map);
+    Value hash = map;
+    cljn_gc_set(1, hash);
+    for (int key = 0; key < 9; key++) {
+        hash = cljn_assoc(hash, MK_FIX(key), MK_FIX(key));
+        cljn_gc_set(1, hash);
+    }
+    Value sorted = cljn_sorted_map_empty();
+    cljn_gc_set(2, sorted);
+    Value type = cljn_kw("R", 1);
+    cljn_gc_set(3, type);
+    Value record = cljn_make_record(type, map);
+    cljn_gc_set(3, record);
+    Value vector = cljn_vec_empty();
+    cljn_gc_set(4, vector);
+    Value cls = cljn_sym("Host", 4);
+    cljn_gc_set(5, cls);
+    Value host = cljn_host_object_new(cls, vector);
+    cljn_gc_set(5, host);
+    Value all[TYPE_VALUES] = {map, hash, sorted, record, vector, host};
+    for (int i = 0; i < TYPE_VALUES; i++) {
+        values[i] = all[i];
+    }
+}
+
+/* The inline type tests on every map type, a vector, a host object, nil, and
+ * a fixnum: each accepts only its own types, and `map?` and the vector test
+ * agree with `cljn_mapp` and `cljn_vectorp`, as the direct path's inline tests
+ * do. The heap values stay rooted in one frame for the whole test. */
+static int test_type_tests(void) {
+    Value base = cljn_gc_enter(TYPE_VALUES);
+    Value values[TYPE_VALUES + 2];
+    type_values(values);
+    values[TYPE_VALUES] = NIL;
+    values[TYPE_VALUES + 1] = MK_FIX(7);
+    CHECK(cljn_mapp(values[1]) == TRUEV);
+    for (int i = 0; i < TYPE_VALUES + 2; i++) {
+        CHECK(call1(ir_mapp, values[i]) == (i < 4 ? TRUEV : FALSEV));
+        CHECK(call1(ir_vectorp, values[i]) == (i == 4 ? TRUEV : FALSEV));
+        CHECK(call1(ir_hostp, values[i]) == (i == 5 ? TRUEV : FALSEV));
+        CHECK(call1(ir_mapp, values[i]) == cljn_mapp(values[i]));
+        CHECK(call1(ir_vectorp, values[i]) == cljn_vectorp(values[i]));
+    }
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
-    if (test_checked_arithmetic() || test_truthiness() || test_loop()) {
+    if (test_checked_arithmetic() || test_truthiness() || test_loop() || test_type_tests()) {
         return 1;
     }
     printf("ir backend harness: ok\n");

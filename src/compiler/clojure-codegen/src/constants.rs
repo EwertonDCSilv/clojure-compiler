@@ -56,6 +56,15 @@ pub(crate) fn type_test_tags(prim: Prim) -> Option<&'static [i64]> {
         _ => None,
     }
 }
+/// The object type tags of the IR's inline type test `kind` (#1441), the
+/// same as those of its primitive in [`type_test_tags`].
+pub(crate) fn ir_type_test_tags(kind: clojure_ir::TypeTestKind) -> &'static [i64] {
+    match kind {
+        clojure_ir::TypeTestKind::PersistentVector => &[T_VEC],
+        clojure_ir::TypeTestKind::HostObject => &[T_HOST],
+        clojure_ir::TypeTestKind::Map => &MAP_TYPES,
+    }
+}
 /// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
 pub(crate) const GC_STACK_CAP: i64 = 1 << 22;
 /// Number of slots in the runtime constant cache `cljn_const_cache`, which keeps

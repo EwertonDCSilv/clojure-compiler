@@ -7,7 +7,7 @@
 use clojure_codegen::{compile_ir_module, CodegenOptions};
 use clojure_ir::{
     Arity, BinaryOp, Constant, Effects, Function, FunctionBuilder, FunctionId, InstructionKind,
-    MethodEntry, Module, Representation, Terminator, UnaryOp, ValueId,
+    MethodEntry, Module, Representation, Terminator, TypeTestKind, UnaryOp, ValueId,
 };
 use std::path::PathBuf;
 use std::process::Command;
@@ -157,6 +157,22 @@ fn max() -> Function {
     })
 }
 
+/// `(fn [x] (test x))` for the inline type test `kind`.
+fn type_test(name: &str, kind: TypeTestKind) -> Function {
+    function(name, 1, |builder, parameters| {
+        let result = builder.append(
+            InstructionKind::TypeTest {
+                kind,
+                value: parameters[0],
+            },
+            Representation::BooleanImmediate,
+            Effects::none(),
+            None,
+        );
+        builder.terminate(Terminator::Return(result));
+    })
+}
+
 /// A `main` that returns nil.
 fn main_function() -> Function {
     let mut builder = FunctionBuilder::new("main");
@@ -190,6 +206,9 @@ fn scalar_module() -> Module {
         truth(),
         not(),
         max(),
+        type_test("ir_vectorp", TypeTestKind::PersistentVector),
+        type_test("ir_hostp", TypeTestKind::HostObject),
+        type_test("ir_mapp", TypeTestKind::Map),
     ])
 }
 
@@ -276,6 +295,9 @@ fn the_clif_keeps_the_slow_path_of_a_checked_operation() {
             "ir_truth",
             "ir_not",
             "ir_max",
+            "ir_vectorp",
+            "ir_hostp",
+            "ir_mapp",
             "__cljn_ir_main"
         ]
     );
@@ -384,4 +406,33 @@ fn an_unboxed_result_of_a_checked_operation_is_rejected() {
         rejection(&module(vec![unboxed])),
         "ir_unboxed: resultado unboxed de operação checked exige prova de intervalo (#516)"
     );
+}
+
+/// The CLIF of `name` in the scalar module.
+fn clif_of(name: &str) -> String {
+    let compiled = compile_ir_module(&scalar_module(), CodegenOptions::default()).unwrap();
+    compiled
+        .clif
+        .into_iter()
+        .find(|(symbol, _)| symbol == name)
+        .map(|(_, clif)| clif)
+        .unwrap_or_else(|| panic!("CLIF of {name}"))
+}
+
+/// Each type test's CLIF equals its golden in `tests/golden/ir_backend`: the
+/// direct path's pointer guard, the type-byte load, and one comparison per
+/// accepted type. `CLJN_IR_BACKEND_DUMP=1` rewrites the goldens, whose diff
+/// must then be reviewed.
+#[test]
+fn each_type_test_matches_its_golden_clif() {
+    let golden = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/ir_backend");
+    for name in ["ir_vectorp", "ir_hostp", "ir_mapp"] {
+        let path = golden.join(format!("{name}.clif"));
+        let clif = clif_of(name);
+        if std::env::var_os("CLJN_IR_BACKEND_DUMP").is_some() {
+            std::fs::write(&path, &clif).unwrap();
+        }
+        let expected = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(clif, expected, "{name}");
+    }
 }

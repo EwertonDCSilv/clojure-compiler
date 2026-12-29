@@ -9,6 +9,13 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The optimization IR gains the pure `TypeTest` instruction (#1441). `map?`, the
+  persistent-vector test, and the host-object test lower to it, so every analyzer
+  construct now lowers. No build uses the lowering or the backend yet.
+  - The verifier requires a tagged operand and an immediate boolean result.
+  - The IR backend emits the direct path's inline test, which now shares its code
+    with the backend. A C harness checks every map type, a vector, a host object,
+    nil, and a fixnum against `cljn_mapp` and `cljn_vectorp`.
 - `clojure-codegen` compiles a verified IR module to an object for the scalar subset
   (#505), without the AST emitter. No build uses the backend yet.
   - It covers blocks and their parameters, constants, checked fixnum arithmetic and

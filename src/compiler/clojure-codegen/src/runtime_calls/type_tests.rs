@@ -143,6 +143,15 @@ impl FnGen<'_> {
     /// object whose type byte is one of `tags`.
     fn type_test_operand(&mut self, arg: &Ast, tags: &[i64]) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(arg)?;
+        let matches = self.type_test_value(value, tags);
+        self.gc_popn(pushed as usize);
+        Ok(matches)
+    }
+
+    /// An `i8` that is nonzero when the tagged `value` is a heap object whose
+    /// type byte is one of `tags` (non-empty). The IR backend emits its
+    /// `TypeTest` through it too (#1441).
+    pub(crate) fn type_test_value(&mut self, value: CValue, tags: &[i64]) -> CValue {
         let header = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I8);
@@ -162,8 +171,7 @@ impl FnGen<'_> {
         self.builder.ins().jump(merge, &[matches.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(pushed as usize);
-        Ok(self.builder.block_params(merge)[0])
+        self.builder.block_params(merge)[0]
     }
 
     /// Whether the loaded type byte `ty` equals one of `tags` (non-empty).

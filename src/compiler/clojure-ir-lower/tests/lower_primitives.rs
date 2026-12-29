@@ -8,7 +8,8 @@ use clojure_analyzer::{
     analyze, Ast, Callee, FnMethod, Function, HostObjectOp, Prim, Program, QueryOp,
 };
 use clojure_ir::{
-    print_module, verify_module, Constant, InstructionKind, Module, Representation, VerifyOptions,
+    print_module, verify_module, Constant, Effects, InstructionKind, Module, Representation,
+    TypeTestKind, VerifyOptions,
 };
 use clojure_ir_lower::{descriptor, lower_program, LowerErrorKind, PrimArity, PRIMITIVES};
 
@@ -102,14 +103,63 @@ fn every_primitive_lowers_to_its_row_symbols_or_names_its_owner() {
             }
         }
     }
-    // Only the three inline tag tests (#1441) remain.
-    let tag_tests = [
-        Prim::Query(QueryOp::PersistentVectorP),
-        Prim::HostObject(HostObjectOp::IsHost),
-        Prim::MapP,
+    assert!(unsupported.is_empty(), "{unsupported:?}");
+}
+
+#[test]
+fn inline_type_tests_lower_to_a_pure_type_test() {
+    let tests = [
+        (
+            Prim::Query(QueryOp::PersistentVectorP),
+            TypeTestKind::PersistentVector,
+        ),
+        (
+            Prim::HostObject(HostObjectOp::IsHost),
+            TypeTestKind::HostObject,
+        ),
+        (Prim::MapP, TypeTestKind::Map),
     ];
-    let expected: Vec<_> = tag_tests.map(|prim| (prim, 1441)).into();
-    assert_eq!(unsupported, expected);
+    for (prim, expected) in tests {
+        let module = lower_program(&calling(prim, 1)).unwrap_or_else(|error| panic!("{error}"));
+        verify_module(&module, VerifyOptions::default()).unwrap();
+        assert_eq!(calls(&module, "user__f"), Vec::<String>::new(), "{prim:?}");
+        let function = &module.functions[0];
+        let instructions: Vec<_> = function
+            .blocks
+            .iter()
+            .flat_map(|block| &block.instructions)
+            .collect();
+        assert_eq!(instructions.len(), 1, "{prim:?}");
+        let test = instructions[0];
+        // The method block jumps to the body block, the target of `recur`.
+        let parameter = function.blocks[2].parameters[0].value;
+        assert_eq!(
+            test.kind,
+            InstructionKind::TypeTest {
+                kind: expected,
+                value: parameter,
+            }
+        );
+        assert_eq!(test.representation, Some(Representation::BooleanImmediate));
+        assert_eq!(test.effects, Effects::none());
+    }
+}
+
+#[test]
+fn a_type_test_prints_as_the_golden_ir() {
+    let expected = "\
+fn user__f @0:0..21 {
+  b0(v0:callable):
+    dispatch.arity [1 => b1]
+  b1(v1:tagged):
+    br b2(v1)
+  b2(v2:tagged):
+    v3:bool = type_test.Map v2 @0:12..20
+    return v3
+}
+";
+    let printed = print_module(&lowered("(defn f [x] (map? x))"));
+    assert!(printed.contains(expected), "{printed}");
 }
 
 #[test]

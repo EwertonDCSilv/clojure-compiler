@@ -26,7 +26,7 @@ pub use builder::FunctionBuilder;
 pub use exceptions::{Invoke, Region, RegionId};
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
-    InstructionKind, Representation, Terminator, UnaryOp, ValueId,
+    InstructionKind, Representation, Terminator, TypeTestKind, UnaryOp, ValueId,
 };
 pub use passes::{run_safe_pipeline, run_safe_pipeline_observed, PassObserver, PassReport};
 pub use print::print_module;

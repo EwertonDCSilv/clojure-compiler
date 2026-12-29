@@ -82,6 +82,8 @@ The current opt-in slice delivers:
   multimethod stubs (#504);
 - `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
   `Module` to an object for the scalar subset of §7.2, which no build uses yet;
+- the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
+  every analyzer construct now lowers;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
   the 242 concrete primitive operations (§6.4.1);
 - active conformance execution in either mode; and
@@ -277,7 +279,7 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-**Implemented model (#496); lowering implemented (#499, #501, #1435, #503, #504) except the inline tag tests (#1441).** The IR is a
+**Implemented model (#496); lowering implemented (#499, #501, #1435, #503, #504, #1441).** The IR is a
 control-flow graph with block parameters rather than implicit AST nesting or mutable
 local slots:
 
@@ -441,9 +443,9 @@ are updated together.
 
 Analyzer AST to IR map (#496). Every model row is implemented. A lowering marked
 **Implemented** is done by the `clojure-ir-lower` crate (#499), which no build uses
-yet. Every other lowering is **Planned** in the issue named. `lower_program` returns an
-error naming that issue for such a construct (D43), and `lowering_owner` exposes the
-map. No construct is silently left in the AST.
+yet. Every construct lowers since #1441. A future construct without a lowering must
+name its owner issue: `lower_program` returns an error naming that issue (D43), and
+`lowering_owner` exposes the map. No construct is silently left in the AST.
 
 | Analyzer construct | IR representation | Lowering |
 | --- | --- | --- |
@@ -461,7 +463,7 @@ map. No construct is silently left in the AST.
 | the same with a non-constant item | the call sequence of `vector`, `hash-set`, or `hash-map` | **Implemented** (#1435) |
 | `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
 | `Call` of `Callee::Fn` | `Call` of the generic entry | **Implemented** (#501) |
-| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500) | **Implemented** (#1435) except inline tag tests: #1441 |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500); `TypeTest` for the three inline type tests | **Implemented** (#1435, type tests #1441) |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | `RuntimeCall cljn_try` over closures | **Implemented** (#503, D52) |
@@ -508,9 +510,13 @@ declaring the row's effects:
     `runtime/40_hash_collections.c` as `FixnumUnboxed` constants.
 - **Computed collection literals:** a vector, set, or map literal with a computed item
   builds like `vector`, `hash-set`, or `hash-map`, except that a repeated key throws.
-- **Tag tests:** the three inline tag tests without a runtime symbol (`map?`, the
-  persistent-vector test, and the host-object test) stay errors owned by #1441, which
-  adds a tag-test instruction with its final lowering.
+- **Type tests (#1441):** the three inline type tests without a runtime symbol
+  (`map?`, the persistent-vector test, and the host-object test) become
+  `TypeTest { kind, value }`, with kind `Map`, `PersistentVector`, or `HostObject`.
+  It is pure and its result is `BooleanImmediate`; the verifier rejects any other
+  result and an operand that is not a tagged value. Every immediate answers `false`.
+  The backend owns the type bytes, the same as the direct path's (`cljn_mapp`
+  accepts array, hash, and sorted maps and records).
 - **Fast paths:** they belong to later optimizing passes and the backend.
 
 `try` (#503, D52). The analyzer turns `(try body (catch …) (finally …))` into
@@ -675,6 +681,7 @@ Final lowering receives verified IR and:
   a tagged use;
 - checked fixnum `inc`, `dec`, `+`, `-`, `*`, comparisons, `=`, and `not`, each with
   the direct path's fast path and the catalog's runtime slow path (`cljn_add`, …);
+- `TypeTest` (#1441), through the direct path's pointer guard and type-byte test;
 - `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
   and `Unreachable` as a trap;
 - the generic entry with its stack check and the arity dispatch over fixed-arity

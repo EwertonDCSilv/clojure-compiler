@@ -51,7 +51,7 @@ de topo; ausência de prova mantém o caminho persistente.
 | `clojure-interp` | interpretador tree-walking de bootstrap |
 | `clojure-analyzer` | resolução léxica, AST, macros conhecidas e validações |
 | `clojure-ir` | optional verified scalar IR, opt-in through `--ir-opt safe` |
-| `clojure-ir-lower` | whole-program AST → IR lowering of values, control flow, calls, closures, primitive calls, `try`, globals, records, and dispatch, plus the primitive catalog; not used by builds yet |
+| `clojure-ir-lower` | whole-program AST → IR lowering of every analyzer construct (values, control flow, calls, closures, primitive calls and type tests, `try`, globals, records, and dispatch), plus the primitive catalog; not used by builds yet |
 | `clojure-codegen` | codegen Cranelift, backend do IR para o subconjunto escalar (ainda sem uso nos builds) e runtime C embutido |
 | `clojure-native-cli` | comandos `read`, `eval`, `run` e `build` |
 | `clojure-test-support` | conformidade, schema, checksums, oracle e relatórios |

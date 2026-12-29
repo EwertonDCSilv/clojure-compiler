@@ -101,6 +101,7 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
             emit(out, format_args!("{name} v{}, v{}", left.0, right.0));
         }
         K::Guard { kind, value } => emit(out, format_args!("guard.{kind:?} v{}", value.0)),
+        K::TypeTest { kind, value } => emit(out, format_args!("type_test.{kind:?} v{}", value.0)),
         K::RuntimeCall { symbol, arguments } => {
             print_call(out, &format!("call {symbol}"), arguments, None);
         }

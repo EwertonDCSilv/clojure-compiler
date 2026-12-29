@@ -1,9 +1,9 @@
 //! Coverage map of the analyzer [`Ast`]: which variants this crate lowers and
 //! which issue owns the others (OPTIMIZATION_IR_SPEC §6.4). The match is
 //! exhaustive, so a new `Ast` variant cannot be left silently unlowered.
+//! Since the inline type tests (#1441), every variant lowers.
 
-use crate::primitives::{descriptor, FastPath, PrimPath};
-use clojure_analyzer::{Ast, Callee, Prim};
+use clojure_analyzer::Ast;
 
 /// The construct name and owner issue of `ast` when this crate does not lower
 /// it yet, or `None` when it does. Only the node itself is classified, not its
@@ -35,26 +35,9 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::DefGlobal { .. }
         | Ast::MakeRecord { .. }
         | Ast::RegisterMethod { .. }
-        | Ast::RegisterMulti { .. } => None,
-        Ast::Call { callee, .. } => match callee {
-            Callee::Prim(prim) | Callee::ProvenFixnumPrim(prim) if is_type_test(*prim) => {
-                Some(("teste de tipo de primitiva", 1441))
-            }
-            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) | Callee::Fn(_) => None,
-        },
+        | Ast::RegisterMulti { .. }
+        | Ast::Call { .. } => None,
     }
-}
-
-/// Whether `prim` is an inline tag test without a runtime symbol, which the
-/// IR cannot express before the backend adds a tag-test instruction (#1441).
-fn is_type_test(prim: Prim) -> bool {
-    matches!(
-        descriptor(prim).path,
-        PrimPath::Inline {
-            fast: FastPath::TypeTest,
-            ..
-        }
-    )
 }
 
 /// The issue that owns the lowering of `ast`'s own node, or `None` when this

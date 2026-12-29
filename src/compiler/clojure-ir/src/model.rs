@@ -171,6 +171,18 @@ pub enum GuardKind {
     IsCallable,
 }
 
+/// Object types that an inline type test accepts (#1441). The final lowering
+/// owns the type bytes of each test.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum TypeTestKind {
+    /// A persistent vector (`__cljn-persistent-vector?`).
+    PersistentVector,
+    /// A host object (`__cljn-host-object?`).
+    HostObject,
+    /// A map or a record (`map?`).
+    Map,
+}
+
 /// Operation payload independent of result, representation, effects, and span.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum InstructionKind {
@@ -199,6 +211,15 @@ pub enum InstructionKind {
         /// Guard condition.
         kind: GuardKind,
         /// Value being checked.
+        value: ValueId,
+    },
+    /// Test whether a tagged value is an object of the types of `kind`. Pure,
+    /// with an immediate boolean result; every immediate value answers
+    /// `false`.
+    TypeTest {
+        /// The accepted object types.
+        kind: TypeTestKind,
+        /// The tagged value tested.
         value: ValueId,
     },
     /// Call a runtime ABI symbol with explicitly declared effects.
@@ -291,6 +312,7 @@ impl InstructionKind {
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
+            | Self::TypeTest { value, .. }
             | Self::RootStore { value, .. }
             | Self::GlobalDefine { value, .. }
             | Self::Capture { closure: value, .. }
@@ -343,6 +365,7 @@ impl InstructionKind {
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
+            | Self::TypeTest { value, .. }
             | Self::RootStore { value, .. }
             | Self::GlobalDefine { value, .. }
             | Self::Capture { closure: value, .. }

@@ -126,6 +126,10 @@ impl<'f> Emitter<'_, 'f> {
                 let (left, right) = (self.operand(*left)?, self.operand(*right)?);
                 scalar::binary(&mut self.generator, *op, left, right)
             }
+            InstructionKind::TypeTest { kind, value } => {
+                let operand = self.operand(*value)?;
+                scalar::type_test(&mut self.generator, *kind, operand)
+            }
             other => return Err(internal(format!("{other:?} fora do subconjunto escalar"))),
         };
         if let Some(result) = instruction.result {

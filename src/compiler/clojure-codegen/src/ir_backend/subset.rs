@@ -37,7 +37,9 @@ pub(super) fn unsupported(construct: &str, owner: u32) -> String {
 /// `Ok` for an instruction of the subset.
 fn check_instruction(instruction: &Instruction) -> Result<(), String> {
     let owner = match &instruction.kind {
-        InstructionKind::Constant(_) | InstructionKind::Copy(_) => None,
+        InstructionKind::Constant(_)
+        | InstructionKind::Copy(_)
+        | InstructionKind::TypeTest { .. } => None,
         InstructionKind::Unary { op, .. } => return check_result(instruction, *op != UnaryOp::Not),
         InstructionKind::Binary { op, .. } => return check_result(instruction, is_arithmetic(*op)),
         InstructionKind::Guard { .. } => Some(("Guard", 513)),

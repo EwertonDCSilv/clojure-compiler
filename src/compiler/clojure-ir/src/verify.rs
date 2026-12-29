@@ -133,8 +133,8 @@ fn collect_definitions(function: &Function) -> Result<Definitions, VerifyError> 
 }
 
 /// Checks the shape of one instruction: a named runtime symbol, a capture index
-/// below the function's captures, and tagged operands at a tagged call or
-/// definition boundary.
+/// below the function's captures, an immediate boolean result of a type test,
+/// and tagged operands at a type test or a tagged call or definition boundary.
 fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<(), VerifyError> {
     let tagged = match &instruction.kind {
         InstructionKind::RuntimeCall { symbol, .. } if symbol.is_empty() => {
@@ -146,7 +146,18 @@ fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<
                 function.captures
             )));
         }
+        InstructionKind::TypeTest { .. }
+            if instruction.representation != Some(Representation::BooleanImmediate) =>
+        {
+            let result = instruction
+                .result
+                .map_or(String::new(), |value| format!("v{}", value.0));
+            return Err(VerifyError::new(format!(
+                "teste de tipo {result} precisa de resultado BooleanImmediate"
+            )));
+        }
         InstructionKind::CallValue { .. }
+        | InstructionKind::TypeTest { .. }
         | InstructionKind::Apply { .. }
         | InstructionKind::MakeClosure { .. }
         | InstructionKind::GlobalDefine { .. } => instruction.kind.operands(),

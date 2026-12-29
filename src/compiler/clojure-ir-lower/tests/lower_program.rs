@@ -23,11 +23,6 @@ fn lowered(source: &str) -> Module {
     module
 }
 
-/// The lowering error message of `source`.
-fn error(source: &str) -> String {
-    lower_program(&program(source)).unwrap_err().to_string()
-}
-
 /// The function named `name` of `module`.
 fn function<'a>(module: &'a Module, name: &str) -> &'a clojure_ir::Function {
     module
@@ -167,12 +162,17 @@ fn a_join_reached_only_by_recur_or_throw_is_not_created() {
 }
 
 #[test]
-fn unsupported_constructs_name_their_owner() {
-    // Functions lower before main, so the lambda body fails first.
-    assert_eq!(
-        error("(fn [x] (map? x)) (map? 1)"),
-        "__lambda_0: teste de tipo de primitiva ainda não tem lowering para o IR (#1441)"
-    );
+fn the_last_unsupported_construct_now_lowers() {
+    // The inline tag tests were the last analyzer constructs without a
+    // lowering (#1441): no node names an owner any more.
+    let module = lowered("(fn [x] (map? x)) (map? 1)");
+    assert_eq!(module.functions.len(), 2);
+    let map_test = Ast::Call {
+        callee: Callee::Prim(Prim::MapP),
+        args: vec![Ast::Local(0)],
+        span: None,
+    };
+    assert_eq!(lowering_owner(&map_test), None);
 }
 
 /// A program whose main is `body`.

@@ -6,6 +6,7 @@
 //! - blocks and block parameters;
 //! - constants and copies;
 //! - checked fixnum arithmetic, comparison, equality, and `not`;
+//! - the inline type tests of maps, persistent vectors, and host objects (#1441);
 //! - `Branch`, `CondBranch`, `Return`, `Throw`, and `Unreachable`;
 //! - the generic entry's arity dispatch over fixed-arity methods.
 //!

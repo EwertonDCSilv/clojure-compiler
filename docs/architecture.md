@@ -22,7 +22,7 @@ and in the native runtime source.
 | `clojure-interp` | [Bootstrap evaluation and its boundary from the native ABI](../src/compiler/clojure-interp/src/lib.rs) |
 | `clojure-analyzer` | [Expansion, lexical resolution, captures, `recur`, dispatch, and transient analysis](../src/compiler/clojure-analyzer/src/lib.rs) |
 | `clojure-ir` | [Optional scalar optimization IR and verification](../src/compiler/clojure-ir/src/lib.rs) |
-| `clojure-ir-lower` | [Whole-program AST → IR lowering of values, control flow, calls, closures, primitive calls, `try`, globals, records, and dispatch, plus the primitive catalog, not used by builds yet](../src/compiler/clojure-ir-lower/src/lib.rs) |
+| `clojure-ir-lower` | [Whole-program AST → IR lowering of every analyzer construct (values, control flow, calls, closures, primitive calls and type tests, `try`, globals, records, and dispatch), plus the primitive catalog, not used by builds yet](../src/compiler/clojure-ir-lower/src/lib.rs) |
 | `clojure-codegen` | [Cranelift lowering, GC frames, ABI imports, and object emission](../src/compiler/clojure-codegen/src/lib.rs), plus the [IR backend](../src/compiler/clojure-codegen/src/ir_backend.rs) for the scalar subset, not used by builds yet |
 | `clojure-native-cli` | [`read`, `eval`, `run`, and the AOT build orchestration](../src/compiler/clojure-native-cli/src/main.rs) |
 | `clojure-test-support` | [Fixture schema, isolation, comparisons, checksums, oracle, and reports](../src/compiler/clojure-test-support/src/lib.rs) |

@@ -8,6 +8,10 @@
 //! path is emitted here; optimizing passes and the backend own them. Each call
 //! declares the row's effects, which include every symbol's minimum.
 //!
+//! The three inline type tests without a runtime symbol (`map?`, the
+//! persistent-vector test, and the host-object test) become the pure
+//! `TypeTest` (#1441), whose type bytes the backend owns.
+//!
 //! `try` (#503, D52) is the call `cljn_try(body, catch, finally)` over the
 //! thunks the analyzer builds, as on the direct path. The thunks are closures
 //! of their own IR functions, so the caller does not see the handlers; the
@@ -17,8 +21,8 @@
 use super::{Flow, Lowerer};
 use crate::error::{LowerError, LowerErrorKind};
 use crate::primitives::{descriptor, Control, FastPath, PrimDescriptor, PrimPath};
-use clojure_analyzer::{Ast, Prim, QueryOp};
-use clojure_ir::{Constant, Effects, InstructionKind, Representation, ValueId};
+use clojure_analyzer::{Ast, HostObjectOp, Prim, QueryOp};
+use clojure_ir::{Constant, Effects, InstructionKind, Representation, TypeTestKind, ValueId};
 use clojure_span::Span;
 
 impl Lowerer<'_> {
@@ -92,13 +96,38 @@ impl Lowerer<'_> {
                 let keyword = matches!(call.arguments.get(1), Some(Ast::Keyword(_)));
                 usize::from(values.len() == 3) + 2 * usize::from(keyword)
             }
-            FastPath::TypeTest => return Err(call.defect(self, "teste de tipo sem símbolo")),
+            FastPath::TypeTest => return self.type_test(call, values),
             _ => 0,
         };
         match slow.get(choice) {
             Some(symbol) => Ok(self.runtime(call, symbol, values)),
             None => Err(call.defect(self, "slow path sem símbolo")),
         }
+    }
+
+    /// Lowers an inline type test without a runtime symbol (#1441) to the
+    /// pure `TypeTest` of its one argument.
+    fn type_test(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        values: Vec<ValueId>,
+    ) -> Result<ValueId, LowerError> {
+        let kind = match call.prim {
+            Prim::Query(QueryOp::PersistentVectorP) => TypeTestKind::PersistentVector,
+            Prim::HostObject(HostObjectOp::IsHost) => TypeTestKind::HostObject,
+            Prim::MapP => TypeTestKind::Map,
+            _ => return Err(call.defect(self, "teste de tipo desconhecido")),
+        };
+        let [value] = values[..] else {
+            return Err(call.defect(self, "teste de tipo exige um argumento"));
+        };
+        let test = InstructionKind::TypeTest { kind, value };
+        Ok(self.builder.append(
+            test,
+            Representation::BooleanImmediate,
+            Effects::none(),
+            call.span,
+        ))
     }
 
     /// Folds `values` from the left through the binary slow path. One value

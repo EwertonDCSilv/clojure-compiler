@@ -1,0 +1,54 @@
+function u0:0(i64, i64, i64) -> i64 system_v {
+    gv0 = symbol userextname0
+    gv1 = symbol colocated userextname2
+    sig0 = () system_v
+    sig1 = (i64, i64, i64) system_v
+    fn0 = colocated u0:104 sig0
+    fn1 = colocated u0:52 sig1
+
+block0(v0: i64, v1: i64, v2: i64):
+    jump block2
+
+block1 cold:
+    call fn0()
+    jump block2
+
+block2:
+    v8 = iconst.i64 1
+    v9 = icmp.i64 eq v1, v8  ; v8 = 1
+    brif v9, block4, block5
+
+block4:
+    v10 = load.i64 notrap aligned v2
+    jump block3(v10)
+
+block5:
+    v11 = symbol_value.i64 gv1
+    v12 = iconst.i64 8
+    call fn1(v1, v11, v12)  ; v12 = 8
+    v13 = iconst.i64 2
+    return v13  ; v13 = 2
+
+block3(v7: i64):
+    v15 = iconst.i8 0
+    v16 = iconst.i64 7
+    v17 = band v7, v16  ; v16 = 7
+    v18 = iconst.i64 0
+    v19 = icmp eq v17, v18  ; v18 = 0
+    v20 = iconst.i64 0
+    v21 = icmp ne v7, v20  ; v20 = 0
+    v22 = band v19, v21
+    brif v22, block6, block7(v15)  ; v15 = 0
+
+block6:
+    v23 = load.i8 notrap aligned v7
+    v24 = iconst.i8 28
+    v25 = icmp eq v23, v24  ; v24 = 28
+    jump block7(v25)
+
+block7(v14: i8):
+    v26 = iconst.i64 10
+    v27 = iconst.i64 6
+    v28 = select v14, v26, v27  ; v26 = 10, v27 = 6
+    return v28
+}

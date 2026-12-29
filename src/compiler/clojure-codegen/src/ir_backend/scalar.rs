@@ -1,6 +1,6 @@
 //! Emission of the scalar instructions of the IR backend (#505): constants,
-//! representation changes, checked fixnum arithmetic and comparison, and
-//! Clojure truthiness.
+//! representation changes, checked fixnum arithmetic and comparison, Clojure
+//! truthiness, and inline type tests (#1441).
 //!
 //! Every checked operation reuses the direct path's helper
 //! ([`FnGen::gen_fix_arith`] and its siblings): the fixnum fast path, then
@@ -8,9 +8,9 @@
 //! overflow (D53). The type guard is dropped only when both operands are
 //! known fixnums.
 
-use crate::constants::{FALSEV, NIL, TRUEV};
+use crate::constants::{ir_type_test_tags, FALSEV, NIL, TRUEV};
 use crate::{CValue, FnGen};
-use clojure_ir::{BinaryOp, Constant, Representation, UnaryOp};
+use clojure_ir::{BinaryOp, Constant, Representation, TypeTestKind, UnaryOp};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder};
 
@@ -121,4 +121,16 @@ pub(super) fn binary(
         BinaryOp::GreaterThanOrEqual => (IntCC::SignedGreaterThanOrEqual, runtime.ge),
     };
     generator.gen_fix_cmp(a, b, condition, slow, guard)
+}
+
+/// `true` when `operand` is an object of the types of `kind`, else `false`,
+/// through the direct path's pointer guard and type-byte test (#1441). An
+/// unboxed fixnum is never an object.
+pub(super) fn type_test(generator: &mut FnGen<'_>, kind: TypeTestKind, operand: Operand) -> CValue {
+    if operand.representation == Representation::FixnumUnboxed {
+        return generator.konst(FALSEV);
+    }
+    let matches = generator.type_test_value(operand.value, ir_type_test_tags(kind));
+    let (truehood, falsehood) = (generator.konst(TRUEV), generator.konst(FALSEV));
+    generator.builder.ins().select(matches, truehood, falsehood)
 }
