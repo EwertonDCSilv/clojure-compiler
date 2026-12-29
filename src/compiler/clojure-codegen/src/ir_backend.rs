@@ -8,7 +8,8 @@
 //! - checked fixnum arithmetic, comparison, equality, and `not`;
 //! - the inline type tests of maps, persistent vectors, and host objects (#1441);
 //! - `Branch`, `CondBranch`, `Return`, `Throw`, and `Unreachable`;
-//! - the generic entry's arity dispatch over fixed-arity methods;
+//! - the generic entry's arity dispatch, variadic methods included (#1446);
+//! - private entries and the protocol and multimethod dispatch stubs (#1446);
 //! - calls and closures (#1444);
 //! - runtime calls, heap constants of the module pool, and `def` globals
 //!   (#1445).
@@ -22,8 +23,8 @@
 //! diagnostics and no object:
 //! - the module must pass `verify_module`;
 //! - every construct must be in the subset, or the diagnostic names the issue
-//!   that owns it (#1446 private entries, variadic methods and dispatch
-//!   stubs; #1384 exception regions; #513 guards; #516 unboxed results);
+//!   that owns it (#1384 exception regions; #513 guards; #516 unboxed
+//!   results);
 //! - every runtime call must name a function of `runtime/abi.tsv` with its
 //!   argument count and at least its effects;
 //! - the root plan must pass the strict verifier (see [`roots`]).
@@ -33,11 +34,14 @@
 //! after its definition, and leaves the frame at every return (#507). A
 //! `throw` leaves it to the runtime's unwinding, as on the direct path.
 //!
-//! ABI: each function is exported under its IR name with the generic
-//! `(self, argc, argv) -> Value` signature. The program entry `main` is
-//! exported as `__cljn_ir_main`, with no parameters, and returns its tagged
-//! value. It does not initialize the runtime as the direct path's C `main`
-//! does; the integral IR mode (#508) owns that.
+//! ABI: each tagged function is exported under its IR name with the generic
+//! `(self, argc, argv) -> Value` signature. A private entry is local, with one
+//! word per parameter and a word result, each in its IR representation. The
+//! program entry is exported as `__cljn_ir_main`, with no parameters, and
+//! returns its tagged value. [`compile_ir_program`] also defines the process
+//! entry `main(argc, argv)`, which does what the direct path's does: it stores
+//! the arguments with `cljn_set_args`, runs the program entry, and returns 0.
+//! Selecting the backend in a build is the integral IR mode's (#508).
 
 mod calls;
 mod emit;
@@ -52,11 +56,13 @@ use crate::runtime_abi::{declare_runtime, Runtime};
 use crate::runtime_imports::{self, RuntimeImports};
 use crate::{CodegenOptions, CompiledObject, ConstSites, FnGen, OptimizationStats};
 use clojure_diagnostics::{Diagnostic, Diagnostics};
-use clojure_ir::{verify_module, Function, Module, VerifyOptions};
-use cranelift_codegen::ir::{types, AbiParam, Signature};
+use clojure_ir::{
+    verify_module, DispatchTarget, Function, FunctionAbi, Module, Terminator, VerifyOptions,
+};
+use cranelift_codegen::ir::{types, AbiParam, InstBuilder, Signature};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_codegen::{isa, Context};
-use cranelift_frontend::FunctionBuilderContext;
+use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{default_libcall_names, DataId, FuncId, Linkage, Module as _};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 use std::cell::RefCell;
@@ -75,7 +81,8 @@ pub struct IrObject {
     pub clif: Vec<(String, String)>,
 }
 
-/// Compiles every function of `module` to an object.
+/// Compiles every function of `module` to an object without a process
+/// entry, for a harness that defines its own C `main`.
 ///
 /// # Errors
 ///
@@ -84,6 +91,34 @@ pub struct IrObject {
 pub fn compile_ir_module(
     module: &Module,
     options: CodegenOptions,
+) -> Result<IrObject, Diagnostics> {
+    compile(module, options, false)
+}
+
+/// Compiles the whole program `module` to an object with the process entry
+/// `main(argc, argv)` (#1446): it stores the arguments in
+/// `*command-line-args*` with `cljn_set_args`, runs the program entry, and
+/// returns 0, as the direct path's `main` does.
+///
+/// # Errors
+///
+/// As [`compile_ir_module`], and one diagnostic when `module` has no
+/// program entry.
+pub fn compile_ir_program(
+    module: &Module,
+    options: CodegenOptions,
+) -> Result<IrObject, Diagnostics> {
+    if module.main.is_none() {
+        return Err(single("programa IR sem main".to_owned()));
+    }
+    compile(module, options, true)
+}
+
+/// Compiles `module`, with the process entry when `process` holds.
+fn compile(
+    module: &Module,
+    options: CodegenOptions,
+    process: bool,
 ) -> Result<IrObject, Diagnostics> {
     verify_module(module, VerifyOptions::default())
         .map_err(|error| single(format!("IR inválida: {error}")))?;
@@ -95,13 +130,7 @@ pub fn compile_ir_module(
     let ids = declare_functions(&mut object, module, &symbols)?;
     let pointer = object.target_config().pointer_type();
     let runtime = declare_runtime(&mut object, pointer);
-    let names = module
-        .functions
-        .iter()
-        .map(|function| crate::arity_error::jvm_fn_name(&function.name))
-        .chain(runtime::texts(&module.constants))
-        .collect();
-    let strings = define_strings(&mut object, names)?;
+    let strings = define_strings(&mut object, texts(module))?;
     let functions = function_entries(&planned, &ids);
     let sites = ConstSites::default();
     let mut emitted = Emitted::default();
@@ -116,6 +145,15 @@ pub fn compile_ir_module(
         let clif = define_function(&mut object, function, ids[index], shared, &mut emitted)?;
         emitted.clif.push((symbols[index].clone(), clif));
     }
+    if let Some(main) = module.main.filter(|_| process) {
+        let clif = define_process_entry(
+            &mut object,
+            runtime.set_args,
+            ids[main.0 as usize],
+            &mut emitted,
+        )?;
+        emitted.clif.push(("main".to_owned(), clif));
+    }
     let product = object.finish();
     let bytes = product
         .emit()
@@ -129,6 +167,77 @@ pub fn compile_ir_module(
         },
         clif: emitted.clif,
     })
+}
+
+/// The texts the functions build from static bytes: each function's
+/// arity-error name, each protocol stub's missing-implementation message, and
+/// each string, keyword, and symbol of the pool.
+fn texts(module: &Module) -> Vec<String> {
+    let names = module
+        .functions
+        .iter()
+        .map(|function| crate::arity_error::jvm_fn_name(&function.name));
+    let missing = module.functions.iter().flat_map(|function| {
+        function
+            .blocks
+            .iter()
+            .filter_map(|block| match &block.terminator {
+                Terminator::ForwardDispatch(DispatchTarget::Protocol { missing, .. }) => {
+                    Some(missing.clone())
+                }
+                _ => None,
+            })
+    });
+    names
+        .chain(missing)
+        .chain(runtime::texts(&module.constants))
+        .collect()
+}
+
+/// Defines the process entry `main(argc, argv) -> int`, which stores the
+/// arguments with `set_args`, calls the program entry `program`, and returns
+/// 0; returns its CLIF text.
+///
+/// GC: the program entry opens and leaves its own frame; this entry holds no
+/// value.
+fn define_process_entry(
+    object: &mut ObjectModule,
+    set_args: FuncId,
+    program: FuncId,
+    emitted: &mut Emitted,
+) -> Result<String, Diagnostics> {
+    let pointer = object.target_config().pointer_type();
+    let mut signature = object.make_signature();
+    signature.params.push(AbiParam::new(types::I32));
+    signature.params.push(AbiParam::new(pointer));
+    signature.returns.push(AbiParam::new(types::I32));
+    let id = object
+        .declare_function("main", Linkage::Export, &signature)
+        .map_err(|error| single(format!("declare_function main: {error}")))?;
+    let mut context = Context::new();
+    context.func.signature = signature;
+    let mut builder_context = FunctionBuilderContext::new();
+    let mut builder = FunctionBuilder::new(&mut context.func, &mut builder_context);
+    let entry = builder.create_block();
+    builder.append_block_params_for_function_params(entry);
+    builder.switch_to_block(entry);
+    builder.seal_block(entry);
+    let (argc, argv) = (
+        builder.block_params(entry)[0],
+        builder.block_params(entry)[1],
+    );
+    let argc = builder.ins().uextend(types::I64, argc);
+    let set_args = object.declare_func_in_func(set_args, builder.func);
+    builder.ins().call(set_args, &[argc, argv]);
+    let program = object.declare_func_in_func(program, builder.func);
+    builder.ins().call(program, &[]);
+    let zero = builder.ins().iconst(types::I32, 0);
+    builder.ins().return_(&[zero]);
+    builder.finalize(object.target_config());
+    let clif = context.func.display().to_string();
+    runtime_imports::define(object, id, &mut context, &mut emitted.imports)
+        .map_err(|error| single(format!("define_function main: {error}")))?;
+    Ok(clif)
 }
 
 /// The module-wide declarations every definition reads.
@@ -238,20 +347,37 @@ fn declare_functions(
     let mut ids = Vec::with_capacity(symbols.len());
     for (index, name) in symbols.iter().enumerate() {
         let is_main = module.main.is_some_and(|main| main.0 as usize == index);
-        let signature = signature(object, pointer, is_main);
+        let function = &module.functions[index];
+        let signature = signature(object, pointer, function, is_main);
+        let linkage = match function.abi {
+            FunctionAbi::Tagged => Linkage::Export,
+            FunctionAbi::Private { .. } => Linkage::Local,
+        };
         let id = object
-            .declare_function(name, Linkage::Export, &signature)
+            .declare_function(name, linkage, &signature)
             .map_err(|error| single(format!("declare_function {name}: {error}")))?;
         ids.push(id);
     }
     Ok(ids)
 }
 
-/// `() -> Value` for the program entry, `(self, argc, argv) -> Value`
-/// otherwise.
-fn signature(object: &ObjectModule, pointer: types::Type, is_main: bool) -> Signature {
+/// `() -> Value` for the program entry, one word per parameter of a private
+/// entry and a word result, and `(self, argc, argv) -> Value` otherwise.
+fn signature(
+    object: &ObjectModule,
+    pointer: types::Type,
+    function: &Function,
+    is_main: bool,
+) -> Signature {
     let mut signature = object.make_signature();
-    if !is_main {
+    if let FunctionAbi::Private { .. } = function.abi {
+        let parameters = function
+            .block(function.entry)
+            .map_or(0, |entry| entry.parameters.len());
+        for _ in 0..parameters {
+            signature.params.push(AbiParam::new(types::I64));
+        }
+    } else if !is_main {
         signature.params.push(AbiParam::new(types::I64));
         signature.params.push(AbiParam::new(types::I64));
         signature.params.push(AbiParam::new(pointer));

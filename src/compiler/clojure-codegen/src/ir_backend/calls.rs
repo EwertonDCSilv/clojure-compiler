@@ -35,6 +35,18 @@ pub(super) fn direct(generator: &mut FnGen<'_>, callee: FuncId, arguments: &[CVa
     result
 }
 
+/// Calls the private entry `callee` with its parameter `words` (ADR-0015).
+///
+/// GC: a private entry has no `argv`; the call is a safepoint, so the root
+/// plan keeps each heap argument in a frame slot across it.
+pub(super) fn private(generator: &mut FnGen<'_>, callee: FuncId, words: &[CValue]) -> CValue {
+    let function = generator.func_ref(callee);
+    generator.flush_sp();
+    let call = generator.builder.ins().call(function, words);
+    generator.sync_sp();
+    generator.builder.inst_results(call)[0]
+}
+
 /// Calls the value `callee` with the tagged `arguments` through
 /// `cljn_as_fn`, which wraps a keyword or a collection and rejects any other
 /// value that is not a function.

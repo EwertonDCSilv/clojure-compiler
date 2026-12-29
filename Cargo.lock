@@ -69,6 +69,7 @@ dependencies = [
  "clojure-diagnostics",
  "clojure-ir",
  "clojure-ir-lower",
+ "clojure-reader",
  "clojure-span",
  "cranelift-codegen",
  "cranelift-frontend",

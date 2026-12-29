@@ -15,8 +15,8 @@ use crate::diagnostics::single;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
 use clojure_ir::{
-    BlockId, Function, FunctionId, Instruction, InstructionKind, MethodEntry, Module,
-    Representation, Terminator, ValueId,
+    BlockId, DispatchTarget, Function, FunctionAbi, FunctionId, Instruction, InstructionKind,
+    MethodEntry, Module, Representation, Terminator, ValueId,
 };
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
@@ -88,14 +88,15 @@ struct Emitter<'g, 'f> {
 }
 
 impl<'f> Emitter<'_, 'f> {
-    /// Binds the entry block parameters, `self` of a generic entry, to the
-    /// function parameters; keeps `argc` and `argv` for the arity dispatch.
+    /// Binds the entry block parameters to the function parameters: `self`
+    /// of a generic entry, whose `argc` and `argv` the arity dispatch keeps,
+    /// or every parameter of a private entry.
     fn bind_entry(&mut self, parameters: &[CValue]) -> Result<(), Diagnostics> {
         let entry = self.ir_block(self.function.entry)?;
         for (parameter, value) in entry.parameters.iter().zip(parameters) {
             self.values.insert(parameter.value, *value);
         }
-        if let [_, argc, argv] = parameters {
+        if let (FunctionAbi::Tagged, [_, argc, argv]) = (self.function.abi, parameters) {
             self.arguments = Some((*argc, *argv));
         }
         Ok(())
@@ -170,11 +171,7 @@ impl<'f> Emitter<'_, 'f> {
     /// ([`super::calls`]).
     fn call(&mut self, kind: &InstructionKind) -> Result<CValue, Diagnostics> {
         Ok(match kind {
-            InstructionKind::Call { callee, arguments } => {
-                let (callee, _) = self.entry(*callee)?;
-                let arguments = self.tagged_all(arguments)?;
-                calls::direct(&mut self.generator, callee, &arguments)
-            }
+            InstructionKind::Call { callee, arguments } => self.direct_call(*callee, arguments)?,
             InstructionKind::CallValue { callee, arguments } => {
                 let callee = self.tagged(*callee)?;
                 let arguments = self.tagged_all(arguments)?;
@@ -269,6 +266,66 @@ impl<'f> Emitter<'_, 'f> {
             .ok_or_else(|| internal(format!("função {name} sem entrada declarada")))
     }
 
+    /// Calls function `callee` directly: its generic entry with tagged
+    /// `arguments` in `argv`, or its private entry with their words.
+    fn direct_call(
+        &mut self,
+        callee: FunctionId,
+        arguments: &[ValueId],
+    ) -> Result<CValue, Diagnostics> {
+        let target = self.function_at(callee)?;
+        let (entry, _) = self.entry(callee)?;
+        if let FunctionAbi::Private { .. } = target.abi {
+            let words = self.private_arguments(target, arguments)?;
+            return Ok(calls::private(&mut self.generator, entry, &words));
+        }
+        let arguments = self.tagged_all(arguments)?;
+        Ok(calls::direct(&mut self.generator, entry, &arguments))
+    }
+
+    /// Leaves the frame and returns `value`: tagged from a tagged function,
+    /// its own word from a private entry (ABI).
+    fn return_value(&mut self, value: ValueId) -> Result<(), Diagnostics> {
+        let value = match self.function.abi {
+            FunctionAbi::Tagged => self.tagged(value)?,
+            FunctionAbi::Private { .. } => self.operand(value)?.value,
+        };
+        self.generator.leave_frame();
+        self.generator.builder.ins().return_(&[value]);
+        Ok(())
+    }
+
+    /// The words of `arguments` for the private entry `target`: an argument
+    /// of an unboxed fixnum parameter as its payload, any other tagged.
+    fn private_arguments(
+        &mut self,
+        target: &Function,
+        arguments: &[ValueId],
+    ) -> Result<Vec<CValue>, Diagnostics> {
+        let parameters = &self.ir_function_block(target, target.entry)?.parameters;
+        let mut words = Vec::with_capacity(arguments.len());
+        for (argument, parameter) in arguments.iter().zip(parameters) {
+            let operand = self.operand(*argument)?;
+            words.push(scalar::convert(
+                &mut self.generator,
+                operand,
+                parameter.representation,
+            ));
+        }
+        Ok(words)
+    }
+
+    /// The block `id` of `function`.
+    fn ir_function_block<'b>(
+        &self,
+        function: &'b Function,
+        id: BlockId,
+    ) -> Result<&'b clojure_ir::Block, Diagnostics> {
+        function
+            .block(id)
+            .ok_or_else(|| internal(format!("bloco {id:?} inexistente")))
+    }
+
     /// The tagged words of IR values `ids`, in order.
     fn tagged_all(&mut self, ids: &[ValueId]) -> Result<Vec<CValue>, Diagnostics> {
         ids.iter().map(|&id| self.tagged(id)).collect()
@@ -292,11 +349,7 @@ impl<'f> Emitter<'_, 'f> {
                 (*then_target, then_arguments),
                 (*else_target, else_arguments),
             )?,
-            Terminator::Return(value) => {
-                let value = self.tagged(*value)?;
-                self.generator.leave_frame();
-                self.generator.builder.ins().return_(&[value]);
-            }
+            Terminator::Return(value) => self.return_value(*value)?,
             Terminator::Throw(value) => {
                 let value = self.tagged(*value)?;
                 // INVARIANT: cljn_throw unwinds and never returns; the return
@@ -308,7 +361,12 @@ impl<'f> Emitter<'_, 'f> {
                 self.generator.builder.ins().trap(TrapCode::unwrap_user(1));
             }
             Terminator::ArityDispatch(methods) => self.dispatch(methods)?,
-            other => return Err(internal(format!("{other:?} fora do subconjunto escalar"))),
+            Terminator::ForwardDispatch(target) => self.forward(target)?,
+            other => {
+                return Err(internal(format!(
+                    "{other:?} fora do subconjunto do backend"
+                )))
+            }
         }
         Ok(())
     }
@@ -335,33 +393,27 @@ impl<'f> Emitter<'_, 'f> {
         Ok(())
     }
 
-    /// Continues at the first method whose fixed arity equals `argc`, with
-    /// its arguments loaded from `argv`; with none, throws the arity error.
+    /// Continues at the first method that accepts `argc`, as the direct path
+    /// orders the test: exactly its fixed arity, or at least that for a
+    /// variadic method; with none, throws the arity error.
     fn dispatch(&mut self, methods: &[MethodEntry]) -> Result<(), Diagnostics> {
-        let (argc, argv) = self
-            .arguments
-            .ok_or_else(|| internal("despacho de aridade fora de uma entrada genérica".into()))?;
+        let (argc, argv) = self.generic_arguments()?;
         for method in methods {
             let target = self.cl_block(method.target)?;
             let (matched, next) = (self.builder_block(), self.builder_block());
+            let condition = if method.arity.variadic {
+                IntCC::SignedGreaterThanOrEqual
+            } else {
+                IntCC::Equal
+            };
             let builder = &mut self.generator.builder;
-            let accepts =
-                builder
-                    .ins()
-                    .icmp_imm_s(IntCC::Equal, argc, i64::from(method.arity.fixed));
+            let fixed = i64::from(method.arity.fixed);
+            let accepts = builder.ins().icmp_imm_s(condition, argc, fixed);
             builder.ins().brif(accepts, matched, &[], next, &[]);
             builder.switch_to_block(matched);
-            let arguments: Vec<BlockArg> = (0..method.arity.fixed)
-                .map(|index| {
-                    let offset = i32::try_from(index * 8).unwrap_or(i32::MAX);
-                    builder
-                        .ins()
-                        .load(types::I64, MemFlagsData::trusted(), argv, offset)
-                        .into()
-                })
-                .collect();
-            builder.ins().jump(target, &arguments);
-            builder.switch_to_block(next);
+            let arguments = self.method_arguments(method, argc, argv);
+            self.generator.builder.ins().jump(target, &arguments);
+            self.generator.builder.switch_to_block(next);
         }
         self.generator.gen_arity_error(&self.function.name, argc);
         // INVARIANT: the arity error never returns; leaving the frame keeps
@@ -370,6 +422,67 @@ impl<'f> Emitter<'_, 'f> {
         self.generator.leave_frame();
         self.generator.builder.ins().return_(&[nil]);
         Ok(())
+    }
+
+    /// The arguments of `method` from `argv`: its fixed parameters, then, for
+    /// a variadic method, the list of the others that `cljn_collect_rest`
+    /// builds, as on the direct path.
+    ///
+    /// GC: the caller roots `argv`, so the fixed arguments stay valid while
+    /// the rest list allocates.
+    fn method_arguments(
+        &mut self,
+        method: &MethodEntry,
+        argc: CValue,
+        argv: CValue,
+    ) -> Vec<BlockArg> {
+        let builder = &mut self.generator.builder;
+        let mut arguments: Vec<BlockArg> = (0..method.arity.fixed)
+            .map(|index| {
+                let offset = i32::try_from(index * 8).unwrap_or(i32::MAX);
+                builder
+                    .ins()
+                    .load(types::I64, MemFlagsData::trusted(), argv, offset)
+                    .into()
+            })
+            .collect();
+        if method.arity.variadic {
+            let fixed = i64::from(method.arity.fixed);
+            let fixed = self.generator.builder.ins().iconst(types::I64, fixed);
+            let collect = self.generator.rt.collect_rest;
+            let rest = self.generator.call3(collect, argc, argv, fixed);
+            arguments.push(rest.into());
+        }
+        arguments
+    }
+
+    /// Forwards the arguments of a dispatch stub to the runtime dispatcher of
+    /// `target`, as the direct path's stub does: the protocol lookup on the
+    /// first argument, with the missing-implementation error, or
+    /// `cljn_multi_call`.
+    fn forward(&mut self, target: &DispatchTarget) -> Result<(), Diagnostics> {
+        let (argc, argv) = self.generic_arguments()?;
+        if !self.function.root_slots.is_empty() {
+            return Err(internal("stub de despacho com raízes planejadas".into()));
+        }
+        match target {
+            DispatchTarget::Protocol { method_id, missing } => {
+                self.generator.gen_dispatch(*method_id, missing, argc, argv);
+            }
+            DispatchTarget::Multi { method_id } => {
+                let method = self.generator.builder.ins().iconst(types::I64, *method_id);
+                let multi = self.generator.rt.multi_call;
+                let result = self.generator.call3(multi, method, argc, argv);
+                self.generator.builder.ins().return_(&[result]);
+            }
+        }
+        Ok(())
+    }
+
+    /// `argc` and `argv` of the generic entry.
+    fn generic_arguments(&self) -> Result<(CValue, CValue), Diagnostics> {
+        self.arguments
+            .ok_or_else(|| internal("despacho fora de uma entrada genérica".into()))
     }
 
     /// The block and arguments of the edge to `target`, each argument in the

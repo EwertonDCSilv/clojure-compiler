@@ -9,8 +9,8 @@ mod ir_support;
 
 use clojure_codegen::{compile_ir_module, CodegenOptions};
 use clojure_ir::{
-    Arity, BinaryOp, Constant, Effects, Function, FunctionBuilder, FunctionId, GuardKind,
-    InstructionKind, MethodEntry, Module, Representation, Terminator, TypeTestKind, UnaryOp,
+    BinaryOp, Constant, Effects, Function, FunctionId, GuardKind, InstructionKind, Module,
+    Representation, Terminator, TypeTestKind, UnaryOp,
 };
 use ir_support::{
     checked, clif_of, fixnum, function, module, rejection, Harness, FIX_MAX, SLOW_PATH,
@@ -282,7 +282,7 @@ fn invalid_ir_is_a_diagnostic() {
 }
 
 #[test]
-fn constructs_outside_the_scalar_subset_name_their_owner() {
+fn constructs_outside_the_backend_name_their_owner() {
     let guard = function("ir_guard", 1, |builder, parameters| {
         builder.append_effect(
             InstructionKind::Guard {
@@ -298,19 +298,29 @@ fn constructs_outside_the_scalar_subset_name_their_owner() {
         rejection(&module(vec![guard])),
         "ir_guard: Guard ainda não tem backend IR (#513)"
     );
-    let mut variadic = FunctionBuilder::new("ir_rest");
-    variadic.add_entry_parameter(Representation::CallableTagged);
-    let method = variadic.create_method_block(Arity::variadic(0));
-    variadic.terminate(Terminator::ArityDispatch(vec![MethodEntry::new(
-        Arity::variadic(0),
-        method,
-    )]));
-    variadic.switch_to_block(method);
-    let rest = variadic.parameters(method)[0];
-    variadic.terminate(Terminator::Return(rest));
+    let unboxed = function("ir_unboxed", 1, |builder, parameters| {
+        let one = fixnum(builder, 1);
+        let sum = builder.append(
+            InstructionKind::Binary {
+                op: BinaryOp::Add,
+                left: parameters[0],
+                right: one,
+            },
+            Representation::FixnumUnboxed,
+            SLOW_PATH,
+            None,
+        );
+        let tagged = builder.append(
+            InstructionKind::Copy(sum),
+            Representation::FixnumTagged,
+            Effects::none(),
+            None,
+        );
+        builder.terminate(Terminator::Return(tagged));
+    });
     assert_eq!(
-        rejection(&module(vec![variadic.finish()])),
-        "ir_rest: método variádico ainda não tem backend IR (#1446)"
+        rejection(&module(vec![unboxed])),
+        "ir_unboxed: resultado unboxed de operação checked exige prova de intervalo (#516)"
     );
 }
 

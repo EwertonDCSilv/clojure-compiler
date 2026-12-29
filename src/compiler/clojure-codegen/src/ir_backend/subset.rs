@@ -10,16 +10,13 @@
 use super::roots;
 use crate::runtime_abi::AbiRuntimeTable;
 use clojure_ir::{
-    verify_runtime_calls, BinaryOp, Function, FunctionAbi, Instruction, InstructionKind,
-    Representation, Terminator, UnaryOp,
+    verify_runtime_calls, BinaryOp, Function, Instruction, InstructionKind, Representation,
+    Terminator, UnaryOp,
 };
 
 /// `function` with its root plan when it is in the subset; otherwise the
 /// reason, in the diagnostic's words.
 pub(super) fn check(function: &Function) -> Result<Function, String> {
-    if function.abi != FunctionAbi::Tagged {
-        return Err(unsupported("entrada privada", 1446));
-    }
     if !function.regions.is_empty() {
         return Err(unsupported("região de exceção", 1384));
     }
@@ -97,12 +94,9 @@ fn is_arithmetic(op: BinaryOp) -> bool {
 /// `Ok` for a terminator of the subset.
 fn check_terminator(terminator: &Terminator) -> Result<(), String> {
     match terminator {
-        Terminator::ArityDispatch(methods) if methods.iter().any(|m| m.arity.variadic) => {
-            Err(unsupported("método variádico", 1446))
-        }
-        Terminator::ForwardDispatch(_) => Err(unsupported("ForwardDispatch", 1446)),
         Terminator::Invoke(_) => Err(unsupported("Invoke", 1384)),
         Terminator::ArityDispatch(_)
+        | Terminator::ForwardDispatch(_)
         | Terminator::Branch { .. }
         | Terminator::CondBranch { .. }
         | Terminator::Return(_)

@@ -1,6 +1,6 @@
-//! Helpers shared by the IR backend tests (#505, #1444): hand-built IR
+//! Helpers shared by the IR backend tests (#505, #1444, #1446): hand-built IR
 //! functions and modules, the diagnostics and CLIF of a compiled module, and
-//! a C harness linked with the runtime and the module's object.
+//! an executable of the runtime and an object, with or without a C harness.
 
 use clojure_codegen::{compile_ir_module, CodegenOptions};
 use clojure_ir::{
@@ -112,18 +112,30 @@ pub fn clif_of(module: &Module, name: &str) -> String {
         .unwrap_or_else(|| panic!("CLIF of {name}"))
 }
 
-/// An executable linking the runtime, the C harness `tests/c/<name>.c`, and
-/// the object of a module; its directory is removed on drop.
+/// An executable linking the runtime, an object, and optionally a C harness;
+/// its directory is removed on drop.
 pub struct Harness {
     directory: PathBuf,
     executable: PathBuf,
 }
 
 impl Harness {
-    /// Compiles `module` and links it with the harness `name`.
+    /// Compiles `module` and links it with the harness `tests/c/<name>.c`.
     pub fn build(module: &Module, name: &str) -> Self {
         let compiled = compile_ir_module(module, CodegenOptions::default())
             .unwrap_or_else(|errors| panic!("{:?}", errors.items));
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let harness = manifest.join(format!("tests/c/{name}.c"));
+        Self::link_object(&compiled.object.object, Some(&harness), name)
+    }
+
+    /// Links `object`, which defines the C `main`, with the runtime alone.
+    pub fn program(object: &[u8], name: &str) -> Self {
+        Self::link_object(object, None, name)
+    }
+
+    /// Links `object` and `harness` with the runtime, as executable `name`.
+    fn link_object(object: &[u8], harness: Option<&Path>, name: &str) -> Self {
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         // Tests of one binary run in parallel: each harness gets its own
         // directory.
@@ -132,15 +144,10 @@ impl Harness {
         let directory =
             std::env::temp_dir().join(format!("cljn-{name}-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
-        let object = directory.join("ir.o");
-        std::fs::write(&object, &compiled.object.object).unwrap();
+        let object_path = directory.join("program.o");
+        std::fs::write(&object_path, object).unwrap();
         let executable = directory.join(name);
-        link(
-            &manifest,
-            &manifest.join(format!("tests/c/{name}.c")),
-            &object,
-            &executable,
-        );
+        link(&manifest, harness, &object_path, &executable);
         Self {
             directory,
             executable,
@@ -179,14 +186,15 @@ impl Drop for Harness {
     }
 }
 
-/// Links the runtime, `harness`, and `object` into `executable`.
-fn link(manifest: &Path, harness: &Path, object: &Path, executable: &Path) {
+/// Links the runtime, `harness` when there is one, and `object` into
+/// `executable`.
+fn link(manifest: &Path, harness: Option<&Path>, object: &Path, executable: &Path) {
     let cc = std::env::var_os("CC").unwrap_or_else(|| "cc".into());
     let build = Command::new(cc)
         .args(["-std=c11", "-O0", "-g", "-Wall", "-Wextra", "-Werror"])
         .arg("-Wno-misleading-indentation")
         .arg(manifest.join("runtime/runtime_all.c"))
-        .arg(harness)
+        .args(harness)
         .arg(object)
         .arg("-o")
         .arg(executable)

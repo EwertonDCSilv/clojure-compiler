@@ -17,6 +17,7 @@ target-lexicon = "0.13"
 
 [dev-dependencies]
 clojure-ir-lower.workspace = true
+clojure-reader.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

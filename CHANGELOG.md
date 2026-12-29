@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- The IR backend compiles whole programs (#1446). No build selects the backend yet
+  (#508).
+  - `compile_ir_program` adds the process entry `main`, which does what the direct
+    path's does.
+  - The backend compiles variadic methods, private entries, and protocol and
+    multimethod dispatch stubs.
+  - A `.clj` program with closures, several arities, variadic functions, protocols,
+    a record, a multimethod, and a global compiles without the AST emitter. It
+    prints the same output as the direct path, also under GC stress. Arity,
+    protocol, and multimethod errors also match the direct path's.
 - The IR backend compiles runtime calls, heap constants, and `def` globals (#1445).
   No build uses the backend yet.
   - A `RuntimeCall` calls its `runtime/abi.tsv` import, with unboxed counts and flag

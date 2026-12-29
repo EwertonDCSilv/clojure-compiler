@@ -76,7 +76,7 @@ mod symbols;
 mod value;
 mod vector_literal;
 
-pub use ir_backend::{compile_ir_module, IrObject};
+pub use ir_backend::{compile_ir_module, compile_ir_program, IrObject};
 pub use jvm_bridge::{JVM_BRIDGE_C, JVM_BRIDGE_JAVA};
 pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, OptimizationLevel};
 pub use stats::OptimizationStats;

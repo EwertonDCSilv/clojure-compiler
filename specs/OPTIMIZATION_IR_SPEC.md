@@ -82,8 +82,9 @@ The current opt-in slice delivers:
   multimethod stubs (#504);
 - `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
   `Module` to an object for the subset of §7.2, with the conservative root frame of
-  `plan_roots` (#507), the calls and closures of #1444, and the runtime calls, heap
-  constants, and globals of #1445, which no build uses yet;
+  `plan_roots` (#507), the calls and closures of #1444, the runtime calls, heap
+  constants, and globals of #1445, and the entries, dispatch stubs, and process
+  entry of #1446 (`compile_ir_program`), which no build uses yet;
 - the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
   every analyzer construct now lowers;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
@@ -94,7 +95,7 @@ The current opt-in slice delivers:
 
 This is not the complete pipeline drawn above. Unsupported and effectful AST regions
 still use the direct lowering, and no build lowers whole functions from IR to
-Cranelift: the scalar backend of #505 runs only in its tests. The `safe` profile
+Cranelift: the backend of #505 runs only in its tests. The `safe` profile
 remains explicit and `none` remains the default.
 
 The current full A/B execution preserved all 30 checksums and passed the blocking
@@ -702,14 +703,25 @@ Final lowering receives verified IR and:
     the global's raw index;
 - `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
   and `Unreachable` as a trap;
-- the generic entry with its stack check and the arity dispatch over fixed-arity
-  methods, which loads the arguments from `argv` and raises the arity error
-  otherwise.
+- the generic entry with its stack check and the arity dispatch, which loads the
+  arguments from `argv` and raises the arity error otherwise; a variadic method
+  accepts at least its fixed count and receives the others as the list
+  `cljn_collect_rest` builds (#1446);
+- protocol and multimethod dispatch stubs (#1446), through the direct path's
+  protocol lookup and missing-implementation error, and `cljn_multi_call`;
+- private entries (#1446), local, with one word per parameter and a word result,
+  each in its IR representation; a direct call passes each argument in its
+  parameter's representation, without `argv`.
 
 Before any emission, every runtime call must name a function of `runtime/abi.tsv`
 with its argument count and at least its effects (`verify_runtime_calls`). Every
 function is exported under its name with the generic `(self, argc, argv)`
-signature, and `main` as `__cljn_ir_main` with none. A call pushes its callee and
+signature, and `main` as `__cljn_ir_main` with none. `compile_ir_program` also
+defines the process entry `main(argc, argv)`, which stores the arguments with
+`cljn_set_args`, runs `__cljn_ir_main`, and returns 0, as the direct path's `main`
+does. A whole `.clj` program compiled this way, without the AST emitter, matches
+the direct path's stdout, stderr, and status in the backend's tests (#1446); no
+build selects the backend yet (#508). A call pushes its callee and
 arguments on the shadow stack, so `argv` points into roots for the whole call, and
 pops them after it returns.
 
@@ -726,7 +738,6 @@ the caller roots `argv`, and no store is elided.
 
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
-- private entries, variadic methods, and dispatch stubs in #1446;
 - exception regions and `Invoke` in #1384;
 - guards in #513;
 - unboxed results of checked operations in #516.
