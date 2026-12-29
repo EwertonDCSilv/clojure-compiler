@@ -75,7 +75,8 @@ The current opt-in slice delivers:
   entry, calls of function values, `apply`, function references, closures, and
   capture reads;
 - the lowering of primitive calls through the catalog (#1435): runtime calls of each
-  operation's row, without fast paths, and computed collection literals;
+  operation's row, without fast paths, and computed collection literals; checked
+  fixnum arithmetic and comparison lower as `Unary`/`Binary` instead (#1452);
 - the lowering of `try`, `catch`, and `finally` (#503) as the runtime call
   `cljn_try` over closures of the analyzer's thunks;
 - the lowering of `def` globals, records, method registrations, and protocol and
@@ -518,8 +519,14 @@ declaring the row's effects:
 
 - **`Runtime` and `ByArity`:** one call of the row's symbol, chosen by argument count
   for `ByArity`.
-- **`Inline`:** the slow-path symbol, with no fast path.
-  - Variadic `+`, `-`, and `*` fold from the left, as the direct path's slow path does.
+- **`Inline`:** the slow-path symbol, with no fast path, except checked fixnum
+  arithmetic (#1452, D62): `+`, `-`, `*`, `inc`, `dec`, `<`, `<=`, `>`, `>=`, and `=`
+  become a checked `Unary` or `Binary` instead, with the row's effects. The backend
+  emits its fixnum fast path inline, and its slow path calls the row's symbol, so
+  the root plan stores values live across it on the slow path only (§7.2).
+  `unchecked-inc`, division, `max`/`min`, `nth`, and `get` stay runtime calls.
+  - Variadic `+`, `-`, and `*` fold from the left, as the direct path's slow path does,
+    one checked `Binary` per step.
   - `(- x)` subtracts `x` from zero.
   - `get` and `nth` choose their symbol by arity, and `get` also by whether the key is
     a keyword literal.

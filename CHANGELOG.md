@@ -254,6 +254,11 @@ tags.
 
 ### Changed
 
+- The IR lowering turns the checked fixnum arithmetic and comparison of `+`, `-`,
+  `*`, `inc`, `dec`, `<`, `<=`, `>`, `>=`, and `=` into checked `Unary`/`Binary`
+  instructions (#1452), instead of runtime calls. The integral pipeline therefore
+  takes the inline fixnum fast path of the direct one, and stores live heap values
+  only on the slow path.
 - The IR root plan stores heap values as late as it can (#510). A path without a
   safepoint stores nothing.
   - An argument that the generic entry loads from `argv` gets no slot, because the

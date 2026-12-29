@@ -2,13 +2,17 @@
 //! from `.clj` source and planned by `plan_roots`:
 //! - a path without a safepoint stores nothing;
 //! - an argument loaded from `argv`, which the caller roots, gets no slot;
+//! - a value live only across checked fixnum arithmetic (#1452) is stored on
+//!   its slow path, never on the fast path;
 //! - controls: a value live across an allocation, also inside a loop that does
 //!   not contain its definition, keeps one store, outside the loop.
 //!
 //! The strict verifier proves every plan (`require_root_plan`).
 
 use clojure_analyzer::analyze;
-use clojure_ir::{plan_roots, verify_function, Function, InstructionKind, ValueId, VerifyOptions};
+use clojure_ir::{
+    plan_roots, verify_function, BinaryOp, Function, InstructionKind, ValueId, VerifyOptions,
+};
 use clojure_ir_lower::lower_program;
 
 /// The planned function `user__{name}` of `source`, proven by the strict
@@ -144,4 +148,51 @@ fn a_rest_list_is_rooted_by_the_callee() {
         .filter(|value| function.root_slots.contains_key(value))
         .collect();
     assert_eq!(parameters.len(), 1, "{:?}", function.root_slots);
+}
+
+/// `w` crosses only `(+ n 1)`, lowered as a checked `Binary` (#1452), and
+/// then reaches `nil?`, which has no safepoint: its only store is the
+/// `SlowPathRootStore` right before the addition, so the fast path stores
+/// nothing.
+#[test]
+fn a_value_live_across_checked_arithmetic_is_stored_on_its_slow_path() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v n) m (+ n 1)] (if (nil? w) m 0)))",
+        "f",
+    );
+    assert_eq!(store_blocks(&function), Vec::<u32>::new());
+    let block = function
+        .blocks
+        .iter()
+        .find(|block| block.instructions.iter().any(is_slow_store))
+        .unwrap_or_else(|| panic!("no root.store.slow: {:?}", function.blocks));
+    let index = block
+        .instructions
+        .iter()
+        .position(is_slow_store)
+        .unwrap_or_else(|| unreachable!("the block holds a slow store"));
+    assert_eq!(
+        block
+            .instructions
+            .iter()
+            .filter(|i| is_slow_store(i))
+            .count(),
+        1
+    );
+    assert!(
+        matches!(
+            block.instructions[index + 1].kind,
+            InstructionKind::Binary {
+                op: BinaryOp::Add,
+                ..
+            }
+        ),
+        "{:?}",
+        block.instructions
+    );
+}
+
+/// Whether `instruction` is a `SlowPathRootStore`.
+fn is_slow_store(instruction: &clojure_ir::Instruction) -> bool {
+    matches!(instruction.kind, InstructionKind::SlowPathRootStore { .. })
 }

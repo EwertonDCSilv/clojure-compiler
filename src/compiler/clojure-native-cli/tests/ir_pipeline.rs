@@ -9,6 +9,8 @@
 //!   multimethods, variadic functions, exceptions, atoms and lazy sequences;
 //! - heap values that the late root stores of #510 cover, in a branch, an
 //!   argument or capture, a result, a `finally` and a loop, survive GC stress;
+//! - the slow paths of checked fixnum arithmetic (#1452), on overflow, boxed
+//!   and non-fixnum numbers, and an invalid operand, match under GC stress;
 //! - an uncaught exception exits the same way on both pipelines;
 //! - the flag stays out of the help, as ADR-0034 D2 requires.
 
@@ -50,6 +52,23 @@ const ROOTS: &str = r#"(defn branch [v x] (let [w (conj v x)] (if (nil? x) 0 (co
 (defn looped [v n] (let [w (conj v 9)] (loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc (count (conj w i)))) [acc (peek w)]))))
 (println (branch [1] nil) (branch [1] 2) ((capture [0]) 30) (result 40))
 (println (guarded [1]) (looped [1 2] 25))
+"#;
+
+/// Checked fixnum arithmetic and comparison, which the integral pipeline
+/// lowers as `Unary`/`Binary` (#1452), with a heap value live across each
+/// slow path: fixnum overflow into a boxed long, `long` overflow caught as an
+/// exception, doubles, ratios and bigints, and an operand of invalid type.
+const CHECKED: &str = r#"(defn grow [v n] (let [w (conj v n) m (+ n 1)] [(peek w) m]))
+(defn over [v n] (let [w (conj v n) m (* n n)] [(count w) m (inc m) (dec (- m))]))
+(defn boom [v n] (let [w (conj v n)] (try (* n n) (catch ArithmeticException e [:overflow (peek w) (ex-message e)]))))
+(defn mixed [v x] (let [w (conj v x) y (+ x 1) z (< x 2) e (= w [1 x])] [y z e (peek w)]))
+(defn bad [v x] (let [w (conj v 5)] (try (+ x 1) (catch Exception e [:erro (peek w)]))))
+(defn sum [n] (loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc (* i i))) acc)))
+(println (grow [0] 4611686018427387903) (grow [] -4611686018427387904))
+(println (over [] 3037000499) (over [1] 2147483648) (boom [2] 4294967296))
+(println (mixed [1] 1.5) (mixed [1] 1) (mixed [1] 9007199254740993N))
+(println (bad [] "a") (bad [] nil) (bad [] 2))
+(println (sum 100000) (<= 1 2.0) (>= 3 3) (> 1/2 0.4))
 "#;
 
 const FAILING: &str = "(defn f [x] (/ 10 x))\n(println (f 2))\n(println (f 0))\n";
@@ -158,6 +177,25 @@ fn late_root_stores_keep_heap_values_alive_under_gc_stress() {
 }
 
 /// An uncaught runtime error ends both pipelines' executables the same way.
+#[test]
+fn checked_arithmetic_slow_paths_match_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(CHECKED);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stdout),
+        "[4611686018427387903 4611686018427387904] [-4611686018427387904 -4611686018427387903]\n[1 9223372030926249001 9223372030926249002 -9223372030926249002] [2 4611686018427387904 4611686018427387905 -4611686018427387905] [:overflow 4294967296 long overflow]\n[2.5 true true 1.5] [2 true true 1] [9007199254740994N false true 9007199254740993N]\n[:erro 5] [:erro 5] 3\n333328333350000 true true true\n"
+    );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
 #[test]
 fn an_uncaught_error_exits_the_same_way_on_both_pipelines() {
     if !have_cc() {

@@ -4,9 +4,15 @@
 //! runtime calls of its row's symbols: a `Runtime` or `ByArity` row calls its
 //! symbol, an `Inline` row calls its slow-path symbol (variadic arithmetic
 //! folds from the left, as the direct path's slow path does), and a `Sequence`
-//! row follows the direct path's call order ([`super::sequences`]). No fast
-//! path is emitted here; optimizing passes and the backend own them. Each call
+//! row follows the direct path's call order ([`super::sequences`]). Each call
 //! declares the row's effects, which include every symbol's minimum.
+//!
+//! Checked fixnum arithmetic (#1452, D62) is the exception: `+`, `-`, `*`,
+//! `inc`, `dec`, `<`, `<=`, `>`, `>=` and `=` become a checked `Unary` or
+//! `Binary`, one per step of a fold, whose fast path the backend emits inline
+//! and whose slow path calls the row's symbol, as on the direct path. The
+//! instruction keeps the row's effects and result. Other fast paths, such as
+//! `nth` of a vector or `get` of a keyword, stay runtime calls.
 //!
 //! The three inline type tests without a runtime symbol (`map?`, the
 //! persistent-vector test, and the host-object test) become the pure
@@ -22,7 +28,9 @@ use super::{Flow, Lowerer};
 use crate::error::{LowerError, LowerErrorKind};
 use crate::primitives::{descriptor, Control, FastPath, PrimDescriptor, PrimPath};
 use clojure_analyzer::{Ast, HostObjectOp, Prim, QueryOp};
-use clojure_ir::{Constant, Effects, InstructionKind, Representation, TypeTestKind, ValueId};
+use clojure_ir::{
+    BinaryOp, Constant, Effects, InstructionKind, Representation, TypeTestKind, UnaryOp, ValueId,
+};
 use clojure_span::Span;
 
 impl Lowerer<'_> {
@@ -100,8 +108,21 @@ impl Lowerer<'_> {
             _ => 0,
         };
         match slow.get(choice) {
-            Some(symbol) => Ok(self.runtime(call, symbol, values)),
+            Some(symbol) => Ok(self.scalar(call, symbol, values)),
             None => Err(call.defect(self, "slow path sem símbolo")),
+        }
+    }
+
+    /// The checked `Unary` or `Binary` of `call` on `values` when its
+    /// primitive has one ([`checked_kind`]), else the runtime call of `symbol`.
+    fn scalar(&mut self, call: &PrimitiveCall<'_>, symbol: &str, values: Vec<ValueId>) -> ValueId {
+        match checked_kind(call.prim, &values) {
+            Some(kind) => {
+                let representation = call.row.result.representation();
+                self.builder
+                    .append(kind, representation, call.row.effects, call.span)
+            }
+            None => self.runtime(call, symbol, values),
         }
     }
 
@@ -147,10 +168,10 @@ impl Lowerer<'_> {
         };
         if call.prim == Prim::Sub && values.len() == 0 {
             let zero = self.constant(Constant::Fixnum(0), Representation::FixnumTagged);
-            return Ok(self.runtime(call, symbol, vec![zero, accumulator]));
+            return Ok(self.scalar(call, symbol, vec![zero, accumulator]));
         }
         for value in values {
-            accumulator = self.runtime(call, symbol, vec![accumulator, value]);
+            accumulator = self.scalar(call, symbol, vec![accumulator, value]);
         }
         Ok(accumulator)
     }
@@ -234,5 +255,39 @@ impl PrimitiveCall<'_> {
             "{:?}: {reason}",
             self.prim
         )))
+    }
+}
+
+/// The checked scalar instruction of `prim` on `values` (#1452): `inc` and
+/// `dec` of one value, and the arithmetic, comparison, and `=` of two. The
+/// backend's slow path of each calls the same symbol as the catalog row
+/// (`cljn_add`, `cljn_inc`, `cljn_lt`, `cljn_eq`, …). `None` for any other
+/// primitive or argument count, including `unchecked-inc`, whose slow path
+/// wraps instead of promoting.
+fn checked_kind(prim: Prim, values: &[ValueId]) -> Option<InstructionKind> {
+    let unary = |op| match values {
+        [value] => Some(InstructionKind::Unary { op, value: *value }),
+        _ => None,
+    };
+    let binary = |op| match values {
+        [left, right] => Some(InstructionKind::Binary {
+            op,
+            left: *left,
+            right: *right,
+        }),
+        _ => None,
+    };
+    match prim {
+        Prim::Inc => unary(UnaryOp::Inc),
+        Prim::Dec => unary(UnaryOp::Dec),
+        Prim::Add => binary(BinaryOp::Add),
+        Prim::Sub => binary(BinaryOp::Sub),
+        Prim::Mul => binary(BinaryOp::Mul),
+        Prim::Lt => binary(BinaryOp::LessThan),
+        Prim::Le => binary(BinaryOp::LessThanOrEqual),
+        Prim::Gt => binary(BinaryOp::GreaterThan),
+        Prim::Ge => binary(BinaryOp::GreaterThanOrEqual),
+        Prim::Eq => binary(BinaryOp::Equal),
+        _ => None,
     }
 }

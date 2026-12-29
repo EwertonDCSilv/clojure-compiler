@@ -163,17 +163,17 @@ fn user__f @0:0..21 {
 }
 
 #[test]
-fn variadic_arithmetic_folds_left_through_the_slow_path() {
+fn variadic_arithmetic_folds_left_through_checked_binaries() {
     let expected = "\
-    v5:tagged = call cljn_add(v3, v4) effects=0x1c @0:14..23
-    v6:tagged = call cljn_add(v5, v4) effects=0x1c @0:14..23
+    v5:tagged = add.checked v3, v4 effects=0x1c @0:14..23
+    v6:tagged = add.checked v5, v4 effects=0x1c @0:14..23
 ";
     let module = lowered("(defn f [a b] (+ a b b))");
     let printed = print_module(&module);
     assert!(printed.contains(expected), "{printed}");
     let negate = lowered("(defn g [a] (- a))");
     assert!(
-        print_module(&negate).contains("call cljn_sub(v3, v2)"),
+        print_module(&negate).contains("sub.checked v3, v2"),
         "{}",
         print_module(&negate)
     );
