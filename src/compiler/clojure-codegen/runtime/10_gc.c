@@ -67,9 +67,19 @@ static size_t alloc_bytes_since_gc = 0;
  * are immutable between collections, so allocation safepoints only compare. */
 typedef struct { size_t objects, bytes; } GcBudget;
 static GcBudget gc_budget = {GC_OBJECT_BUDGET, GC_BYTE_BUDGET};
+/* The generation policy (12_gc_generations.c, #1174) sets the budget after
+ * every collection: fwd. `objects` and `bytes` are the objects the collection
+ * marked besides those it re-traced, `allocated` the objects allocated since
+ * the previous one. */
+static int gc_policy_after_collection(int major, size_t objects, size_t bytes, size_t allocated);
 static int gc_stress = -1;
+/* CLJN_GC_VERIFY (ADR-0035): check each collection's minor marking against a
+ * full mark and stop on an object the write barrier missed. -1 until read. */
+static int gc_verify = -1;
 
-static void gc_collect(void);
+static void gc_collect(void);       /* fwd (12_gc_generations.c) */
+static void gc_collect_major(void); /* fwd (12_gc_generations.c) */
+static void gc_retrace(Obj *o);    /* fwd (12_gc_generations.c) */
 static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
 
 /*
@@ -176,16 +186,22 @@ CLJN_INTERNAL int gc_disabled = 0;
 static Obj *heap_alloc_small(unsigned c);  /* fwd (11_gc_heap.c) */
 static Obj *heap_alloc_large(size_t size); /* fwd (11_gc_heap.c) */
 static int heap_test_and_mark(Obj *o);     /* fwd (11_gc_heap.c) */
-static void heap_after_mark(void);         /* fwd (11_gc_heap.c) */
+static int heap_is_marked(const Obj *o);   /* fwd (11_gc_heap.c) */
+static void heap_after_mark(int clear);    /* fwd (11_gc_heap.c) */
 
-/* Read the collector switches once: CLJN_GC_STRESS collects at every safepoint and
- * CLJN_GC_OFF disables collection. A variable enables its switch when it is
+/* Whether environment variable `name` enables its switch: it is set,
  * non-empty and does not start with `0`. */
+static int gc_env_switch(const char *name) {
+    const char *e = getenv(name);
+    return (e && e[0] && e[0] != '0') ? 1 : 0;
+}
+/* Read the collector switches once: CLJN_GC_STRESS collects at every
+ * safepoint, CLJN_GC_OFF disables collection and CLJN_GC_VERIFY checks the
+ * write barrier at every collection (ADR-0035). */
 static void gc_init_env(void) {
-    const char *e = getenv("CLJN_GC_STRESS");
-    gc_stress = (e && e[0] && e[0] != '0') ? 1 : 0;
-    const char *o = getenv("CLJN_GC_OFF");
-    gc_off = (o && o[0] && o[0] != '0') ? 1 : 0;
+    gc_stress = gc_env_switch("CLJN_GC_STRESS");
+    gc_off = gc_env_switch("CLJN_GC_OFF");
+    gc_verify = gc_env_switch("CLJN_GC_VERIFY");
 }
 /* Explicit safepoint taken by compound operations before they enter a no-GC
  * region: collects in stress mode or when a budget is spent, unless collection
@@ -197,14 +213,14 @@ CLJN_INTERNAL void maybe_gc(void) {
     if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget)) gc_collect();
 }
 /*
- * Collect now, whatever budget remains, at a phase boundary such as the end of
- * program startup (#577). Skipped when the collector is off or a no-GC region is
+ * Collect the whole heap now, whatever budget remains, at a phase boundary
+ * such as the end of program startup (#577): a major collection (ADR-0035). Skipped when the collector is off or a no-GC region is
  * active. GC: a safepoint like any allocation; callers keep live values rooted.
  */
 CLJN_INTERNAL void gc_collect_at_phase_boundary(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
-    gc_collect();
+    gc_collect_major();
 }
 
 /* Allocate a `size`-byte object of type `type`, initializing only its header.
@@ -214,9 +230,14 @@ CLJN_INTERNAL void gc_collect_at_phase_boundary(void) {
  * GC: a safepoint unless a no-GC region is active, so every live Value must be
  * rooted by the caller; the new object is unrooted on return. */
 CLJN_INTERNAL Obj *obj_alloc(size_t size, int type) {
-    /* Allocation is a safepoint unless a bounded no-GC region is active. */
-    if (gc_stress < 0) gc_init_env();
-    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget))) {
+    /* Allocation is a safepoint unless a bounded no-GC region is active. The
+     * stress switch is read once, so the fast path loads it once. */
+    int stress = gc_stress;
+    if (stress < 0) {
+        gc_init_env();
+        stress = gc_stress;
+    }
+    if (!gc_disabled && !gc_off && (stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget))) {
         gc_collect();
     }
     size_t asz = (size + (SZC_GRAN - 1)) & ~(size_t)(SZC_GRAN - 1);
@@ -253,10 +274,10 @@ static int cons_meta_p(const Obj *o) { return o->type == T_CONS && o->hash == CO
  */
 static Value cons_with_meta(Value cell, Value meta) {
     MetaCons *mc = (MetaCons *)obj_alloc(sizeof(MetaCons), T_CONS);
-    mc->c.head = ((const Cons *)cell)->head;
-    mc->c.tail = ((const Cons *)cell)->tail;
+    GC_INIT(mc->c.head, ((const Cons *)cell)->head);
+    GC_INIT(mc->c.tail, ((const Cons *)cell)->tail);
     mc->c.h.hash = CONS_META_FLAG;
-    mc->meta = meta;
+    GC_INIT(mc->meta, meta);
     return (Value)mc;
 }
 /* Whether the text of `s` lives inside its object rather than in an owned
@@ -310,11 +331,17 @@ static Value sym_with_meta(Value sym, Value meta) {
         memcpy(ms->s.data, ((const Str *)sym)->data, len);
     }
     ms->s.h.hash = SYM_META_FLAG;
-    ms->meta = meta;
+    GC_INIT(ms->meta, meta);
     return (Value)ms;
 }
 
 static void gc_mark(Value v);
+/* Whether the marking in progress flags each object it marks OBJ_OLD (#1174).
+ * A marking that no minor collection can follow leaves the headers unwritten,
+ * which keeps full collections of small heaps as cheap as before ADR-0035.
+ * INVARIANT: set by the collection that starts the marking; while a minor
+ * collection may follow, every old object is flagged OBJ_OLD. */
+static int gc_mark_sets_old = 1;
 /* Size-class granules of the objects marked by the current collection: the
  * live bytes that scale the byte budget (#1105). Direct allocations (granule
  * class 0) and owned text buffers are not counted, so that budget never
@@ -325,113 +352,186 @@ static size_t gc_marked_granules = 0;
 /* Objects marked by the current collection: the live objects that scale the
  * object budget. INVARIANT: zero outside gc_collect. */
 static size_t gc_marked_objects = 0;
+/* Old objects and their granules a minor collection re-traced from dirty
+ * cards (12_gc_generations.c): counted by gc_marked_* but not promoted.
+ * INVARIANT: zero outside gc_collect. */
+static size_t gc_retraced_objects = 0;
+static size_t gc_retraced_granules = 0;
+/* Bytes of the out-of-line text buffers (gc_owned_alloc) of the strings,
+ * symbols and keywords the current collection marked. A minor collection
+ * counts them as promoted, so old garbage that holds large text brings the
+ * next major collection forward. INVARIANT: zero outside gc_collect. */
+static size_t gc_marked_text_bytes = 0;
+
+/* Count the out-of-line text of leaf object `o` in gc_marked_text_bytes. */
+static inline void gc_count_text(const Obj *o) {
+    int text = o->type == T_STR || o->type == T_SYM || o->type == T_KW;
+    if (text && !str_text_inline((const Str *)o)) {
+        gc_marked_text_bytes += ((const Str *)o)->len;
+    }
+}
+
+static void gc_mark_old(Value v);   /* gc_mark_with flagging OBJ_OLD */
+static void gc_mark_plain(Value v); /* gc_mark_with leaving the headers */
+/* Mark child `x` with the instance of gc_mark_with that `sets_old` selects,
+ * testing in line for an immediate, which needs no call. */
+static inline __attribute__((always_inline)) void gc_mark_child(Value x, const int sets_old) {
+    if (IS_PTR(x) && x != 0) {
+        if (sets_old) {
+            gc_mark_old(x);
+        } else {
+            gc_mark_plain(x);
+        }
+    }
+}
+#define GC_MARK_CHILD(x) gc_mark_child((x), sets_old)
 
 /* Follow the cached lazy tail iteratively, just like a cons tail. Pending
  * thunks reach their closure in slot 0; pending filters reach their predicate
- * in slot 0 and input collection in slot 1. The state marker is immediate. */
-static Value gc_mark_host_tail(HostObject *h) {
+ * in slot 0 and input collection in slot 1. The state marker is immediate.
+ * `sets_old` as gc_mark_with. */
+static inline __attribute__((always_inline)) Value gc_mark_host_tail(HostObject *h, const int sets_old) {
     if (host_lazy_p((Value)h) || host_iterate_p((Value)h)) {
-        gc_mark(h->cls);
-        gc_mark(h->slots[0]);
+        GC_MARK_CHILD(h->cls);
+        GC_MARK_CHILD(h->slots[0]);
         return h->slots[1];
     }
-    for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
+    for (int i = 0; i < HOST_SLOTS; i++) GC_MARK_CHILD(h->slots[i]);
     return h->cls;
+}
+
+/* Mark the children of transient vector `tv`. conj! and assoc! store into its
+ * tail without a write barrier (70_transients.c), so the tail is traced again
+ * even when already marked, and `tv`'s own card is dirtied, so the next minor
+ * collection re-traces `tv`, and with it the tail, whether or not `tv` is
+ * still reachable. INVARIANT: outside a collection, every transient vector
+ * flagged OBJ_OLD is on a dirty card. O(VWIDTH) plus the children's marking. */
+static void gc_mark_transient_vector(TVec *tv) {
+    gc_mark(tv->root);
+    gc_mark(tv->edit);
+    GC_DIRTY(tv);
+    if (IS_PTR(tv->tail) && tv->tail != 0 && heap_is_marked((Obj *)tv->tail)) {
+        gc_retrace((Obj *)tv->tail);
+    } else {
+        gc_mark(tv->tail);
+    }
 }
 
 /* Mark `v` and every object reachable from it. Children are marked recursively,
  * except that a list tail is followed in a loop so that long lists do not
- * deepen the C stack. Immediates and the null Value are ignored. */
-static void gc_mark(Value v) {
+ * deepen the C stack. Immediates and the null Value are ignored. `sets_old`,
+ * a constant in each of its two instances, says whether each object marked
+ * is flagged OBJ_OLD (gc_mark_sets_old), so neither tests it per object. */
+static inline __attribute__((always_inline)) void gc_mark_with(Value v, const int sets_old) {
     while (IS_PTR(v) && v != 0) {
         Obj *o = (Obj *)v;
         if (heap_test_and_mark(o)) return;
+        if (sets_old) {
+            o->mark |= OBJ_OLD; /* the write barrier records stores into it from now on */
+        }
         gc_marked_objects++;
         gc_marked_granules += o->szc;
         if (o->type == T_CONS) {
             if (cons_meta_p(o)) {
-                gc_mark(((MetaCons *)v)->meta); /* List metadata (#978). */
+                GC_MARK_CHILD(((MetaCons *)v)->meta); /* List metadata (#978). */
             }
-            gc_mark(((Cons *)v)->head);
+            GC_MARK_CHILD(((Cons *)v)->head);
             v = ((Cons *)v)->tail; /* Iterate the tail to bound recursion. */
         } else if (o->type == T_FN) {
             Fn *f = (Fn *)v;
-            for (int64_t i = 0; i < f->nfree; i++) gc_mark(f->freev[i]);
+            for (int64_t i = 0; i < f->nfree; i++) GC_MARK_CHILD(f->freev[i]);
             return;
         } else if (o->type == T_SET) {
             Vec *vec = (Vec *)v;
-            for (int64_t i = 0; i < vec->len; i++) gc_mark(vec->items[i]);
+            for (int64_t i = 0; i < vec->len; i++) GC_MARK_CHILD(vec->items[i]);
             return;
         } else if (o->type == T_VNODE) {
             VNode *nd = (VNode *)v;
-            gc_mark(nd->edit); /* Keep the transient ownership token alive. */
-            for (int i = 0; i < VWIDTH; i++) gc_mark(nd->slots[i]);
+            GC_MARK_CHILD(nd->edit); /* Keep the transient ownership token alive. */
+            for (int i = 0; i < VWIDTH; i++) GC_MARK_CHILD(nd->slots[i]);
             return;
         } else if (o->type == T_VEC) {
             PVec *pv = (PVec *)v;
-            gc_mark(pv->meta);
-            gc_mark(pv->root);
-            gc_mark(pv->tail);
+            GC_MARK_CHILD(pv->meta);
+            GC_MARK_CHILD(pv->root);
+            GC_MARK_CHILD(pv->tail);
             return;
         } else if (o->type == T_MAP) {
             Map *m = (Map *)v;
-            gc_mark(m->meta);
-            for (int64_t i = 0; i < m->n * 2; i++) gc_mark(m->kv[i]);
+            GC_MARK_CHILD(m->meta);
+            for (int64_t i = 0; i < m->n * 2; i++) GC_MARK_CHILD(m->kv[i]);
             return;
         } else if (o->type == T_HMAP || o->type == T_HSET) {
-            gc_mark(((HMap *)v)->meta);
-            gc_mark(((HMap *)v)->root);
+            GC_MARK_CHILD(((HMap *)v)->meta);
+            GC_MARK_CHILD(((HMap *)v)->root);
             return;
         } else if (o->type == T_SMAP || o->type == T_SSET) {
-            gc_mark(((Sorted *)v)->meta);
-            gc_mark(((Sorted *)v)->cmp);
-            gc_mark(((Sorted *)v)->root);
+            GC_MARK_CHILD(((Sorted *)v)->meta);
+            GC_MARK_CHILD(((Sorted *)v)->cmp);
+            GC_MARK_CHILD(((Sorted *)v)->root);
             return;
         } else if (o->type == T_TVEC) {
-            TVec *tv = (TVec *)v;
-            gc_mark(tv->root);
-            gc_mark(tv->edit);
-            v = tv->tail; /* Iterate the tail. */
+            gc_mark_transient_vector((TVec *)v);
+            return;
         } else if (o->type == T_TBOX) {
             v = ((TBox *)v)->inner;
         } else if (o->type == T_REF) {
-            gc_mark(((Ref *)v)->meta);    /* the atom's metadata map (#903) */
-            gc_mark(((Ref *)v)->watches); /* the atom's watch map (#1129) */
+            GC_MARK_CHILD(((Ref *)v)->meta);    /* the atom's metadata map (#903) */
+            GC_MARK_CHILD(((Ref *)v)->watches); /* the atom's watch map (#1129) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
-            gc_mark(((Reader *)v)->jclass); /* class name symbol (#1085) */
+            GC_MARK_CHILD(((Reader *)v)->jclass); /* class name symbol (#1085) */
             v = ((Reader *)v)->src;
         } else if (o->type == T_TNODE) {
             TNode *nd = (TNode *)v;
-            gc_mark(nd->key);
-            gc_mark(nd->val);
-            gc_mark(nd->left);
+            GC_MARK_CHILD(nd->key);
+            GC_MARK_CHILD(nd->val);
+            GC_MARK_CHILD(nd->left);
             v = nd->right; /* Iterate the right child. */
         } else if (o->type == T_MNODE) {
             MNode *nd = (MNode *)v;
             int slots = 2 * __builtin_popcount(nd->bitmap);
-            for (int i = 0; i < slots; i++) gc_mark(nd->arr[i]);
+            for (int i = 0; i < slots; i++) GC_MARK_CHILD(nd->arr[i]);
             return;
         } else if (o->type == T_MCOLL) {
             MColl *c = (MColl *)v;
-            for (int64_t i = 0; i < c->n * 2; i++) gc_mark(c->pairs[i]);
+            for (int64_t i = 0; i < c->n * 2; i++) GC_MARK_CHILD(c->pairs[i]);
             return;
         } else if (o->type == T_RECORD) {
             Record *r = (Record *)v;
-            gc_mark(r->type_name);
-            gc_mark(r->map);
+            GC_MARK_CHILD(r->type_name);
+            GC_MARK_CHILD(r->map);
             return;
         } else if (o->type == T_HOST) {
-            v = gc_mark_host_tail((HostObject *)v);
+            v = gc_mark_host_tail((HostObject *)v, sets_old);
         } else if (o->type == T_RATIO) {
-            gc_mark(((Ratio *)v)->num); /* ADR-0027 (#912) */
+            GC_MARK_CHILD(((Ratio *)v)->num); /* ADR-0027 (#912) */
             v = ((Ratio *)v)->den;
         } else if (o->type == T_BIGDEC) {
             v = ((BigDec *)v)->unscaled; /* ADR-0027 (#914) */
         } else if (sym_meta_p(o)) {
             v = ((MetaSym *)v)->meta; /* Symbol metadata (#987). */
         } else {
+            gc_count_text(o);
             return; /* Remaining object types are leaves. */
+        }
+    }
+}
+
+static __attribute__((noinline)) void gc_mark_old(Value v) {
+    gc_mark_with(v, 1);
+}
+static __attribute__((noinline)) void gc_mark_plain(Value v) {
+    gc_mark_with(v, 0);
+}
+/* Mark `v` and every object reachable from it, flagging each OBJ_OLD while
+ * gc_mark_sets_old is set. An immediate costs no call. */
+static inline void gc_mark(Value v) {
+    if (IS_PTR(v) && v != 0) {
+        if (gc_mark_sets_old) {
+            gc_mark_old(v);
+        } else {
+            gc_mark_plain(v);
         }
     }
 }
@@ -554,14 +654,12 @@ static void gc_mark_exceptions(void);   /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
 static void gc_mark_stack_guard(void);  /* fwd */
-/* Stop-the-world mark and sweep (11_gc_heap.c, #1316, #1372). Marks from the
- * roots: the shadow stack `gc_stack[0..gc_sp)`, the protocol method table, the
- * exception in flight, the registered module roots (multimethods), cached
- * constants, built-in dynamic Vars, the print and stack-overflow hooks and the
- * globals. Dead keywords leave the intern table; the dead objects are
- * finalized and their slots return to the free lists; both budgets restart,
- * scaled by the marked objects (#1010). */
-static void gc_collect(void) {
+/* Mark from every root: the shadow stack `gc_stack[0..gc_sp)`, the protocol
+ * method table, the exception in flight, the registered module roots
+ * (multimethods), cached constants, built-in dynamic Vars, the print and
+ * stack-overflow hooks and the globals. A minor and a major collection both
+ * mark all roots (ADR-0035); they differ in which marks are already set. */
+static void gc_mark_roots(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
     gc_mark_exceptions();   /* Exception value currently in flight. */
@@ -572,11 +670,23 @@ static void gc_collect(void) {
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_stack_guard();  /* Installed StackOverflowError hook (#1100). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
+}
+/* End a collection once it has marked (11_gc_heap.c, #1316, #1372): dead
+ * keywords leave the intern table; the dead objects are finalized and their
+ * slots return to the free lists; the generation policy sets the next
+ * budget from the survivors (#1010, #1174). */
+static void gc_finish_collection(int major) {
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
-    heap_after_mark();
-    gc_budget = gc_budget_after(gc_marked_objects, gc_marked_granules * SZC_GRAN);
+    size_t text = major ? 0 : gc_marked_text_bytes; /* promoted text; a major keeps the old budget */
+    int next_major = gc_policy_after_collection(major, gc_marked_objects - gc_retraced_objects,
+                                                (gc_marked_granules - gc_retraced_granules) * SZC_GRAN + text,
+                                                alloc_since_gc);
+    heap_after_mark(next_major);
     gc_marked_objects = 0;
     gc_marked_granules = 0;
+    gc_retraced_objects = 0;
+    gc_retraced_granules = 0;
+    gc_marked_text_bytes = 0;
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;
 }

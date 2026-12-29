@@ -94,10 +94,11 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_BIGINT = 31, T_RATIO = 32, T_BIGDEC = 33,
        T_TYPE_END /* one past the last tag; sizes per-type tables */ };
 
-/* Header of every heap object: `type` is its T_* tag, `mark` the mark bit of the
- * running collection, `szc` the size class whose free list recycles it (0 for a
- * direct allocation), `hash` the cached hasheq of a keyword, and `next_all`
- * links all allocated objects for the sweep. */
+/* Header of every heap object: `type` is its T_* tag, `mark` its OBJ_* flags
+ * (OBJ_OLD for every object; the mark of a small object is in its slab's bitmap),
+ * `szc` the size class whose free list recycles it (0 for a direct
+ * allocation), `hash` the cached hasheq of a keyword, and `next_all` links the
+ * free slots of a class and the large objects. */
 typedef struct Obj {
     uint8_t type;
     uint8_t mark;
@@ -105,6 +106,61 @@ typedef struct Obj {
     uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag; T_VEC: VEC_ENTRY_FLAG */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
+
+/*
+ * Generational write barrier (ADR-0035, #1173).
+ *
+ * A heap slab (11_gc_heap.c) is HEAP_SLAB_BYTES bytes aligned to its size and
+ * starts with one card byte per GC_CARD_BYTES of its memory. GC_WRITE stores a
+ * Value into a field of a heap object and dirties the card of the object's
+ * first byte, or sets OBJ_DIRTY on a direct allocation, so the next minor
+ * collection re-traces every object written since the previous collection.
+ * GC_INIT documents a store into an object allocated in the same function with
+ * no safepoint since the allocation: such an object is young, and a young
+ * object needs no barrier.
+ * INVARIANT: every store of a Value into a heap object goes through GC_WRITE
+ * or GC_INIT; `make gc-write-inventory-check` enforces this.
+ */
+#define HEAP_SLAB_BYTES ((size_t)1 << 20) /* bytes of a slab, also its alignment */
+#define GC_CARD_SHIFT 9                     /* log2 of the bytes one card covers */
+#define GC_CARD_BYTES ((size_t)1 << GC_CARD_SHIFT)
+#define GC_CARDS (HEAP_SLAB_BYTES / GC_CARD_BYTES) /* card bytes of a slab */
+/* Offset of a slab's cards: its last GC_CARDS bytes, which hold no object, so
+ * objects keep the addresses they had before cards existed and the cards'
+ * page is touched only once a card is dirtied or scanned. */
+#define HEAP_CARDS_OFFSET (HEAP_SLAB_BYTES - GC_CARDS)
+#define OBJ_MARK 1u  /* `mark` flag of a direct allocation: marked, so old after a collection */
+#define OBJ_DIRTY 2u /* `mark` flag of a direct allocation: written since the last collection */
+#define OBJ_SNAP 4u  /* `mark` flag of a direct allocation: marked in a CLJN_GC_VERIFY snapshot */
+#define OBJ_OLD 8u   /* `mark` flag of any object: some collection marked it, so it is old */
+/* Record that heap object `o` was written: dirty its card, or flag a direct
+ * allocation, when `o` is old; a young object needs no record, and dirtying
+ * its card would make the next minor collection re-trace the old objects
+ * that share the card. Does not allocate; O(1). */
+static inline void gc_card_mark(Obj *o) {
+    if (!(o->mark & OBJ_OLD)) {
+        return;
+    }
+    if (o->szc != 0) {
+        uintptr_t a = (uintptr_t)o;
+        uint8_t *cards = (uint8_t *)(a & ~(uintptr_t)(HEAP_SLAB_BYTES - 1)) + HEAP_CARDS_OFFSET;
+        cards[(a & (HEAP_SLAB_BYTES - 1)) >> GC_CARD_SHIFT] = 1;
+        return;
+    }
+    o->mark |= OBJ_DIRTY;
+}
+/* Store `v` in `lvalue`, a Value field of heap object `obj`, and dirty the card
+ * of `obj`. `v` is evaluated before the store, so it may allocate. */
+#define GC_WRITE(obj, lvalue, v) ((void)((lvalue) = (v)), gc_card_mark((Obj *)(obj)))
+/* Dirty the card of heap object `obj` once after several plain stores into it
+ * with no safepoint between them, as after a memcpy of Values. */
+#define GC_DIRTY(obj) gc_card_mark((Obj *)(obj))
+/* Store `v` in `lvalue`, a Value field of a young heap object: one allocated in
+ * the same function with no possible collection since, also while `v` is
+ * evaluated (no safepoint, or a no-GC region). */
+#define GC_INIT(lvalue, v) ((void)((lvalue) = (v)))
+/* memcpy of Values into a young heap object, under the condition of GC_INIT. */
+#define GC_INIT_COPY(dst, src, bytes) memcpy((dst), (src), (bytes))
 /* Text object for T_STR, T_SYM and T_KW. `data` points just past the header
  * when the text is at most STR_INLINE_MAX bytes (#479); otherwise it is an owned
  * buffer that the sweep frees. INVARIANT: `data` never changes after creation. */

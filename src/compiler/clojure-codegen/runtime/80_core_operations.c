@@ -863,7 +863,7 @@ static Ref *ref_require(Value ref, const char *message) {
 Value cljn_ref_new(Value kind, Value value) {
     Ref *r = (Ref *)obj_alloc(sizeof(Ref), T_REF);
     r->kind = FIX(kind);
-    r->value = value;
+    GC_INIT(r->value, value);
     r->meta = NIL;
     r->watches = NIL;
     return (Value)r;
@@ -878,7 +878,7 @@ Value cljn_ref_get(Value ref) { return ref_require(ref, "deref: esperava atom, v
 Value cljn_ref_put(Value ref, Value kind, Value value) {
     Ref *r = ref_require(ref, "reset!: esperava atom, volatile ou delay");
     r->kind = FIX(kind);
-    r->value = value;
+    GC_WRITE(r, r->value, value);
     return value;
 }
 
@@ -894,7 +894,8 @@ Value cljn_ref_meta(Value ref) { return ref_require(ref, "meta: esperava uma ref
  * allocate; non-references are fatal. GC: `meta` stays reachable through the
  * reference. ABI: counterpart `ref_set_meta`. */
 Value cljn_ref_set_meta(Value ref, Value meta) {
-    ref_require(ref, "reset-meta!: esperava uma referência")->meta = meta;
+    Ref *r = ref_require(ref, "reset-meta!: esperava uma referência");
+    GC_WRITE(r, r->meta, meta);
     return meta;
 }
 
@@ -908,6 +909,7 @@ Value cljn_ref_watches(Value x) { return obj_type(x) == T_REF ? ((Ref *)x)->watc
  * (#1129). Does not allocate; non-references are fatal. GC: `watches` stays
  * reachable through the reference. ABI: counterpart `ref_set_watches`. */
 Value cljn_ref_set_watches(Value ref, Value watches) {
-    ref_require(ref, "add-watch: esperava um atom")->watches = watches;
+    Ref *r = ref_require(ref, "add-watch: esperava um atom");
+    GC_WRITE(r, r->watches, watches);
     return watches;
 }

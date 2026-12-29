@@ -282,7 +282,7 @@ fn computed_collection_literals_build_their_collection() {
     // array map, so no uniqueness pass runs.
     assert_eq!(
         calls(&module, "user__m"),
-        ["cljn_map_alloc", "cljn_map_set"]
+        ["cljn_map_alloc", "cljn_map_init"]
     );
 }
 

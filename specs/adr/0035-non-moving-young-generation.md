@@ -124,3 +124,47 @@ cannot move them, because C code holds raw pointers across allocations.
   can cost more than they save. D72 measures them per case before merge.
 - The `Obj` header layout gains only the large-object dirty bit. The ABI of
   `cljn_alloc`, the shadow stack and the safepoints is unchanged.
+
+## Implementation notes (#1173, #1174)
+
+The implementation (`runtime/10_gc.c`, `11_gc_heap.c`, `12_gc_generations.c`)
+departs from the decision above where measurement required it:
+
+- **Conditional barrier.** `GC_WRITE` dirties a card only when the target is
+  flagged old (`OBJ_OLD` in the `mark` byte of the header). The unconditional
+  store dirtied the cards of young objects too, and each minor collection then
+  re-traced the old objects that shared them.
+- **Flagging.** A marking flags each object it marks `OBJ_OLD` only when a minor
+  collection may follow it (`gc_mark_sets_old`), so the full collections of a
+  small heap write no headers. `gc_mark` has one instance per case, so neither
+  tests the flag per object.
+- **Cards** are the last 2 KiB of each slab, which hold no object. Objects keep the
+  addresses they had before cards existed, and the page of the cards is touched
+  only once a card is dirtied or scanned.
+- **Policy.**
+  - Every collection is major while the last major one kept less than one base
+    budget (100000 objects or 3 MiB).
+  - Otherwise the young budget is half the room under the heap limit, the
+    survivors of the last major collection plus the budget B they scale
+    (`gc_budget_after`). A major collection runs once the old generation reaches
+    those survivors plus B/3, at the same safepoint as the minor collection that
+    makes it due. With the whole room as the young budget and the major at B/2,
+    the D72 battery measured up to +258% RSS (rewrite-clj extremes, string-build):
+    the old garbage that minor collections promote held size-class slabs, and a
+    major collection that waited for a further young budget let it grow.
+  - A minor collection that promotes more than half of what was allocated since
+    the previous collection starts a streak of 8 full collections. The streak
+    doubles, up to 256, while such minor collections end each streak.
+  - When the next collection is known to be major, the sweep clears the marks, as
+    the full collector did, and that collection skips its own clearing pass.
+- **Stores that need no barrier** (`GC_INIT`):
+  - `cljn_fn_set_free`, `cljn_set_push` and the new `cljn_map_init` fill only an
+    object that generated code allocated just before, with no safepoint between.
+    `cljn_map_set` keeps the barrier for runtime callers that allocate in between.
+  - `node_assoc` copies nodes only inside a no-GC region.
+  - Permutations of the members a flat set already holds.
+  - The tail of a transient vector: every collection traces it again and dirties
+    the transient's card, and a tail that leaves the transient is dirtied.
+- **Header.** The `mark` byte holds `OBJ_MARK` (the mark of a direct allocation),
+  `OBJ_DIRTY`, `OBJ_SNAP` (the `CLJN_GC_VERIFY` snapshot) and `OBJ_OLD`. The ABI
+  gains only `cljn_map_init`.

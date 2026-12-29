@@ -57,8 +57,8 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench lisp-bench lisp-bench-ab lisp-structure lisp-structure-baseline rewrite-clj-bench rewrite-clj-bench-ab rewrite-clj-bench-pin test-rewrite-clj-bench coverage \
-	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-abi-gc runtime-inventory runtime-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-gc-write-barrier test-lisp-bench lisp-bench lisp-bench-ab lisp-structure lisp-structure-baseline rewrite-clj-bench rewrite-clj-bench-ab rewrite-clj-bench-pin test-rewrite-clj-bench coverage \
+	compatibility reader-syntax-coverage bootstrap-inventory runtime-abi runtime-abi-gc runtime-inventory runtime-inventory-check gc-write-inventory gc-write-inventory-check runtime-modules-check parity-baseline parity-baseline-check parity-report compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader fuzz-macroexpand \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -96,6 +96,8 @@ help:
 		"  runtime-abi-gc           Escreve as colunas gc e effects de runtime/abi.tsv a partir do grafo de chamadas" \
 		"  runtime-inventory        Regera specs/RUNTIME_MODULE_INVENTORY.md e config/runtime-inventory.tsv" \
 		"  runtime-inventory-check  Falha quando o inventário do runtime C está desatualizado" \
+		"  gc-write-inventory       Regera config/gc-write-inventory.tsv, as escritas no heap e suas barreiras (#1173)" \
+		"  gc-write-inventory-check Falha numa escrita no heap sem barreira ou com o inventário desatualizado" \
 		"  runtime-modules-check    Gate de promoção do runtime modular (inventário, módulos, relatório de link)" \
 		"  parity-baseline          Regera tests/conformance/parity/baseline.tsv" \
 		"  parity-baseline-check    Falha em divergência nova Bootstrap × AOT × JVM" \
@@ -267,7 +269,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-lisp-bench test-rewrite-clj-bench
+test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis test-macro-fuzz test-runtime-inventory test-gc-write-barrier test-lisp-bench test-rewrite-clj-bench
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -331,6 +333,11 @@ test-macro-fuzz:
 
 test-runtime-inventory:
 	python3 -m unittest discover -s tests/scripts -p runtime_inventory.py -v
+
+# The write-barrier scan of ADR-0035 (#1173): its unit contracts, then the runtime itself.
+test-gc-write-barrier:
+	python3 -m unittest discover -s tests/scripts -p gc_write_barrier.py -v
+	python3 scripts/gc-write-barrier.py --check
 
 test-rewrite-clj-bench:
 	python3 -m unittest discover -s tests/scripts -p rewrite_clj_bench.py -v
@@ -398,6 +405,12 @@ runtime-abi-gc:
 
 runtime-inventory:
 	python3 scripts/runtime-inventory.py
+
+gc-write-inventory:
+	python3 scripts/gc-write-barrier.py
+
+gc-write-inventory-check:
+	python3 scripts/gc-write-barrier.py --check
 
 runtime-inventory-check:
 	python3 scripts/runtime-inventory.py --check

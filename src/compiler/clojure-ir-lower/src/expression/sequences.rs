@@ -184,7 +184,7 @@ impl Lowerer<'_> {
         let map = self.temporary(call, "cljn_map_alloc", vec![count]);
         for (index, pair) in values.chunks_exact(2).enumerate() {
             let index = self.untagged(index as i64);
-            self.runtime_effect(call, "cljn_map_set", vec![map, index, pair[0], pair[1]]);
+            self.runtime_effect(call, "cljn_map_init", vec![map, index, pair[0], pair[1]]);
         }
         let keys: Vec<&Ast> = call.arguments.iter().step_by(2).collect();
         match map_flags(kind, duplicates, &keys) {

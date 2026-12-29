@@ -291,7 +291,7 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 | Backend | Cranelift AOT + link pelo `cc` do sistema | backend C opcional |
 | Macros | expansão de macros de core conhecidas | macros de usuário no bootstrap |
 | Valor nativo | fixnums tagueados + ponteiros para objetos GC | especialização/unboxing medidos |
-| Memória | mark-sweep preciso, não móvel, single-thread, shadow stack | rooting por liveness; GC geracional futuro |
+| Memória | mark-sweep preciso, não móvel, single-thread, shadow stack, gerações jovem e velha com barreira por cartões (ADR-0035) | rooting por liveness |
 | Bootstrap | primitivas no runtime + core compilado em Clojure | self-hosting parcial |
 | Otimização | fast paths inteiros, stores diretos, auto-transient, hoisting e IR escalar `safe` opt-in | whole-function IR, roots virtuais e ABI interna especializada admitidos somente pelos gates Cormen |
 | Coleções | lista, trie vetorial, HAMT, sorted map/set por LLRB e transients iniciais | CHAMP e transients com edit tokens |

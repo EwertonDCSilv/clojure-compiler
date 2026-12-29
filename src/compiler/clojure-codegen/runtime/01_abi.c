@@ -148,6 +148,7 @@ Value cljn_set_unique(Value set, Value flags);
 Value cljn_map_unique(Value map, Value flags);
 Value cljn_map_alloc(Value n);
 void cljn_map_set(Value map, Value i, Value k, Value v);
+void cljn_map_init(Value map, Value i, Value k, Value v);
 Value cljn_get(Value coll, Value key);
 Value cljn_get_or(Value coll, Value key, Value nf);
 Value cljn_get_keyword(Value coll, Value key);

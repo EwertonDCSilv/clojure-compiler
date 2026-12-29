@@ -450,9 +450,45 @@ O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele 
 escaneia conservadoramente a pilha nativa: o codegen mantém referências vivas em uma
 shadow stack.
 The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
-segregated by size class, with allocation and mark bitmaps; a collection marks, frees
-the unmarked objects by the bitmaps, and leaves the free lists to be refilled lazily,
-one slab at a time, by the allocations of each size class.
+segregated by size class, with allocation and mark bitmaps; a collection marks and
+sweeps every slab by its bitmaps, putting each dead slot on its class's free list.
+
+The heap has two generations without moving objects
+([ADR-0035](adr/0035-non-moving-young-generation.md), #1173, #1174;
+`runtime/12_gc_generations.c`):
+
+- marks are sticky: an object that survives a collection stays marked, so it is old,
+  and an object allocated since is young. When the policy has already made the next
+  collection major, the sweep clears the marks instead, as the collector before
+  ADR-0035 did;
+- every store of a Value into a heap object in the C runtime uses `GC_WRITE`, which,
+  when the object is flagged old, dirties its card (512 bytes of its slab; the cards
+  are the last 2 KiB of the slab) or flags a direct allocation. `GC_INIT` marks a
+  store that needs no barrier: into an object with no possible collection since its
+  allocation, or one that only permutes the references the object already holds.
+  `cljn_fn_set_free`, `cljn_set_push` and `cljn_map_init` fill only an object that
+  generated code allocated just before, with no safepoint between; `conj!` and
+  `assoc!` store into the tail of a transient vector without a barrier, and every
+  collection traces that tail again. Generated code stores into the shadow stack
+  only. `make gc-write-inventory-check` fails on any other store and keeps
+  `config/gc-write-inventory.tsv` current;
+- a minor collection marks from the roots and from the old objects on dirty cards,
+  stops at old objects and frees only dead young ones; the survivors become old;
+- a major collection clears every mark, unless the previous sweep did, and traces
+  the whole heap. Every collection is major while the live heap after the last
+  major one is below one base budget (100000 objects or 3 MiB); otherwise a major
+  collection runs once the old generation has grown by a third of the budget B
+  that the live heap scales (`gc_budget_after`), at once after the minor
+  collection that makes it due, for a streak of 8 collections after a minor
+  one that promoted more than half of what was allocated since the previous one
+  (doubled, up to 256, while such minor collections end each streak), at a phase
+  boundary such as the end of startup, and under `CLJN_GC_STRESS=1` at every 64th
+  collection;
+- the young budget of a minor collection is half the room left under the heap
+  limit, the last major collection's survivors plus B, and the whole room
+  otherwise: the old garbage minor collections promote waits for a major one, and
+  with the whole room as the young budget it held size-class slabs the young
+  objects then needed, so the resident set grew past the full collector's.
 
 - Functions with local slots or a temporarily rooted heap result delimit the root
   frame; proven balanced zero-slot functions omit it according to
@@ -462,7 +498,12 @@ one slab at a time, by the allocations of each size class.
   importados pelo novo objeto para o caminho comum.
 - Operações multi-alocação do runtime usam uma zona sem GC e executam um safepoint na
   entrada.
-- `CLJN_GC_STRESS=1` força coleta em toda alocação permitida.
+- `CLJN_GC_STRESS=1` força coleta em toda alocação permitida: menor, e maior a cada
+  64.
+- `CLJN_GC_VERIFY=1` checks the write barrier at every minor collection: it marks the
+  heap again from scratch and stops with `erro: CLJN_GC_VERIFY: barreira de escrita
+  ausente` when the full mark reaches an object the minor marking missed, naming its
+  type and the type of an object that holds it.
 
 O rooting ainda é eager. O próximo refinamento planejado usa liveness para manter roots
 somente ao redor de operações que podem alocar.

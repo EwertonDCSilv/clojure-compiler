@@ -211,6 +211,7 @@ fn the_calls_codegen_keeps_unrooted_values_across_do_not_allocate() {
     for symbol in [
         "cljn_set_push",
         "cljn_map_set",
+        "cljn_map_init",
         "cljn_fn_set_free",
         "cljn_intp",
     ] {

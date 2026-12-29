@@ -158,8 +158,8 @@ static Value rat_from_temps(RatTemp num, RatTemp den, int long_ok) {
     }
     gc_disabled++;
     Ratio *r = (Ratio *)obj_alloc(sizeof(Ratio), T_RATIO);
-    r->num = big_from_scratch(n.sign, n.mag, n.len, BIG_JAVA);
-    r->den = big_from_scratch(1, d.mag, d.len, BIG_JAVA);
+    GC_INIT(r->num, big_from_scratch(n.sign, n.mag, n.len, BIG_JAVA));
+    GC_INIT(r->den, big_from_scratch(1, d.mag, d.len, BIG_JAVA));
     gc_disabled--;
     return (Value)r;
 }

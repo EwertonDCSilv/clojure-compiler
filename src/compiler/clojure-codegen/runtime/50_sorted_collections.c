@@ -210,7 +210,7 @@ static int tn_red(Value n) { return n != NIL && ((TNode *)n)->red; }
  * active. */
 static TNode *tn_alloc(Value key, Value val, Value left, Value right, int red) {
     TNode *n = (TNode *)obj_alloc(sizeof(TNode), T_TNODE);
-    n->key = key; n->val = val; n->left = left; n->right = right; n->red = red;
+    GC_INIT(n->key, key); GC_INIT(n->val, val); GC_INIT(n->left, left); GC_INIT(n->right, right); n->red = red;
     return n;
 }
 /* Copy node `o` with new children, keeping its key, value and color. */
@@ -277,7 +277,7 @@ static Value tn_insert(Value hv, Value cmp, Value key, Value val, int *added) {
     if (hv == NIL) { *added = 1; return (Value)tn_alloc(key, val, NIL, NIL, 1); }
     TNode *h = (TNode *)hv;
     int c = sorted_cmp(cmp, key, h->key);
-    if (c == 0) hv = (Value)tn_copy(h, h->left, h->right), ((TNode *)hv)->val = val;
+    if (c == 0) hv = (Value)tn_copy(h, h->left, h->right), GC_INIT(((TNode *)hv)->val, val);
     else if (c < 0) hv = (Value)tn_copy(h, tn_insert(h->left, cmp, key, val, added), h->right);
     else hv = (Value)tn_copy(h, h->left, tn_insert(h->right, cmp, key, val, added));
     return tn_fixup(hv);
@@ -350,7 +350,7 @@ Value cljn_sorted_empty_by(Value kind, Value cmp) {
         die("sorted-by: tipo de coleção ordenada inválido");
     }
     Sorted *s = (Sorted *)sorted_alloc(type);
-    s->cmp = cmp;
+    GC_INIT(s->cmp, cmp);
     return (Value)s;
 }
 
@@ -378,7 +378,7 @@ Value cljn_sorted_assoc(Value m, Value k, Value v) {
     /* INVARIANT: an LLRB root is black. */
     if (nr != NIL) ((TNode *)nr)->red = 0;
     Sorted *ns = sorted_obj(obj_type(m));
-    ns->count = o->count + added; ns->root = nr; ns->cmp = o->cmp;
+    ns->count = o->count + added; GC_INIT(ns->root, nr); GC_INIT(ns->cmp, o->cmp);
     gc_disabled--;
     return map_keep_meta(m, (Value)ns);
 }

@@ -26,7 +26,7 @@ static int set_member(Vec *s, Value x) {
 /* Add `x` to construction-time flat set storage; does not allocate. */
 void cljn_set_add(Value set, Value x) { /* construção */
     Vec *s = (Vec *)set;
-    if (!set_member(s, x)) s->items[s->len++] = x;
+    if (!set_member(s, x)) GC_WRITE(s, s->items[s->len++], x);
 }
 /* Add `x` to the HAMT `root` of a hash set of `count` elements, stored as both
  * key and value; returns the new root and sets `*out_count`. */
@@ -55,7 +55,7 @@ static Value set_promote(Value set) {
     }
     HMap *hs = hmap_obj(T_HSET);
     hs->count = count;
-    hs->root = tree;
+    GC_INIT(hs->root, tree);
     gc_disabled--;
     return (Value)hs;
 }
@@ -82,7 +82,7 @@ Value cljn_set_conj(Value set, Value x) {
         int64_t c;
         Value nr = hset_node_assoc(o->root, o->count, x, &c);
         HMap *ns = hmap_obj(T_HSET);
-        ns->count = c; ns->root = nr; ns->meta = o->meta;
+        ns->count = c; GC_INIT(ns->root, nr); GC_INIT(ns->meta, o->meta);
         result = (Value)ns;
     } else {
         Vec *o = (Vec *)set;
@@ -94,7 +94,7 @@ Value cljn_set_conj(Value set, Value x) {
             int64_t c;
             Value nr = hset_node_assoc(cur->root, cur->count, x, &c);
             cur->count = c;
-            cur->root = nr;
+            GC_WRITE(cur, cur->root, nr);
             result = (Value)cur;
         } else {
             int64_t n = o->len;
@@ -102,11 +102,11 @@ Value cljn_set_conj(Value set, Value x) {
             Vec *ns = (Vec *)obj_alloc(sizeof(Vec) + (size_t)(n + 1) * sizeof(Value), T_SET);
             ns->len = n + 1;
             for (int64_t i = 0; i < at; i++) {
-                ns->items[i] = o->items[i];
+                GC_INIT(ns->items[i], o->items[i]);
             }
-            ns->items[at] = x;
+            GC_INIT(ns->items[at], x);
             for (int64_t i = at; i < n; i++) {
-                ns->items[i + 1] = o->items[i];
+                GC_INIT(ns->items[i + 1], o->items[i]);
             }
             result = (Value)ns;
         }
@@ -133,10 +133,13 @@ static int set_prefix_member(Vec *s, int64_t n, Value x) {
 
 /* Append `x` to construction-time flat set storage without checking
  * membership; cljn_set_unique then removes or rejects repeats. Does not
- * allocate. ABI: counterpart `set_push` in clojure-codegen/src/runtime_abi.rs. */
+ * allocate. ABI: counterpart `set_push` in clojure-codegen/src/runtime_abi.rs;
+ * generated code fills only the set the preceding cljn_set_alloc returned, with
+ * no safepoint between (collection_literals.rs gen_set), so the set is young
+ * and the store needs no write barrier (GC_INIT, ADR-0035). */
 void cljn_set_push(Value set, Value x) {
     Vec *s = (Vec *)set;
-    s->items[s->len++] = x;
+    GC_INIT(s->items[s->len++], x);
 }
 
 /* Compact the members of flat set `s` to the first of equal members, or
@@ -149,7 +152,7 @@ static void set_compact(Vec *s, int throw_repeats) {
     for (int64_t i = 0; i < s->len; i++) {
         Value x = s->items[i];
         if (!set_prefix_member(s, kept, x)) {
-            s->items[kept++] = x;
+            GC_INIT(s->items[kept++], x); /* a member of `s` already: no barrier (flat_set_sort) */
             continue;
         }
         if (throw_repeats) {
@@ -164,7 +167,10 @@ static void set_compact(Vec *s, int throw_repeats) {
 }
 /* Sort the at most MAP_ARRAY_MAX members of flat set `s` into iteration order
  * (#1112), stably, so members of equal hash keep their order. Does not
- * allocate. O(n^2) with n <= MAP_ARRAY_MAX. */
+ * allocate. O(n^2) with n <= MAP_ARRAY_MAX.
+ * GC: it only permutes the members of `s`, so no store adds a reference `s`
+ * lacked, and the write barrier, which records new old-to-young references,
+ * has nothing to record (GC_INIT, ADR-0035). */
 static void flat_set_sort(Vec *s) {
     uint32_t keys[MAP_ARRAY_MAX];
     for (int64_t i = 0; i < s->len; i++) {
@@ -172,11 +178,11 @@ static void flat_set_sort(Vec *s) {
         uint32_t kx = hamt_order_key(cljn_hash(x));
         int64_t j = i;
         while (j > 0 && hamt_before(kx, x, keys[j - 1])) {
-            s->items[j] = s->items[j - 1];
+            GC_INIT(s->items[j], s->items[j - 1]);
             keys[j] = keys[j - 1];
             j--;
         }
-        s->items[j] = x;
+        GC_INIT(s->items[j], x);
         keys[j] = kx;
     }
 }

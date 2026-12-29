@@ -122,6 +122,7 @@ embed_runtime_modules!(
     ("internal", "../runtime/02_internal.c"),
     ("gc", "../runtime/10_gc.c"),
     ("gc-heap", "../runtime/11_gc_heap.c"),
+    ("gc-generations", "../runtime/12_gc_generations.c"),
     (
         "values-and-functions",
         "../runtime/20_values_and_functions.c"

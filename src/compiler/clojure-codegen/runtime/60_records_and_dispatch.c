@@ -15,8 +15,8 @@ static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 /* Allocate a record from rooted type-name and backing-map Values. O(1). */
 Value cljn_make_record(Value type_name, Value map) {
     Record *r = (Record *)obj_alloc(sizeof(Record), T_RECORD);
-    r->type_name = type_name;
-    r->map = map;
+    GC_INIT(r->type_name, type_name);
+    GC_INIT(r->map, map);
     return (Value)r;
 }
 /* The metadata of map or record `x` (#962), held by a record's backing map so
@@ -43,23 +43,24 @@ static Value map_with_meta(Value m, Value meta) {
     Value copy;
     if (type == T_MAP) {
         Map *nm = map_obj(((Map *)m)->n);
-        memcpy(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
+        GC_INIT_COPY(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
         copy = (Value)nm;
     } else if (type == T_SET) {
         copy = set_promote(m);
     } else if (type == T_HMAP || type == T_HSET) {
         HMap *nm = hmap_obj(type);
         nm->count = ((HMap *)m)->count;
-        nm->root = ((HMap *)m)->root;
+        GC_INIT(nm->root, ((HMap *)m)->root);
         copy = (Value)nm;
     } else {
         Sorted *nm = sorted_obj(type);
         nm->count = ((Sorted *)m)->count;
-        nm->root = ((Sorted *)m)->root;
-        nm->cmp = ((Sorted *)m)->cmp;
+        GC_INIT(nm->root, ((Sorted *)m)->root);
+        GC_INIT(nm->cmp, ((Sorted *)m)->cmp);
         copy = (Value)nm;
     }
     *map_meta_slot(copy) = meta;
+    GC_DIRTY(copy); /* a store through the meta slot alias */
     return copy;
 }
 

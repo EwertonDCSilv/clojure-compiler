@@ -125,6 +125,35 @@ fn runtime_internal_unit_suite() {
         &run(&binary.executable, &[], &[("CLJN_GC_STRESS", "1")]),
         "runtime C unit tests: ok\n",
     );
+    // ADR-0035 (#1173): every collection checks the write barrier.
+    assert_success(
+        &run(
+            &binary.executable,
+            &[],
+            &[("CLJN_GC_STRESS", "1"), ("CLJN_GC_VERIFY", "1")],
+        ),
+        "runtime C unit tests: ok\n",
+    );
+}
+
+/// ADR-0035 (#1173, #1174): generations, the write barrier and its
+/// CLJN_GC_VERIFY check, also under stress and verification of every
+/// collection.
+#[test]
+fn runtime_generational_gc_suite() {
+    let source = manifest_dir().join("tests/c/runtime_gc_generations.c");
+    let binary = compile("gc-generations", &[&source]);
+    let expected = "runtime C generational GC tests: ok\n";
+
+    assert_success(&run(&binary.executable, &[], &[]), expected);
+    assert_success(
+        &run(
+            &binary.executable,
+            &[],
+            &[("CLJN_GC_STRESS", "1"), ("CLJN_GC_VERIFY", "1")],
+        ),
+        expected,
+    );
 }
 
 #[test]

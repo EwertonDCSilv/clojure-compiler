@@ -216,7 +216,7 @@ pub(super) fn shape_of(prim: Prim) -> Shape {
         Prim::HashMap => shape(
             Calls,
             Even,
-            Sequence(&["cljn_map_alloc", "cljn_map_set", "cljn_map_unique"]),
+            Sequence(&["cljn_map_alloc", "cljn_map_init", "cljn_map_unique"]),
         ),
         Prim::HashSet => shape(
             Calls,

@@ -49,12 +49,28 @@ Value cljn_map_alloc(Value n) {
     for (int64_t i = 0; i < 2 * k; i++) m->kv[i] = NIL;
     return (Value)m;
 }
-/* Set construction-time pair `i`; does not allocate or validate bounds. */
+/* Set construction-time pair `i`; does not allocate or validate bounds.
+ * GC: a caller may allocate the key or value after cljn_map_alloc, so the map
+ * may already be old; the stores keep the write barrier. */
 void cljn_map_set(Value map, Value i, Value k, Value v) {
     Map *m = (Map *)map;
     int64_t idx = (int64_t)i;
-    m->kv[2 * idx] = k;
-    m->kv[2 * idx + 1] = v;
+    GC_WRITE(m, m->kv[2 * idx], k);
+    GC_WRITE(m, m->kv[2 * idx + 1], v);
+}
+
+/* cljn_map_set for a map that is still young: no safepoint may separate this
+ * call from the cljn_map_alloc that returned `map`. Does not allocate or
+ * validate bounds. ABI: counterpart `map_init` in
+ * clojure-codegen/src/runtime_abi.rs, called only by generated map literals
+ * (collection_literals.rs gen_map), which compute every pair before the
+ * allocation; GC: the stores need no write barrier (GC_INIT, ADR-0035), and
+ * CLJN_GC_VERIFY reports a caller that breaks the contract. */
+void cljn_map_init(Value map, Value i, Value k, Value v) {
+    Map *m = (Map *)map;
+    int64_t idx = (int64_t)i;
+    GC_INIT(m->kv[2 * idx], k);
+    GC_INIT(m->kv[2 * idx + 1], v);
 }
 
 /* Index of the first of the `n` leading pairs of flat map `m` whose key
@@ -86,7 +102,7 @@ static Value hmap_of_pairs(const Map *o) {
     }
     HMap *m = hmap_obj(T_HMAP);
     m->count = count;
-    m->root = tree;
+    GC_INIT(m->root, tree);
     gc_disabled--;
     return (Value)m;
 }
@@ -101,15 +117,15 @@ static void map_compact(Map *m, int throw_repeats) {
     for (int64_t i = 0; i < m->n; i++) {
         int64_t j = map_prefix_index(m, kept, m->kv[2 * i]);
         if (j < 0) {
-            m->kv[2 * kept] = m->kv[2 * i];
-            m->kv[2 * kept + 1] = m->kv[2 * i + 1];
+            GC_WRITE(m, m->kv[2 * kept], m->kv[2 * i]);
+            GC_WRITE(m, m->kv[2 * kept + 1], m->kv[2 * i + 1]);
             kept++;
             continue;
         }
         if (throw_repeats) {
             throw_duplicate_key(m->kv[2 * i]);
         }
-        m->kv[2 * j + 1] = m->kv[2 * i + 1];
+        GC_WRITE(m, m->kv[2 * j + 1], m->kv[2 * i + 1]);
     }
     for (int64_t i = kept; i < m->n; i++) {
         m->kv[2 * i] = NIL;
@@ -158,7 +174,7 @@ static Value hmap_from_arraymap(Map *o, Value k, Value v) {
     /* Promote array-map plus (k,v) to HAMT; inputs are caller-rooted. */
     MNode *root = mnode_alloc(0); root->bitmap = 0;
     HMap *m = hmap_obj(T_HMAP);
-    m->count = 0; m->root = (Value)root;
+    m->count = 0; GC_INIT(m->root, (Value)root);
     Value hm = (Value)m;
     cljn_gc_push(hm);
     int added;
@@ -166,13 +182,13 @@ static Value hmap_from_arraymap(Map *o, Value k, Value v) {
         HMap *cur = (HMap *)gc_stack[gc_sp - 1];
         Value nr = node_assoc(cur->root, 0, cljn_hash(o->kv[2 * i]), o->kv[2 * i], o->kv[2 * i + 1], &added);
         HMap *nm = hmap_obj(T_HMAP);
-        nm->count = cur->count + added; nm->root = nr;
+        nm->count = cur->count + added; GC_INIT(nm->root, nr);
         gc_stack[gc_sp - 1] = (Value)nm;
     }
     HMap *cur = (HMap *)gc_stack[gc_sp - 1];
     Value nr = node_assoc(cur->root, 0, cljn_hash(k), k, v, &added);
     HMap *nm = hmap_obj(T_HMAP);
-    nm->count = cur->count + added; nm->root = nr;
+    nm->count = cur->count + added; GC_INIT(nm->root, nr);
     gc_stack[gc_sp - 1] = (Value)nm;
     Value r = gc_stack[gc_sp - 1];
     cljn_gc_popn(1);
@@ -217,8 +233,9 @@ static Value *map_meta_slot(Value m) {
 static Value map_keep_meta(Value source, Value result) {
     Value *from = map_meta_slot(source);
     Value *to = map_meta_slot(result);
-    if (from != NULL && to != NULL && result != source) {
+    if (from != NULL && to != NULL && result != source && *to != *from) {
         *to = *from;
+        GC_DIRTY(result); /* a store through the meta slot alias */
     }
     return result;
 }
@@ -237,7 +254,7 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
         int added;
         Value nr = node_assoc(o->root, 0, cljn_hash(k), k, v, &added);
         HMap *nm = hmap_obj(T_HMAP);
-        nm->count = o->count + added; nm->root = nr;
+        nm->count = o->count + added; GC_INIT(nm->root, nr);
         result = (Value)nm;
     } else {
         Map *o = (Map *)map;
@@ -248,9 +265,9 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
         } else {
             int64_t nn = (at >= 0) ? n : n + 1;
             Map *nm = map_obj(nn);
-            for (int64_t i = 0; i < n; i++) { nm->kv[2 * i] = o->kv[2 * i]; nm->kv[2 * i + 1] = o->kv[2 * i + 1]; }
-            if (at >= 0) nm->kv[2 * at + 1] = v;
-            else { nm->kv[2 * n] = k; nm->kv[2 * n + 1] = v; }
+            for (int64_t i = 0; i < n; i++) { GC_INIT(nm->kv[2 * i], o->kv[2 * i]); GC_INIT(nm->kv[2 * i + 1], o->kv[2 * i + 1]); }
+            if (at >= 0) GC_INIT(nm->kv[2 * at + 1], v);
+            else { GC_INIT(nm->kv[2 * n], k); GC_INIT(nm->kv[2 * n + 1], v); }
             result = (Value)nm;
         }
     }
@@ -293,7 +310,7 @@ static Value hmap_without(Value map, Value k) {
         }
         HMap *nm = hmap_obj(T_HMAP);
         nm->count = m->count - 1;
-        nm->root = root;
+        GC_INIT(nm->root, root);
         result = (Value)nm;
     }
     gc_disabled--;
@@ -315,8 +332,8 @@ static Value arraymap_without(Value map, Value k) {
         if (i == at) {
             continue;
         }
-        nm->kv[2 * j] = o->kv[2 * i];
-        nm->kv[2 * j + 1] = o->kv[2 * i + 1];
+        GC_INIT(nm->kv[2 * j], o->kv[2 * i]);
+        GC_INIT(nm->kv[2 * j + 1], o->kv[2 * i + 1]);
         j++;
     }
     return map_keep_meta(map, (Value)nm);

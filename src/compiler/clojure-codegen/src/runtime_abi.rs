@@ -205,7 +205,7 @@ pub(crate) struct Runtime {
     pub(crate) set_alloc: FuncId, // (n)->set
     pub(crate) set_push: FuncId,  // (set,x)->void, no membership check
     pub(crate) map_alloc: FuncId, // (n)->map
-    pub(crate) map_set: FuncId,   // (map,i,k,v)->void
+    pub(crate) map_init: FuncId,  // (map,i,k,v)->void, the map young
     // ABI: runtime/41_hash_sets.c `cljn_set_unique`, 42_hash_maps.c `cljn_map_unique`
     // (#1082, #1112): (coll, raw UNIQUE_* flags)->coll, which may be a new hash
     // collection; throws on a literal repeat.
@@ -530,7 +530,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         set_unique: f("cljn_set_unique"),
         map_unique: f("cljn_map_unique"),
         map_alloc: f("cljn_map_alloc"),
-        map_set: f("cljn_map_set"),
+        map_init: f("cljn_map_init"),
         p_get: f("cljn_get"),
         p_get_or: f("cljn_get_or"),
         p_get_keyword: f("cljn_get_keyword"),

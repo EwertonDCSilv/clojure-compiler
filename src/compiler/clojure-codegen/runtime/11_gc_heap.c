@@ -8,28 +8,33 @@
  * is a direct allocation (`szc == 0`) on the large-object list, with its mark
  * in its header. Slabs are never returned to the system.
  *
- * A collection marks (gc_mark through heap_test_and_mark), then sweeps every
- * slab by its bitmaps (heap_after_mark): each allocated, unmarked object is
- * finalized when its type owns a native resource, so such a resource is
- * released by the collection that finds its object dead, and its slot goes on
- * its class's free list; the marks are cleared. The sweep reads only the
+ * Marks are sticky (ADR-0035, #1173): a collection marks (gc_mark through
+ * heap_test_and_mark), then sweeps every slab by its bitmaps (heap_after_mark):
+ * each allocated, unmarked object is finalized when its type owns a native
+ * resource, so such a resource is released by the collection that finds its
+ * object dead, and its slot goes on its class's free list; the marks of the
+ * survivors stay set, so a set mark outside a collection means "old". A major
+ * collection first clears every mark (heap_clear_marks); a minor one keeps
+ * them, so its marking stops at old objects. When the policy has made the
+ * next collection major (gc_major_due), the sweep clears the marks of the
+ * survivors instead, in the pass it makes anyway, and that collection skips
+ * its clearing pass (heap_marks_clear), as the collector before ADR-0035 did. The sweep reads only the
  * bitmap words and the headers of the dead and never visits a live object.
  * An allocation pops its class's free list, else bumps into the newest slab of
  * the class. Slabs are mapped with mmap, so their zeroed bitmaps cost memory
  * only for the granules in use.
  *
- * INVARIANT: outside a collection no mark bit is set, and every slot of a
- * slab below its `limit` is either allocated (its alloc bit set) or on its
- * class's free list exactly once.
+ * INVARIANT: outside a collection an object is marked exactly when it survived
+ * a collection (old) and heap_marks_clear is zero, and every slot of a slab below its `limit` is either
+ * allocated (its alloc bit set) or on its class's free list exactly once.
  * GC: no function here is a safepoint; heap_alloc runs after obj_alloc's.
  * ABI: none; the Obj header layout of 00_types.c is unchanged.
  */
 
 #include <sys/mman.h>
 
-/* Bytes of a slab, also its alignment, so `o & ~(HEAP_SLAB_BYTES - 1)` is the
- * slab of a small object. */
-#define HEAP_SLAB_BYTES ((size_t)1 << 20)
+/* HEAP_SLAB_BYTES (00_types.c) is the size of a slab, also its alignment, so
+ * `o & ~(HEAP_SLAB_BYTES - 1)` is the slab of a small object. */
 /* Granules (SZC_GRAN bytes) of a slab, and 64-bit bitmap words to cover them. */
 #define HEAP_GRANULES (HEAP_SLAB_BYTES / SZC_GRAN)
 #define HEAP_WORDS (HEAP_GRANULES / 64)
@@ -44,7 +49,9 @@ typedef struct {
     uint64_t mark[HEAP_BLOCK_WORDS];  /* bit set at the first granule of a marked object */
 } HeapBitBlock;
 
-/* A slab of one size class; its header is at its start. */
+/* A slab of one size class; its header is at its start and its cards, written
+ * by gc_card_mark (00_types.c), are its last GC_CARDS bytes (heap_cards).
+ * ABI: none. */
 typedef struct HeapSlab {
     HeapBitBlock bits[HEAP_WORDS / HEAP_BLOCK_WORDS]; /* word w in block w / HEAP_BLOCK_WORDS */
     struct HeapSlab *next;    /* next slab of the same class, newest first */
@@ -60,6 +67,18 @@ static inline uint64_t *heap_alloc_word(HeapSlab *s, size_t w) {
 /* The mark word `w` of slab `s`, as heap_alloc_word. Pure. */
 static inline uint64_t *heap_mark_word(HeapSlab *s, size_t w) {
     return &s->bits[w / HEAP_BLOCK_WORDS].mark[w % HEAP_BLOCK_WORDS];
+}
+
+/* Granules one card covers. */
+#define HEAP_CARD_GRANULES (GC_CARD_BYTES / SZC_GRAN)
+/* Granules objects may occupy: those before the cards. */
+#define HEAP_OBJECT_GRANULES (HEAP_CARDS_OFFSET / SZC_GRAN)
+_Static_assert(HEAP_CARDS_OFFSET % SZC_GRAN == 0, "the cards start on a granule");
+
+/* The cards of slab `s`: card c set means an old object starting in bytes
+ * [c*512, c*512+512) of `s` was written since the last collection. Pure. */
+static inline uint8_t *heap_cards(HeapSlab *s) {
+    return (uint8_t *)s + HEAP_CARDS_OFFSET;
 }
 
 static HeapSlab *heap_slabs[NSZC]; /* every slab of each class, newest first */
@@ -80,11 +99,11 @@ static Obj *heap_object_at(HeapSlab *s, size_t g) {
     return (Obj *)((char *)s + g * SZC_GRAN);
 }
 
-/* Whether `o` is marked by the collection in progress; outside a collection
- * no object is. Pure. */
+/* Whether `o` is marked: by the collection in progress, or, outside a
+ * collection, because it is old. Pure. */
 static int heap_is_marked(const Obj *o) {
     if (o->szc == 0) {
-        return o->mark;
+        return o->mark & OBJ_MARK;
     }
     size_t g = heap_granule_of(o);
     return (int)((*heap_mark_word(heap_slab_of(o), g / 64) >> (g % 64)) & 1u);
@@ -92,8 +111,8 @@ static int heap_is_marked(const Obj *o) {
 /* Mark `o`; returns whether it was already marked. */
 static int heap_test_and_mark(Obj *o) {
     if (o->szc == 0) {
-        int was = o->mark;
-        o->mark = 1;
+        int was = o->mark & OBJ_MARK;
+        o->mark |= OBJ_MARK;
         return was;
     }
     size_t g = heap_granule_of(o);
@@ -138,13 +157,15 @@ static HeapSlab *heap_new_slab(unsigned granules) {
 
 /* Free the dead objects of `s`, those allocated and unmarked: finalize each
  * that owns a native resource, clear its allocation bit and put its slot on
- * the class's free list; then clear the slab's marks. One pass over the bitmap
- * words, touching only the headers of the dead (#1372). The slots freed go in
+ * the class's free list. The marks stay, as the survivors are old, unless
+ * `clear`, a constant in each of the two instances heap_sweep_slab selects
+ * between. One pass over the bitmap words, touching only the headers of the
+ * dead (#1372). The slots freed go in
  * address order before the slots already listed, so allocation reuses them
  * lowest first and new objects stay close together, as the old lazy sweep did.
  * INVARIANT: a finalizer allocates nothing on the GC heap, so the free list
  * can be built in a local and stored once. */
-static void heap_sweep_slab(HeapSlab *s) {
+static inline __attribute__((always_inline)) void heap_sweep_slab_with(HeapSlab *s, const int clear) {
     Obj *head = freelist[s->granules];
     Obj **tail = &head;
     Obj *listed = head;
@@ -154,7 +175,9 @@ static void heap_sweep_slab(HeapSlab *s) {
         uint64_t *mark = heap_mark_word(s, w);
         uint64_t dead = *alloc & ~*mark;
         *alloc ^= dead;
-        *mark = 0;
+        if (clear) {
+            *mark = 0;
+        }
         char *chunk = (char *)s + w * 64 * SZC_GRAN;
         while (dead) {
             Obj *o = (Obj *)(chunk + (size_t)__builtin_ctzll(dead) * SZC_GRAN);
@@ -169,16 +192,27 @@ static void heap_sweep_slab(HeapSlab *s) {
     *tail = listed;
     freelist[s->granules] = head;
 }
+/* heap_sweep_slab_with with `clear` a constant, so no word tests it. */
+static void heap_sweep_slab(HeapSlab *s, int clear) {
+    if (clear) {
+        heap_sweep_slab_with(s, 1);
+    } else {
+        heap_sweep_slab_with(s, 0);
+    }
+}
 
-/* Free the unmarked large objects, finalizing them first, and clear the
- * marks of the others; returns how many survive. O(large objects). */
-static size_t heap_sweep_large(void) {
+/* Free the unmarked large objects, finalizing them first; the others keep
+ * their marks, as they are old, unless `clear` drops their flags as
+ * heap_clear_marks would. Returns how many survive. O(large objects). */
+static size_t heap_sweep_large(int clear) {
     Obj **pp = &heap_large;
     size_t live = 0;
     while (*pp) {
         Obj *o = *pp;
-        if (o->mark) {
-            o->mark = 0;
+        if (o->mark & OBJ_MARK) {
+            if (clear) {
+                o->mark &= OBJ_SNAP;
+            }
             live++;
             pp = &o->next_all;
             continue;
@@ -193,16 +227,23 @@ static size_t heap_sweep_large(void) {
     return live;
 }
 
+/* Whether the last sweep cleared every mark, so the major collection the
+ * policy made next needs no clearing pass. INVARIANT: set by heap_after_mark
+ * and read only by gc_collect_major, with no marking between. */
+static int heap_marks_clear = 0;
+
 /* After a collection marks: sweep the large objects and every slab, so each
- * dead object is finalized and its slot is on its class's free list, and no
- * mark bit stays set. O(slab bitmap words plus dead objects). */
-static void heap_after_mark(void) {
-    heap_sweep_large();
+ * dead object is finalized and its slot is on its class's free list; every
+ * survivor stays marked, old, unless `clear`, when the next collection is
+ * major. O(slab bitmap words plus dead objects). */
+static void heap_after_mark(int clear) {
+    heap_sweep_large(clear);
     for (unsigned c = 1; c < NSZC; c++) {
         for (HeapSlab *s = heap_slabs[c]; s; s = s->next) {
-            heap_sweep_slab(s);
+            heap_sweep_slab(s, clear);
         }
     }
+    heap_marks_clear = clear;
 }
 
 /* A free slot of class `c` when its free list is empty, bumped from the
@@ -210,7 +251,7 @@ static void heap_after_mark(void) {
  * path of heap_alloc_small stays small (#1371). Fatal on OOM. */
 static __attribute__((noinline)) Obj *heap_bump_slot(unsigned c) {
     HeapSlab *s = heap_slabs[c];
-    if (!s || s->limit + c > HEAP_GRANULES) {
+    if (!s || s->limit + c > HEAP_OBJECT_GRANULES) {
         s = heap_new_slab(c);
     }
     Obj *o = heap_object_at(s, s->limit);

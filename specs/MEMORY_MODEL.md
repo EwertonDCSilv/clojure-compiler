@@ -22,7 +22,7 @@ lazy-seq/closure e sofre churn no sharing). É necessário um **coletor tracing*
 | --- | --- | --- | --- |
 | Refcount (`Rc`/`Arc`) | simples, determinístico, casa com Rust | vaza ciclos; churn no sharing; contenção `Arc` | só no **interp de bootstrap** |
 | Mark-sweep tracing precisa | correto p/ ciclos; sem barreiras (não-móvel) | pausas stop-the-world; fragmentação | **MVP (não-móvel)** |
-| Generational | ótimo p/ garbage jovem (seqs) | write barriers, mais complexo | **Planned** (ADR-0035: geração jovem sem mover, #1173/#1174) |
+| Generational | ótimo p/ garbage jovem (seqs) | write barriers, mais complexo | **implementado sem mover** (ADR-0035, #1173, #1174) |
 | Incremental/concurrent | pausas menores | muito complexo | **[FUTURO]** |
 | Boehm (conservativo) | fácil, sem rooting | impreciso, vaza, dep C | rejeitado (impreciso) |
 | MMTk | produção, geracional, pluggável | integração pesada (object model + roots) | **alvo [FUTURO]** |

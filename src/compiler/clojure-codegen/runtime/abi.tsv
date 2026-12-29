@@ -153,6 +153,7 @@ fn	cljn_set_unique	Value	Value set, Value flags	alloc	throw,io,state
 fn	cljn_map_unique	Value	Value map, Value flags	alloc	throw,io,state
 fn	cljn_map_alloc	Value	Value n	alloc	none
 fn	cljn_map_set	void	Value map, Value i, Value k, Value v	noalloc	none
+fn	cljn_map_init	void	Value map, Value i, Value k, Value v	noalloc	none
 fn	cljn_get	Value	Value coll, Value key	alloc	throw,io,state
 fn	cljn_get_or	Value	Value coll, Value key, Value nf	alloc	throw,io,state
 fn	cljn_get_keyword	Value	Value coll, Value key	alloc	throw,io,state

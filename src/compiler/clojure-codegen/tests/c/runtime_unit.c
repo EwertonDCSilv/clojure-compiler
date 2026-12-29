@@ -111,8 +111,10 @@ static int freelist_count(unsigned c, const Obj *o) {
 }
 
 /* #1316, #1372: a collection marks in the slab's bitmap, frees exactly the
- * unmarked objects, puts each freed slot on its class's free list once and
- * leaves no mark set. */
+ * unmarked objects and puts each freed slot on its class's free list once. A
+ * heap this small makes the next collection major, so the sweep leaves no
+ * mark set (ADR-0035, #1173); when a minor collection follows, as under
+ * CLJN_GC_STRESS, the survivors stay marked (runtime_gc_generations.c). */
 static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
     cljn_gc_force();
     long baseline = cljn_gc_live_objects();
@@ -125,7 +127,9 @@ static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
     cljn_gc_set(base + 1, other);
     gc_disabled--;
     gc_collect();
-    CHECK(!heap_is_marked((Obj *)kept) && !heap_is_marked((Obj *)other));
+    CHECK(heap_is_marked((Obj *)kept) == !heap_marks_clear);
+    CHECK(heap_is_marked((Obj *)other) == !heap_marks_clear);
+    CHECK(gc_stress > 0 || heap_marks_clear); /* under stress, minors follow */
     HeapSlab *slab = heap_slab_of((Obj *)dead);
     CHECK(!heap_alloc_bit(slab, heap_granule_of((Obj *)dead)));
     CHECK(heap_alloc_bit(slab, heap_granule_of((Obj *)kept)));
@@ -342,8 +346,10 @@ static int test_gc_marked_bytes_scale_the_byte_budget(void) {
     }
     cljn_gc_force();
     CHECK(gc_marked_granules == 0);
-    CHECK(gc_budget.objects == GC_OBJECT_BUDGET);
-    CHECK(gc_budget.bytes >= 4 * GC_BYTE_BUDGET);
+    /* The room under the heap limit: a minor collection's young budget is a
+     * share of it (gc_gen_young_budget). */
+    CHECK(gc_gen.limit.objects - gc_gen.old.objects == GC_OBJECT_BUDGET);
+    CHECK(gc_gen.limit.bytes - gc_gen.old.bytes >= 4 * GC_BYTE_BUDGET);
     cljn_gc_set(base, NIL);
     cljn_gc_force();
     CHECK(gc_budget.bytes < 2 * GC_BYTE_BUDGET);
@@ -395,7 +401,7 @@ static int test_gc_marks_cycles_and_reclaims_them(void) {
     Value first = cljn_cons(MK_FIX(1), EMPTY);
     cljn_gc_set(base, first);
     Value second = cljn_cons(MK_FIX(2), first);
-    ((Cons *)first)->tail = second;
+    GC_WRITE(first, ((Cons *)first)->tail, second);
 
     cljn_gc_force();
     CHECK(cljn_gc_live_objects() == baseline + 2);
@@ -2229,8 +2235,8 @@ static int test_flat_set_iterates_in_jvm_order(void) {
     for (int64_t i = 0; i < 8; i++) {
         CHECK(flat->items[i] == MK_FIX(order[i]));
     }
+    cljn_gc_set(base + 1, cljn_str_from("", 0)); /* before the set: cljn_set_push fills a young set */
     cljn_gc_set(base, cljn_set_alloc((Value)2));
-    cljn_gc_set(base + 1, cljn_str_from("", 0));
     cljn_set_push(gc_stack[base], gc_stack[base + 1]);
     cljn_set_push(gc_stack[base], NIL);
     cljn_gc_set(base, cljn_set_unique(gc_stack[base], (Value)0));
@@ -3116,7 +3122,7 @@ static int test_host_objects_keep_slots_and_print(void) {
     cljn_gc_set(base + 3, inner);
     const char *outer_fields[] = {"outer"};
     Value outer = host_object_from(base, "java.lang.RuntimeException", outer_fields, 1);
-    ((HostObject *)outer)->slots[1] = inner;
+    GC_WRITE(outer, ((HostObject *)outer)->slots[1], inner);
     cljn_gc_set(base + 4, outer);
     const char *frame_fields[] = {"io.Foo", "run", NULL};
     Value frame = host_object_from(base, "java.lang.StackTraceElement", frame_fields, 3);
@@ -3453,7 +3459,7 @@ static int test_persistent_queue_conj_and_seq(void) {
     Value base = cljn_gc_enter(6);
     Value empty = host_object_from(base, "clojure.lang.PersistentQueue", NULL, 0);
     cljn_gc_set(base + 3, empty);
-    ((HostObject *)empty)->slots[0] = cljn_vec_empty();
+    GC_WRITE(empty, ((HostObject *)empty)->slots[0], cljn_vec_empty());
     CHECK(cljn_emptyp(empty) == TRUEV && cljn_count(empty) == MK_FIX(0));
     CHECK(cljn_first(empty) == NIL);
     Value one = cljn_conj(empty, MK_FIX(1));
@@ -3477,7 +3483,7 @@ static int test_var_prints_its_qualified_name(void) {
     Value base = cljn_gc_enter(4);
     Value var = host_object_from(base, "clojure.lang.Var", NULL, 0);
     cljn_gc_set(base + 3, var);
-    ((HostObject *)var)->slots[0] = cljn_sym("a.b/x", 5);
+    GC_WRITE(var, ((HostObject *)var)->slots[0], cljn_sym("a.b/x", 5));
     CHECK(printed_as(var, 1, "#'a.b/x"));
     CHECK(printed_as(var, 0, "#'a.b/x"));
     cljn_gc_leave(base);

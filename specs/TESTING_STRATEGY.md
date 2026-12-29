@@ -26,6 +26,7 @@ contratos de integração, E2E e harnesses públicos.
 | Conformidade | `make compatibility` | runner A–E offline | ativos/xfail/checksums corretos |
 | Cobertura de sintaxe | `make reader-syntax-coverage` | catálogo congelado do Reader 1.12.5 | denominador, fixtures e issues rastreáveis |
 | GC | casos com `CLJN_GC_STRESS=1` | runtime e conformidade | coleta a cada alocação sem corrupção |
+| Barreira de escrita | `CLJN_GC_VERIFY=1`, `make test-gc-write-barrier` | runtime, conformidade e varredura do runtime C | toda coleta menor confere com uma marcação completa; nenhuma escrita no heap sem `GC_WRITE`/`GC_INIT` (ADR-0035) |
 | Benchmarks | `make benchmarks` | runners Cracking, Cormen e Exercism | checksum e métricas comparáveis |
 | Corpus externo | `make exercism-compatibility` | 101 práticas, 13 conceitos e 493 arquivos pinados | transições PASS/FAIL rastreáveis |
 | Oracle JVM | `make compatibility-oracle` | Clojure 1.12.5 local | operação exclusivamente manual |
@@ -97,7 +98,10 @@ unitário inclui `runtime.c` na mesma unidade de tradução para observar invari
 internos sem ampliar a ABI de produção. O harness de integração é compilado e linkado
 separadamente, consumindo somente os símbolos públicos; os contratos fatais são
 executados em subprocessos para validar status e `stderr`. As suítes rodam normalmente e
-com `CLJN_GC_STRESS=1`. Para executar também ASan e UBSan:
+com `CLJN_GC_STRESS=1`; o harness unitário e o geracional
+(`runtime_gc_generations.c`) rodam também com `CLJN_GC_STRESS=1 CLJN_GC_VERIFY=1`,
+que confere a barreira de escrita em toda coleta menor (ADR-0035). Para executar
+também ASan e UBSan:
 
 ```bash
 make test-runtime-sanitize

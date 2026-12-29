@@ -154,12 +154,13 @@ impl FnGen<'_> {
         let n = self.builder.ins().iconst(types::I64, pairs.len() as i64);
         let m = self.call1(self.rt.map_alloc, n);
         self.gc_popn(pairs.len() * 2);
-        // GC: cljn_map_set does not allocate (its `noalloc` in abi.tsv, #1263),
-        // so the popped pairs stay valid.
-        debug_assert_eq!(gc_effect("cljn_map_set"), Some(GcEffect::NoAlloc));
+        // GC: cljn_map_init does not allocate (its `noalloc` in abi.tsv, #1263),
+        // so the popped pairs stay valid, and no safepoint separates it from
+        // cljn_map_alloc, so the map is young and needs no write barrier.
+        debug_assert_eq!(gc_effect("cljn_map_init"), Some(GcEffect::NoAlloc));
         for (i, (kv, vv)) in kvs.iter().enumerate() {
             let idx = self.builder.ins().iconst(types::I64, i as i64);
-            self.call_void4(self.rt.map_set, m, idx, *kv, *vv);
+            self.call_void4(self.rt.map_init, m, idx, *kv, *vv);
         }
         let distinct = keys_statically_distinct(pairs.iter().map(|(k, _)| k));
         let Some(raw) = map_unique_flags(layout, duplicates, distinct, pairs.len()) else {

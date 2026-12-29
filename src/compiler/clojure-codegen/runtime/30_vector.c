@@ -19,15 +19,15 @@ static VNode *vnode_new(void) {
 static VNode *vnode_copy(VNode *src) {
     VNode *n = (VNode *)obj_alloc(sizeof(VNode), T_VNODE);
     n->edit = NIL;
-    memcpy(n->slots, src->slots, sizeof(n->slots));
+    GC_INIT_COPY(n->slots, src->slots, sizeof(n->slots));
     return n;
 }
 /* Allocate a unique transient ownership token. */
 Value cljn_edit_new(void) { return (Value)obj_alloc(sizeof(Edit), T_EDIT); }
 /* vnode_new owned by the transient token `edit`. */
-static VNode *vnode_new_edit(Value edit) { VNode *n = vnode_new(); n->edit = edit; return n; }
+static VNode *vnode_new_edit(Value edit) { VNode *n = vnode_new(); GC_INIT(n->edit, edit); return n; }
 /* vnode_copy owned by the transient token `edit`. */
-static VNode *vnode_copy_edit(VNode *src, Value edit) { VNode *n = vnode_copy(src); n->edit = edit; return n; }
+static VNode *vnode_copy_edit(VNode *src, Value edit) { VNode *n = vnode_copy(src); GC_INIT(n->edit, edit); return n; }
 /* Return an owned node or copy it and attach the requested edit token. */
 static VNode *vnode_editable(VNode *node, Value edit) {
     return (node->edit == edit) ? node : vnode_copy_edit(node, edit);
@@ -36,7 +36,7 @@ static VNode *vnode_editable(VNode *node, Value edit) {
 static VNode *new_path_edit(int64_t level, VNode *node, Value edit) {
     if (level == 0) return node;
     VNode *ret = vnode_new_edit(edit);
-    ret->slots[0] = (Value)new_path_edit(level - VBITS, node, edit);
+    GC_WRITE(ret, ret->slots[0], (Value)new_path_edit(level - VBITS, node, edit));
     return ret;
 }
 /* push_tail for a transient: nodes owned by `edit` are updated in place and
@@ -53,7 +53,7 @@ static VNode *tv_push_tail(int64_t level, VNode *parent, VNode *tailnode, int64_
                      ? tv_push_tail(level - VBITS, (VNode *)child, tailnode, cnt, edit)
                      : new_path_edit(level - VBITS, tailnode, edit);
     }
-    ret->slots[subidx] = (Value)insert;
+    GC_WRITE(ret, ret->slots[subidx], (Value)insert);
     return ret;
 }
 /* do_assoc for a transient: nodes owned by `edit` are updated in place and the
@@ -61,10 +61,13 @@ static VNode *tv_push_tail(int64_t level, VNode *parent, VNode *tailnode, int64_
 static VNode *tv_do_assoc(int64_t level, VNode *node, int64_t i, Value x, Value edit) {
     VNode *ret = vnode_editable(node, edit);
     if (level == 0) {
-        ret->slots[i & VMASK] = x;
+        GC_WRITE(ret, ret->slots[i & VMASK], x);
     } else {
         int subidx = (int)((i >> level) & VMASK);
-        ret->slots[subidx] = (Value)tv_do_assoc(level - VBITS, (VNode *)ret->slots[subidx], i, x, edit);
+        Value child = (Value)tv_do_assoc(level - VBITS, (VNode *)ret->slots[subidx], i, x, edit);
+        if (ret->slots[subidx] != child) { /* an owned child was edited in place */
+            GC_WRITE(ret, ret->slots[subidx], child);
+        }
     }
     return ret;
 }
@@ -80,8 +83,8 @@ Value cljn_vec_empty(void) {
     PVec *v = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
     v->count = 0;
     v->shift = VBITS;
-    v->root = (Value)vnode_new();
-    v->tail = (Value)vnode_new();
+    GC_INIT(v->root, (Value)vnode_new());
+    GC_INIT(v->tail, (Value)vnode_new());
     v->tail_len = 0;
     v->meta = NIL;
     gc_disabled--;
@@ -104,7 +107,7 @@ Value cljn_vec_of(const Value *items, int64_t n) {
         die("vec_of: quantidade de itens fora da cauda do vetor");
     }
     PVec *v = (PVec *)cljn_vec_empty();
-    memcpy(((VNode *)v->tail)->slots, items, (size_t)n * sizeof(Value));
+    GC_INIT_COPY(((VNode *)v->tail)->slots, items, (size_t)n * sizeof(Value));
     v->count = n;
     v->tail_len = n;
     return (Value)v;
@@ -125,7 +128,7 @@ CLJN_INTERNAL Value pv_nth(PVec *v, int64_t i) {
 static VNode *new_path(int64_t level, VNode *node) {
     if (level == 0) return node;
     VNode *ret = vnode_new();
-    ret->slots[0] = (Value)new_path(level - VBITS, node);
+    GC_WRITE(ret, ret->slots[0], (Value)new_path(level - VBITS, node));
     return ret;
 }
 /* Path-copy the trie from `parent` at `level` and place the full tail node
@@ -143,7 +146,7 @@ static VNode *push_tail(int64_t level, VNode *parent, VNode *tailnode, int64_t c
                      ? push_tail(level - VBITS, (VNode *)child, tailnode, cnt)
                      : new_path(level - VBITS, tailnode);
     }
-    ret->slots[subidx] = (Value)insert;
+    GC_WRITE(ret, ret->slots[subidx], (Value)insert);
     return ret;
 }
 /* Return `vec` with `x` appended using structural sharing.
@@ -153,14 +156,14 @@ Value cljn_vec_conj(Value vec, Value x) {
     gc_disabled++;
     PVec *o = (PVec *)vec;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
-    nv->meta = o->meta;
+    GC_INIT(nv->meta, o->meta);
     nv->count = o->count + 1;
     nv->shift = o->shift;
-    nv->root = o->root;
+    GC_INIT(nv->root, o->root);
     if (o->tail_len < VWIDTH) {
         VNode *nt = vnode_copy((VNode *)o->tail);
-        nt->slots[o->tail_len] = x;
-        nv->tail = (Value)nt;
+        GC_INIT(nt->slots[o->tail_len], x);
+        GC_INIT(nv->tail, (Value)nt);
         nv->tail_len = o->tail_len + 1;
     } else {
         VNode *tailnode = (VNode *)o->tail;
@@ -168,17 +171,17 @@ Value cljn_vec_conj(Value vec, Value x) {
         int64_t newshift = o->shift;
         if ((o->count >> VBITS) > (1LL << o->shift)) {
             newroot = vnode_new();
-            newroot->slots[0] = o->root;
-            newroot->slots[1] = (Value)new_path(o->shift, tailnode);
+            GC_INIT(newroot->slots[0], o->root);
+            GC_INIT(newroot->slots[1], (Value)new_path(o->shift, tailnode));
             newshift += VBITS;
         } else {
             newroot = push_tail(o->shift, (VNode *)o->root, tailnode, o->count);
         }
         VNode *nt = vnode_new();
-        nt->slots[0] = x;
-        nv->root = (Value)newroot;
+        GC_INIT(nt->slots[0], x);
+        GC_INIT(nv->root, (Value)newroot);
         nv->shift = newshift;
-        nv->tail = (Value)nt;
+        GC_INIT(nv->tail, (Value)nt);
         nv->tail_len = 1;
     }
     gc_disabled--;
@@ -188,10 +191,10 @@ Value cljn_vec_conj(Value vec, Value x) {
 static VNode *do_assoc(int64_t level, VNode *node, int64_t i, Value x) {
     VNode *ret = vnode_copy(node);
     if (level == 0) {
-        ret->slots[i & VMASK] = x;
+        GC_WRITE(ret, ret->slots[i & VMASK], x);
     } else {
         int subidx = (int)((i >> level) & VMASK);
-        ret->slots[subidx] = (Value)do_assoc(level - VBITS, (VNode *)node->slots[subidx], i, x);
+        GC_WRITE(ret, ret->slots[subidx], (Value)do_assoc(level - VBITS, (VNode *)node->slots[subidx], i, x));
     }
     return ret;
 }
@@ -209,18 +212,18 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     maybe_gc();
     gc_disabled++;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
-    nv->meta = o->meta;
+    GC_INIT(nv->meta, o->meta);
     nv->count = o->count;
     nv->shift = o->shift;
-    nv->root = o->root;
-    nv->tail = o->tail;
+    GC_INIT(nv->root, o->root);
+    GC_INIT(nv->tail, o->tail);
     nv->tail_len = o->tail_len;
     if (i >= pv_tailoff(o)) {
         VNode *nt = vnode_copy((VNode *)o->tail);
-        nt->slots[i - pv_tailoff(o)] = x;
-        nv->tail = (Value)nt;
+        GC_INIT(nt->slots[i - pv_tailoff(o)], x);
+        GC_INIT(nv->tail, (Value)nt);
     } else {
-        nv->root = (Value)do_assoc(o->shift, (VNode *)o->root, i, x);
+        GC_INIT(nv->root, (Value)do_assoc(o->shift, (VNode *)o->root, i, x));
     }
     gc_disabled--;
     return (Value)nv;
@@ -258,10 +261,10 @@ Value cljn_vec_with_meta(Value x, Value meta) {
     PVec *v = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
     v->count = old->count;
     v->shift = old->shift;
-    v->root = old->root;
-    v->tail = old->tail;
+    GC_INIT(v->root, old->root);
+    GC_INIT(v->tail, old->tail);
     v->tail_len = old->tail_len;
-    v->meta = meta;
+    GC_INIT(v->meta, meta);
     return (Value)v;
 }
 

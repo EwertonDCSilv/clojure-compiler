@@ -77,7 +77,7 @@ CLJN_INTERNAL uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
 CLJN_INTERNAL Value mk_reader(int kind, Value src) {
     Reader *r = (Reader *)obj_alloc(sizeof(Reader), T_READER);
     r->kind = kind;
-    r->src = src;
+    GC_INIT(r->src, src);
     r->pos = 0;
     r->fp = NULL;
     r->pushback = NIL;
@@ -92,7 +92,7 @@ CLJN_INTERNAL Value mk_reader(int kind, Value src) {
 CLJN_INTERNAL Value reader_with_class(Value r, const char *name) {
     cljn_gc_push(r);
     Value cls = cljn_sym(name, (long)strlen(name));
-    ((Reader *)gc_stack[gc_sp - 1])->jclass = cls;
+    GC_WRITE(((Reader *)gc_stack[gc_sp - 1]), ((Reader *)gc_stack[gc_sp - 1])->jclass, cls);
     cljn_gc_popn(1);
     return r;
 }
@@ -106,7 +106,7 @@ CLJN_INTERNAL Value reader_with_class(Value r, const char *name) {
  */
 Value cljn_reader_class(Value r, Value c) {
     if (obj_type(r) == T_READER && obj_type(c) == T_SYM) {
-        ((Reader *)r)->jclass = c;
+        GC_WRITE(((Reader *)r), ((Reader *)r)->jclass, c);
     }
     return r;
 }
@@ -420,7 +420,7 @@ Value cljn_unread_char_to(Value rv, Value ch) {
     if (!IS_CHAR(ch)) die("unread-char: esperava char");
     Reader *r = (Reader *)rv;
     if (r->kind == RD_STRING && r->pos == 0 && r->pushback == NIL) return b2v(0);
-    r->pushback = ch;
+    GC_WRITE(r, r->pushback, ch);
     return b2v(1);
 }
 /* Append a runtime string's UTF-8 bytes to an explicit Writer. */

@@ -36,7 +36,9 @@ import gc_effects
 # The functions through which the runtime raises.
 THROW_ROOTS = frozenset({"cljn_throw", "longjmp"})
 # The collector entry points whose callees are not effects of their caller.
-COLLECTOR = frozenset({"gc_collect", "gc_finalize", "gc_init_env"})
+COLLECTOR = frozenset({
+    "gc_collect", "gc_collect_major", "gc_collect_minor", "gc_finalize", "gc_init_env",
+})
 # C library functions without I/O.
 PURE_LIBRARY = frozenset("""
     __errno_location __popcountdi2 __stack_chk_fail _setjmp atoi calloc ceil exp

@@ -103,8 +103,8 @@ fn a_record_builds_its_field_map_then_the_record() {
         built,
         [
             "cljn_map_alloc",
-            "cljn_map_set",
-            "cljn_map_set",
+            "cljn_map_init",
+            "cljn_map_init",
             "cljn_make_record"
         ],
         "{}",

@@ -15,6 +15,16 @@ tags.
   every minor collection against a full mark. Its prototype measured that 81% to 96%
   of the marking in the GC-bound cases goes to objects that survived the previous
   collection. Accepting it changes no collector behavior; #1173 and #1174 implement it.
+- `CLJN_GC_VERIFY=1` (#1173) checks the generational write barrier of ADR-0035: at
+  every minor collection it marks the heap again from scratch and stops with
+  `erro: CLJN_GC_VERIFY: barreira de escrita ausente` when the full mark reaches an
+  object the minor marking missed, naming its type and the type of an object that
+  holds it. The C harnesses run under `CLJN_GC_STRESS=1 CLJN_GC_VERIFY=1` too.
+- `make gc-write-inventory` and `make gc-write-inventory-check` (#1173) scan the C
+  runtime for stores of a Value into a heap object. The check fails on a store that
+  does not go through `GC_WRITE`, `GC_INIT` or `GC_DIRTY`, and keeps
+  `config/gc-write-inventory.tsv` current: 32 barrier stores, 130 stores that need
+  none and 5 dirtied aliases or nodes. `make test` runs the check and its unit contracts.
 - `clojure-native build --ir-pipeline integral` (#508), a diagnostic flag that the
   help does not list, compiles the whole program, compiled core included, through
   the IR lowering and the IR backend, with no pass. No default and no public mode
@@ -407,6 +417,32 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The collector is generational (#1173, #1174; ADR-0035). It keeps the non-moving
+  slab heap and adds a young generation with sticky mark bits, a 512-byte card
+  barrier (`GC_WRITE`) and promotion at the first minor collection.
+  - Majors and minors: a major collection runs once the old generation has grown
+    by a third of the budget its live heap scales, at once after the minor
+    collection that makes it due. A minor collection's young budget is half the
+    room under the heap limit, so promoted garbage does not grow the resident set.
+  - Full collections: they stay in use while the live heap is below one base
+    budget, and for a doubling streak after a minor collection that promoted
+    more than half of what was allocated.
+  - New ABI: generated map literals fill through `cljn_map_init`, which needs no
+    barrier.
+  - Measured against the current candidate (`--ir-pipeline integral`, median of
+    3), per case:
+    - lisp: binary-trees 1,728 → 1,010 ms CPU (18,116 → 9,351 M instructions),
+      browse 218 → 190 ms, hmap 218 → 196 ms.
+    - rewrite-clj wall time: wide-vector-100k 9,002 → 5,638 ms, huge-map-20k
+      3,106 → 2,471 ms, big-walk-60k 2,257 → 1,732 ms, long-line-positions
+      2,245 → 1,842 ms.
+    - rewrite-clj RSS: long-string-1m 114.0 → 89.8 MB, big-walk-60k 188.5 →
+      152.4 MB.
+  - Every benchmark output is unchanged, and no case exceeds the gate on
+    instructions or RSS. ctak, hof and spectral-norm take 5.8% to 8.2% more CPU
+    with equal instructions. The cause is code layout: the difference persists
+    with `CLJN_GC_OFF=1` and vanishes when both sides are rebuilt or their
+    functions are aligned to 64 bytes.
 - A direct call to the fixed arities of `bit-and`, `bit-or`, `bit-xor`,
   `bit-and-not`, `bit-not`, `bit-shift-left`, `bit-shift-right`,
   `unsigned-bit-shift-right`, `pos?`, `neg?` and `==` computes the result inline

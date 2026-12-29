@@ -135,23 +135,23 @@ static Value merge_two(uint32_t shift, uint32_t h1, Value k1, Value v1, uint32_t
         c->hash = h1;
         c->n = 2;
         int nil_first = k2 == NIL; /* INVARIANT: nil leads its collision node */
-        c->pairs[0] = nil_first ? k2 : k1;
-        c->pairs[1] = nil_first ? v2 : v1;
-        c->pairs[2] = nil_first ? k1 : k2;
-        c->pairs[3] = nil_first ? v1 : v2;
+        GC_INIT(c->pairs[0], nil_first ? k2 : k1);
+        GC_INIT(c->pairs[1], nil_first ? v2 : v1);
+        GC_INIT(c->pairs[2], nil_first ? k1 : k2);
+        GC_INIT(c->pairs[3], nil_first ? v1 : v2);
         return (Value)c;
     }
     int b1 = (h1 >> shift) & 31, b2 = (h2 >> shift) & 31;
     if (b1 == b2) {
         Value sub = merge_two(shift + 5, h1, k1, v1, h2, k2, v2);
         MNode *nn = mnode_alloc(2);
-        nn->bitmap = 1u << b1; nn->arr[0] = MNODEKEY; nn->arr[1] = sub;
+        nn->bitmap = 1u << b1; nn->arr[0] = MNODEKEY; GC_INIT(nn->arr[1], sub);
         return (Value)nn;
     }
     MNode *nn = mnode_alloc(4);
     nn->bitmap = (1u << b1) | (1u << b2);
-    if (b1 < b2) { nn->arr[0]=k1; nn->arr[1]=v1; nn->arr[2]=k2; nn->arr[3]=v2; }
-    else         { nn->arr[0]=k2; nn->arr[1]=v2; nn->arr[2]=k1; nn->arr[3]=v1; }
+    if (b1 < b2) { GC_INIT(nn->arr[0], k1); GC_INIT(nn->arr[1], v1); GC_INIT(nn->arr[2], k2); GC_INIT(nn->arr[3], v2); }
+    else         { GC_INIT(nn->arr[0], k2); GC_INIT(nn->arr[1], v2); GC_INIT(nn->arr[2], k1); GC_INIT(nn->arr[3], v1); }
     return (Value)nn;
 }
 /* A copy of collision node `c` with the new pair (`key`, `val`) last, or
@@ -163,16 +163,20 @@ static Value mcoll_add(const MColl *c, Value key, Value val) {
     nc->n = c->n + 1;
     int64_t skip = key == NIL ? 2 : 0;
     for (int64_t j = 0; j < 2 * c->n; j++) {
-        nc->pairs[j + skip] = c->pairs[j];
+        GC_INIT(nc->pairs[j + skip], c->pairs[j]);
     }
     int64_t at = key == NIL ? 0 : 2 * c->n;
-    nc->pairs[at] = key;
-    nc->pairs[at + 1] = val;
+    GC_INIT(nc->pairs[at], key);
+    GC_INIT(nc->pairs[at + 1], val);
     return (Value)nc;
 }
 /* Path-copy the HAMT subtree `node` at hash level `shift` with `key` mapped to
  * `val`. Sets `*added` to 1 for a new key and 0 when a value was replaced; a
- * collision node is copied with the pair replaced or appended. */
+ * collision node is copied with the pair replaced or appended.
+ * GC: every caller runs it in a no-GC region (cljn_map_assoc, hmap_of_pairs,
+ * cljn_set_conj, set_promote), so the nodes it copies stay young and its
+ * stores into them need no write barrier (GC_INIT, ADR-0035), even where
+ * cljn_equal_raw allocates. */
 static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Value val, int *added) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -180,8 +184,8 @@ static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Va
             *added = 0;
             MColl *nc = (MColl *)obj_alloc(sizeof(MColl) + (size_t)(2 * c->n) * sizeof(Value), T_MCOLL);
             nc->hash = c->hash; nc->n = c->n;
-            for (int64_t j = 0; j < 2 * c->n; j++) nc->pairs[j] = c->pairs[j];
-            nc->pairs[2 * i + 1] = val;
+            for (int64_t j = 0; j < 2 * c->n; j++) GC_INIT(nc->pairs[j], c->pairs[j]);
+            GC_INIT(nc->pairs[2 * i + 1], val);
             return (Value)nc;
         }
         *added = 1;
@@ -195,24 +199,24 @@ static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Va
         Value k = nd->arr[2 * idx];
         MNode *nn = mnode_alloc(2 * cnt);
         nn->bitmap = nd->bitmap;
-        for (int i = 0; i < 2 * cnt; i++) nn->arr[i] = nd->arr[i];
+        for (int i = 0; i < 2 * cnt; i++) GC_INIT(nn->arr[i], nd->arr[i]);
         if (k == MNODEKEY) {
-            nn->arr[2 * idx + 1] = node_assoc(nd->arr[2 * idx + 1], shift + 5, hash, key, val, added);
+            GC_INIT(nn->arr[2 * idx + 1], node_assoc(nd->arr[2 * idx + 1], shift + 5, hash, key, val, added));
         } else if (cljn_equal_raw(k, key)) {
-            *added = 0; nn->arr[2 * idx + 1] = val;
+            *added = 0; GC_INIT(nn->arr[2 * idx + 1], val);
         } else {
             *added = 1;
             Value sub = merge_two(shift + 5, cljn_hash(k), k, nd->arr[2 * idx + 1], hash, key, val);
-            nn->arr[2 * idx] = MNODEKEY; nn->arr[2 * idx + 1] = sub;
+            nn->arr[2 * idx] = MNODEKEY; GC_INIT(nn->arr[2 * idx + 1], sub);
         }
         return (Value)nn;
     }
     *added = 1;
     MNode *nn = mnode_alloc(2 * (cnt + 1));
     nn->bitmap = nd->bitmap | bit;
-    for (int i = 0; i < 2 * idx; i++) nn->arr[i] = nd->arr[i];
-    nn->arr[2 * idx] = key; nn->arr[2 * idx + 1] = val;
-    for (int i = 2 * idx; i < 2 * cnt; i++) nn->arr[i + 2] = nd->arr[i];
+    for (int i = 0; i < 2 * idx; i++) GC_INIT(nn->arr[i], nd->arr[i]);
+    GC_INIT(nn->arr[2 * idx], key); GC_INIT(nn->arr[2 * idx + 1], val);
+    for (int i = 2 * idx; i < 2 * cnt; i++) GC_INIT(nn->arr[i + 2], nd->arr[i]);
     return (Value)nn;
 }
 /*
@@ -333,8 +337,8 @@ static Value mcoll_without(const MColl *c, int64_t at) {
     nc->n = c->n - 1;
     for (int64_t i = 0, j = 0; i < c->n; i++) {
         if (i != at) {
-            nc->pairs[2 * j] = c->pairs[2 * i];
-            nc->pairs[2 * j + 1] = c->pairs[2 * i + 1];
+            GC_INIT(nc->pairs[2 * j], c->pairs[2 * i]);
+            GC_INIT(nc->pairs[2 * j + 1], c->pairs[2 * i + 1]);
             j++;
         }
     }
@@ -351,8 +355,8 @@ static Value mnode_without(const MNode *nd, uint32_t bit, int idx) {
     nn->bitmap = nd->bitmap & ~bit;
     for (int i = 0, j = 0; i < cnt; i++) {
         if (i != idx) {
-            nn->arr[2 * j] = nd->arr[2 * i];
-            nn->arr[2 * j + 1] = nd->arr[2 * i + 1];
+            GC_INIT(nn->arr[2 * j], nd->arr[2 * i]);
+            GC_INIT(nn->arr[2 * j + 1], nd->arr[2 * i + 1]);
             j++;
         }
     }
@@ -365,9 +369,9 @@ static Value mnode_with_child(const MNode *nd, int idx, Value sub) {
     MNode *nn = mnode_alloc(2 * cnt);
     nn->bitmap = nd->bitmap;
     for (int i = 0; i < 2 * cnt; i++) {
-        nn->arr[i] = nd->arr[i];
+        GC_INIT(nn->arr[i], nd->arr[i]);
     }
-    nn->arr[2 * idx + 1] = sub;
+    GC_INIT(nn->arr[2 * idx + 1], sub);
     return (Value)nn;
 }
 /*
