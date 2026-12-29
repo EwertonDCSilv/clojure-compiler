@@ -74,8 +74,10 @@ The current opt-in slice delivers:
 - in the same crate, the lowering of calls (#501): direct calls through the generic
   entry, calls of function values, `apply`, function references, closures, and
   capture reads;
+- the lowering of primitive calls through the catalog (#1435): runtime calls of each
+  operation's row, without fast paths, and computed collection literals;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
-  the 242 concrete primitive operations (§6.4.1), which no lowering consumes yet;
+  the 242 concrete primitive operations (§6.4.1);
 - active conformance execution in either mode; and
 - `benchmarks/cormen/compare-ir.sh`, which records paired alternating samples and
   calculates median, MAD, and deterministic bootstrap intervals.
@@ -268,7 +270,7 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-**Implemented model (#496); lowering partly implemented (#499, #501), Planned (#1435, #503, #504).** The IR is a
+**Implemented model (#496); lowering partly implemented (#499, #501, #1435), Planned (#503, #504).** The IR is a
 control-flow graph with block parameters rather than implicit AST nesting or mutable
 local slots:
 
@@ -424,10 +426,10 @@ map. No construct is silently left in the AST.
 | `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
 | `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | **Implemented** (#499) |
 | `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | **Implemented** (#499) |
-| the same with a non-constant item | collection-construction primitive call | #1435 |
+| the same with a non-constant item | the call sequence of `vector`, `hash-set`, or `hash-map` | **Implemented** (#1435) |
 | `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
 | `Call` of `Callee::Fn` | `Call` of the generic entry | **Implemented** (#501) |
-| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | the catalog row's path (#500) | #1435 |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500) | **Implemented** (#1435) except inline tag tests: #505 |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
 | `Prim::Try` | exception regions | #497, #503 |
@@ -454,6 +456,30 @@ in the direct path:
 - **Capture count:** a lambda declares the capture count that its `MakeFn` passes. A
   lambda that is never constructed declares one more than the highest index it reads.
   The verifier rejects a construction and a body that disagree.
+
+Primitive calls (#1435, D50). Every argument is evaluated from left to right. The
+operation then becomes `RuntimeCall`s of the symbols of its catalog row (§6.4.1), each
+declaring the row's effects:
+
+- **`Runtime` and `ByArity`:** one call of the row's symbol, chosen by argument count
+  for `ByArity`.
+- **`Inline`:** the slow-path symbol, with no fast path.
+  - Variadic `+`, `-`, and `*` fold from the left, as the direct path's slow path does.
+  - `(- x)` subtracts `x` from zero.
+  - `get` and `nth` choose their symbol by arity, and `get` also by whether the key is
+    a keyword literal.
+- **`Sequence`:** the direct path's call order.
+  - Printing evaluates every argument before the first byte.
+  - Vectors build through one transient, because `cljn_vec_of` takes a pointer into the
+    shadow stack.
+  - Hash sets and maps pass untagged counts, indexes, and the uniqueness flags of
+    `runtime/40_hash_collections.c` as `FixnumUnboxed` constants.
+- **Computed collection literals:** a vector, set, or map literal with a computed item
+  builds like `vector`, `hash-set`, or `hash-map`, except that a repeated key throws.
+- **Tag tests:** the three inline tag tests without a runtime symbol (`map?`, the
+  persistent-vector test, and the host-object test) stay errors owned by #505, which
+  adds a tag-test instruction with its final lowering.
+- **Fast paths:** they belong to later optimizing passes and the backend.
 
 #### 6.4.1 Primitive catalog
 
@@ -494,7 +520,8 @@ every symbol of a row exists in `runtime/abi.tsv`, the row's effects include the
 symbol's minimum effects, the C parameter count of a `Runtime` or `ByArity` symbol
 matches, the result fact equals the direct path's fixnum and immediate
 classifications, and compiling each operation at each sample arity imports a symbol
-of its row. Lowering a call through its descriptor is **Planned** in #1435.
+of its row. Another codegen test checks every runtime call that the IR lowering of each
+operation emits against the same table.
 
 ### 6.5 Terminators
 

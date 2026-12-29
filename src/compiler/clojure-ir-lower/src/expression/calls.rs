@@ -8,8 +8,9 @@
 //! any code, so it declares every effect.
 
 use super::{Flow, Lowerer, CONSTANT_CACHE};
+use crate::constants::is_constant;
 use crate::error::{LowerError, LowerErrorKind};
-use clojure_analyzer::Ast;
+use clojure_analyzer::{Ast, Callee};
 use clojure_ir::{Effects, FunctionId, InstructionKind, Representation, ValueId};
 use clojure_span::Span;
 
@@ -25,8 +26,40 @@ const CALL: Effects = Effects::READS_STATE
 const CLOSURE: Effects = Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT);
 
 impl Lowerer<'_> {
+    /// Lowers a form that produces a value without control flow: a call, a
+    /// function value, a closure, a capture, or a literal.
+    pub(super) fn value(&mut self, ast: &Ast) -> Result<Flow, LowerError> {
+        match ast {
+            Ast::Call { callee, args, span } => match callee {
+                Callee::Fn(name) => self.direct_call(name, args, *span),
+                Callee::Prim(prim) | Callee::ProvenFixnumPrim(prim) => {
+                    self.primitive(*prim, args, *span)
+                }
+            },
+            Ast::CallValue { f, args, span } => self.call_value(f, args, *span),
+            Ast::Apply {
+                f,
+                fixed,
+                coll,
+                span,
+            } => self.apply(f, fixed, coll, *span),
+            Ast::FnRef(name) => self.function_ref(name),
+            Ast::MakeFn {
+                lambda,
+                captures,
+                span,
+                ..
+            } => self.make_closure(lambda, captures, *span),
+            Ast::Capture(index) => self.capture(*index),
+            Ast::VecLit(_) | Ast::SetLit(_) | Ast::MapLit(_) if !is_constant(ast) => {
+                self.collection_literal(ast)
+            }
+            _ => Ok(Some(self.literal(ast)?)),
+        }
+    }
+
     /// Lowers `items` from left to right; `None` when one leaves the block.
-    fn values(&mut self, items: &[Ast]) -> Result<Option<Vec<ValueId>>, LowerError> {
+    pub(super) fn values(&mut self, items: &[Ast]) -> Result<Option<Vec<ValueId>>, LowerError> {
         let mut values = Vec::with_capacity(items.len());
         for item in items {
             let Some(value) = self.expression(item)? else {

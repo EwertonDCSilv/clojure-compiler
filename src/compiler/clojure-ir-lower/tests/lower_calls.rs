@@ -200,17 +200,7 @@ fn an_argument_live_across_a_later_allocation_has_a_root() {
 }
 
 #[test]
-fn primitive_calls_and_computed_collections_name_1435() {
-    for ast in [
-        Ast::Call {
-            callee: Callee::Prim(clojure_analyzer::Prim::Add),
-            args: Vec::new(),
-            span: None,
-        },
-        Ast::VecLit(vec![Ast::Local(0)]),
-    ] {
-        assert_eq!(lowering_owner(&ast), Some(1435), "{ast:?}");
-    }
+fn calls_and_closures_are_lowered_by_this_crate() {
     for ast in [Ast::Capture(0), Ast::FnRef("f".into())] {
         assert_eq!(lowering_owner(&ast), None, "{ast:?}");
     }

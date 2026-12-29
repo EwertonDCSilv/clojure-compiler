@@ -2,7 +2,7 @@
 //! which issue owns the others (OPTIMIZATION_IR_SPEC §6.4). The match is
 //! exhaustive, so a new `Ast` variant cannot be left silently unlowered.
 
-use crate::constants::is_constant;
+use crate::primitives::{descriptor, FastPath, PrimPath};
 use clojure_analyzer::{Ast, Callee, Prim};
 
 /// The construct name and owner issue of `ast` when this crate does not lower
@@ -27,16 +27,16 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::Apply { .. }
         | Ast::Capture(_)
         | Ast::FnRef(_)
-        | Ast::MakeFn { .. } => None,
-        Ast::VecLit(_) | Ast::SetLit(_) | Ast::MapLit(_) if is_constant(ast) => None,
-        Ast::VecLit(_) => Some(("VecLit com item não constante", 1435)),
-        Ast::SetLit(_) => Some(("SetLit com item não constante", 1435)),
-        Ast::MapLit(_) => Some(("MapLit com item não constante", 1435)),
+        | Ast::MakeFn { .. }
+        | Ast::VecLit(_)
+        | Ast::SetLit(_)
+        | Ast::MapLit(_) => None,
         Ast::Call { callee, .. } => match callee {
-            Callee::Prim(Prim::Throw) => None,
             Callee::Prim(Prim::Try) => Some(("try", 503)),
-            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) => Some(("Call de primitiva", 1435)),
-            Callee::Fn(_) => None,
+            Callee::Prim(prim) | Callee::ProvenFixnumPrim(prim) if is_type_test(*prim) => {
+                Some(("teste de tipo de primitiva", 505))
+            }
+            Callee::Prim(_) | Callee::ProvenFixnumPrim(_) | Callee::Fn(_) => None,
         },
         Ast::GlobalRef(_) => Some(("GlobalRef", 504)),
         Ast::DefGlobal { .. } => Some(("DefGlobal", 504)),
@@ -44,6 +44,18 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         Ast::RegisterMethod { .. } => Some(("RegisterMethod", 504)),
         Ast::RegisterMulti { .. } => Some(("RegisterMulti", 504)),
     }
+}
+
+/// Whether `prim` is an inline tag test without a runtime symbol, which the
+/// IR cannot express before the backend adds a tag-test instruction (#505).
+fn is_type_test(prim: Prim) -> bool {
+    matches!(
+        descriptor(prim).path,
+        PrimPath::Inline {
+            fast: FastPath::TypeTest,
+            ..
+        }
+    )
 }
 
 /// The issue that owns the lowering of `ast`'s own node, or `None` when this

@@ -1,6 +1,7 @@
 //! Lowering of values and control flow into SSA blocks: literals, locals,
 //! `do`, `let`, `if`, `loop`, `recur` and `throw`; [`calls`] lowers calls,
-//! function values, closures, and captures.
+//! function values, closures, and captures, [`primitive`] primitive calls, and
+//! [`sequences`] call sequences and computed collection literals.
 //!
 //! Analyzer locals are mutable slots; the lowering maps each slot to the SSA
 //! value bound to it in the current scope. `if` joins through a block
@@ -21,6 +22,8 @@ use clojure_span::Span;
 use std::collections::BTreeMap;
 
 mod calls;
+mod primitive;
+mod sequences;
 
 /// The result of lowering an expression: its value in the current block, or
 /// `None` when control left the block (`recur`, `throw`), which ends it.
@@ -138,27 +141,7 @@ impl<'m> Lowerer<'m> {
                 args,
                 span,
             } => self.throw(args, *span),
-            Ast::Call {
-                callee: Callee::Fn(name),
-                args,
-                span,
-            } => self.direct_call(name, args, *span),
-            Ast::CallValue { f, args, span } => self.call_value(f, args, *span),
-            Ast::Apply {
-                f,
-                fixed,
-                coll,
-                span,
-            } => self.apply(f, fixed, coll, *span),
-            Ast::FnRef(name) => self.function_ref(name),
-            Ast::MakeFn {
-                lambda,
-                captures,
-                span,
-                ..
-            } => self.make_closure(lambda, captures, *span),
-            Ast::Capture(index) => self.capture(*index),
-            _ => Ok(Some(self.literal(ast)?)),
+            _ => self.value(ast),
         }
     }
 

@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-ir-lower` lowers primitive calls and computed collection literals through
+  the primitive catalog (#1435). No build uses the lowering yet.
+  - Each operation becomes runtime calls of its row's symbols, in the direct path's
+    order, without inline fast paths: variadic arithmetic folds from the left, and
+    printing evaluates every argument first.
+  - Vector, set, and map literals with a computed item build their collection with
+    the direct path's uniqueness flags.
+  - The three inline tag tests without a runtime symbol remain owned by #505.
+  - The catalog rows of `print`, `println`, and `prn` now list the symbols the
+    direct path calls.
 - `clojure-ir-lower` lowers calls, function values, closures, and captures (#501).
   No build uses the lowering yet.
   - Lowered: direct calls through the generic entry (including a function calling
@@ -19,8 +29,7 @@ tags.
     any rest sequence.
   - A capture outside a closure, or a call naming no function of the program, is a
     lowering error.
-- `clojure-ir-lower` catalogs all 242 concrete primitive operations (#500). No
-  lowering consumes the catalog yet.
+- `clojure-ir-lower` catalogs all 242 concrete primitive operations (#500).
   - Each operation has one descriptor: accepted arity, result fact, minimum effects,
     error class, and the direct backend's path (runtime call, call chosen by arity,
     inline fast path that keeps its slow-path symbols, call sequence, or control).

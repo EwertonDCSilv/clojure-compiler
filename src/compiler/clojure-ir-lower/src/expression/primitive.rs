@@ -1,0 +1,202 @@
+//! Lowering of primitive calls through the catalog (#1435, D50).
+//!
+//! Every argument is evaluated from left to right, then the operation becomes
+//! runtime calls of its row's symbols: a `Runtime` or `ByArity` row calls its
+//! symbol, an `Inline` row calls its slow-path symbol (variadic arithmetic
+//! folds from the left, as the direct path's slow path does), and a `Sequence`
+//! row follows the direct path's call order ([`super::sequences`]). No fast
+//! path is emitted here; optimizing passes and the backend own them. Each call
+//! declares the row's effects, which include every symbol's minimum.
+
+use super::{Flow, Lowerer};
+use crate::error::{LowerError, LowerErrorKind};
+use crate::primitives::{descriptor, FastPath, PrimDescriptor, PrimPath};
+use clojure_analyzer::{Ast, Prim, QueryOp};
+use clojure_ir::{Constant, Effects, InstructionKind, Representation, ValueId};
+use clojure_span::Span;
+
+impl Lowerer<'_> {
+    /// Lowers a call of `prim` with `arguments`.
+    pub(super) fn primitive(
+        &mut self,
+        prim: Prim,
+        arguments: &[Ast],
+        span: Option<Span>,
+    ) -> Result<Flow, LowerError> {
+        let row = descriptor(prim);
+        if !row.arity.accepts(arguments.len()) {
+            return Err(self.error(LowerErrorKind::PrimitiveArity {
+                primitive: format!("{prim:?}"),
+                count: arguments.len(),
+            }));
+        }
+        let Some(values) = self.values(arguments)? else {
+            return Ok(None);
+        };
+        let call = PrimitiveCall {
+            prim,
+            row,
+            arguments,
+            span,
+        };
+        self.primitive_path(&call, values).map(Some)
+    }
+
+    /// Lowers `call`, whose arguments are `values`, by its row's path.
+    fn primitive_path(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        values: Vec<ValueId>,
+    ) -> Result<ValueId, LowerError> {
+        match call.row.path {
+            PrimPath::Runtime(symbol) => Ok(self.runtime(call, symbol, values)),
+            PrimPath::ByArity(choices) => {
+                let count = values.len();
+                match choices
+                    .iter()
+                    .find(|(arity, _)| usize::from(*arity) == count)
+                {
+                    Some((_, symbol)) => Ok(self.runtime(call, symbol, values)),
+                    None => Err(call.defect(self, "nenhum símbolo para a aridade")),
+                }
+            }
+            PrimPath::Inline { fast, slow } => self.slow_path(call, fast, slow, values),
+            PrimPath::Sequence(_) => self.sequence_call(call, values),
+            PrimPath::Control(_) => Err(call.defect(self, "controle fora do lowering")),
+        }
+    }
+
+    /// Lowers an `Inline` row through its slow-path symbols.
+    fn slow_path(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        fast: FastPath,
+        slow: &[&str],
+        values: Vec<ValueId>,
+    ) -> Result<ValueId, LowerError> {
+        let choice = match fast {
+            FastPath::FixnumArith if call.prim != Prim::Query(QueryOp::PromotingArith) => {
+                return self.fold(call, slow, values);
+            }
+            // `nth` with a not-found value uses the second symbol.
+            FastPath::VectorNth => values.len().saturating_sub(2),
+            // `get` with a not-found value, then with a keyword literal key.
+            FastPath::KeywordGet => {
+                let keyword = matches!(call.arguments.get(1), Some(Ast::Keyword(_)));
+                usize::from(values.len() == 3) + 2 * usize::from(keyword)
+            }
+            FastPath::TypeTest => return Err(call.defect(self, "teste de tipo sem símbolo")),
+            _ => 0,
+        };
+        match slow.get(choice) {
+            Some(symbol) => Ok(self.runtime(call, symbol, values)),
+            None => Err(call.defect(self, "slow path sem símbolo")),
+        }
+    }
+
+    /// Folds `values` from the left through the binary slow path. One value
+    /// is itself, except for `-`, which subtracts it from zero.
+    fn fold(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        slow: &[&str],
+        values: Vec<ValueId>,
+    ) -> Result<ValueId, LowerError> {
+        let Some(symbol) = slow.first() else {
+            return Err(call.defect(self, "slow path sem símbolo"));
+        };
+        let mut values = values.into_iter();
+        let Some(mut accumulator) = values.next() else {
+            return Err(call.defect(self, "aritmética sem operando"));
+        };
+        if call.prim == Prim::Sub && values.len() == 0 {
+            let zero = self.constant(Constant::Fixnum(0), Representation::FixnumTagged);
+            return Ok(self.runtime(call, symbol, vec![zero, accumulator]));
+        }
+        for value in values {
+            accumulator = self.runtime(call, symbol, vec![accumulator, value]);
+        }
+        Ok(accumulator)
+    }
+
+    /// Calls `symbol` on `arguments` with the row's effects and result fact.
+    pub(super) fn runtime(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        symbol: &str,
+        arguments: Vec<ValueId>,
+    ) -> ValueId {
+        let representation = call.row.result.representation();
+        self.runtime_value(call, symbol, arguments, representation)
+    }
+
+    /// Calls `symbol` on `arguments` with the row's effects; its result has
+    /// `representation`.
+    pub(super) fn runtime_value(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        symbol: &str,
+        arguments: Vec<ValueId>,
+        representation: Representation,
+    ) -> ValueId {
+        let kind = InstructionKind::RuntimeCall {
+            symbol: symbol.to_owned(),
+            arguments,
+        };
+        self.builder
+            .append(kind, representation, call.row.effects, call.span)
+    }
+
+    /// Calls the `void` runtime function `symbol` on `arguments`.
+    pub(super) fn runtime_effect(
+        &mut self,
+        call: &PrimitiveCall<'_>,
+        symbol: &str,
+        arguments: Vec<ValueId>,
+    ) {
+        let kind = InstructionKind::RuntimeCall {
+            symbol: symbol.to_owned(),
+            arguments,
+        };
+        self.builder
+            .append_effect(kind, call.row.effects, call.span);
+    }
+
+    /// Produces `constant` with `representation`: a tagged immediate, or an
+    /// untagged count, index, or flag word for a runtime parameter.
+    pub(super) fn constant(
+        &mut self,
+        constant: Constant,
+        representation: Representation,
+    ) -> ValueId {
+        self.builder.append(
+            InstructionKind::Constant(constant),
+            representation,
+            Effects::none(),
+            None,
+        )
+    }
+}
+
+/// One primitive call being lowered: the operation, its catalog row, its
+/// argument expressions, and its source span.
+pub(super) struct PrimitiveCall<'a> {
+    /// The operation.
+    pub(super) prim: Prim,
+    /// Its catalog row.
+    pub(super) row: PrimDescriptor,
+    /// The argument expressions, for choices that depend on a literal.
+    pub(super) arguments: &'a [Ast],
+    /// The call's source form.
+    pub(super) span: Option<Span>,
+}
+
+impl PrimitiveCall<'_> {
+    /// A lowering defect of this call: its row and its lowering disagree.
+    pub(super) fn defect(&self, lowerer: &Lowerer<'_>, reason: &str) -> LowerError {
+        lowerer.error(LowerErrorKind::Invalid(format!(
+            "{:?}: {reason}",
+            self.prim
+        )))
+    }
+}

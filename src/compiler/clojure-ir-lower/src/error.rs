@@ -31,6 +31,13 @@ pub enum LowerErrorKind {
     CaptureOutsideClosure(u32),
     /// A call or function value naming no function of the program.
     UnknownFunction(String),
+    /// A primitive called with an argument count its catalog row rejects.
+    PrimitiveArity {
+        /// The operation, as its `Prim` debug name.
+        primitive: String,
+        /// The argument count of the call.
+        count: usize,
+    },
     /// The verifier rejected the lowered module: a lowering defect.
     Invalid(String),
 }
@@ -72,6 +79,9 @@ impl fmt::Display for LowerError {
             }
             LowerErrorKind::UnknownFunction(name) => {
                 write!(formatter, "função {name} inexistente no programa")
+            }
+            LowerErrorKind::PrimitiveArity { primitive, count } => {
+                write!(formatter, "primitiva {primitive} com {count} argumentos")
             }
             LowerErrorKind::Invalid(message) => {
                 write!(formatter, "IR inválida após o lowering: {message}")

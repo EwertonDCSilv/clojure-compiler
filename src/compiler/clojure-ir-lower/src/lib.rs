@@ -12,8 +12,8 @@
 //!
 //! [`descriptor`] catalogs every concrete primitive operation (#500, D44–D45):
 //! its arity, result fact, minimum effects, error class, and the path the direct
-//! backend takes. [`PRIMITIVES`] lists the operations. No lowering consumes the
-//! catalog yet.
+//! backend takes. [`PRIMITIVES`] lists the operations. The lowering turns each
+//! primitive call into runtime calls of its row's symbols (#1435, D50).
 //!
 //! # Examples
 //!
@@ -31,6 +31,7 @@
 //! assert_eq!(module.main.map(|id| id.0), Some(0));
 //! ```
 
+mod collection_flags;
 mod constants;
 mod coverage;
 mod error;

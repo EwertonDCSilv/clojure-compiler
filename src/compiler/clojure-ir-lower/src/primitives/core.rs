@@ -156,18 +156,9 @@ pub(super) fn shape_of(prim: Prim) -> Shape {
         Prim::Println => shape(
             Io,
             Any,
-            Sequence(&[
-                "cljn_out_check",
-                "cljn_print",
-                "cljn_print_space",
-                "cljn_print_newline",
-            ]),
+            Sequence(&["cljn_print", "cljn_print_space", "cljn_print_newline"]),
         ),
-        Prim::Print => shape(
-            Io,
-            Any,
-            Sequence(&["cljn_out_check", "cljn_print", "cljn_print_space"]),
-        ),
+        Prim::Print => shape(Io, Any, Sequence(&["cljn_print", "cljn_print_space"])),
         Prim::Pr => shape(
             Io,
             Any,
@@ -180,7 +171,7 @@ pub(super) fn shape_of(prim: Prim) -> Shape {
                 "cljn_out_check",
                 "cljn_pr",
                 "cljn_print_space",
-                "cljn_print_newline",
+                "cljn_out_newline",
             ]),
         ),
         Prim::Newline => rt(Io, 0, "cljn_out_newline"),

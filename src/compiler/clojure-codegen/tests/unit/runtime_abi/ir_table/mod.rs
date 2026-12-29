@@ -2,14 +2,17 @@
 //! (#500, D45) against this backend: every runtime symbol a row names is in
 //! `runtime/abi.tsv` with the row's arity and at least its GC effects, the
 //! result facts match the ones the direct path uses, and compiling each
-//! primitive imports a symbol its row names.
+//! primitive imports a symbol its row names. The IR lowering of every
+//! primitive call and computed collection literal (#1435) satisfies the ABI.
 
 use super::AbiRuntimeTable;
 use crate::value::{prim_fixnum_result, prim_imm_result};
 use crate::{compile_program, CodegenOptions};
 use clojure_analyzer::{Ast, Callee, FnMethod, Function, Prim, Program};
-use clojure_ir::RuntimeTable;
-use clojure_ir_lower::{descriptor, FastPath, PrimArity, PrimPath, PrimResult, PRIMITIVES};
+use clojure_ir::{verify_runtime_calls, RuntimeTable};
+use clojure_ir_lower::{
+    descriptor, lower_program, FastPath, PrimArity, PrimPath, PrimResult, PRIMITIVES,
+};
 
 #[test]
 fn every_catalog_symbol_is_in_the_abi_with_its_effects() {
@@ -75,12 +78,15 @@ fn sample_counts(arity: PrimArity) -> Vec<usize> {
     }
 }
 
-/// The runtime symbols the object of `(defn user__f [a0 .. an] (prim a0 .. an))`
-/// imports, or the diagnostics when it does not compile.
-fn imports_of(prim: Prim, count: usize) -> Result<Vec<String>, String> {
-    let params = (0..count).map(|index| format!("a{index}")).collect();
+/// `(defn user__f [a0 .. an] (prim a0 .. an))`.
+fn calling(prim: Prim, count: usize) -> Program {
     let args = (0..count as u32).map(Ast::Local).collect();
-    let body = Ast::call(Callee::Prim(prim), args, None);
+    returning(Ast::call(Callee::Prim(prim), args, None), count)
+}
+
+/// `(defn user__f [a0 .. an] body)`.
+fn returning(body: Ast, count: usize) -> Program {
+    let params = (0..count).map(|index| format!("a{index}")).collect();
     let method = FnMethod::new(params, None, body, None);
     let function = Function::of_methods(
         "user__f".to_owned(),
@@ -89,13 +95,18 @@ fn imports_of(prim: Prim, count: usize) -> Result<Vec<String>, String> {
         false,
         None,
     );
-    let program = Program {
+    Program {
         functions: vec![function],
         main_body: vec![Ast::Nil],
         main_local_count: 0,
         global_count: 0,
-    };
-    compile_program(&program, CodegenOptions::default())
+    }
+}
+
+/// The runtime symbols the object of [`calling`] `prim` imports, or the
+/// diagnostics when it does not compile.
+fn imports_of(prim: Prim, count: usize) -> Result<Vec<String>, String> {
+    compile_program(&calling(prim, count), CodegenOptions::default())
         .map(|object| object.runtime_symbols)
         .map_err(|errors| format!("{:?}", errors.items))
 }
@@ -143,4 +154,38 @@ fn compiling_each_primitive_imports_a_symbol_of_its_row() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Checks every runtime call of the lowering of `program` against the ABI;
+/// a program the lowering does not support yet is skipped, as
+/// `clojure-ir-lower` tests those.
+fn check_lowered_calls(program: &Program, case: &str) {
+    let Ok(module) = lower_program(program) else {
+        return;
+    };
+    for function in &module.functions {
+        verify_runtime_calls(function, AbiRuntimeTable::shared())
+            .unwrap_or_else(|error| panic!("{case}: {error}"));
+    }
+}
+
+#[test]
+fn every_lowered_primitive_call_satisfies_the_abi() {
+    for prim in PRIMITIVES {
+        let arity = descriptor(prim).arity;
+        let mut counts = sample_counts(arity);
+        counts.extend([0, 1, 3, 5].into_iter().filter(|n| arity.accepts(*n)));
+        for count in counts {
+            check_lowered_calls(&calling(prim, count), &format!("{prim:?}/{count}"));
+        }
+    }
+    let item = || Ast::Local(0);
+    for literal in [
+        Ast::VecLit(vec![item(), Ast::Int(2)]),
+        Ast::SetLit(vec![item(), Ast::Int(2)]),
+        Ast::MapLit(vec![(item(), Ast::Int(2))]),
+    ] {
+        let case = format!("{literal:?}");
+        check_lowered_calls(&returning(literal, 1), &case);
+    }
 }
