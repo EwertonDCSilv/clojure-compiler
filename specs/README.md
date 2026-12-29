@@ -274,6 +274,15 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   - an HTTP no-regression rule on instructions per response, throughput, P99,
     and RSS;
   - after the retirement, `--ir-opt none` selects the IR without optional passes.
+- [0035](adr/0035-non-moving-young-generation.md) — **Proposed**: a non-moving
+  young generation refines ADR-0002 (#1169):
+  - sticky mark bits; a young object is promoted where it lies at its first
+    survival;
+  - a 512-byte card-marking write barrier, `GC_WRITE`, at every mutation point;
+  - a minor collection on the young budget, a major collection after the old
+    generation grows by about one live heap;
+  - `CLJN_GC_VERIFY=1` checks every minor collection against a full mark;
+  - implemented by #1173 and #1174, inline allocation in #1172.
 
 ## Resumo das decisões
 

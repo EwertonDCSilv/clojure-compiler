@@ -9,6 +9,12 @@ tags.
 ## [Unreleased]
 
 ### Added
+- ADR-0035 (#1169) proposes a non-moving young generation for the slab heap:
+  sticky mark bits, a 512-byte card-marking write barrier (`GC_WRITE`), promotion
+  at the first minor collection, and a mandatory `CLJN_GC_VERIFY` mode that checks
+  every minor collection against a full mark. Its prototype measured that 81% to 96%
+  of the marking in the GC-bound cases goes to objects that survived the previous
+  collection. Accepting it changes no collector behavior; #1173 and #1174 implement it.
 - `clojure-native build --ir-pipeline integral` (#508), a diagnostic flag that the
   help does not list, compiles the whole program, compiled core included, through
   the IR lowering and the IR backend, with no pass. No default and no public mode
