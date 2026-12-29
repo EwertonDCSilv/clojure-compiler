@@ -408,6 +408,23 @@ fn a_vector_of_outside_the_tail_width_is_rejected() {
     }
 }
 
+/// `argv_callees` lists the direct callees with the generic tagged entry
+/// (#1464): `main` calls the tagged adder and the private entry, so only the
+/// adder; listing the private entry, whose words no `argv` roots, is
+/// rejected.
+#[test]
+fn argv_callees_are_the_tagged_direct_callees() {
+    let mut module = program();
+    let main = module.main.expect("main");
+    let callees = module.argv_callees(&module.functions[main.0 as usize]);
+    assert_eq!(callees.into_iter().collect::<Vec<_>>(), [FunctionId(0)]);
+    module.functions[main.0 as usize].argv_callees = [FunctionId(2)].into();
+    assert_eq!(
+        rejection(&module),
+        "main: f2 em argv_callees não tem entrada tagged"
+    );
+}
+
 #[test]
 fn capture_outside_the_function_captures_is_rejected() {
     let mut module = program();

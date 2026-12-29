@@ -71,6 +71,19 @@ impl Lowerer<'_> {
         values: Vec<ValueId>,
     ) -> Result<ValueId, LowerError> {
         match call.row.path {
+            // `not` is the pure IR negation of truth, which the backend fuses
+            // into a branch on a comparison (#1463); `cljn_not` computes the
+            // same.
+            PrimPath::Runtime(_) if call.prim == Prim::Not && values.len() == 1 => {
+                let kind = InstructionKind::Unary {
+                    op: UnaryOp::Not,
+                    value: values[0],
+                };
+                let representation = call.row.result.representation();
+                Ok(self
+                    .builder
+                    .append(kind, representation, call.row.effects, call.span))
+            }
             PrimPath::Runtime(symbol) => Ok(self.runtime(call, symbol, values)),
             PrimPath::ByArity(choices) => {
                 let count = values.len();

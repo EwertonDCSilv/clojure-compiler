@@ -20,6 +20,8 @@ mod root_clears;
 mod root_placement;
 mod root_stores;
 mod runtime_table;
+mod slot_coloring;
+mod slow_paths;
 mod verify;
 mod verify_dispatch;
 mod verify_module;

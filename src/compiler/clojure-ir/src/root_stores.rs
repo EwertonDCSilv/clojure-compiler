@@ -1,24 +1,27 @@
 //! Proof of the root stores of the GC plan (D40 of #498, D60 and D61 of #510).
 //!
 //! [`crate::root_placement`] places the stores: after a definition, before a
-//! safepoint, or on a checked operation's slow path only. Slots are never
-//! reused and the collector does not move objects, so a slot keeps a stored
-//! value until another store of the same value or the function's return.
+//! safepoint, or on a checked operation's slow path only. Values with
+//! disjoint lives may share a slot ([`crate::slot_coloring`], #1465). The
+//! collector does not move objects, so a slot keeps a stored value until the
+//! next store or clear of the slot, or the function's return.
 //!
 //! GC: [`prove_root_stores`] checks the placement instead of trusting it. A
 //! forward *must* dataflow over every reachable edge, unwind edges included,
 //! finds which value each slot certainly holds. Every heap-capable value live
 //! across a safepoint must be the certain content of its own slot there, or
 //! a value the caller roots through `argv`. A `SlowPathRootStore` counts only
-//! at the safepoint of the checked operation right after it.
+//! at the safepoint of the checked operation right after it; a clear, also a
+//! slow-path one, makes its slot's content unknown from the safepoint on.
 //!
 //! [`prove_no_retained_roots`] checks the clears of [`crate::root_clears`]
-//! (#1457) the same way: a forward *may* dataflow finds the slots that may
-//! still hold their value, and no safepoint may see one whose value is dead
+//! (#1457) the same way: a forward *may* dataflow finds the values each slot
+//! may hold, and no safepoint may see a slot that may hold a value dead
 //! there. A `SlowPathRootClear` counts only at the safepoint right after it.
 
 use crate::analysis::Site;
 use crate::root_clears::MayHold;
+use crate::root_placement::is_slow_path_root;
 use crate::{BlockId, Function, Instruction, InstructionKind, ValueId, VerifyError};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -62,31 +65,27 @@ pub(crate) fn prove_root_stores(
     for block in &function.blocks {
         // An unreachable block never runs, so its safepoints need no proof.
         let mut contents = entries.get(&block.id).cloned();
-        // The slow-path stores of the next instruction, a checked operation.
-        let mut slow = SlotContents::new();
+        // The slow-path stores and clears of the next instruction, a checked
+        // operation.
+        let mut slow = SlowRun::default();
         for (index, instruction) in block.instructions.iter().enumerate() {
-            match instruction.kind {
-                InstructionKind::SlowPathRootStore { value, slot } => {
-                    slow.insert(slot, value);
-                    continue;
-                }
-                InstructionKind::SlowPathRootClear { .. } => continue,
-                _ => {}
+            let in_run = slow.record(instruction);
+            if let Some(contents) = contents.as_mut().filter(|_| in_run) {
+                apply(contents, instruction);
             }
-            let at_site = contents.as_ref().map(|contents| {
-                let mut at_site = contents.clone();
-                at_site.extend(std::mem::take(&mut slow));
-                at_site
-            });
+            if in_run {
+                continue;
+            }
+            let at_site = contents.as_ref().map(|contents| slow.at_site(contents));
             while let Some((site, live)) =
                 sites.next_if(|(site, _)| *site == Site::Instruction(block.id, index))
             {
                 check_site(function, at_site.as_ref(), *site, live, &exempt)?;
             }
-            slow.clear();
             if let Some(contents) = contents.as_mut() {
                 apply(contents, instruction);
             }
+            slow = SlowRun::default();
         }
         while let Some((site, live)) =
             sites.next_if(|(site, _)| *site == Site::Terminator(block.id))
@@ -95,6 +94,38 @@ pub(crate) fn prove_root_stores(
         }
     }
     Ok(())
+}
+
+/// The slow-path stores of the run before one checked operation, by slot.
+#[derive(Default)]
+struct SlowRun {
+    stores: SlotContents,
+}
+
+impl SlowRun {
+    /// Records `instruction` when it belongs to a run, and returns whether it
+    /// does.
+    fn record(&mut self, instruction: &Instruction) -> bool {
+        match instruction.kind {
+            InstructionKind::SlowPathRootStore { value, slot } => {
+                self.stores.insert(slot, value);
+            }
+            InstructionKind::SlowPathRootClear { slot } => {
+                self.stores.remove(&slot);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The slot contents at the operation's safepoint, on its slow path,
+    /// from the `contents` after the run, which [`apply`] left without the
+    /// slots that the run writes.
+    fn at_site(&self, contents: &SlotContents) -> SlotContents {
+        let mut at_site = contents.clone();
+        at_site.extend(self.stores.iter().map(|(slot, value)| (*slot, *value)));
+        at_site
+    }
 }
 
 /// Proves that no safepoint of `safepoints` sees a root slot that may hold a
@@ -109,41 +140,26 @@ pub(crate) fn prove_no_retained_roots(
     function: &Function,
     safepoints: &[(Site, BTreeSet<ValueId>)],
 ) -> Result<(), VerifyError> {
-    let owners: BTreeMap<u32, ValueId> = function
-        .root_slots
-        .iter()
-        .map(|(value, slot)| (*slot, *value))
-        .collect();
     let entries = may_hold_entries(function);
     let mut sites = safepoints.iter().peekable();
     for block in &function.blocks {
         // An unreachable block never runs, so its safepoints need no proof.
         let mut state = entries.get(&block.id).cloned();
-        let mut slow = MayHold::new();
         for (index, instruction) in block.instructions.iter().enumerate() {
-            match instruction.kind {
-                InstructionKind::SlowPathRootClear { slot } => {
-                    slow.insert(slot);
-                    continue;
+            if is_slow_path_root(instruction) {
+                // A slow-path store may fill its slot, also after the
+                // operation; a slow-path clear leaves it as the fast path does.
+                if let Some(state) = state.as_mut() {
+                    crate::root_clears::apply(state, instruction);
                 }
-                InstructionKind::SlowPathRootStore { slot, .. } => {
-                    // The slow path may fill the slot, also after the operation.
-                    if let Some(state) = state.as_mut() {
-                        state.insert(slot);
-                    }
-                    continue;
-                }
-                _ => {}
+                continue;
             }
             while let Some((site, live)) =
                 sites.next_if(|(site, _)| *site == Site::Instruction(block.id, index))
             {
-                let at_site = state
-                    .as_ref()
-                    .map(|state| state.difference(&slow).copied().collect::<MayHold>());
-                check_retained(at_site.as_ref(), &owners, *site, live)?;
+                let run = crate::root_clears::slow_run(&block.instructions, index);
+                check_retained(state.as_ref(), &run, *site, live)?;
             }
-            slow.clear();
             if let Some(state) = state.as_mut() {
                 crate::root_clears::apply(state, instruction);
             }
@@ -151,34 +167,36 @@ pub(crate) fn prove_no_retained_roots(
         while let Some((site, live)) =
             sites.next_if(|(site, _)| *site == Site::Terminator(block.id))
         {
-            check_retained(state.as_ref(), &owners, *site, live)?;
+            check_retained(state.as_ref(), &BTreeMap::new(), *site, live)?;
         }
     }
     Ok(())
 }
 
-/// Checks that each slot of `state` holds a value of `live`; `state` is
-/// `None` in an unreachable block.
+/// Checks that each value that a slot of `state` may hold at `site`, after
+/// the slow-path `run` before it, is in `live`; `state` is `None` in an
+/// unreachable block.
 fn check_retained(
     state: Option<&MayHold>,
-    owners: &BTreeMap<u32, ValueId>,
+    run: &BTreeMap<u32, Option<ValueId>>,
     site: Site,
     live: &BTreeSet<ValueId>,
 ) -> Result<(), VerifyError> {
-    for slot in state.into_iter().flatten() {
-        if let Some(value) = owners.get(slot).filter(|value| !live.contains(value)) {
-            return Err(VerifyError::new(format!(
-                "r{slot} retém v{}, morto no safepoint {}",
-                value.0,
-                site.name()
-            )));
-        }
+    let Some(state) = state else {
+        return Ok(());
+    };
+    match crate::root_clears::dead_at_slow_site(state, run, live).first() {
+        Some((slot, value)) => Err(VerifyError::new(format!(
+            "r{slot} retém v{}, morto no safepoint {}",
+            value.0,
+            site.name()
+        ))),
+        None => Ok(()),
     }
-    Ok(())
 }
 
-/// The slots that may hold their value at the entry of each reachable block:
-/// the union over every incoming edge, from an empty entry.
+/// The values each slot may hold at the entry of each reachable block: the
+/// union over every incoming edge, from an empty entry.
 fn may_hold_entries(function: &Function) -> BTreeMap<BlockId, MayHold> {
     let mut entries = BTreeMap::from([(function.entry, MayHold::new())]);
     let mut pending = vec![function.entry];
@@ -190,13 +208,11 @@ fn may_hold_entries(function: &Function) -> BTreeMap<BlockId, MayHold> {
             crate::root_clears::apply(&mut state, instruction);
         }
         for successor in block.terminator.successors() {
-            let previous = entries.get(&successor);
-            if previous.is_some_and(|previous| state.is_subset(previous)) {
-                continue;
+            let entry = entries.entry(successor);
+            let known = matches!(entry, std::collections::btree_map::Entry::Occupied(_));
+            if crate::root_clears::merge_into(entry.or_default(), &state) || !known {
+                pending.push(successor);
             }
-            let merged = previous.cloned().unwrap_or_default();
-            entries.insert(successor, merged.union(&state).copied().collect());
-            pending.push(successor);
         }
     }
     entries
@@ -264,15 +280,6 @@ fn check_store_targets(function: &Function) -> Result<(), VerifyError> {
     Ok(())
 }
 
-/// Whether `instruction` is emitted on the slow path of the next checked
-/// operation: a `SlowPathRootStore` or a `SlowPathRootClear`.
-fn is_slow_path_root(instruction: &Instruction) -> bool {
-    matches!(
-        instruction.kind,
-        InstructionKind::SlowPathRootStore { .. } | InstructionKind::SlowPathRootClear { .. }
-    )
-}
-
 /// Checks that each run of `SlowPathRootStore` and `SlowPathRootClear` is
 /// followed by the checked operation on whose slow path it is emitted.
 fn check_slow_path_stores(function: &Function) -> Result<(), VerifyError> {
@@ -326,10 +333,24 @@ fn entry_contents(function: &Function) -> BTreeMap<BlockId, SlotContents> {
     entries
 }
 
-/// The effect of `instruction` on the slot contents.
+/// The effect of `instruction` on the certain slot contents: a store fills
+/// its slot and a clear empties it. A slow-path store or clear runs only if
+/// the next operation takes its slow path, so afterwards its slot is certain
+/// only when the store writes the value it already held.
 fn apply(contents: &mut SlotContents, instruction: &Instruction) {
-    if let InstructionKind::RootStore { value, slot } = instruction.kind {
-        contents.insert(slot, value);
+    match instruction.kind {
+        InstructionKind::RootStore { value, slot } => {
+            contents.insert(slot, value);
+        }
+        InstructionKind::RootClear { slot } | InstructionKind::SlowPathRootClear { slot } => {
+            contents.remove(&slot);
+        }
+        InstructionKind::SlowPathRootStore { value, slot }
+            if contents.get(&slot) != Some(&value) =>
+        {
+            contents.remove(&slot);
+        }
+        _ => {}
     }
 }
 

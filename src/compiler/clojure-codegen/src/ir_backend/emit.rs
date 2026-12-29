@@ -7,6 +7,7 @@
 //! arguments from `argv`. [`super::subset`] has already accepted the
 //! function, so a construct outside the subset here is an internal error.
 
+use super::branch_fusion;
 use super::calls;
 use super::runtime;
 use super::scalar::{self, Operand};
@@ -42,6 +43,7 @@ pub(super) fn function(
         values: HashMap::new(),
         blocks: HashMap::new(),
         arguments: None,
+        uses: branch_fusion::use_counts(&function.blocks),
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
@@ -51,7 +53,7 @@ pub(super) fn function(
     // would leave the cached `gc_sp` undefined on the other path.
     emitter
         .generator
-        .enter_frame(function.root_slots.len(), false);
+        .enter_frame(function.root_frame_len(), false);
     emitter.bind_entry(&parameters)?;
     for &id in &order[1..] {
         let block = emitter.generator.builder.create_block();
@@ -86,6 +88,8 @@ struct Emitter<'g, 'f> {
     blocks: HashMap<BlockId, Block>,
     /// `argc` and `argv` of a generic entry; `None` for the program entry.
     arguments: Option<(CValue, CValue)>,
+    /// The number of uses of every IR value, for the branch fusion.
+    uses: HashMap<ValueId, usize>,
 }
 
 impl<'f> Emitter<'_, 'f> {
@@ -117,7 +121,9 @@ impl<'f> Emitter<'_, 'f> {
     /// Emits the instructions and the terminator of block `id`.
     fn body(&mut self, id: BlockId) -> Result<(), Diagnostics> {
         let block = self.ir_block(id)?;
-        for instruction in &block.instructions {
+        let fused = branch_fusion::fused_comparison(block, &self.uses);
+        let count = block.instructions.len() - fused.as_ref().map_or(0, |f| f.replaced);
+        for instruction in &block.instructions[..count] {
             self.instruction(instruction)?;
             if !matches!(
                 instruction.kind,
@@ -129,7 +135,48 @@ impl<'f> Emitter<'_, 'f> {
                 self.generator.slow_path_roots.clear();
             }
         }
-        self.terminator(&block.terminator)
+        match fused {
+            Some(fusion) => self.fused_branch(&fusion, &block.terminator),
+            None => self.terminator(&block.terminator),
+        }
+    }
+
+    /// Emits the `CondBranch` `terminator` fused with the comparison of
+    /// `fusion`, which ends its block ([`branch_fusion`]).
+    fn fused_branch(
+        &mut self,
+        fusion: &branch_fusion::Fusion<'_>,
+        terminator: &Terminator,
+    ) -> Result<(), Diagnostics> {
+        let (
+            InstructionKind::Binary { op, left, right },
+            Terminator::CondBranch {
+                then_target,
+                then_arguments,
+                else_target,
+                else_arguments,
+                ..
+            },
+        ) = (&fusion.comparison.kind, terminator)
+        else {
+            return Err(internal(
+                "fusão de comparação fora de um CondBranch".to_owned(),
+            ));
+        };
+        let operands = (self.operand(*left)?, self.operand(*right)?);
+        let (then_block, then_values) = self.edge(*then_target, then_arguments)?;
+        let (else_block, else_values) = self.edge(*else_target, else_arguments)?;
+        let mut then = (then_block, then_values.as_slice());
+        let mut otherwise = (else_block, else_values.as_slice());
+        if fusion.negated {
+            std::mem::swap(&mut then, &mut otherwise);
+        }
+        branch_fusion::compare_branch(&mut self.generator, *op, operands, then, otherwise)
+            .ok_or_else(|| internal(format!("{op:?} não é comparação")))?;
+        // GC: a fused comparison of proven fixnums has no slow path to
+        // store the pending slow-path roots on.
+        self.generator.slow_path_roots.clear();
+        Ok(())
     }
 
     /// Emits `instruction` and records its result.

@@ -254,6 +254,25 @@ tags.
 
 ### Changed
 
+- Three changes cut the generated code of `--ir-pipeline integral` (#1463, #1464,
+  #1465):
+  - A checked fixnum comparison that only its block's branch uses, also through
+    a one-argument `not`, which the IR now lowers to its `Unary` `not`, is fused
+    into the branch (#1463). The fast path is one compare and a branch, and the
+    runtime comparison stays the slow path, without materializing a boolean.
+  - An argument of a direct call to a tagged function, of `CallValue` or `Apply`,
+    or an item of `VectorOf`, is on the shadow stack while the call runs, so it
+    no longer needs a root slot there (#1464). `Function` records these callees in
+    `argv_callees`, which `verify_module` checks.
+  - Root slots are colored by interference: values never live at the same point
+    share a slot, and the verifier rejects two values of one slot live at the same
+    safepoint (#1465). A slow-path store or clear that a later hot safepoint of the
+    block repeats becomes one full store or clear, where a safepoint is hot unless
+    it is a checked operation whose operands are not known to be boxed numbers.
+  - On the lisp-bench, instructions against the direct path go from a 1.012× to a
+    0.960× geometric mean: `tak` 1.21× to 0.90×, `fib` 1.10× to 0.96×, `float`
+    1.11× to 1.01×, and no program does worse than before. `binary-trees` peaks at
+    169 MB, as before.
 - The IR builds a computed vector of up to 32 items, literal or `vector`, as one
   `VectorOf` instruction, whose final lowering calls `cljn_vec_of` over the items
   spilled to the shadow stack, as the direct path does (#1458). It used to build

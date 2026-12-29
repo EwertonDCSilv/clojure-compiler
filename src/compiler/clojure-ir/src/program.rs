@@ -5,7 +5,8 @@
 //! number of globals, the program entry, and every function in analyzer order, so
 //! the verifier checks each reference and the printer shows them all.
 
-use crate::{BlockId, Constant, Function};
+use crate::{BlockId, Constant, Function, InstructionKind};
+use std::collections::BTreeSet;
 
 /// Index of a function in [`Module::functions`].
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -196,5 +197,24 @@ impl Module {
     /// The pool entry `id`, if it exists.
     pub fn constant(&self, id: ConstId) -> Option<&HeapConstant> {
         self.constants.get(id.0 as usize)
+    }
+
+    /// The direct callees of `function` whose entry is the generic tagged
+    /// one, which takes the arguments in `argv` (#1464): the value of
+    /// [`Function::argv_callees`]. A private entry (ADR-0015) is not one.
+    pub fn argv_callees(&self, function: &Function) -> BTreeSet<FunctionId> {
+        function
+            .blocks
+            .iter()
+            .flat_map(|block| &block.instructions)
+            .filter_map(|instruction| match instruction.kind {
+                InstructionKind::Call { callee, .. } => Some(callee),
+                _ => None,
+            })
+            .filter(|callee| {
+                self.function(*callee)
+                    .is_some_and(|target| target.abi == FunctionAbi::Tagged)
+            })
+            .collect()
     }
 }

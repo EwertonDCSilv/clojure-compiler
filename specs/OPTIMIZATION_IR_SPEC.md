@@ -318,6 +318,8 @@ Function
   captures                      values a closure of the function holds
   entry: BlockId
   blocks: Block[]
+  root_slots                    value -> shadow-stack slot, from plan_roots (§10)
+  argv_callees                  direct callees with a tagged entry (#1464)
 
 Block
   parameters: ValueId[]
@@ -348,7 +350,8 @@ crosses a tagged entry, return, or throw. The same holds for the arguments of a 
 a tagged function, `CallValue`, `Apply`, `MakeClosure`, and `GlobalDefine`.
 
 `verify_module` checks the pool order, unique names, `main`, each function, and every
-`FunctionId`, `ConstId`, `GlobalId`, and capture count a function uses.
+`FunctionId`, `ConstId`, `GlobalId`, and capture count a function uses, and that each
+entry of `argv_callees` is a tagged function.
 
 ### 6.2 Values and representation facts
 
@@ -715,6 +718,8 @@ Lowering preserves:
 - the current persistent/transient collection boundary.
 
 The lowering itself performs canonicalization but no profitability transform.
+`(not x)` of one argument lowers to the `Unary` `not`, whose result is the boolean
+the runtime's `cljn_not` returns, so that a branch can fuse it (#1463, §7.2).
 
 ### 7.2 IR to Cranelift
 
@@ -761,6 +766,11 @@ Final lowering receives verified IR and:
     the global's raw index;
 - `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
   and `Unreachable` as a trap;
+- a checked fixnum comparison that only the `CondBranch` of its block uses, also
+  through a `not` used only there, is fused into it (#1463): the fast path is one
+  `icmp` and a branch to the targets, swapped under `not`, and the slow path calls
+  the comparison's runtime function and branches on the truth of its result, so no
+  boolean is materialized;
 - the generic entry with its stack check and the arity dispatch, which loads the
   arguments from `argv` and raises the arity error otherwise; a variadic method
   accepts at least its fixed count and receives the others as the list
@@ -794,7 +804,12 @@ Roots (#507). The backend runs `plan_roots` on each function, and the strict ver
 - leaves the frame at every return; a `throw` leaves it to the runtime's unwinding.
 
 An argument loaded from `argv` gets no slot, because the caller roots `argv` for the
-whole call (D61 of #510).
+whole call (D61 of #510). Before planning, the backend records in each function's
+`argv_callees` the callees of its direct calls with a tagged entry (#1464). An
+argument of such a call, the callee and arguments of `CallValue` and the fixed
+arguments of `Apply`, and the items of `VectorOf` are on the shadow stack while the
+call runs, so they are not live across it and need no slot there. The frame size is
+`Function::root_frame_len`, one more than the highest slot (#1465).
 
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
@@ -898,8 +913,12 @@ The optimization IR adopts the ADR-0006 invariant:
 > is stored in a root slot visible to the collector.
 
 The IR keeps `MaySafepoint` explicit. Liveness runs after transformations and assigns
-fixed root slots. Slots are not reused yet; interval coloring needs its own proof and
-issue. Final lowering may clear dead roots before a later safepoint.
+root slots by interference coloring (#1465): two values that are never live at the
+same program point may share a slot, so the store of the second overwrites the first
+after its last use. The coloring is greedy in value order and prefers the slot of a
+value linked by a branch argument, so a loop parameter and the value of the next
+iteration share one slot when their lives allow it. Final lowering may clear dead
+roots before a later safepoint.
 
 Root stores are explicit (D40 of #498). `plan_roots` replaces any earlier stores.
 Since #510 (D60 and D61) it places them as late as it can:
@@ -921,33 +940,44 @@ Since #510 (D60 and D61) it places them as late as it can:
   (#1455, #1456), whose
   only safepoint is its slow path, a sunk value gets a `SlowPathRootStore` instead,
   which the final lowering emits on that cold path only. After the operation, the
-  slot is not known to hold the value.
-- **Clears (#1457):** after the stores, a forward *may* dataflow finds the slots that
-  may still hold their value. Before a safepoint where that value is dead, a
+  slot is not known to hold the value. When a later *hot* safepoint of the same
+  block also needs the value, it gets one full store instead (#1465). A safepoint is
+  hot unless it is a checked operation whose operands are not known to be boxed
+  numbers; a value may be a boxed number when it is a heap reference, such as a
+  loaded double constant, or flows from one through scalar operations, copies, and
+  block parameters. A loop over doubles, whose operations always take their slow
+  path, then stores each value once instead of at every operation, and a fixnum
+  loop keeps its fast path free of stores.
+- **Clears (#1457):** after the stores, a forward *may* dataflow finds the values
+  that each slot may hold. Before a safepoint where one of them is dead, a
   `RootClear` stores nil. At a checked operation, a `SlowPathRootClear` stores nil on
-  its slow path only, and the slot may still hold the value after the operation.
-  A cleared slot is known empty until its value is stored again, so a loop clears
-  at most once per iteration and slot. Without clears, a slot kept a dead object
+  its slow path only, and the slot may still hold the value after the operation; it
+  is a full clear when a later hot safepoint of the block follows (#1465). A store
+  that the slow-path run writes into a slot replaces its content at that safepoint,
+  so a value stored into a shared slot needs no clear of the dead one. A cleared
+  slot is known empty until a value is stored in it again, so a loop clears at most
+  once per iteration and slot. Without clears, a slot kept a dead object
   reachable until the next store or the return. On the lisp-bench `binary-trees`
   program, the integral pipeline peaked at 372 MB against 169 MB on the direct
   path.
 
-The collector does not move objects and slots are not reused. The frame clears
+The collector does not move objects. The frame clears
 every slot to nil on entry, so a slot that no path has stored yet holds nil, never
 garbage. The strict
 verifier (`require_root_plan`) checks the placement instead of trusting it:
 
 | Invariant | Holds where | Checked by |
 | --- | --- | --- |
-| Root assigned | every heap-capable value in the live set of a safepoint has a slot, unless the caller roots it through `argv`; slots are distinct and hold no immediate | `verify_roots` |
+| Root assigned | every heap-capable value in the live set of a safepoint has a slot, unless the caller roots it through `argv`; no two values of one slot are in the live set of one safepoint, and no slot holds an immediate | `verify_roots` |
 | Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` and `SlowPathRootClear` is followed by a checked `Unary`, `Binary`, `CoreFast`, or `InlineCall` | `prove_root_stores` |
 | Slot initialized | just before each reachable safepoint, the slot of every heap-capable live value certainly holds that value on every incoming path, unwind edges included | forward *must* dataflow in `prove_root_stores` |
-| No retention | no reachable safepoint sees a slot that may hold a value dead there (#1457); a `SlowPathRootClear` counts only at the next operation | forward *may* dataflow in `prove_no_retained_roots` |
+| No retention | no reachable safepoint sees a slot that may hold a value dead there (#1457); the slow-path run before an operation counts only at that operation | forward *may* dataflow in `prove_no_retained_roots` |
 | Lifetime | a value is live across a safepoint when it is live after it or is its operand; an instruction's own result exists only after it and is excluded, and an invoke's result reaches only its normal successor | `analysis::safepoints` |
 
 A `SlowPathRootStore` counts only at the safepoint of the operation right after it.
-The dataflow starts with no slot known at the entry, applies each `RootStore`, and
-keeps at a join only the slots that hold the same value on every predecessor. The
+The dataflow starts with no slot known at the entry, applies each `RootStore`, forgets
+a slot at each clear and at a slow-path store of another value, and keeps at a join
+only the slots that hold the same value on every predecessor. The
 iteration terminates because a block's contents only shrink after its first visit.
 Unreachable blocks have no safepoint to prove. After the dataflow, checking the
 safepoints costs O(instructions + total live-set size).

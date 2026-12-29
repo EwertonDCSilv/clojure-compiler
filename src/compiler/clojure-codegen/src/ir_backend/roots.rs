@@ -3,8 +3,9 @@
 //! GC: the collector may run at every safepoint, such as the slow path of a
 //! checked operation, and a heap value live across one must be in a root.
 //! The backend plans its roots with `clojure-ir`'s [`plan_roots`]:
-//! - each heap-capable value live across a safepoint gets its own slot, except
-//!   an argument loaded from `argv`, which the caller roots;
+//! - each heap-capable value live across a safepoint gets a slot, except an
+//!   argument loaded from `argv`, which the caller roots; values never live
+//!   at the same point may share one (#1465);
 //! - its `RootStore` comes right after its definition when a loop that does
 //!   not contain the definition needs it, else right before each safepoint
 //!   that needs it, or, at a checked operation, a `SlowPathRootStore` that the

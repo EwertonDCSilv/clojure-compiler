@@ -13,6 +13,7 @@ use crate::{CValue, FnGen};
 use clojure_ir::{BinaryOp, Constant, Representation, TypeTestKind, UnaryOp};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder};
+use cranelift_module::FuncId;
 
 /// An emitted value with the representation the IR declares for it.
 #[derive(Clone, Copy)]
@@ -26,7 +27,7 @@ pub(super) struct Operand {
 
 impl Operand {
     /// Whether the value is a fixnum, tagged or not, without a run-time test.
-    fn is_fixnum(self) -> bool {
+    pub(super) fn is_fixnum(self) -> bool {
         matches!(
             self.representation,
             Representation::FixnumTagged | Representation::FixnumUnboxed
@@ -110,17 +111,29 @@ pub(super) fn binary(
     let guard = !(left.is_fixnum() && right.is_fixnum());
     let (a, b) = (tagged(generator, left), tagged(generator, right));
     let runtime = generator.rt;
-    let (condition, slow) = match op {
-        BinaryOp::Add => return generator.gen_fix_arith(a, b, true, runtime.add, guard),
-        BinaryOp::Sub => return generator.gen_fix_arith(a, b, false, runtime.sub, guard),
-        BinaryOp::Mul => return generator.gen_fix_mul(a, b, runtime.mul, guard),
+    if let Some((condition, slow)) = comparison(generator, op) {
+        return generator.gen_fix_cmp(a, b, condition, slow, guard);
+    }
+    match op {
+        BinaryOp::Sub => generator.gen_fix_arith(a, b, false, runtime.sub, guard),
+        BinaryOp::Mul => generator.gen_fix_mul(a, b, runtime.mul, guard),
+        // INVARIANT: every comparison returned above, so `op` is `Add`.
+        _ => generator.gen_fix_arith(a, b, true, runtime.add, guard),
+    }
+}
+
+/// The fixnum condition and the runtime slow path of the comparison `op`;
+/// `None` for arithmetic.
+pub(super) fn comparison(generator: &FnGen<'_>, op: BinaryOp) -> Option<(IntCC, FuncId)> {
+    let runtime = generator.rt;
+    Some(match op {
         BinaryOp::Equal => (IntCC::Equal, runtime.eq),
         BinaryOp::LessThan => (IntCC::SignedLessThan, runtime.lt),
         BinaryOp::LessThanOrEqual => (IntCC::SignedLessThanOrEqual, runtime.le),
         BinaryOp::GreaterThan => (IntCC::SignedGreaterThan, runtime.gt),
         BinaryOp::GreaterThanOrEqual => (IntCC::SignedGreaterThanOrEqual, runtime.ge),
-    };
-    generator.gen_fix_cmp(a, b, condition, slow, guard)
+        BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => return None,
+    })
 }
 
 /// `true` when `operand` is an object of the types of `kind`, else `false`,

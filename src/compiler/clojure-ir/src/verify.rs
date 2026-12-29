@@ -1,11 +1,11 @@
 //! Structural, dominance, representation, and GC-root verification.
 
-use crate::analysis::safepoints;
+use crate::analysis::{safepoints, Site};
 use crate::{
     compute_liveness, BlockId, Function, FunctionAbi, Instruction, InstructionKind, Representation,
     Terminator, ValueId,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 /// Controls stage-specific verification requirements.
@@ -439,19 +439,13 @@ fn verify_edges(
     Ok(())
 }
 
-/// Checks the root plan: slots are distinct and hold heap-capable values,
-/// every heap-capable value live across a possible safepoint has a slot, and
-/// the root stores put it there on every path (D40).
+/// Checks the root plan: slots hold heap-capable values, no two values of one
+/// slot are live at the same safepoint (#1465), every heap-capable value live
+/// across a possible safepoint has a slot, and the root stores put it there
+/// on every path (D40).
 fn verify_roots(function: &Function) -> Result<(), VerifyError> {
     let liveness = compute_liveness(function);
-    let mut used_slots = BTreeMap::<u32, ValueId>::new();
-    for (value, slot) in &function.root_slots {
-        if let Some(previous) = used_slots.insert(*slot, *value) {
-            return Err(VerifyError::new(format!(
-                "root slot {} duplicado para v{} e v{}",
-                slot, previous.0, value.0
-            )));
-        }
+    for value in function.root_slots.keys() {
         if !function
             .representations
             .get(value)
@@ -465,7 +459,9 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
     }
     let sites = safepoints(function, &liveness);
     let exempt = crate::root_placement::argv_rooted(function);
+    let mut holders = HashMap::new();
     for (site, live) in &sites {
+        check_shared_slots(function, *site, live, &mut holders)?;
         for value in live.iter().filter(|value| !exempt.contains(value)) {
             if function.representations[value].is_heap_capable()
                 && !function.root_slots.contains_key(value)
@@ -480,4 +476,30 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
     }
     crate::root_stores::prove_root_stores(function, &sites)?;
     crate::root_stores::prove_no_retained_roots(function, &sites)
+}
+
+/// Checks that no two values of `live`, the live set of safepoint `site`,
+/// share a root slot: one slot holds one root at a time. `holders` is a
+/// scratch map that the caller reuses across sites.
+fn check_shared_slots(
+    function: &Function,
+    site: Site,
+    live: &BTreeSet<ValueId>,
+    holders: &mut HashMap<u32, ValueId>,
+) -> Result<(), VerifyError> {
+    holders.clear();
+    for value in live {
+        let Some(&slot) = function.root_slots.get(value) else {
+            continue;
+        };
+        if let Some(previous) = holders.insert(slot, *value) {
+            return Err(VerifyError::new(format!(
+                "root slot r{slot} compartilhado por v{} e v{}, vivos no safepoint {}",
+                previous.0,
+                value.0,
+                site.name()
+            )));
+        }
+    }
+    Ok(())
 }

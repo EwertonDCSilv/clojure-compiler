@@ -43,6 +43,7 @@
 //! the arguments with `cljn_set_args`, runs the program entry, and returns 0.
 //! Selecting the backend in a build is the integral IR mode's (#508).
 
+mod branch_fusion;
 mod calls;
 mod emit;
 mod roots;
@@ -285,12 +286,16 @@ struct Emitted {
 }
 
 /// Every function of `module` with its root plan, or a diagnostic for each
-/// function outside the subset.
+/// function outside the subset. Each function first gets its
+/// [`Function::argv_callees`] from the module, so the plan gives no slot to
+/// an argument that the generic call's `argv` roots (#1464).
 fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
     let mut planned = Vec::with_capacity(module.functions.len());
     for function in &module.functions {
-        match subset::check(function) {
+        let mut function = function.clone();
+        function.argv_callees = module.argv_callees(&function);
+        match subset::check(&function) {
             Ok(function) => planned.push(function),
             Err(reason) => diagnostics.push(Diagnostic::error(
                 "E0120",

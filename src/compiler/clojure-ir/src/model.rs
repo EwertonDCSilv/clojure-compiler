@@ -5,7 +5,7 @@ use crate::{
     MethodEntry, Region, RegionId,
 };
 use clojure_span::Span;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Stable function-local basic-block identifier.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -570,6 +570,26 @@ impl Terminator {
         }
     }
 
+    /// Returns each edge that passes explicit arguments to its target's
+    /// parameters, as `(target, arguments)`, in edge order: those of a branch
+    /// or a conditional branch.
+    pub fn argument_edges(&self) -> Vec<(BlockId, &[ValueId])> {
+        match self {
+            Self::Branch { target, arguments } => vec![(*target, arguments.as_slice())],
+            Self::CondBranch {
+                then_target,
+                then_arguments,
+                else_target,
+                else_arguments,
+                ..
+            } => vec![
+                (*then_target, then_arguments.as_slice()),
+                (*else_target, else_arguments.as_slice()),
+            ],
+            _ => Vec::new(),
+        }
+    }
+
     /// Returns every value used by this terminator.
     pub fn operands(&self) -> Vec<ValueId> {
         match self {
@@ -663,6 +683,13 @@ pub struct Function {
     pub representations: BTreeMap<ValueId, Representation>,
     /// Fixed root slot assigned to heap-capable values live across safepoints.
     pub root_slots: BTreeMap<ValueId, u32>,
+    /// Direct callees whose generic entry takes the arguments in `argv`, which
+    /// the caller pushes on the shadow stack (#1464), as
+    /// [`crate::Module::argv_callees`] computes them. Root planning gives no
+    /// slot to an argument of a `Call` of one of them that dies at the call.
+    /// Empty, every direct call is planned as one to a private entry
+    /// (ADR-0015), whose words nothing roots.
+    pub argv_callees: BTreeSet<FunctionId>,
     /// Source form of the function; `None` for one the compiler synthesized.
     pub span: Option<Span>,
     /// Calling convention.
@@ -682,5 +709,15 @@ impl Function {
     /// Returns a mutable block by ID.
     pub fn block_mut(&mut self, id: BlockId) -> Option<&mut Block> {
         self.blocks.iter_mut().find(|block| block.id == id)
+    }
+
+    /// Returns the number of shadow-stack slots of the root frame: one more
+    /// than the highest slot of `root_slots`, which values with disjoint
+    /// lives may share (#1465), or zero without slots.
+    pub fn root_frame_len(&self) -> usize {
+        self.root_slots
+            .values()
+            .max()
+            .map_or(0, |slot| *slot as usize + 1)
     }
 }

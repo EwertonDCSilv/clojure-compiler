@@ -12,15 +12,24 @@
 //! - at a checked `Unary` or `Binary` operation, whose only safepoint is its
 //!   slow path, a sunk value gets a `SlowPathRootStore`, which the final
 //!   lowering emits on that cold path only; the slot is not known to hold the
-//!   value after the operation.
+//!   value after the operation. When a later *hot* safepoint of the same
+//!   block ([`crate::slow_paths`]) also needs the value, it gets one full
+//!   store there instead (#1465): every later slow path would repeat the
+//!   slow-path store, and in code whose operations all take the slow path,
+//!   such as double arithmetic, that cost one store per value and operation.
+//!   Checked operations on fixnums keep their slow-path stores, so the fast
+//!   path of such a loop stays free of stores.
 //!
 //! GC: the strict verifier proves the placed stores (`prove_root_stores`), so a
-//! placement defect is a diagnostic, never a missing root. Slots stay fixed and
-//! are never reused; the frame clears each to nil on entry, so a slot that a
-//! path has not stored yet holds nil or an earlier value, never garbage.
+//! placement defect is a diagnostic, never a missing root. Values with
+//! disjoint lives may share a slot ([`crate::slot_coloring`]); a store of one
+//! then overwrites the other after its last use. The frame clears each slot
+//! to nil on entry, so a slot that a path has not stored yet holds nil or an
+//! earlier value, never garbage.
 //! [`crate::root_clears`] then clears the slots of dead values (#1457).
 
 use crate::analysis::Site;
+use crate::slow_paths::HotSites;
 use crate::verify::{dominators, predecessors, reachable_blocks};
 use crate::{
     BlockId, Effects, Function, FunctionAbi, Instruction, InstructionKind, Terminator, ValueId,
@@ -175,7 +184,8 @@ fn argv_arguments(
 /// safepoints and live sets are `sites`, as the module documentation states.
 pub(crate) fn place_root_stores(function: &mut Function, sites: &[(Site, BTreeSet<ValueId>)]) {
     let hoisted = hoisted_values(function, sites);
-    let mut stores = sunk_stores(function, sites, &hoisted);
+    let hot = HotSites::new(function);
+    let mut stores = sunk_stores(function, sites, &hoisted, &hot);
     let slots = function.root_slots.clone();
     for block in &mut function.blocks {
         let mut planned = stores.remove(&block.id).unwrap_or_default();
@@ -320,11 +330,13 @@ fn natural_loop(
 /// postorder over the reachable blocks, with the slot contents of each block's
 /// end. A block with an unvisited predecessor, a back edge, starts with no slot
 /// known, which is exact for a sunk value: it is defined inside every loop of
-/// its safepoints, so no store of it reaches the loop header.
+/// its safepoints, so no store of it reaches the loop header. `hot` names the
+/// safepoints whose needs promote a slow-path store.
 fn sunk_stores(
     function: &Function,
     sites: &[(Site, BTreeSet<ValueId>)],
     hoisted: &BTreeSet<ValueId>,
+    hot: &HotSites,
 ) -> BTreeMap<BlockId, BlockStores> {
     let mut by_block: BTreeMap<BlockId, Vec<(Site, &BTreeSet<ValueId>)>> = BTreeMap::new();
     for (site, live) in sites {
@@ -345,8 +357,15 @@ fn sunk_stores(
         let incoming = predecessors.get(&block).into_iter().flatten();
         let mut contents = meet_all(incoming.map(|pred| ends.get(pred)));
         let planned: &mut BlockStores = stores.entry(block).or_default();
-        for (site, live) in by_block.remove(&block).unwrap_or_default() {
-            let placed = stores_at(function, site, live, hoisted, &mut contents);
+        let block_sites = by_block.remove(&block).unwrap_or_default();
+        let last_hot = last_hot_needs(&block_sites, |site| hot.is_hot(function, site));
+        for (position, (site, live)) in block_sites.into_iter().enumerate() {
+            let needs = Needs {
+                live,
+                last_hot: &last_hot,
+                position,
+            };
+            let placed = stores_at(function, site, needs, hoisted, &mut contents);
             match site {
                 Site::Instruction(_, index) => {
                     planned.before.entry(index).or_default().extend(placed)
@@ -359,32 +378,83 @@ fn sunk_stores(
     stores
 }
 
-/// The stores that safepoint `site`, with live set `live`, needs for the sunk
-/// values whose slot `contents` does not already hold them; a full store
-/// updates `contents`, a slow-path one does not.
+/// The values a safepoint needs: its live set, and, through the position of
+/// the last hot safepoint of its block that needs each value, which values a
+/// later hot safepoint also needs.
+#[derive(Clone, Copy)]
+struct Needs<'a> {
+    live: &'a BTreeSet<ValueId>,
+    last_hot: &'a BTreeMap<ValueId, usize>,
+    position: usize,
+}
+
+impl Needs<'_> {
+    /// Whether a hot safepoint after this one in the block needs `value`.
+    fn later(&self, value: &ValueId) -> bool {
+        self.last_hot
+            .get(value)
+            .is_some_and(|last| *last > self.position)
+    }
+}
+
+/// For each value in the live set of one of the block's `sites` for which
+/// `hot` holds, the position of the last such site. O(total live-set size).
+fn last_hot_needs(
+    sites: &[(Site, &BTreeSet<ValueId>)],
+    hot: impl Fn(Site) -> bool,
+) -> BTreeMap<ValueId, usize> {
+    let mut last = BTreeMap::new();
+    for (position, (site, live)) in sites.iter().enumerate() {
+        if hot(*site) {
+            last.extend(live.iter().map(|value| (*value, position)));
+        }
+    }
+    last
+}
+
+/// The stores that safepoint `site` needs for the sunk values of its live set
+/// whose slot `contents` does not already hold them. At a checked operation a
+/// value gets a slow-path store, unless a later hot safepoint of the block
+/// also needs it (#1465); a full store updates `contents`, and a slow-path one
+/// leaves its slot uncertain there.
 fn stores_at(
     function: &Function,
     site: Site,
-    live: &BTreeSet<ValueId>,
+    needs: Needs<'_>,
     hoisted: &BTreeSet<ValueId>,
     contents: &mut SlotContents,
 ) -> Vec<Instruction> {
-    let slow =
+    let checked =
         matches!(site, Site::Instruction(block, index) if is_checked(function, block, index));
     let mut placed = Vec::new();
-    for value in live.iter().filter(|value| !hoisted.contains(value)) {
+    for value in needs.live.iter().filter(|value| !hoisted.contains(value)) {
         let Some(&slot) = function.root_slots.get(value) else {
             continue;
         };
         if contents.get(&slot) == Some(value) {
             continue;
         }
-        if !slow {
+        let slow = checked && !needs.later(value);
+        if slow {
+            // After the operation the slot holds the value only if the slow
+            // path ran, so its content is no longer certain.
+            contents.remove(&slot);
+        } else {
             contents.insert(slot, *value);
         }
         placed.extend(store(&function.root_slots, *value, slow));
     }
+    // The slow-path stores end the run right before the operation.
+    placed.sort_by_key(is_slow_path_root);
     placed
+}
+
+/// Whether `instruction` writes a root slot on a slow path only.
+pub(crate) fn is_slow_path_root(instruction: &Instruction) -> bool {
+    matches!(
+        instruction.kind,
+        InstructionKind::SlowPathRootStore { .. } | InstructionKind::SlowPathRootClear { .. }
+    )
 }
 
 /// The slots that every one of `ends` holds with the same value; none when

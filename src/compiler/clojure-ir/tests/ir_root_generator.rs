@@ -259,7 +259,15 @@ fn redirecting_a_generated_store_is_rejected() {
             *value = *other;
             let error = verify_function(&mutated, STRICT).unwrap_err().to_string();
             // A value that does not dominate the store fails dominance first.
-            let rejected = ["mas o slot de", "não domina", "antes da definição"];
+            // One that shares the slot (#1465) either lives on, now together
+            // with the stored value, or leaves that value without its root.
+            let rejected = [
+                "mas o slot de",
+                "não domina",
+                "antes da definição",
+                "compartilhado por",
+                "sem root inicializado",
+            ];
             assert!(
                 rejected.iter().any(|reason| error.contains(reason)),
                 "caso {case}: {error}"

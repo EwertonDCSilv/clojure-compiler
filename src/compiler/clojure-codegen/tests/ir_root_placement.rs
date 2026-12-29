@@ -10,6 +10,10 @@
 //! - controls: a value live across an allocation, also inside a loop that does
 //!   not contain its definition, keeps one store, outside the loop.
 //!
+//! - an argument of a generic direct call, a call of a value, or a vector
+//!   construction, which the call pushes on the shadow stack, gets no slot
+//!   when it dies at that instruction (#1464).
+//!
 //! The strict verifier proves every plan (`require_root_plan`).
 
 use clojure_analyzer::analyze;
@@ -28,9 +32,11 @@ fn planned(source: &str, name: &str) -> Function {
     let target = format!("user__{name}");
     let mut function = module
         .functions
-        .into_iter()
+        .iter()
         .find(|function| function.name == target)
+        .cloned()
         .unwrap_or_else(|| panic!("{target} not lowered"));
+    function.argv_callees = module.argv_callees(&function);
     plan_roots(&mut function);
     let strict = VerifyOptions {
         require_root_plan: true,
@@ -269,17 +275,9 @@ fn a_value_dead_before_an_allocating_loop_is_cleared() {
     assert!(cleared, "{:?}", function.blocks);
 }
 
-/// `w` crosses `(max n 7)`, `(quot n 4)`, `(count v)` and `(nth v 0)`, inline
-/// primitives with a fast path (#1456, D66): each is preceded by a
-/// `SlowPathRootStore` of `w`, and no fast path stores anything.
-#[test]
-fn a_value_live_across_inline_primitives_is_stored_on_their_slow_paths() {
-    let function = planned(
-        "(defn f [v n] (let [w (conj v n) a (max n 7) b (quot n 4) c (count v) d (nth v 0)] (if (nil? w) d (+ a b c))))",
-        "f",
-    );
-    assert_eq!(store_blocks(&function), Vec::<u32>::new());
-    let w = function
+/// The value of the first `cljn_conj` call in `function`.
+fn conj_result(function: &Function) -> clojure_ir::ValueId {
+    function
         .blocks
         .iter()
         .flat_map(|block| block.instructions.iter())
@@ -287,23 +285,143 @@ fn a_value_live_across_inline_primitives_is_stored_on_their_slow_paths() {
             matches!(&instruction.kind, InstructionKind::RuntimeCall { symbol, .. } if symbol == "cljn_conj")
         })
         .and_then(|instruction| instruction.result)
-        .unwrap_or_else(|| panic!("no conj: {:?}", function.blocks));
-    let mut inline_calls = 0;
-    for block in &function.blocks {
-        for (index, instruction) in block.instructions.iter().enumerate() {
-            if !matches!(instruction.kind, InstructionKind::InlineCall { .. }) {
-                continue;
+        .unwrap_or_else(|| panic!("no conj: {:?}", function.blocks))
+}
+
+/// The root stores of `value` in `function`, as `slow` flags.
+fn stores_of(function: &Function, value: clojure_ir::ValueId) -> Vec<bool> {
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .filter_map(|instruction| match instruction.kind {
+            InstructionKind::RootStore { value: stored, .. } if stored == value => Some(false),
+            InstructionKind::SlowPathRootStore { value: stored, .. } if stored == value => {
+                Some(true)
             }
-            inline_calls += 1;
-            let run = block.instructions[..index]
+            _ => None,
+        })
+        .collect()
+}
+
+/// `w` crosses only `(max n 7)`, an inline primitive with a fast path (#1456,
+/// D66): its only store is the `SlowPathRootStore` right before it.
+#[test]
+fn a_value_live_across_an_inline_primitive_is_stored_on_its_slow_path() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v n) a (max n 7)] (if (nil? w) a 0)))",
+        "f",
+    );
+    let w = conj_result(&function);
+    assert_eq!(stores_of(&function, w), vec![true], "{:?}", function.blocks);
+    let block = function
+        .blocks
+        .iter()
+        .find(|block| {
+            block
+                .instructions
                 .iter()
-                .rev()
-                .take_while(|before| is_slow_store(before));
-            let stores_w = run
-                .into_iter()
-                .any(|before| matches!(before.kind, InstructionKind::SlowPathRootStore { value, .. } if value == w));
-            assert!(stores_w, "i{index}: {:?}", block.instructions);
-        }
-    }
-    assert_eq!(inline_calls, 4, "{:?}", function.blocks);
+                .any(|instruction| matches!(instruction.kind, InstructionKind::InlineCall { .. }))
+        })
+        .unwrap_or_else(|| panic!("no inline call: {:?}", function.blocks));
+    let call = block
+        .instructions
+        .iter()
+        .position(|instruction| matches!(instruction.kind, InstructionKind::InlineCall { .. }))
+        .unwrap_or_default();
+    assert!(
+        is_slow_store(&block.instructions[call - 1]),
+        "{:?}",
+        block.instructions
+    );
+}
+
+/// `w` crosses `(max n 7)`, `(quot n 4)`, `(count v)` and `(nth v 0)` in one
+/// block: inline primitives whose fast paths run for these operands, so each
+/// gets a slow-path store of `w` and the fast paths store nothing (#1465).
+#[test]
+fn a_value_live_across_several_inline_primitives_is_stored_on_each_slow_path() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v n) a (max n 7) b (quot n 4) c (count v) d (nth v 0)] (if (nil? w) d (+ a b c))))",
+        "f",
+    );
+    let w = conj_result(&function);
+    assert_eq!(
+        stores_of(&function, w),
+        vec![true; 4],
+        "{:?}",
+        function.blocks
+    );
+}
+
+/// `w` crosses `(* 2.0 n)` and `(+ a 1.0)`, checked operations on a double
+/// constant, which take their slow paths: instead of a slow-path store before
+/// each, `w` gets one full store that both share (#1465).
+#[test]
+fn a_value_live_across_double_arithmetic_is_stored_once() {
+    let function = planned(
+        "(defn f [v n] (let [w (conj v n) a (* 2.0 n) b (+ a 1.0)] (if (nil? w) a b)))",
+        "f",
+    );
+    let w = conj_result(&function);
+    assert_eq!(
+        stores_of(&function, w),
+        vec![false],
+        "{:?}",
+        function.blocks
+    );
+}
+
+/// `(conj w 1)` and `[w 2]` die as the argument of the generic call of `g`
+/// and as the last item of the outer vector, both of which the backend
+/// pushes on the shadow stack, so neither gets a slot (#1464). `w`, live
+/// after the call, keeps its slot.
+#[test]
+fn an_argument_pushed_for_the_call_that_dies_there_has_no_slot() {
+    let function = planned(
+        "(defn g [x] x) (defn f [v n] (let [w (conj v n)] [(count w) (g (conj w 1)) [w 2]]))",
+        "f",
+    );
+    let conj_results: Vec<ValueId> = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .filter(|instruction| {
+            matches!(&instruction.kind, InstructionKind::RuntimeCall { symbol, .. } if symbol == "cljn_conj")
+        })
+        .filter_map(|instruction| instruction.result)
+        .collect();
+    let [w, argument] = conj_results[..] else {
+        panic!("two conj: {:?}", function.blocks);
+    };
+    assert!(
+        function.root_slots.contains_key(&w),
+        "{:?}",
+        function.root_slots
+    );
+    assert!(
+        !function.root_slots.contains_key(&argument),
+        "{:?}",
+        function.root_slots
+    );
+    let inner = function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.iter())
+        .find(|instruction| matches!(&instruction.kind, InstructionKind::VectorOf { items } if items.len() == 2))
+        .and_then(|instruction| instruction.result)
+        .expect("[w 2]");
+    assert!(
+        !function.root_slots.contains_key(&inner),
+        "{:?}",
+        function.root_slots
+    );
+    // Control: without `argv_callees`, as for a private entry, the argument
+    // of `g` keeps a slot; the vector item is pushed either way.
+    let mut conservative = function.clone();
+    conservative.argv_callees.clear();
+    plan_roots(&mut conservative);
+    let slots = &conservative.root_slots;
+    assert!(slots.contains_key(&argument), "{slots:?}");
+    assert!(!slots.contains_key(&inner), "{slots:?}");
 }

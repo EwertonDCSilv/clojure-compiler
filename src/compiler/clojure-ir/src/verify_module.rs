@@ -23,6 +23,7 @@ pub fn verify_module(module: &Module, options: VerifyOptions) -> Result<(), Veri
         let prefixed = |error: VerifyError| VerifyError::new(format!("{}: {error}", function.name));
         verify_function(function, options).map_err(prefixed)?;
         verify_abi(module, FunctionId(index as u32), function).map_err(prefixed)?;
+        verify_argv_callees(module, function).map_err(prefixed)?;
         verify_references(module, function).map_err(prefixed)?;
     }
     Ok(())
@@ -90,6 +91,21 @@ fn verify_abi(module: &Module, id: FunctionId, function: &Function) -> Result<()
             "entrada privada de f{}, que não é uma função tagged",
             of.0
         )));
+    }
+    Ok(())
+}
+
+/// Checks that every callee in [`Function::argv_callees`] has the generic
+/// tagged entry (#1464): an argument of a call to a private entry, which no
+/// `argv` roots, must keep its root slot.
+fn verify_argv_callees(module: &Module, function: &Function) -> Result<(), VerifyError> {
+    for &id in &function.argv_callees {
+        if callee(module, id)?.abi != FunctionAbi::Tagged {
+            return Err(VerifyError::new(format!(
+                "f{} em argv_callees não tem entrada tagged",
+                id.0
+            )));
+        }
     }
     Ok(())
 }

@@ -7,24 +7,32 @@
 //! integral pipeline retained dead objects, such as a finished tree across the
 //! allocations of the next one.
 //!
-//! After the stores are placed, a forward *may* dataflow finds the slots that
-//! may still hold their value at each point. Before a safepoint where that
-//! value is dead, a `RootClear` stores nil; at a checked operation, a
+//! After the stores are placed, a forward *may* dataflow finds the values that
+//! each slot may hold at each point; values with disjoint lives may share a
+//! slot ([`crate::slot_coloring`]). Before a safepoint where one of them is
+//! dead, a `RootClear` stores nil; at a checked operation, a
 //! `SlowPathRootClear` does so on its slow path only, so the fast path stays
-//! free of stores. A cleared slot is known to hold nothing until its value is
-//! stored again, so a loop clears at most once per iteration and slot.
+//! free of stores, unless a later hot safepoint of the same block follows
+//! ([`crate::slow_paths`], #1465). Then the clear is a full one: the value
+//! stays dead, so every later slow path would repeat the slow-path clear. A
+//! fully cleared slot is known to hold nothing until a value is stored in it
+//! again, so a loop clears at most once per iteration and slot, and a slot
+//! that a live value overwrites before the safepoint needs no clear.
 //!
-//! GC: the strict verifier proves that no safepoint sees a slot whose value is
-//! dead (`prove_no_retained_roots`). A clear never removes a needed root: a
-//! value dead at a point has no use reachable from it, so no later safepoint
-//! on any path needs its slot.
+//! GC: the strict verifier proves that no safepoint sees a slot that may hold
+//! a dead value (`prove_no_retained_roots`). A clear never removes a needed
+//! root: a value dead at a point has no use reachable from it, so no later
+//! safepoint on any path needs it, and a slot that holds a live value at a
+//! safepoint holds only it.
 
 use crate::analysis::{compute_liveness, safepoints, Site};
+use crate::slow_paths::HotSites;
 use crate::{BlockId, Effects, Function, Instruction, InstructionKind, ValueId};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The root slots that may hold their value at one program point.
-pub(crate) type MayHold = BTreeSet<u32>;
+/// The values that each root slot may hold at one program point. A slot that
+/// is absent holds nil.
+pub(crate) type MayHold = BTreeMap<u32, BTreeSet<ValueId>>;
 
 /// The clears to insert into one block: before instruction `index`, and
 /// before the terminator.
@@ -34,11 +42,11 @@ struct BlockClears {
     terminator: Vec<Instruction>,
 }
 
-/// What the dataflow needs about `function`: the live set of each safepoint
-/// and the value that owns each slot.
+/// What the dataflow needs about `function`: the live set of each safepoint,
+/// and which safepoints are hot.
 struct Plan<'a> {
     sites: BTreeMap<Site, &'a BTreeSet<ValueId>>,
-    owners: BTreeMap<u32, ValueId>,
+    hot: HotSites,
 }
 
 /// Inserts the clears of the root slots of `function`, whose stores are
@@ -52,11 +60,7 @@ pub(crate) fn place_root_clears(function: &mut Function) {
     let sites = safepoints(function, &liveness);
     let plan = Plan {
         sites: sites.iter().map(|(site, live)| (*site, live)).collect(),
-        owners: function
-            .root_slots
-            .iter()
-            .map(|(value, slot)| (*slot, *value))
-            .collect(),
+        hot: HotSites::new(function),
     };
     let mut clears = planned_clears(function, &plan);
     for block in &mut function.blocks {
@@ -66,12 +70,31 @@ pub(crate) fn place_root_clears(function: &mut Function) {
         let original = std::mem::take(&mut block.instructions);
         let mut instructions = Vec::with_capacity(original.len());
         for (index, instruction) in original.into_iter().enumerate() {
-            instructions.extend(planned.before.remove(&index).unwrap_or_default());
+            insert_clears(&mut instructions, planned.before.remove(&index));
             instructions.push(instruction);
         }
         instructions.append(&mut planned.terminator);
         block.instructions = instructions;
     }
+}
+
+/// Appends `clears` to `instructions`, which ends right before a safepoint:
+/// the slow-path clears last, and the full ones before the run of slow-path
+/// stores that ends `instructions`, so the slow-path run stays contiguous
+/// with the checked operation that executes it.
+fn insert_clears(instructions: &mut Vec<Instruction>, clears: Option<Vec<Instruction>>) {
+    let (slow, full): (Vec<_>, Vec<_>) = clears
+        .unwrap_or_default()
+        .into_iter()
+        .partition(crate::root_placement::is_slow_path_root);
+    let run = instructions
+        .iter()
+        .rev()
+        .take_while(|instruction| crate::root_placement::is_slow_path_root(instruction))
+        .count();
+    let at = instructions.len() - run;
+    instructions.splice(at..at, full);
+    instructions.extend(slow);
 }
 
 /// The clears of each reachable block, from the entry states of the fixed
@@ -105,10 +128,7 @@ fn entry_states(function: &Function, plan: &Plan<'_>) -> BTreeMap<BlockId, MayHo
         for successor in block.terminator.successors() {
             let entry = entries.entry(successor);
             let known = matches!(entry, std::collections::btree_map::Entry::Occupied(_));
-            let slots = entry.or_default();
-            let before = slots.len();
-            slots.extend(state.iter().copied());
-            if !known || slots.len() != before {
+            if merge_into(entry.or_default(), &state) || !known {
                 pending.push(successor);
             }
         }
@@ -128,10 +148,14 @@ fn walk_block(
     let Some(block) = function.block(id) else {
         return;
     };
+    let last = last_hot_site(function, block, plan);
     for (index, instruction) in block.instructions.iter().enumerate() {
         if let Some(live) = plan.sites.get(&Site::Instruction(id, index)) {
-            let slow = instruction.kind.has_slow_path();
-            let cleared = clear_dead(state, live, plan, slow);
+            let later = last.is_some_and(|last| last > Site::Instruction(id, index));
+            let slow = instruction.kind.has_slow_path() && !later;
+            let run = slow_run(&block.instructions, index);
+            let dead = dead_at_slow_site(state, &run, live);
+            let cleared = clear_dead(state, &dead, slow);
             if let Some(out) = out.as_deref_mut() {
                 out.before.entry(index).or_default().extend(cleared);
             }
@@ -139,46 +163,116 @@ fn walk_block(
         apply(state, instruction);
     }
     if let Some(live) = plan.sites.get(&Site::Terminator(id)) {
-        let cleared = clear_dead(state, live, plan, false);
+        let dead = dead_at_slow_site(state, &BTreeMap::new(), live);
+        let cleared = clear_dead(state, &dead, false);
         if let Some(out) = out {
             out.terminator.extend(cleared);
         }
     }
 }
 
-/// The clears of the slots of `state` whose value is not in `live`; a full
-/// clear also removes the slot from `state`, a slow-path one does not.
-fn clear_dead(
-    state: &mut MayHold,
-    live: &BTreeSet<ValueId>,
-    plan: &Plan<'_>,
-    slow: bool,
-) -> Vec<Instruction> {
-    let dead: Vec<u32> = state
+/// The last hot safepoint of `block` of `function`, its terminator or an
+/// instruction.
+fn last_hot_site(function: &Function, block: &crate::Block, plan: &Plan<'_>) -> Option<Site> {
+    let terminator = Site::Terminator(block.id);
+    if plan.sites.contains_key(&terminator) {
+        return Some(terminator);
+    }
+    (0..block.instructions.len())
+        .rev()
+        .map(|index| Site::Instruction(block.id, index))
+        .find(|site| plan.sites.contains_key(site) && plan.hot.is_hot(function, *site))
+}
+
+/// Adds each value that `state` holds to the same slot of `target`, and
+/// returns whether `target` grew.
+pub(crate) fn merge_into(target: &mut MayHold, state: &MayHold) -> bool {
+    let mut grew = false;
+    for (slot, values) in state {
+        let held = target.entry(*slot).or_default();
+        let before = held.len();
+        held.extend(values.iter().copied());
+        grew |= held.len() != before;
+    }
+    grew
+}
+
+/// The slow-path stores and clears of the run that ends right before
+/// instruction `index` of `instructions`, as the checked operation's slow
+/// path sees them at its safepoint: for each slot, the value the run stores
+/// last, or `None` when it clears the slot last.
+pub(crate) fn slow_run(
+    instructions: &[Instruction],
+    index: usize,
+) -> BTreeMap<u32, Option<ValueId>> {
+    let before = &instructions[..index.min(instructions.len())];
+    let start = before
         .iter()
-        .copied()
-        .filter(|slot| {
-            plan.owners
-                .get(slot)
-                .is_none_or(|value| !live.contains(value))
+        .rposition(|instruction| !crate::root_placement::is_slow_path_root(instruction))
+        .map_or(0, |position| position + 1);
+    let mut run = BTreeMap::new();
+    for instruction in &before[start..] {
+        match instruction.kind {
+            InstructionKind::SlowPathRootStore { slot, value } => {
+                run.insert(slot, Some(value));
+            }
+            InstructionKind::SlowPathRootClear { slot } => {
+                run.insert(slot, None);
+            }
+            _ => {}
+        }
+    }
+    run
+}
+
+/// The slots that may hold a value not in `live` at the safepoint right after
+/// `run`, each with the first such value, in slot order. On the slow path that
+/// executes the run, a slot it writes holds what it wrote last; every other
+/// slot holds what `state` says. O(slots + run), without copying `state`.
+pub(crate) fn dead_at_slow_site(
+    state: &MayHold,
+    run: &BTreeMap<u32, Option<ValueId>>,
+    live: &BTreeSet<ValueId>,
+) -> Vec<(u32, ValueId)> {
+    let mut dead: Vec<(u32, ValueId)> = state
+        .iter()
+        .filter(|(slot, _)| !run.contains_key(slot))
+        .filter_map(|(slot, held)| {
+            let value = held.iter().find(|value| !live.contains(value))?;
+            Some((*slot, *value))
         })
         .collect();
+    dead.extend(run.iter().filter_map(|(slot, value)| {
+        value
+            .filter(|value| !live.contains(value))
+            .map(|value| (*slot, value))
+    }));
+    dead.sort_unstable();
+    dead
+}
+
+/// The clears of the `dead` slots, as [`dead_at_slow_site`] finds them; a
+/// full clear also removes the slot from `state`, a slow-path one does not.
+fn clear_dead(state: &mut MayHold, dead: &[(u32, ValueId)], slow: bool) -> Vec<Instruction> {
     if !slow {
-        for slot in &dead {
+        for (slot, _) in dead {
             state.remove(slot);
         }
     }
-    dead.into_iter().map(|slot| clear(slot, slow)).collect()
+    dead.iter().map(|(slot, _)| clear(*slot, slow)).collect()
 }
 
-/// The effect of `instruction` on the slots that may hold their value: a
-/// store, also on a slow path only, may fill its slot; a full clear empties
-/// it. A slow-path clear leaves the slot as the fast path does.
+/// The effect of `instruction` on the values the slots may hold: a store
+/// replaces its slot's values, a store on a slow path only may add its value,
+/// and a full clear empties the slot. A slow-path clear leaves the slot as
+/// the fast path does.
 pub(crate) fn apply(state: &mut MayHold, instruction: &Instruction) {
     match instruction.kind {
-        InstructionKind::RootStore { slot, .. }
-        | InstructionKind::SlowPathRootStore { slot, .. } => {
-            state.insert(slot);
+        InstructionKind::RootStore { slot, value } => {
+            state.insert(slot, BTreeSet::from([value]));
+        }
+        InstructionKind::SlowPathRootStore { slot, value } => {
+            state.entry(slot).or_default().insert(value);
         }
         InstructionKind::RootClear { slot } => {
             state.remove(&slot);

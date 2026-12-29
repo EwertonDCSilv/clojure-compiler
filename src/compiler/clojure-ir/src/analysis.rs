@@ -1,6 +1,6 @@
 //! Backward liveness and conservative fixed shadow-stack root planning.
 
-use crate::{BlockId, Function, ValueId};
+use crate::{BlockId, Function, InstructionKind, ValueId};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Block and instruction liveness sets for one verified function.
@@ -96,16 +96,18 @@ pub fn compute_liveness(function: &Function) -> Liveness {
 /// replaced, so planning again changes nothing.
 ///
 /// - A value the caller roots through `argv` gets no slot.
+/// - Values never live at the same point may share a slot
+///   (interference coloring, #1465).
 /// - A value with a safepoint in a loop that does not contain its definition
 ///   is stored right after its definition.
 /// - Any other value is stored right before each safepoint that needs it and
 ///   whose slot may not already hold it; at a checked operation, on its slow
 ///   path only.
 ///
-/// GC: unknown tagged values are heap-capable. Slots are unique in this initial
-/// implementation; later interval coloring may reuse them without changing the
-/// public root-visibility invariant. The returned liveness is that of the
-/// function before the stores are inserted.
+/// GC: unknown tagged values are heap-capable. A shared slot holds the value
+/// stored last, which the strict verifier proves is the live one at each
+/// safepoint. The returned liveness is that of the function before the stores
+/// are inserted.
 pub fn plan_roots(function: &mut Function) -> Liveness {
     crate::root_stores::strip_root_stores(function);
     let liveness = compute_liveness(function);
@@ -121,11 +123,7 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
                     .is_some_and(|representation| representation.is_heap_capable())
         }));
     }
-    function.root_slots = needs_root
-        .into_iter()
-        .enumerate()
-        .map(|(slot, value)| (value, slot as u32))
-        .collect();
+    function.root_slots = crate::slot_coloring::color_slots(function, &liveness, &needs_root);
     crate::root_placement::place_root_stores(function, &sites);
     crate::root_clears::place_root_clears(function);
     liveness
@@ -151,10 +149,12 @@ impl Site {
 }
 
 /// Every possible safepoint of `function`, in block order, with the values
-/// that must survive it: those live after it plus its own operands. An
-/// instruction's own result exists only after it, so it is excluded. An
-/// invoke's live set is the block's live-out, so it covers values needed by
-/// the landing as well as by the normal successor.
+/// that must survive it: those live after it plus its own operands, except
+/// the operands the final lowering pushes on the shadow stack for the call
+/// ([`pushed_operands`]), which that push roots. An instruction's own result
+/// exists only after it, so it is excluded. An invoke's live set is the
+/// block's live-out, so it covers values needed by the landing as well as by
+/// the normal successor.
 pub(crate) fn safepoints(
     function: &Function,
     liveness: &Liveness,
@@ -171,7 +171,9 @@ pub(crate) fn safepoints(
                 if let Some(result) = instruction.result {
                     live.remove(&result);
                 }
-                live.extend(instruction.kind.operands());
+                let pushed = pushed_operands(function, &instruction.kind);
+                let operands = instruction.kind.operands().into_iter();
+                live.extend(operands.filter(|operand| !pushed.contains(operand)));
                 sites.push((Site::Instruction(block.id, index), live));
             }
         }
@@ -186,4 +188,31 @@ pub(crate) fn safepoints(
         }
     }
     sites
+}
+
+/// The operands of `kind` that the final lowering pushes on the shadow stack
+/// before the call it makes and pops after it (#1464): the arguments of a
+/// `Call` of a generic entry of [`Function::argv_callees`], the callee and
+/// the arguments of `CallValue`, the callee and the fixed arguments of
+/// `Apply`, whose sequence goes to `cljn_spread_args` unrooted, and the items
+/// of `VectorOf`.
+///
+/// GC: the push roots each of them for the whole call, so one that dies
+/// there needs no slot; one live after the call stays in the live set.
+pub(crate) fn pushed_operands(function: &Function, kind: &InstructionKind) -> Vec<ValueId> {
+    match kind {
+        InstructionKind::Call { callee, arguments } if function.argv_callees.contains(callee) => {
+            arguments.clone()
+        }
+        InstructionKind::CallValue { callee, arguments }
+        | InstructionKind::Apply {
+            callee,
+            fixed: arguments,
+            ..
+        } => std::iter::once(*callee)
+            .chain(arguments.iter().copied())
+            .collect(),
+        InstructionKind::VectorOf { items } => items.clone(),
+        _ => Vec::new(),
+    }
 }

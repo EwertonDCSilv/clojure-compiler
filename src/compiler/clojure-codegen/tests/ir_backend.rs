@@ -230,6 +230,53 @@ fn scalar_module() -> Module {
     ])
 }
 
+/// `(fn [a b] (if (< a b) 1 r))`: `r` is `2`, or the comparison itself when
+/// `reuse` is set, which then has a use besides the branch.
+fn compare_branch(name: &str, reuse: bool) -> Function {
+    function(name, 2, |builder, parameters| {
+        let less = checked(builder, BinaryOp::LessThan, parameters[0], parameters[1]);
+        let then = builder.create_block(&[]);
+        let otherwise = builder.create_block(&[]);
+        builder.terminate(Terminator::CondBranch {
+            condition: less,
+            then_target: then,
+            then_arguments: Vec::new(),
+            else_target: otherwise,
+            else_arguments: Vec::new(),
+        });
+        for (block, value) in [(then, 1), (otherwise, 2)] {
+            builder.switch_to_block(block);
+            let constant = builder.append(
+                InstructionKind::Constant(Constant::Fixnum(value)),
+                Representation::FixnumTagged,
+                Effects::none(),
+                None,
+            );
+            let result = if reuse && value == 2 { less } else { constant };
+            builder.terminate(Terminator::Return(result));
+        }
+    })
+}
+
+/// A checked comparison whose only use is the branch condition branches on
+/// the `icmp` of its fast path and on the truth of its slow path's result,
+/// as the direct path's `branch_on_comparison`, without materializing the
+/// boolean (#1463). With another use, the boolean stays.
+#[test]
+fn a_comparison_used_only_by_a_branch_is_fused_into_it() {
+    let module = module(vec![
+        compare_branch("ir_fused", false),
+        compare_branch("ir_kept", true),
+    ]);
+    let fused = clif_of(&module, "ir_fused");
+    assert!(!fused.contains("select"), "{fused}");
+    for expected in ["icmp.i64 slt", "call fn", "brif"] {
+        assert!(fused.contains(expected), "{expected}:\n{fused}");
+    }
+    let kept = clif_of(&module, "ir_kept");
+    assert!(kept.contains("select"), "{kept}");
+}
+
 #[test]
 fn the_scalar_subset_runs_through_the_c_harness() {
     Harness::build(&scalar_module(), "ir_backend").expect_ok("ir backend harness: ok\n");

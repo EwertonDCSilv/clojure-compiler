@@ -525,8 +525,11 @@ fn verifier_rejects_incompatible_representations_across_a_branch_edge() {
     assert!(error.to_string().contains("mistura"));
 }
 
+/// Two values may share a root slot only when they are never live at the
+/// same safepoint (#1465): `first` and `second`, both operands of the third
+/// allocation, may not.
 #[test]
-fn verifier_rejects_a_duplicated_root_slot() {
+fn verifier_rejects_a_root_slot_shared_by_values_live_together() {
     let mut builder = FunctionBuilder::new("dup_slot");
     let first = builder.append(
         InstructionKind::RuntimeCall {
@@ -546,7 +549,16 @@ fn verifier_rejects_a_duplicated_root_slot() {
         Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
         None,
     );
-    builder.terminate(Terminator::Return(second));
+    let third = builder.append(
+        InstructionKind::RuntimeCall {
+            symbol: "cljn_alloc_c".into(),
+            arguments: vec![first, second],
+        },
+        Representation::HeapReference,
+        Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
+        None,
+    );
+    builder.terminate(Terminator::Return(third));
     let mut function = builder.finish();
     function.root_slots.insert(first, 0);
     function.root_slots.insert(second, 0);
@@ -557,7 +569,10 @@ fn verifier_rejects_a_duplicated_root_slot() {
         },
     )
     .unwrap_err();
-    assert!(error.to_string().contains("duplicado"));
+    assert_eq!(
+        error.to_string(),
+        "root slot r0 compartilhado por v0 e v1, vivos no safepoint b0 i2"
+    );
 }
 
 #[test]

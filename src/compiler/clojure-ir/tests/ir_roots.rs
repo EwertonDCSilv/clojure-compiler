@@ -260,10 +260,10 @@ fn a_loop_carried_heap_value_is_stored_at_the_header() {
     );
 }
 
-/// `v0` is an operand of the second allocation and dead at the third, then a
-/// checked addition, whose only safepoint is its slow path, precedes a
-/// fourth allocation.
-fn dies_before_allocations() -> Function {
+/// `v0` is an operand of the second allocation and dead after it, then a
+/// checked addition follows, whose only safepoint is its slow path; with
+/// `tail`, a third allocation of the sum follows it in the same block.
+fn dies_before_allocations(tail: bool) -> Function {
     let mut builder = FunctionBuilder::new("dies");
     let first = alloc(&mut builder, Vec::new());
     alloc(&mut builder, vec![first]);
@@ -285,23 +285,32 @@ fn dies_before_allocations() -> Function {
             .union(Effects::MAY_THROW),
         None,
     );
-    let last = alloc(&mut builder, vec![sum]);
+    let last = if tail {
+        alloc(&mut builder, vec![sum])
+    } else {
+        sum
+    };
     builder.terminate(Terminator::Return(last));
     builder.finish()
 }
 
+/// A dead slot is cleared before the next safepoint. At a checked operation
+/// that is the last safepoint of its block, the clear is on the slow path
+/// only; with a later safepoint in the block, it is one full clear there,
+/// which the later safepoints need not repeat (#1465). The sum, whose life
+/// starts after that of `v0`, then shares its slot.
 #[test]
 fn planning_clears_a_slot_before_safepoints_where_its_value_is_dead() {
     let mut function = straight_line();
-    let mut dies = dies_before_allocations();
     plan_roots(&mut function);
-    plan_roots(&mut dies);
-    verify_function(&dies, STRICT).unwrap();
     assert!(
         !print(&function).contains("root.clear"),
         "{}",
         print(&function)
     );
+    let mut slow = dies_before_allocations(false);
+    plan_roots(&mut slow);
+    verify_function(&slow, STRICT).unwrap();
     let expected = "\
 fn dies {
   b0():
@@ -311,31 +320,85 @@ fn dies {
     v2:fixnum = const.fixnum 1
     root.clear.slow r0 effects=0x02
     v3:tagged = add.checked v2, v2 effects=0x1c
-    root.store r1, v3 effects=0x02
-    root.clear r0 effects=0x02
-    v4:heap = call cljn_alloc(v3) effects=0x0c
-    return v4
-  roots v0=r0 v3=r1
+    return v3
+  roots v0=r0
 }
 ";
-    assert_eq!(print(&dies), expected);
+    assert_eq!(print(&slow), expected);
+    let mut promoted = dies_before_allocations(true);
+    plan_roots(&mut promoted);
+    verify_function(&promoted, STRICT).unwrap();
+    let expected = "\
+fn dies {
+  b0():
+    v0:heap = call cljn_alloc() effects=0x0c
+    root.store r0, v0 effects=0x02
+    v1:heap = call cljn_alloc(v0) effects=0x0c
+    v2:fixnum = const.fixnum 1
+    root.clear r0 effects=0x02
+    v3:tagged = add.checked v2, v2 effects=0x1c
+    root.store r0, v3 effects=0x02
+    v4:heap = call cljn_alloc(v3) effects=0x0c
+    return v4
+  roots v0=r0 v3=r0
+}
+";
+    assert_eq!(print(&promoted), expected);
 }
 
 #[test]
 fn a_slot_that_retains_a_dead_value_is_rejected() {
-    let mut function = dies_before_allocations();
+    let mut function = dies_before_allocations(true);
     plan_roots(&mut function);
     function.blocks[0]
         .instructions
         .retain(|instruction| !matches!(instruction.kind, InstructionKind::RootClear { .. }));
     assert_eq!(
         strict_error(&function),
-        "r0 retém v0, morto no safepoint b0 i7"
+        "r0 retém v0, morto no safepoint b0 i4"
     );
-    let mut slow = dies_before_allocations();
+    let mut slow = dies_before_allocations(false);
     plan_roots(&mut slow);
     slow.blocks[0].instructions.retain(|instruction| {
         !matches!(instruction.kind, InstructionKind::SlowPathRootClear { .. })
     });
     assert_eq!(strict_error(&slow), "r0 retém v0, morto no safepoint b0 i4");
+}
+
+/// `v0` dies at the second allocation, whose result `v1` then crosses the
+/// checked addition of itself. `v1` shares the slot of `v0` (#1465), and its
+/// slow-path store there replaces the clear that `v0` would need: the slow
+/// path that runs the store sees the slot hold `v1`.
+#[test]
+fn a_store_into_a_shared_slot_replaces_the_clear_of_its_dead_value() {
+    let mut builder = FunctionBuilder::new("reuse");
+    let first = alloc(&mut builder, Vec::new());
+    let second = alloc(&mut builder, vec![first]);
+    let sum = builder.append(
+        InstructionKind::Binary {
+            op: BinaryOp::Add,
+            left: second,
+            right: second,
+        },
+        Representation::UnknownTagged,
+        ALLOC.union(Effects::MAY_THROW),
+        None,
+    );
+    builder.terminate(Terminator::Return(sum));
+    let mut function = builder.finish();
+    plan_roots(&mut function);
+    verify_function(&function, STRICT).unwrap();
+    let expected = "\
+fn reuse {
+  b0():
+    v0:heap = call cljn_alloc() effects=0x0c
+    root.store r0, v0 effects=0x02
+    v1:heap = call cljn_alloc(v0) effects=0x0c
+    root.store.slow r0, v1 effects=0x02
+    v2:tagged = add.checked v1, v1 effects=0x1c
+    return v2
+  roots v0=r0 v1=r0
+}
+";
+    assert_eq!(print(&function), expected);
 }

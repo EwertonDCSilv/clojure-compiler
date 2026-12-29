@@ -5,7 +5,7 @@ use crate::{
     InstructionKind, Region, RegionId, Representation, Terminator, ValueId,
 };
 use clojure_span::Span;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Incremental builder for one function CFG.
 pub struct FunctionBuilder {
@@ -206,6 +206,7 @@ impl FunctionBuilder {
             blocks: self.blocks,
             representations: self.representations,
             root_slots: BTreeMap::new(),
+            argv_callees: BTreeSet::new(),
             span: self.span,
             abi: self.abi,
             captures: self.captures,

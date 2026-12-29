@@ -14,6 +14,9 @@
 //! - so do the fast and slow paths of the core calls of `CoreFast` (#1455);
 //! - values whose root slots are cleared once dead (#1457), around loops,
 //!   landings and slow paths, keep the live ones intact under GC stress;
+//! - comparisons fused into their branches (#1463), arguments the call
+//!   roots through `argv` (#1464), and values that share a root slot or keep
+//!   a slow-path store (#1465) match under GC stress;
 //! - an uncaught exception exits the same way on both pipelines;
 //! - the flag stays out of the help, as ADR-0034 D2 requires.
 
@@ -149,6 +152,25 @@ const CLEARS: &str = r#"(defn make [d] (if (zero? d) [nil nil] [(make (dec d)) (
 (defn overflowing [v] (let [w (conj v 1) z (count w)] (loop [i 0 x 4611686018427387900] (if (< i 6) (recur (inc i) (+ x 1)) [z x]))))
 (println (trees 40) (maps 300) (dead-then-loop [1 2] 30))
 (println (landing [1]) (overflowing [5]))
+"#;
+
+/// Comparisons and `not` fused into their branches (#1463) on fixnums,
+/// doubles, bigints, ratios and an invalid operand; arguments that die at the
+/// call that pushes them (#1464), also in a deep recursion; and double loops
+/// and sequential values whose root slots are shared (#1465), with a heap
+/// value live across each.
+const FUSED_AND_SHARED: &str = r#"(defn sgn [v x] (let [w (conj v x)] (cond (< x 0) [:neg (peek w)] (> x 0) [:pos (peek w)] :else [:zero (peek w)])))
+(defn notlt [v x y] (let [w (conj v x)] (if (not (< x y)) [:ge (count w)] [:lt (count w)])))
+(defn caught [f] (try (f) (catch Exception e [:erro (ex-message e)])))
+(println (sgn [] 5) (sgn [] -2.5) (sgn [] 0N) (sgn [] 1/3) (sgn [] -9223372036854775807) (caught #(sgn [] "a")))
+(println (notlt [] 1 2) (notlt [] 2.5 1) (notlt [] 3N 3) (notlt [] 1/2 1/3) (caught #(notlt [] nil 1)))
+(defn g [x] (count x))
+(defn args [v n] (let [w (conj v n)] [(count w) (g (conj w 1)) [w 2]]))
+(defn walk [v n] (if (zero? n) (count v) (walk (conj v [n (str n)]) (dec n))))
+(defn mandel [cr ci] (loop [zr 0.0 zi 0.0 k 0] (if (or (>= k 50) (> (+ (* zr zr) (* zi zi)) 4.0)) k (recur (+ (- (* zr zr) (* zi zi)) cr) (+ (* 2.0 zr zi) ci) (inc k)))))
+(defn grid [n] (loop [y 0 acc 0] (if (< y n) (recur (inc y) (loop [x 0 acc acc] (if (< x n) (recur (inc x) (+ acc (mandel (- (/ (* 3.0 x) n) 2.0) (- (/ (* 2.0 y) n) 1.0)))) acc))) acc)))
+(defn reuse [v] (let [a (conj v 1) b (count (conj a 2)) c (conj v 3) d (count (conj c 4))] [b d (* 1.5 b) (peek c)]))
+(println (args [] 1) (walk [] 300) (grid 12) (reuse [9]))
 "#;
 
 const FAILING: &str = "(defn f [x] (/ 10 x))\n(println (f 2))\n(println (f 0))\n";
@@ -344,6 +366,25 @@ fn cleared_root_slots_keep_live_values_under_gc_stress() {
     assert_eq!(
         String::from_utf8_lossy(&direct.stdout),
         "5080 1794 [4 4 3000000000000]\n[:pego 7] [2 4611686018427387906]\n"
+    );
+    for stress in ["0", "1"] {
+        let integral = run(dir.path(), "integral", stress);
+        assert_eq!(integral.stdout, direct.stdout, "stress {stress}");
+        assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
+        assert_eq!(integral.status.code(), direct.status.code());
+    }
+}
+
+#[test]
+fn fused_branches_and_shared_root_slots_match_under_gc_stress() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(FUSED_AND_SHARED);
+    let direct = run(dir.path(), "direct", "1");
+    assert_eq!(
+        String::from_utf8_lossy(&direct.stdout),
+        "[:pos 5] [:neg -2.5] [:zero 0N] [:pos 1/3] [:neg -9223372036854775807] [:erro class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')]\n[:lt 1] [:ge 1] [:ge 1] [:ge 1] [:erro Cannot invoke \"Object.getClass()\" because \"x\" is null]\n[1 2 [[1] 2]] 300 2519 [3 3 4.5 3]\n"
     );
     for stress in ["0", "1"] {
         let integral = run(dir.path(), "integral", stress);

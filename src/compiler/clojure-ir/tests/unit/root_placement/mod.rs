@@ -135,7 +135,8 @@ fn a_rest_list_and_private_entry_values_are_not_rooted_by_the_caller() {
 }
 
 /// `w` crosses only a checked addition: its one store is a slow-path store
-/// right before it. An allocation after it needs a full store of `w` again.
+/// right before it. When an allocation after it in the block needs `w` too,
+/// the store is promoted to one full store, which both safepoints share.
 #[test]
 fn a_value_crossing_a_checked_operation_is_stored_on_its_slow_path_only() {
     let function = |then_allocate: bool| {
@@ -161,7 +162,7 @@ fn a_value_crossing_a_checked_operation_is_stored_on_its_slow_path_only() {
     verify_function(&then, STRICT).unwrap();
     // The tagged sum is an operand of the allocation, so it is stored too.
     let sum = ValueId(3);
-    assert_eq!(stores(&then, 1), vec![(true, w), (false, w), (false, sum)]);
+    assert_eq!(stores(&then, 1), vec![(false, w), (false, sum)]);
 }
 
 /// A value defined before a loop and needed by an allocation inside it is
@@ -194,8 +195,8 @@ fn a_value_needed_inside_a_loop_is_stored_before_it() {
     assert_eq!(stores(&function, 2), Vec::new());
 }
 
-/// The prover rejects a slow-path store that no checked operation follows, and
-/// does not count one at a later safepoint.
+/// The prover does not count a slow-path store at a later safepoint, and
+/// rejects one that no checked operation follows.
 #[test]
 fn slow_path_stores_count_only_at_their_checked_operation() {
     let mut function = generic(Arity::fixed(1), |builder, parameters| {
@@ -205,21 +206,22 @@ fn slow_path_stores_count_only_at_their_checked_operation() {
         builder.terminate(Terminator::Return(result));
     });
     plan_roots(&mut function);
-    let full = function.blocks[1]
-        .instructions
-        .iter()
-        .position(|instruction| matches!(instruction.kind, InstructionKind::RootStore { .. }))
-        .expect("full store");
+    verify_function(&function, STRICT).unwrap();
+    // The promoted store of `w` is the first instruction after its definition.
+    // INVARIANT: the planner stores `w`, live across both safepoints, at i1.
+    let InstructionKind::RootStore { value, slot } = function.blocks[1].instructions[1].kind else {
+        panic!("full store of w at b1 i1")
+    };
     let mut later = function.clone();
-    later.blocks[1].instructions.remove(full);
+    later.blocks[1].instructions[1].kind = InstructionKind::SlowPathRootStore { value, slot };
     let error = verify_function(&later, STRICT).unwrap_err().to_string();
     assert!(
         error.starts_with("v2 sem root inicializado no safepoint b1 i"),
         "{error}"
     );
-    let mut stray = function;
+    let mut stray = later;
     let slow = stray.blocks[1].instructions.remove(1);
-    stray.blocks[1].instructions.insert(full, slow);
+    stray.blocks[1].instructions.insert(2, slow);
     let error = verify_function(&stray, STRICT).unwrap_err().to_string();
     assert!(error.contains("sem operação checked em seguida"), "{error}");
 }
