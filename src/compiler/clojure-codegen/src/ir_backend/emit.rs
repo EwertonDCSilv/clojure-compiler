@@ -45,12 +45,13 @@ pub(super) fn function(
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
-    // GC: the frame opens in the entry, which dominates every root store.
-    if !function.root_slots.is_empty() {
-        emitter
-            .generator
-            .enter_frame(function.root_slots.len(), false);
-    }
+    // GC: the entry, which dominates every block, initializes the cached
+    // `gc_sp` and opens the frame of the planned slots, if any. Without the
+    // first, a temporary push in only one branch, such as a constant's,
+    // would leave the cached `gc_sp` undefined on the other path.
+    emitter
+        .generator
+        .enter_frame(function.root_slots.len(), false);
     emitter.bind_entry(&parameters)?;
     for &id in &order[1..] {
         let block = emitter.generator.builder.create_block();

@@ -37,6 +37,8 @@ Value cljn_nth(Value coll, Value idx);
 Value cljn_get(Value coll, Value key);
 Value cljn_contains(Value coll, Value key);
 Value cljn_vec_empty(void);
+extern Value gc_stack[];
+extern int64_t gc_sp;
 
 Value user__kw(Value self, int64_t argc, Value *argv);
 Value user__vec(Value self, int64_t argc, Value *argv);
@@ -49,6 +51,7 @@ Value user__count(Value self, int64_t argc, Value *argv);
 Value user__str(Value self, int64_t argc, Value *argv);
 Value user__def(Value self, int64_t argc, Value *argv);
 Value user__read(Value self, int64_t argc, Value *argv);
+Value user__branch(Value self, int64_t argc, Value *argv);
 Value user__conj2(Value self, int64_t argc, Value *argv);
 
 #define CHECK(condition)                                                        \
@@ -170,6 +173,35 @@ static int test_lookups(Value base) {
     return 0;
 }
 
+/* A function without root slots whose branches each load a constant must
+ * not touch the shadow stack below its own pushes: on either path, every
+ * slot of its caller and the depth stay as they were. */
+enum { SNAPSHOT_MAX = 64 };
+
+/*
+ * GC: `user__branch` plans no root slots and loads a different, still uncached
+ * keyword in each branch. The first call takes the truthy branch while this
+ * frame is open, so a cached `gc_sp` left undefined there would be flushed as 0
+ * by the constant's slow path. The shadow stack must keep its depth and contents.
+ */
+static int test_branch_constants(void) {
+    int64_t depth = gc_sp;
+    CHECK(depth > 0 && depth <= SNAPSHOT_MAX);
+    Value before[SNAPSHOT_MAX];
+    memcpy(before, gc_stack, (size_t)depth * sizeof(Value));
+    Value results[2];
+    for (int round = 0; round < 2; round++) {
+        results[0] = call1(user__branch, TRUEV);
+        CHECK(gc_sp == depth);
+        results[1] = call1(user__branch, NIL);
+        CHECK(gc_sp == depth);
+        CHECK(memcmp(before, gc_stack, (size_t)depth * sizeof(Value)) == 0);
+    }
+    CHECK(equal(results[0], cljn_kw("then", 4)));
+    CHECK(equal(results[1], cljn_kw("else", 4)));
+    return 0;
+}
+
 static int test_globals(Value base) {
     Value heap = big();
     cljn_gc_set(base + OTHER, heap);
@@ -202,7 +234,7 @@ int main(int argc, char **argv) {
     }
     Value base = cljn_gc_enter(SLOTS);
     int failed = test_constants(base) || test_computed(base) || test_lookups(base) ||
-                 test_globals(base);
+                 test_branch_constants() || test_globals(base);
     cljn_gc_leave(base);
     if (failed) {
         return 1;

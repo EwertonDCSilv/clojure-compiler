@@ -6,7 +6,9 @@
 //! - a runtime call that the ABI rejects is a diagnostic;
 //! - the C harness `tests/c/ir_backend_runtime.c` runs constants, computed
 //!   collection literals, lookups, `str`, and globals, also under GC stress,
-//!   and the bounds and type errors are the runtime function's own.
+//!   and the bounds and type errors are the runtime function's own;
+//! - a function without root slots that loads a constant in only one branch
+//!   leaves its caller's shadow stack intact on both paths (#1446).
 
 #[allow(dead_code)]
 mod ir_support;
@@ -104,6 +106,15 @@ fn runtime_program() -> Program {
             },
         ),
         defn("user__read", 0, Ast::GlobalRef(0)),
+        defn(
+            "user__branch",
+            1,
+            Ast::If(
+                Box::new(local(0)),
+                Box::new(keyword("then")),
+                Box::new(keyword("else")),
+            ),
+        ),
         defn(
             "user__conj2",
             3,

@@ -288,6 +288,12 @@ tags.
 
 ### Fixed
 
+- The IR backend loads the cached `gc_sp` in the entry of every function,
+  including functions without planned root slots (#1446). Before, a constant
+  load in only one branch read the cached value as 0 on the other path. Its slow
+  path then reset the caller's shadow stack, which broke
+  `(map (fn [x] (if x :a :a)) …)` in a whole-program build. This adds one load
+  to each entry; the golden CLIFs of the three type tests change accordingly.
 - `.charAt` of a string out of range throws `StringIndexOutOfBoundsException`
   with the JVM's message, as `nth` does, instead of an `ExceptionInfo` with
   `:index-out-of-bounds` (#1386).
