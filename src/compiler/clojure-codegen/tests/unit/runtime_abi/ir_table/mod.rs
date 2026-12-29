@@ -17,18 +17,20 @@ use clojure_ir_lower::{
 #[test]
 fn every_catalog_symbol_is_in_the_abi_with_its_effects() {
     let table = AbiRuntimeTable::shared();
+    let mut failures = Vec::new();
     for prim in PRIMITIVES {
         let row = descriptor(prim);
         for symbol in row.path.symbols() {
             let Some(abi) = table.descriptor(symbol) else {
                 panic!("{prim:?}: {symbol} is not in runtime/abi.tsv");
             };
-            assert!(
-                row.effects.contains(abi.minimum),
-                "{prim:?}: effects 0x{:02x} lack the minimum 0x{:02x} of {symbol}",
-                row.effects.bits(),
-                abi.minimum.bits()
-            );
+            if !row.effects.contains(abi.minimum) {
+                failures.push(format!(
+                    "{prim:?}: effects 0x{:02x} lack the minimum 0x{:02x} of {symbol}",
+                    row.effects.bits(),
+                    abi.minimum.bits()
+                ));
+            }
         }
         let calls: Vec<(u8, &str)> = match row.path {
             PrimPath::Runtime(symbol) => match row.arity {
@@ -47,6 +49,7 @@ fn every_catalog_symbol_is_in_the_abi_with_its_effects() {
             );
         }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]

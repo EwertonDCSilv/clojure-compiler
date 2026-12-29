@@ -25,6 +25,10 @@ and `noalloc` otherwise. `make runtime-abi-gc` derives the column from the reloc
 of the runtime compiled with one section per function; `make runtime-abi` and `make
 runtime-inventory-check` fail when the table disagrees with the graph. Codegen reads
 the effect to assert that the calls it emits with unrooted live values are `noalloc`.
+The sixth column states the call effects (#502): the subset of `throw,io,state`, in
+that order, that a call can raise, perform, or touch, or `none`. The same command
+derives it from the same graph, and the optimization IR requires each call to declare
+at least these effects ([OPTIMIZATION_IR_SPEC §6.3](OPTIMIZATION_IR_SPEC.md)).
 
 O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 

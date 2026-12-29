@@ -1,19 +1,23 @@
 //! The runtime-effect table that codegen injects into `clojure-ir` (D39 of
 //! #497): one [`RuntimeDescriptor`] for each function row of [`ABI_TABLE`],
-//! with its C parameter count and the effects its `gc` column implies.
+//! with its C parameter count and the effects its `gc` and `effects` columns
+//! imply.
 //!
 //! An `alloc` row requires `MAY_ALLOCATE | MAY_SAFEPOINT`: the call can move
 //! the collector, so the IR must root every heap value live across it. A
-//! `noalloc` row requires no flag. Throwing, I/O and state effects are not in
-//! the table yet (#502), so a call may declare more than the minimum but never
-//! less.
+//! `noalloc` row requires no GC flag. The `effects` column (#502, D51) adds
+//! `MAY_THROW` for `throw`, `MAY_PERFORM_IO` for `io`, and both
+//! `READS_STATE | WRITES_STATE` for `state`, as the derivation does not tell
+//! reads from writes. A call may declare more than the minimum but never less;
+//! the columns are lower bounds, so a primitive that mutates its argument
+//! declares that write itself.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use clojure_ir::{Effects, RuntimeDescriptor, RuntimeTable};
 
-use super::table::{parse, AbiEntry, AbiItem, GcEffect, ABI_TABLE};
+use super::table::{parse, AbiEntry, AbiItem, CallEffects, GcEffect, ABI_TABLE};
 
 /// The descriptors of the runtime functions, by C symbol.
 pub(crate) struct AbiRuntimeTable {
@@ -51,14 +55,27 @@ fn descriptor(entry: &AbiEntry) -> Option<RuntimeDescriptor> {
     let AbiItem::Function { params, .. } = &entry.item else {
         return None;
     };
-    let minimum = match entry.gc? {
+    let gc = match entry.gc? {
         GcEffect::Alloc => Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
         GcEffect::NoAlloc => Effects::none(),
     };
     Some(RuntimeDescriptor {
         arity: params.len(),
-        minimum,
+        minimum: gc.union(call_minimum(entry.effects?)),
     })
+}
+
+/// The IR effects that the `effects` column `effects` requires.
+fn call_minimum(effects: CallEffects) -> Effects {
+    let state = Effects::READS_STATE.union(Effects::WRITES_STATE);
+    [
+        (effects.throws, Effects::MAY_THROW),
+        (effects.io, Effects::MAY_PERFORM_IO),
+        (effects.state, state),
+    ]
+    .into_iter()
+    .filter(|(present, _)| *present)
+    .fold(Effects::none(), |minimum, (_, flags)| minimum.union(flags))
 }
 
 #[cfg(test)]

@@ -372,10 +372,32 @@ The table is injected (D39 of #497): `clojure-ir` defines `RuntimeDescriptor`
 (C parameter count and minimum effects) and the `RuntimeTable` trait, and
 `verify_runtime_calls` rejects an unknown symbol, a wrong argument count, or a call
 that declares fewer effects than the minimum. Codegen implements the trait as
-`AbiRuntimeTable`, built once from `runtime/abi.tsv`: an `alloc` row requires
-`MayAllocate | MaySafepoint`, and a `noalloc` row requires nothing. Codegen verifies
-every lowered scalar island against it. `MayThrow`, `MayPerformIO`, and state effects
-are not in the table yet; deriving them is **Planned** in #502.
+`AbiRuntimeTable`, built once from `runtime/abi.tsv`. Its `gc` column gives the
+allocation minimum: an `alloc` row requires `MayAllocate | MaySafepoint`, and a
+`noalloc` row requires nothing. Its `effects` column (#502, D51) adds `MayThrow` for
+`throw`, `MayPerformIO` for `io`, and `ReadsState | WritesState` for `state`; the
+derivation does not tell a read from a write. Codegen verifies every lowered scalar
+island against it, and a `clojure-codegen` test checks that every catalog row and
+every lowered primitive call declares at least these minimums.
+
+`make runtime-abi-gc` derives both columns from the runtime's call graph
+(`scripts/runtime_inventory/call_effects.py`), and `make runtime-abi` fails when the
+table disagrees with the graph. A function has an effect when it reaches one of its
+seeds:
+
+- `throw`: `cljn_throw`, a `throw_*` helper, or `longjmp`;
+- `io`: a C library function outside the pure memory, string, number, and `malloc`
+  functions;
+- `state`: a writable global that programs observe, outside the collector, the stack
+  guard, scratch buffers, interning and constant caches, and the handler chain;
+- every effect: an indirect call, which can run any function value or hook.
+
+The walk stops at the collector's entry points and at the raising functions, and it
+ignores a fatal diagnostic, whose only I/O writes `stderr` before `exit`. Both columns
+are lower bounds. The graph counts paths it cannot rule out, such as `conj` reaching
+the hash of a user value, and it does not derive the mutation of a heap object that a
+function receives, such as `conj!` on a transient; the catalog row declares that
+effect.
 
 Effect rules:
 
@@ -385,8 +407,9 @@ Effect rules:
 - `MayPerformIO` is never removed or duplicated.
 - Removing an unused result is legal only when the instruction has no observable
   effect.
-- A runtime function changing from non-allocating to allocating must update its effect
-  declaration in the same change.
+- A runtime function whose allocation, throw, I/O, or state effect changes must update
+  `runtime/abi.tsv` (`make runtime-abi-gc`) and the catalog rows that call it in the same
+  change.
 
 ### 6.4 Instructions
 

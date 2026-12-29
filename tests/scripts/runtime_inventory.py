@@ -3,8 +3,8 @@
 
 Covers the parsers of `nm` and `readelf` output, library attribution, the
 fragment graph, the candidate-module boundaries and the deterministic
-outputs, and the GC effects of the ABI table (#1263), from sample tool
-output; nothing here runs a compiler.
+outputs, the GC effects of the ABI table (#1263), and its throw, I/O, and
+state effects (#502), from sample tool output; nothing here runs a compiler.
 """
 
 from pathlib import Path
@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "runtime_inventory"))
 
+import call_effects  # noqa: E402
 import gc_effects  # noqa: E402
 import graph  # noqa: E402
 import objects  # noqa: E402
@@ -181,6 +182,74 @@ class GcEffects(unittest.TestCase):
         written = gc_effects.with_effects(bare, {"cljn_cons"})
         self.assertEqual(gc_effects.mismatches(written, {"cljn_cons"}), [])
         self.assertEqual(gc_effects.with_effects(ABI, {"cljn_cons"}), ABI)
+
+
+CALL_ABI = """\
+fn\tcljn_add\tValue\tValue a, Value b\talloc\tthrow
+fn\tcljn_truthy\tint\tValue v\tnoalloc\tnone
+data\tgc_sp\tint64_t\t\t-\t-
+"""
+
+CALL_REFS = {
+    "cljn_add": {"throw_not_number", "obj_alloc"},
+    "throw_not_number": {"cljn_throw", "hook_check"},
+    "cljn_throw": {"longjmp", "fwrite", "stderr", "exit", "handler_top"},
+    "obj_alloc": {"gc_collect", "xalloc"},
+    "gc_collect": {"gc_finalize", "gc_stack"},
+    "gc_finalize": {"fclose"},
+    "xalloc": {"malloc", "fprintf", "stderr", "exit"},
+    "cljn_print": {"fwrite", "stdout", "print_hook"},
+    "cljn_apply": {"call_fn1"},
+    "cljn_gensym": {"gensym_counter"},
+    "cljn_exit": {"fflush", "stdout", "exit", "stderr"},
+}
+CALL_UNDEFINED = {"longjmp", "fwrite", "stderr", "stdout", "exit", "malloc",
+                  "fprintf", "fclose", "fflush"}
+CALL_WRITABLE = {"handler_top", "gc_stack", "print_hook", "gensym_counter"}
+
+
+class CallEffects(unittest.TestCase):
+    def derive(self, indirect=frozenset({"call_fn1", "hook_check"})):
+        return call_effects.derive(CALL_REFS, set(indirect), CALL_UNDEFINED, CALL_WRITABLE)
+
+    def test_raising_is_a_throw_whatever_the_raise_path_does(self):
+        effects = self.derive()
+        self.assertEqual(effects["cljn_add"], {"throw"})
+        self.assertEqual(effects["cljn_throw"], {"throw"})
+
+    def test_collection_and_fatal_diagnostics_are_not_effects(self):
+        effects = self.derive()
+        self.assertEqual(effects.get("obj_alloc", set()), set())
+        self.assertEqual(effects.get("xalloc", set()), set())
+
+    def test_output_and_observable_globals_are_io_and_state(self):
+        effects = self.derive()
+        self.assertEqual(effects["cljn_print"], {"io", "state"})
+        self.assertEqual(effects["cljn_gensym"], {"state"})
+        self.assertEqual(effects["cljn_exit"], {"io"})
+
+    def test_an_indirect_call_has_every_effect(self):
+        self.assertEqual(self.derive()["cljn_apply"], {"throw", "io", "state"})
+
+    def test_the_column_lists_the_effects_in_a_fixed_order(self):
+        effects = {"cljn_add": {"state", "throw"}}
+        self.assertEqual(call_effects.column("fn", "cljn_add", effects), "throw,state")
+        self.assertEqual(call_effects.column("fn", "cljn_truthy", effects), "none")
+        self.assertEqual(call_effects.column("data", "gc_sp", effects), "-")
+
+    def test_a_table_that_disagrees_names_the_row_and_writing_fixes_it(self):
+        effects = {"cljn_add": {"throw"}}
+        self.assertEqual(call_effects.mismatches(CALL_ABI, effects), [])
+        changed = {"cljn_add": {"throw", "io"}}
+        self.assertEqual(call_effects.mismatches(CALL_ABI, changed),
+                         ["cljn_add: efeitos=throw, o grafo dá throw,io"])
+        written = call_effects.with_column(CALL_ABI, changed)
+        self.assertEqual(call_effects.mismatches(written, changed), [])
+        self.assertEqual(call_effects.with_column(CALL_ABI, effects), CALL_ABI)
+
+    def test_writable_data_comes_from_nm(self):
+        nm = "0000 b gc_sp\n0000 D cljn_globals\n0000 T cljn_add\n0000 r table.3\n"
+        self.assertEqual(call_effects.writable_data(nm), {"gc_sp", "cljn_globals"})
 
 
 if __name__ == "__main__":

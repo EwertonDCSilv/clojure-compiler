@@ -42,6 +42,24 @@ pub(crate) enum GcEffect {
     NoAlloc,
 }
 
+/// The throw, I/O and state effects of a runtime function: the `effects`
+/// column of [`ABI_TABLE`], derived from the runtime's call graph and checked
+/// by `make runtime-abi` (#502, D51). A lower bound: the mutation of a heap
+/// object that the function receives is not derived, so callers declare it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct CallEffects {
+    /// `throw`: the call can raise a Clojure exception.
+    pub(crate) throws: bool,
+    /// `io`: the call can perform I/O.
+    pub(crate) io: bool,
+    /// `state`: the call can read or write runtime state that programs
+    /// observe, such as vars, hooks or the gensym counter.
+    pub(crate) state: bool,
+}
+
+/// The names of the `effects` column, in their required order.
+const CALL_EFFECT_NAMES: [&str; 3] = ["throw", "io", "state"];
+
 /// What one table row declares.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum AbiItem {
@@ -72,6 +90,8 @@ pub(crate) struct AbiEntry {
     pub(crate) item: AbiItem,
     /// A function's GC effect; `None` for a data object.
     pub(crate) gc: Option<GcEffect>,
+    /// A function's throw, I/O and state effects; `None` for a data object.
+    pub(crate) effects: Option<CallEffects>,
 }
 
 /// The rows of `table`, skipping `#` comments.
@@ -79,7 +99,8 @@ pub(crate) struct AbiEntry {
 /// # Errors
 ///
 /// The offending line, when a row has an unknown kind, a missing column, a
-/// C type outside [`AbiType`] or a GC effect that does not fit its kind.
+/// C type outside [`AbiType`], or a GC or call effect that does not fit its
+/// kind.
 pub(crate) fn parse(table: &'static str) -> Result<Vec<AbiEntry>, String> {
     table
         .lines()
@@ -90,7 +111,8 @@ pub(crate) fn parse(table: &'static str) -> Result<Vec<AbiEntry>, String> {
 
 /// One table row, or `None` when it is malformed.
 fn parse_row(line: &'static str) -> Option<AbiEntry> {
-    let [kind, symbol, c_type, c_suffix, gc] = line.split('\t').collect::<Vec<_>>()[..] else {
+    let [kind, symbol, c_type, c_suffix, gc, effects] = line.split('\t').collect::<Vec<_>>()[..]
+    else {
         return None;
     };
     let item = match kind {
@@ -107,12 +129,14 @@ fn parse_row(line: &'static str) -> Option<AbiEntry> {
         return None;
     }
     let gc = parse_gc_effect(&item, gc)?;
+    let effects = parse_call_effects(&item, effects)?;
     Some(AbiEntry {
         symbol,
         c_type,
         c_suffix,
         item,
         gc,
+        effects,
     })
 }
 
@@ -125,6 +149,34 @@ fn parse_gc_effect(item: &AbiItem, text: &str) -> Option<Option<GcEffect>> {
         (AbiItem::Data { .. }, "-") => Some(None),
         _ => None,
     }
+}
+
+/// The call effects of column `text` for `item`: `none` or a list such as
+/// `throw,state` for a function, `-` for a data object; the outer `None`
+/// rejects any other.
+fn parse_call_effects(item: &AbiItem, text: &str) -> Option<Option<CallEffects>> {
+    match item {
+        AbiItem::Data { .. } => (text == "-").then_some(None),
+        AbiItem::Function { .. } if text == "none" => Some(Some(CallEffects::default())),
+        AbiItem::Function { .. } => call_effect_list(text).map(Some),
+    }
+}
+
+/// The effects of a non-empty, comma-separated list of [`CALL_EFFECT_NAMES`]
+/// in their order, each at most once; `None` for any other text.
+fn call_effect_list(text: &str) -> Option<CallEffects> {
+    let mut present = [false; 3];
+    let mut next = 0;
+    for name in text.split(',') {
+        let at = CALL_EFFECT_NAMES.iter().position(|known| *known == name)?;
+        if at < next {
+            return None;
+        }
+        present[at] = true;
+        next = at + 1;
+    }
+    let [throws, io, state] = present;
+    Some(CallEffects { throws, io, state })
 }
 
 /// The GC effect of runtime function `symbol` in [`ABI_TABLE`], or `None`

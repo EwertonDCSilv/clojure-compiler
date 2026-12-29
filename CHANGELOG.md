@@ -9,6 +9,15 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `runtime/abi.tsv` gains a sixth column with each function's throw, I/O, and state
+  effects (#502). Generated code is unchanged.
+  - `make runtime-abi-gc` derives it from the runtime's call graph, together with the
+    `gc` column, and `make runtime-abi` fails when it is stale.
+  - The optimization IR requires every runtime call to declare at least these effects.
+    The columns are lower bounds: a function's mutation of a heap object it receives
+    is declared by the primitive catalog.
+  - 18 catalog rows now declare the effects that the graph derives for their symbols,
+    such as every effect for `cons`, `compare`, and `vector`, and I/O for `rand`.
 - `clojure-ir-lower` lowers primitive calls and computed collection literals through
   the primitive catalog (#1435). No build uses the lowering yet.
   - Each operation becomes runtime calls of its row's symbols, in the direct path's

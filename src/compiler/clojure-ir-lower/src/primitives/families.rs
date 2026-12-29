@@ -1,7 +1,7 @@
 //! Catalog rows of the parameterized [`Prim`](clojure_analyzer::Prim)
 //! families: one exhaustive `match` per family operation enum.
 
-use super::Class::{Calls, Checked, Compute, Fatal, Pure, State};
+use super::Class::{Calls, Checked, Compute, Fatal, Io, Pure, State};
 use super::{rt, shape, FastPath, PrimArity::*, PrimPath::*, Shape};
 use clojure_analyzer::{BuilderOp, HostObjectOp, PrintOp, QueryOp, RefOp, RegexOp, StringOp};
 
@@ -32,7 +32,7 @@ pub(super) fn query(op: QueryOp) -> Shape {
         QueryOp::SetP => rt(Pure, 1, "cljn_setp"),
         QueryOp::Satisfies => rt(Calls, 2, "cljn_satisfies"),
         QueryOp::GensymNext => rt(State, 0, "cljn_gensym_next"),
-        QueryOp::RandomUuid => rt(State, 0, "cljn_random_uuid"),
+        QueryOp::RandomUuid => rt(Io, 0, "cljn_random_uuid"),
         QueryOp::UuidParse => rt(Compute, 1, "cljn_uuid_parse"),
         QueryOp::TypeKey => rt(Checked, 1, "cljn_type_key"),
         QueryOp::ClassCode => rt(Checked, 1, "cljn_class_code"),
@@ -47,7 +47,7 @@ pub(super) fn query(op: QueryOp) -> Shape {
         QueryOp::Seq => rt(Calls, 1, "cljn_seq"),
         QueryOp::LazySeq => rt(Calls, 1, "cljn_lazy_seq"),
         QueryOp::LazyFilter => rt(Calls, 2, "cljn_lazy_filter"),
-        QueryOp::ClassIsa => rt(Checked, 2, "cljn_class_isa"),
+        QueryOp::ClassIsa => rt(State, 2, "cljn_class_isa"),
         QueryOp::MapEntry => rt(Compute, 2, "cljn_map_entry"),
         QueryOp::Identical => rt(Calls, 2, "cljn_identical"),
         QueryOp::PersistentVectorP => shape(
@@ -69,7 +69,7 @@ pub(super) fn query(op: QueryOp) -> Shape {
         QueryOp::BigIntParse => rt(Compute, 3, "cljn_bigint_parse"),
         QueryOp::IntegerToString => rt(Compute, 2, "cljn_integer_to_string"),
         QueryOp::PromotingArith => shape(
-            Compute,
+            Calls,
             Exact(3),
             Inline {
                 fast: FastPath::FixnumArith,
@@ -82,7 +82,7 @@ pub(super) fn query(op: QueryOp) -> Shape {
         QueryOp::SortedComparator => rt(Calls, 1, "cljn_sorted_comparator"),
         QueryOp::ToBigDec => rt(Compute, 1, "cljn_to_bigdec"),
         QueryOp::BigDecInteger => rt(Compute, 1, "cljn_bigdec_integer"),
-        QueryOp::Math => rt(Compute, 3, "cljn_math"),
+        QueryOp::Math => rt(Io, 3, "cljn_math"),
         QueryOp::HashEq => rt(Calls, 3, "cljn_hasheq"),
         QueryOp::ProcessControl => rt(Fatal, 3, "cljn_process_control"),
         QueryOp::MultiMethod => rt(Calls, 2, "cljn_multi_method"),
@@ -94,9 +94,9 @@ pub(super) fn query(op: QueryOp) -> Shape {
         QueryOp::SetCastHook => rt(State, 1, "cljn_set_cast_hook"),
         QueryOp::SetArityHook => rt(State, 1, "cljn_set_arity_hook"),
         QueryOp::SetMultiIsaHook => rt(State, 1, "cljn_set_multi_isa_hook"),
-        QueryOp::SetStackOverflowHook => rt(State, 1, "cljn_set_stack_overflow_hook"),
+        QueryOp::SetStackOverflowHook => rt(Io, 1, "cljn_set_stack_overflow_hook"),
         QueryOp::SetReaderClass => rt(State, 2, "cljn_reader_class"),
-        QueryOp::Capability => rt(State, 2, "cljn_capability"),
+        QueryOp::Capability => rt(Calls, 2, "cljn_capability"),
     }
 }
 
@@ -131,7 +131,7 @@ pub(super) fn builder(op: BuilderOp) -> Shape {
 /// The shape of `Prim::HostObject(op)`.
 pub(super) fn host_object(op: HostObjectOp) -> Shape {
     match op {
-        HostObjectOp::New => rt(State, 2, "cljn_host_object_new"),
+        HostObjectOp::New => rt(Calls, 2, "cljn_host_object_new"),
         HostObjectOp::Class => rt(Calls, 1, "cljn_host_object_class"),
         HostObjectOp::IsHost => shape(
             Pure,
@@ -150,8 +150,8 @@ pub(super) fn host_object(op: HostObjectOp) -> Shape {
 pub(super) fn regex(op: RegexOp) -> Shape {
     match op {
         RegexOp::Compile => rt(Compute, 1, "cljn_regex_compile"),
-        RegexOp::Find => rt(Compute, 3, "cljn_regex_find"),
-        RegexOp::Matches => rt(Compute, 2, "cljn_regex_matches"),
+        RegexOp::Find => rt(Calls, 3, "cljn_regex_find"),
+        RegexOp::Matches => rt(Calls, 2, "cljn_regex_matches"),
         RegexOp::Slice => rt(Compute, 3, "cljn_regex_slice"),
         RegexOp::Next => rt(State, 2, "cljn_regex_next"),
     }

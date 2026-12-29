@@ -92,8 +92,8 @@ help:
 		"  compatibility            Verifica a matriz de compatibilidade A–E" \
 		"  reader-syntax-coverage   Mede suporte do Reader Clojure 1.12.5" \
 		"  bootstrap-inventory      Regera specs/BOOTSTRAP_INVENTORY.md" \
-		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv e confere a coluna gc" \
-		"  runtime-abi-gc           Escreve a coluna gc de runtime/abi.tsv a partir do grafo de chamadas" \
+		"  runtime-abi              Regera runtime/01_abi.c a partir de runtime/abi.tsv e confere as colunas gc e effects" \
+		"  runtime-abi-gc           Escreve as colunas gc e effects de runtime/abi.tsv a partir do grafo de chamadas" \
 		"  runtime-inventory        Regera specs/RUNTIME_MODULE_INVENTORY.md e config/runtime-inventory.tsv" \
 		"  runtime-inventory-check  Falha quando o inventário do runtime C está desatualizado" \
 		"  runtime-modules-check    Gate de promoção do runtime modular (inventário, módulos, relatório de link)" \
@@ -392,7 +392,7 @@ runtime-abi:
 	CLJN_BLESS_RUNTIME_ABI=1 $(CARGO) test -q -p clojure-codegen --lib the_generated_prototypes_are_the_table
 	python3 scripts/runtime-abi-gc.py --check
 
-# Writes the GC-effect column of runtime/abi.tsv from the runtime's call graph (#1263).
+# Writes the GC-effect and call-effect columns of runtime/abi.tsv from the runtime's call graph (#1263, #502).
 runtime-abi-gc:
 	python3 scripts/runtime-abi-gc.py
 

@@ -83,12 +83,13 @@ def mismatches(table: str, allocators: set[str]) -> list[str]:
 
 
 def with_effects(table: str, allocators: set[str]) -> str:
-    """`table` with every row's `gc` column set from `allocators`."""
+    """`table` with every row's `gc` column set from `allocators`; the other
+    columns are kept."""
     lines = []
     for line in table.splitlines():
         if line and not line.startswith("#"):
-            columns = line.split("\t")[:4]
-            columns.append(effect(columns[0], columns[1], allocators))
+            columns = line.split("\t")
+            columns[4:5] = [effect(columns[0], columns[1], allocators)]
             line = "\t".join(columns)
         lines.append(line)
     return "\n".join(lines) + "\n"

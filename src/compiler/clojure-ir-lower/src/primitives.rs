@@ -17,7 +17,10 @@
 //!
 //! Effects are conservative: an operation that may realize a lazy sequence,
 //! hash or compare a user value, or call a function argument has every effect
-//! ([`Class::Calls`]).
+//! ([`Class::Calls`]). Each row includes the throw, I/O and state effects
+//! that `runtime/abi.tsv` derives for its symbols (#502, D51), which also
+//! count paths the call graph cannot rule out, such as `conj` reaching a
+//! user hash.
 
 mod core;
 mod families;
