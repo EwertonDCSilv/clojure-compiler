@@ -168,10 +168,6 @@ fn a_join_reached_only_by_recur_or_throw_is_not_created() {
 #[test]
 fn unsupported_constructs_name_their_owner() {
     for (source, message) in [
-        (
-            "(try 1)",
-            "main: try ainda não tem lowering para o IR (#503)",
-        ),
         // Functions lower before main, so the lambda body fails first.
         (
             "(fn [x] (map? x))",
@@ -278,7 +274,7 @@ fn the_coverage_map_names_every_ast_family() {
         (Ast::Local(0), None),
         (Ast::Recur(Vec::new()), None),
         (throw, None),
-        (try_call, Some(503)),
+        (try_call, None),
         (call, None),
         (Ast::Capture(0), None),
         (Ast::GlobalRef(0), Some(504)),

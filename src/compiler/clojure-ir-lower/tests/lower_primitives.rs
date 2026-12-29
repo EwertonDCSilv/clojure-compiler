@@ -102,14 +102,13 @@ fn every_primitive_lowers_to_its_row_symbols_or_names_its_owner() {
             }
         }
     }
-    // Only `try` (#503) and the three inline tag tests (#505) remain.
+    // Only the three inline tag tests (#505) remain.
     let tag_tests = [
         Prim::Query(QueryOp::PersistentVectorP),
         Prim::HostObject(HostObjectOp::IsHost),
         Prim::MapP,
     ];
-    let mut expected = vec![(Prim::Try, 503)];
-    expected.extend(tag_tests.map(|prim| (prim, 505)));
+    let expected: Vec<_> = tag_tests.map(|prim| (prim, 505)).into();
     assert_eq!(unsupported, expected);
 }
 

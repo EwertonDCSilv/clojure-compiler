@@ -7,10 +7,16 @@
 //! row follows the direct path's call order ([`super::sequences`]). No fast
 //! path is emitted here; optimizing passes and the backend own them. Each call
 //! declares the row's effects, which include every symbol's minimum.
+//!
+//! `try` (#503, D52) is the call `cljn_try(body, catch, finally)` over the
+//! thunks the analyzer builds, as on the direct path. The thunks are closures
+//! of their own IR functions, so the caller does not see the handlers; the
+//! call has every effect, which roots the values live across it, and the
+//! runtime saves and restores the frame base and roots the thrown value.
 
 use super::{Flow, Lowerer};
 use crate::error::{LowerError, LowerErrorKind};
-use crate::primitives::{descriptor, FastPath, PrimDescriptor, PrimPath};
+use crate::primitives::{descriptor, Control, FastPath, PrimDescriptor, PrimPath};
 use clojure_analyzer::{Ast, Prim, QueryOp};
 use clojure_ir::{Constant, Effects, InstructionKind, Representation, ValueId};
 use clojure_span::Span;
@@ -62,7 +68,8 @@ impl Lowerer<'_> {
             }
             PrimPath::Inline { fast, slow } => self.slow_path(call, fast, slow, values),
             PrimPath::Sequence(_) => self.sequence_call(call, values),
-            PrimPath::Control(_) => Err(call.defect(self, "controle fora do lowering")),
+            PrimPath::Control(Control::Try) => Ok(self.runtime(call, "cljn_try", values)),
+            PrimPath::Control(Control::Throw) => Err(call.defect(self, "throw fora do terminador")),
         }
     }
 

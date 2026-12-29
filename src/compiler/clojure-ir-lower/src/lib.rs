@@ -13,7 +13,8 @@
 //! [`descriptor`] catalogs every concrete primitive operation (#500, D44–D45):
 //! its arity, result fact, minimum effects, error class, and the path the direct
 //! backend takes. [`PRIMITIVES`] lists the operations. The lowering turns each
-//! primitive call into runtime calls of its row's symbols (#1435, D50).
+//! primitive call into runtime calls of its row's symbols (#1435, D50), and
+//! `try` into the runtime call `cljn_try` over its thunks (#503, D52).
 //!
 //! # Examples
 //!

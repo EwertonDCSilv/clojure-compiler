@@ -132,7 +132,8 @@ pub enum FastPath {
 pub enum Control {
     /// `throw`: the IR `Throw` terminator.
     Throw,
-    /// `try` over body, catch, and finally closures: IR regions (#503).
+    /// `try` over body, catch, and finally closures: the runtime call
+    /// `cljn_try`, whose handlers stay in the closures (#503, D52).
     Try,
 }
 

@@ -32,7 +32,6 @@ pub(crate) fn unsupported(ast: &Ast) -> Option<(&'static str, u32)> {
         | Ast::SetLit(_)
         | Ast::MapLit(_) => None,
         Ast::Call { callee, .. } => match callee {
-            Callee::Prim(Prim::Try) => Some(("try", 503)),
             Callee::Prim(prim) | Callee::ProvenFixnumPrim(prim) if is_type_test(*prim) => {
                 Some(("teste de tipo de primitiva", 505))
             }

@@ -76,6 +76,8 @@ The current opt-in slice delivers:
   capture reads;
 - the lowering of primitive calls through the catalog (#1435): runtime calls of each
   operation's row, without fast paths, and computed collection literals;
+- the lowering of `try`, `catch`, and `finally` (#503) as the runtime call
+  `cljn_try` over closures of the analyzer's thunks;
 - the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
   the 242 concrete primitive operations (§6.4.1);
 - active conformance execution in either mode; and
@@ -270,7 +272,7 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-**Implemented model (#496); lowering partly implemented (#499, #501, #1435), Planned (#503, #504).** The IR is a
+**Implemented model (#496); lowering partly implemented (#499, #501, #1435, #503), Planned (#504).** The IR is a
 control-flow graph with block parameters rather than implicit AST nesting or mutable
 local slots:
 
@@ -455,7 +457,7 @@ map. No construct is silently left in the AST.
 | `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500) | **Implemented** (#1435) except inline tag tests: #505 |
 | `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
 | `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
-| `Prim::Try` | exception regions | #497, #503 |
+| `Prim::Try` | `RuntimeCall cljn_try` over closures | **Implemented** (#503, D52) |
 | `MakeRecord`, `RegisterMethod`, `RegisterMulti` | runtime calls | #504 |
 
 `LoadConstant` declares the effects of the backend's constant cache: the evaluation
@@ -504,6 +506,33 @@ declaring the row's effects:
   adds a tag-test instruction with its final lowering.
 - **Fast paths:** they belong to later optimizing passes and the backend.
 
+`try` (#503, D52). The analyzer turns `(try body (catch …) (finally …))` into
+`Prim::Try` over three thunks: a body closure, a one-argument handler that selects by
+class and rethrows when no class matches, and a cleanup closure. A missing handler or
+cleanup is nil. The lowering keeps the direct path's call: each thunk is a
+`MakeClosure` of its own IR function, or a nil constant, and the operation is
+`RuntimeCall cljn_try(body, catch, finally)` with every effect. The caller sees
+neither the handler nor the unwind edge, so the lowering emits no region (§6.5).
+Optimizations inside the body run on the thunk's function.
+
+The runtime (`runtime/100_exceptions.c`) owns the frame base and the thrown value in
+every transition:
+
+| Transition | Frame base | Thrown value |
+| --- | --- | --- |
+| entry | a `Handler` saves the shadow-stack depth, the no-GC nesting, and the previous handler | — |
+| body returns | the handler is popped; `finally` runs with the result pushed on the shadow stack | — |
+| body throws | the `longjmp` restores the saved depth and nesting, pops the handler, and re-arms the stack guard | `exception_value`, a permanent root |
+| catch runs | when a `finally` exists, under a second handler saved the same way | passed to the handler |
+| catch throws, or no class matches | the second handler restores the depth | pushed on the shadow stack while `finally` runs, then rethrown |
+| no catch | — | pushed on the shadow stack while `finally` runs, then rethrown |
+| `finally` throws | the exception propagates to the enclosing handler | the new exception replaces it |
+
+On the caller's side, the call is a safepoint, so the root plan roots its three
+closure operands, along with every heap value live after it. An exception that leaves
+`cljn_try` unwinds the caller's frame too, through an enclosing handler that restores
+its own saved depth.
+
 #### 6.4.1 Primitive catalog
 
 `clojure-ir-lower` owns the primitive taxonomy (D44 of #500). `descriptor(prim)`
@@ -532,7 +561,7 @@ The path matrix:
 | `ByArity` | 3 | a runtime symbol chosen by argument count |
 | `Inline { fast, slow }` | 24 | an inline fast path (fixnum arithmetic with an overflow edge, comparison, division, equality, bounds-checked `nth`, keyword lookup, count, type test) that keeps every `slow` runtime symbol for its guard failures |
 | `Sequence` | 12 | an ordered sequence of runtime calls |
-| `Control` | 2 | `Throw` and `Try`, which become terminators and regions (§6.5) |
+| `Control` | 2 | `Throw`, which becomes the `Throw` terminator (§6.5), and `Try`, which becomes the call `cljn_try` (§6.4) |
 
 Only `ProcessControl` is `Fatal`. Operations that may run Clojure code declare every
 effect: forcing a lazy sequence (`first`, `rest`, `seq`), protocol and multimethod

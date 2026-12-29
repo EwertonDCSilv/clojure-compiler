@@ -9,6 +9,12 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-ir-lower` lowers `try`, `catch`, and `finally` (#503). No build uses the
+  lowering yet.
+  - As on the direct path, the analyzer's three thunks become closures, a missing
+    clause is nil, and the operation is the runtime call `cljn_try` with every effect.
+  - The runtime keeps owning the handler, the frame base, and the thrown value. The
+    caller roots the closures and every heap value live across the call.
 - `runtime/abi.tsv` gains a sixth column with each function's throw, I/O, and state
   effects (#502). Generated code is unchanged.
   - `make runtime-abi-gc` derives it from the runtime's call graph, together with the
