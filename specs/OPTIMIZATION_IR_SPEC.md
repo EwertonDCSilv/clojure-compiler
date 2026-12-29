@@ -803,6 +803,11 @@ Roots (#507). The backend runs `plan_roots` on each function, and the strict ver
   `CoreFast` or `InlineCall` after it, before the call (#510, #1455, #1456);
 - leaves the frame at every return; a `throw` leaves it to the runtime's unwinding.
 
+A function without planned slots opens no frame. It stores its cached `gc_sp` in the
+global at every return: a call flushes `gc_sp` with its pushes and pops them only in
+the cached copy, so without that store the global kept the pushes of the last call
+and a loop of such calls overflowed the shadow stack.
+
 An argument loaded from `argv` gets no slot, because the caller roots `argv` for the
 whole call (D61 of #510). Before planning, the backend records in each function's
 `argv_callees` the callees of its direct calls with a tagged entry (#1464). An

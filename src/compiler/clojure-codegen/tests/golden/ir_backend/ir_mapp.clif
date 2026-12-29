@@ -18,6 +18,9 @@ block2:
     v7 = symbol_value.i64 gv1
     v8 = load.i64 notrap aligned v7
     v15 -> v8
+    v47 -> v8
+    v45 -> v47
+    v44 -> v45
     v10 = iconst.i64 1
     v11 = icmp.i64 eq v1, v10  ; v10 = 1
     brif v11, block4, block5
@@ -67,5 +70,7 @@ block7(v20: i8):
     v41 = iconst.i64 10
     v42 = iconst.i64 6
     v43 = select v20, v41, v42  ; v41 = 10, v42 = 6
+    v46 = symbol_value.i64 gv1
+    store.i64 notrap aligned v45, v46
     return v43
 }

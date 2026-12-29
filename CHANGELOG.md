@@ -363,6 +363,15 @@ tags.
 
 ### Fixed
 
+- Under `--ir-pipeline integral`, a function without root slots that calls a
+  tagged function through `argv` no longer leaves that call's arguments on the
+  shadow stack when it returns. The IR backend now stores its cached `gc_sp` at
+  every return of such a function, as leaving a frame does. Before, every call
+  leaked the pushed arguments, and the slots kept their objects alive: the
+  Cormen `04-bellman-ford` at scale 25 peaked at 129 MB instead of 5 MB, and a
+  loop of two million calls of `(defn total [v] (reduce + 0 v))` overflowed
+  the shadow stack. #1464 had left more functions without slots. The bug itself
+  dates from #508.
 - The IR root plan no longer keeps dead heap objects reachable through its frame
   slots (#1457). After placing the stores, planning stores nil into each slot whose
   value is dead at the next safepoint, on the slow path only at a checked

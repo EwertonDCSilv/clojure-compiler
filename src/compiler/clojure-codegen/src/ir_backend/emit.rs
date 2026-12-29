@@ -384,9 +384,24 @@ impl<'f> Emitter<'_, 'f> {
             FunctionAbi::Tagged => self.tagged(value)?,
             FunctionAbi::Private { .. } => self.operand(value)?.value,
         };
-        self.generator.leave_frame();
+        self.leave();
         self.generator.builder.ins().return_(&[value]);
         Ok(())
+    }
+
+    /// Leaves the root frame before a return, or, in a function without one,
+    /// publishes the cached `gc_sp`.
+    ///
+    /// GC: a call flushes `gc_sp` with its pushes and pops them only in the
+    /// cached copy, so without a frame, whose exit stores its base, the global
+    /// would keep the pushes of the last call. Every push is popped before a
+    /// return, so the cached value is the one the function found.
+    fn leave(&mut self) {
+        if self.generator.frame_base.is_some() {
+            self.generator.leave_frame();
+        } else {
+            self.generator.flush_sp();
+        }
     }
 
     /// The words of `arguments` for the private entry `target`: an argument
@@ -513,7 +528,7 @@ impl<'f> Emitter<'_, 'f> {
         // INVARIANT: the arity error never returns; leaving the frame keeps
         // every return balanced all the same.
         let nil = self.generator.konst(NIL);
-        self.generator.leave_frame();
+        self.leave();
         self.generator.builder.ins().return_(&[nil]);
         Ok(())
     }

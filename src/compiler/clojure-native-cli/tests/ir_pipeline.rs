@@ -17,6 +17,8 @@
 //! - comparisons fused into their branches (#1463), arguments the call
 //!   roots through `argv` (#1464), and values that share a root slot or keep
 //!   a slow-path store (#1465) match under GC stress;
+//! - a function without a root frame that calls through `argv` returns with
+//!   the shadow stack as it found it, so a loop of calls does not overflow it;
 //! - an uncaught exception exits the same way on both pipelines;
 //! - the flag stays out of the help, as ADR-0034 D2 requires.
 
@@ -171,6 +173,14 @@ const FUSED_AND_SHARED: &str = r#"(defn sgn [v x] (let [w (conj v x)] (cond (< x
 (defn grid [n] (loop [y 0 acc 0] (if (< y n) (recur (inc y) (loop [x 0 acc acc] (if (< x n) (recur (inc x) (+ acc (mandel (- (/ (* 3.0 x) n) 2.0) (- (/ (* 2.0 y) n) 1.0)))) acc))) acc)))
 (defn reuse [v] (let [a (conj v 1) b (count (conj a 2)) c (conj v 3) d (count (conj c 4))] [b d (* 1.5 b) (peek c)]))
 (println (args [] 1) (walk [] 300) (grid 12) (reuse [9]))
+"#;
+
+/// A function whose values are all rooted by the calls that push them, so it
+/// has no root frame (#1464), called two million times: each call to
+/// `reduce` pushes its three arguments, which must be gone when `total`
+/// returns, or the shadow stack overflows.
+const FRAMELESS: &str = r#"(defn total [v] (reduce + 0 v))
+(println (loop [i 0 acc 0] (if (< i 2000000) (recur (inc i) (+ acc (total [i 1]))) acc)))
 "#;
 
 const FAILING: &str = "(defn f [x] (/ 10 x))\n(println (f 2))\n(println (f 0))\n";
@@ -392,6 +402,23 @@ fn fused_branches_and_shared_root_slots_match_under_gc_stress() {
         assert_eq!(integral.stderr, direct.stderr, "stress {stress}");
         assert_eq!(integral.status.code(), direct.status.code());
     }
+}
+
+#[test]
+fn a_function_without_a_root_frame_leaves_the_shadow_stack_balanced() {
+    if !have_cc() {
+        return;
+    }
+    let dir = build_both(FRAMELESS);
+    let direct = run(dir.path(), "direct", "0");
+    assert_eq!(String::from_utf8_lossy(&direct.stdout), "2000001000000\n");
+    let integral = run(dir.path(), "integral", "0");
+    assert_eq!(
+        String::from_utf8_lossy(&integral.stderr),
+        String::from_utf8_lossy(&direct.stderr)
+    );
+    assert_eq!(integral.stdout, direct.stdout);
+    assert_eq!(integral.status.code(), direct.status.code());
 }
 
 #[test]

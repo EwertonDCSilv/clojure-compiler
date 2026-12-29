@@ -17,7 +17,9 @@
 //! content of its slot at each safepoint it crosses, and that no safepoint
 //! sees a slot that retains a dead value. The emitter opens one
 //! frame of those slots in the entry, before any branch, and leaves it at
-//! every return.
+//! every return. A function without slots has no frame; it stores its cached
+//! `gc_sp` at every return instead, since a call's pops change only the
+//! cached copy.
 
 use clojure_ir::{plan_roots, verify_function, Function, VerifyOptions};
 
