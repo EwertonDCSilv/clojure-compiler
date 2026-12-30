@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `clojure-native build --print-build-config` prints the effective build
+  configuration, as `key=value` lines: the IR pipeline, the IR mode, the
+  experiment, the Cranelift level, the JVM bridge, the JDK emulation and the
+  arguments. It builds nothing (#1474). The benchmark runners record it for
+  each measured compiler. `cracking/run.sh --csv` (and so Cormen and
+  Exercism), `cormen/compare-ir.sh`, `lisp/compare.sh` and
+  `rewrite-clj/run.sh` write it with the compiler SHA-256 and the repository
+  state, `dirty` included, to `<raw>.metadata.txt`, and the reports summarize
+  it per side. A wrapper that injects `--ir-pipeline integral` therefore shows
+  up in the report, which before named only the revision.
 - ADR-0035 (#1169) proposes a non-moving young generation for the slab heap:
   sticky mark bits, a 512-byte card-marking write barrier (`GC_WRITE`), promotion
   at the first minor collection, and a mandatory `CLJN_GC_VERIFY` mode that checks
@@ -504,7 +514,10 @@ tags.
   `payroll-protocol`, `card-records` and `file-tree-protocol` went from
   +3.1%, +1.1% and +3.1% instructions over the direct pipeline to −2.2%,
   −4.1% and −2.2%, and the first two from 5.1 MB to 2.0 MB of peak RSS,
-  the direct pipeline's.
+  the direct pipeline's. A core function passed as a value, as in
+  `(reduce + 0 v)`, is one too (#1475): a frameless function called 30
+  million times with it went from 37.87 G instructions, over the direct
+  pipeline's 37.11 G, to 34.65 G.
 - The fallback call of a core function with an inline fixnum path, such as
   `bit-and`, is a cold block on both pipelines (#1468), as the checked
   arithmetic fallbacks became in #1516. Cranelift emits it after the hot code,

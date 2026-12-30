@@ -202,19 +202,22 @@ fn capture_free_functions_passed_to_reduce_do_not_allocate() {
 }
 
 /// The body shared by the two tests of capture-free functions passed to
-/// `reduce`.
+/// `reduce`: a var, a `fn` literal and a core function used as a value
+/// (`+`, #1475).
 const FUNCTIONS_PASSED_TO_REDUCE: &str = "(def pair [1 2])\n\
      (defn add [a x] (+ a x))\n\
      (defn spin [n]\n  \
        (loop [i 0 acc 0]\n    \
          (if (< i n)\n      \
-           (recur (inc i) (+ acc (reduce add 0 pair) (reduce (fn [a x] (+ a x)) 0 pair)))\n      \
+           (recur (inc i) (+ acc (reduce add 0 pair) (reduce (fn [a x] (+ a x)) 0 pair)\n      \
+                             (reduce + 0 pair)))\n      \
            acc)))";
 
 #[test]
 fn integral_capture_free_functions_passed_to_reduce_do_not_allocate() {
     // #1470: the integral pipeline also builds once a capture-free `fn`
-    // literal that `reduce` only calls, as the direct path does (#480).
+    // literal that `reduce` only calls, as the direct path does (#480). A
+    // core function used as a value, such as `+`, is one too (#1475).
     let growth = growth_kib_built(
         "reduce-function-constant-integral",
         ("", FUNCTIONS_PASSED_TO_REDUCE),

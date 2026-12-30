@@ -251,6 +251,26 @@ make benchmarks-cormen CORMEN_ARGS="--opt-level speed"
 `--extreme` e `--scale N` criam fontes temporárias; os arquivos `.clj` versionados não
 são alterados.
 
+Every runner records how each measured compiler builds (#1474):
+`cracking/run.sh` with `--csv` (and so the Cormen and Exercism suites),
+`cormen/compare-ir.sh`, `lisp/compare.sh` and `rewrite-clj/run.sh`.
+- **Metadata file:** it is written next to the raw samples, as
+  `<raw>.metadata.txt`, in `key=value` lines from `benchmarks/build-config.sh`:
+  - `git_head`;
+  - `git_worktree`, which is `dirty` when the tree has changes;
+  - for each side, the compiler path and SHA-256 and the output of
+    `<compiler> build --print-build-config <flags>`. That output gives the IR
+    pipeline, the IR mode, the experiment, the Cranelift level, the JVM bridge,
+    the JDK emulation and the arguments, and the command builds nothing.
+- **Report:** the same configuration is summarized per side, and the revision
+  carries `-dirty` when the tree has changes.
+- **Wrappers:** a wrapper that injects flags into `build`, such as
+  `--ir-pipeline integral`, passes them on to `--print-build-config`, so they
+  show up. The SHA-256 is that of the wrapper file, so a wrapper should name the
+  binary it runs.
+- **Older compilers:** a compiler older than the flag records
+  `build_config=unavailable`.
+
 ### Execute um caso isolado
 
 Todo arquivo do catálogo pode ser compilado diretamente. Por exemplo:

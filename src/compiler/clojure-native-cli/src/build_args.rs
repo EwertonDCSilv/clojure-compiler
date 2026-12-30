@@ -117,14 +117,41 @@ const IR_PIPELINE: EnumFlag = EnumFlag {
 /// `--ir-opt safe` or an `--ir-dump-fn` without `--ir-dump`; then the message
 /// of an integral pipeline with an option it would ignore.
 pub(crate) fn parse(args: &[String]) -> Result<BuildArgs, String> {
+    let (build, path) = scan(args)?;
+    let path =
+        path.ok_or_else(|| "uso: clojure-native build <arquivo.clj> [-o saída]".to_string())?;
+    checked(BuildArgs { path, ..build })
+}
+
+/// Parses `args` as [`parse`] does, except that the source file is optional:
+/// without one, `path` is empty. `--print-build-config` reports the options
+/// of a build without building it (#1474).
+///
+/// # Errors
+///
+/// Returns the messages of [`parse`], except the usage line.
+pub(crate) fn parse_options(args: &[String]) -> Result<BuildArgs, String> {
+    let (build, path) = scan(args)?;
+    checked(BuildArgs {
+        path: path.unwrap_or_default(),
+        ..build
+    })
+}
+
+/// Applies every argument of `args` in order and returns the options with the
+/// positional source file, if any.
+fn scan(args: &[String]) -> Result<(BuildArgs, Option<String>), String> {
     let mut build = BuildArgs::default();
     let mut path = None;
     let mut i = 0;
     while i < args.len() {
         i += parse_one(args, i, &mut build, &mut path)?;
     }
-    build.path =
-        path.ok_or_else(|| "uso: clojure-native build <arquivo.clj> [-o saída]".to_string())?;
+    Ok((build, path))
+}
+
+/// `build` after the checks of option combinations.
+fn checked(build: BuildArgs) -> Result<BuildArgs, String> {
     check_ir_dump(&build)?;
     check_ir_pipeline(&build)?;
     Ok(build)

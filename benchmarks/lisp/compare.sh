@@ -8,6 +8,8 @@ set -euo pipefail
 
 # shellcheck source=benchmarks/lisp/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=benchmarks/build-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../build-config.sh"
 CONTROL="$ROOT/target/release/clojure-native"
 CANDIDATE="$ROOT/target/release/clojure-native"
 AA=0
@@ -118,14 +120,29 @@ measure_program() {
   record "$raw" "$name" sbcl 1 "$WORK/sbcl/sbcl-benches-$name"
 }
 
-# Prints compiler $1 relative to the repository, followed by flags $2.
+# Prints the report summary of side $1, compiler $2 with flags $3: its
+# effective build configuration, wrapper flags included (#1474).
 describe() {
-  echo "${1#"$ROOT/"}${2:+ $2}"
+  # shellcheck disable=SC2086 # flags are a list of build options.
+  build_config_summary "$1" "$2" $3
+}
+
+# Writes the repository state and both sides' build configuration next to
+# raw TSV $1.
+write_metadata() {
+  {
+    printf 'schema=clojure-compiler-benchmark-v1\nsuite=lisp\n'
+    git_state_lines "$ROOT"
+    # shellcheck disable=SC2086 # flags are a list of build options.
+    build_config_lines control "$CONTROL" $CONTROL_FLAGS
+    # shellcheck disable=SC2086 # flags are a list of build options.
+    build_config_lines candidate "$CANDIDATE" $CANDIDATE_FLAGS
+  } >"${1%.tsv}.metadata.txt"
 }
 
 main() {
   parse_args "$@"
-  local compiler raw="$OUT/ab-raw.tsv" gate_args=()
+  local compiler raw="$OUT/ab-raw.tsv" gate_args=() revision
   for compiler in "$CONTROL" "$CANDIDATE"; do
     [[ -x "$compiler" ]] || { echo "compilador ausente: $compiler" >&2; exit 1; }
   done
@@ -134,15 +151,17 @@ main() {
     trap 'rm -rf "$WORK"' EXIT
   fi
   mkdir -p "$WORK" "$OUT"
+  revision="$(git_revision_label "$ROOT")"
+  write_metadata "$raw"
   build_all
   printf 'name\tside\tpair\tinstructions\ttask_clock_ms\n' >"$raw"
   while read -r name; do measure_program "$raw" "$name"; done < <(program_names)
   [[ -n "$MILESTONE" ]] && gate_args+=(--milestone "$MILESTONE")
   [[ -n "$CORMEN_REPORT" ]] && gate_args+=(--cormen-report "$CORMEN_REPORT")
   python3 "$SUITE/gate.py" "$raw" "$SUITE/programs.tsv" "$OUT/ab-report.md" "${gate_args[@]}" \
-    --context "controle=$(describe "$CONTROL" "$CONTROL_FLAGS")" \
-    --context "candidato=$(describe "$CANDIDATE" "$CANDIDATE_FLAGS")" \
-    --context "revisão=$(git -C "$ROOT" rev-parse --short HEAD)" \
+    --context "controle=$(describe control "$CONTROL" "$CONTROL_FLAGS")" \
+    --context "candidato=$(describe candidate "$CANDIDATE" "$CANDIDATE_FLAGS")" \
+    --context "revisão=$revision" \
     --context "CPU=taskset -c $CPU; pares=$PAIRS"
 }
 

@@ -588,6 +588,7 @@ pre-release-check:
 test-pre-release-check:
 	python3 tests/scripts/pre-release-check.py
 	python3 tests/scripts/benchmark-artifacts.py
+	python3 tests/scripts/benchmark_build_config.py
 
 # Manual Protobuf lifecycle: one port and systemd unit for load and monitoring.
 protobuf-build: release

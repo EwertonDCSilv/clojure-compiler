@@ -15,6 +15,7 @@ use clojure_span::SourceMap;
 use std::process::ExitCode;
 
 mod build_args;
+mod build_config;
 mod build_reports;
 mod command_thread;
 mod data_readers;
@@ -45,6 +46,7 @@ fn run_command(args: &[String]) -> ExitCode {
             print_usage();
             ExitCode::SUCCESS
         }
+        Some("build") if build_config::requested(&args[1..]) => cmd_build_config(&args[1..]),
         Some("build") => cmd_build(&args[1..]),
         Some(other) => {
             eprintln!("comando desconhecido: {other}\n");
@@ -237,6 +239,21 @@ pub(crate) fn core_forms(
         .map_err(|d| format!("erro interno no core.clj compilável:\n{}", d.render(sm)))?;
     forms.extend(resources::resource_forms(resource_roots, sm)?);
     Ok(forms)
+}
+
+/// `build --print-build-config …`: prints the effective configuration of the
+/// other `build` arguments and builds nothing (#1474).
+fn cmd_build_config(args: &[String]) -> ExitCode {
+    match build_config::report(args) {
+        Ok(report) => {
+            print!("{report}");
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `build <file>`: parses the flags; reads the compiled core, resources,

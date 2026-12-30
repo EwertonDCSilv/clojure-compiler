@@ -38,6 +38,8 @@ AA=0
 CONTROL="$RELEASE"
 CANDIDATE="$RELEASE"
 SOURCES=(--source-path "$HERE/upstream/rewrite-clj/src" --source-path "$HERE/vendor" --source-path "$HERE/src")
+# shellcheck source=benchmarks/build-config.sh
+source "$HERE/../build-config.sh"
 
 usage() {
   cat <<'EOF'
@@ -172,8 +174,21 @@ run_engines() {
   done < <(cases)
 }
 
+# Writes the metadata of raw file $1: the repository, then the build
+# configuration of each side "${@:2}", given as `side=compiler` (#1474).
+write_metadata() {
+  local raw="$1" item
+  shift
+  {
+    printf 'schema=clojure-compiler-benchmark-v1\nsuite=rewrite-clj\n'
+    git_state_lines "$ROOT"
+    for item in "$@"; do build_config_lines "${item%%=*}" "${item#*=}"; done
+  } >"${raw%.tsv}.metadata.txt"
+}
+
 context_args() {
-  printf '%s\n' --context "revisão=$(git -C "$ROOT" rev-parse --short HEAD)" \
+  printf '%s\n' --context "revisão=$(git_revision_label "$ROOT")" \
+    --context "compilador=$(build_config_summary native "$CANDIDATE")" \
     --context "rewrite-clj=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["rewrite-clj.commit"])' "$HERE/manifest.json")" \
     --context "limites=memória $MEMORY_MAX, ${TIMEOUT} s por processo; nativo em taskset -c $CPU"
   ((WITH_JVM)) && printf '%s\n' --context "JVM=$(java -version 2>&1 | head -1)"
@@ -183,9 +198,10 @@ context_args() {
 
 run_default() {
   local program context=()
+  mapfile -t context < <(context_args)
+  write_metadata "$OUT/raw.tsv" "native=$CANDIDATE"
   for program in 06_random_forms 07_extreme; do build native "$CANDIDATE" "$program"; done
   run_engines "$OUT/raw.tsv"
-  mapfile -t context < <(context_args)
   python3 "$HERE/report.py" "$OUT/raw.tsv" "$OUT/report.md" "${context[@]}"
 }
 
@@ -200,6 +216,9 @@ ab_sample() {
 
 run_compare() {
   local raw="$OUT/ab-raw.tsv" catalog="$WORK/catalog.tsv" name program args pair
+  local revision
+  revision="$(git_revision_label "$ROOT")"
+  write_metadata "$raw" "control=$CONTROL" "candidate=$CANDIDATE"
   for program in 06_random_forms 07_extreme; do
     build control "$CONTROL" "$program"
     build candidate "$CANDIDATE" "$program"
@@ -221,8 +240,9 @@ run_compare() {
   done < <(cases)
   python3 "$ROOT/benchmarks/lisp/gate.py" "$raw" "$catalog" "$OUT/ab-report.md" \
     --suite rewrite-clj \
-    --context "controle=${CONTROL#"$ROOT/"}" --context "candidato=${CANDIDATE#"$ROOT/"}" \
-    --context "revisão=$(git -C "$ROOT" rev-parse --short HEAD)" \
+    --context "controle=$(build_config_summary control "$CONTROL")" \
+    --context "candidato=$(build_config_summary candidate "$CANDIDATE")" \
+    --context "revisão=$revision" \
     --context "CPU=taskset -c $CPU; pares=$PAIRS; limites=memória $MEMORY_MAX, ${TIMEOUT} s"
 }
 
