@@ -50,8 +50,6 @@ pub(crate) enum MapLayout {
     Literal,
     /// `hash-map`: a hash map whatever its size (#1112).
     Hash,
-    /// Record fields: an array map in field order whatever its size.
-    Fields,
 }
 
 /// The raw flags of the `cljn_map_unique` call that finishes a map of `len`
@@ -66,7 +64,6 @@ pub(crate) fn map_unique_flags(
     let hash = match layout {
         MapLayout::Literal => len > MAP_ARRAY_MAX,
         MapLayout::Hash => true,
-        MapLayout::Fields => false,
     };
     if distinct && !hash {
         return None;
@@ -110,10 +107,36 @@ pub(crate) fn keys_statically_distinct<'a>(keys: impl IntoIterator<Item = &'a As
     })
 }
 
+/// Whether a set literal of `items` can be built once per site (#1477): a
+/// non-empty literal of pairwise distinct constants, as `keys_statically_distinct`
+/// counts them, such as the quoted class set of a `catch`. The JVM also keeps
+/// such a literal as one constant object.
+fn cacheable_set(items: &[Ast]) -> bool {
+    !items.is_empty() && keys_statically_distinct(items)
+}
+
 impl FnGen<'_> {
     /// Builds a set of `items` with net-zero shadow-stack depth, handling
-    /// repeated items by `duplicates`.
+    /// repeated items by `duplicates`. A literal that [`cacheable_set`]
+    /// accepts is built on its first evaluation and loaded from its
+    /// constant-cache slot afterwards; others are built each time.
     pub(crate) fn gen_set(
+        &mut self,
+        items: &[Ast],
+        duplicates: DuplicateKeys,
+    ) -> Result<CValue, Diagnostic> {
+        if duplicates == DuplicateKeys::Throw && cacheable_set(items) {
+            if let Some(id) = self.next_const.fresh() {
+                return self
+                    .cached_site(id, |generator| generator.gen_set_build(items, duplicates));
+            }
+        }
+        self.gen_set_build(items, duplicates)
+    }
+
+    /// Builds a set of `items` at each evaluation, as [`Self::gen_set`]
+    /// describes.
+    fn gen_set_build(
         &mut self,
         items: &[Ast],
         duplicates: DuplicateKeys,

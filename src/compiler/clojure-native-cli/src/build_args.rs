@@ -144,8 +144,9 @@ fn check_ir_dump(build: &BuildArgs) -> Result<(), String> {
 }
 
 /// Rejects the integral pipeline with an option that only the direct
-/// pipeline honors: it runs no pass, so `--ir-opt safe`, an experiment and an
-/// IR dump would be ignored instead of applied.
+/// pipeline honors: it runs only the SCCP facts (#1163), not the safe
+/// profile, so `--ir-opt safe`, an experiment and an IR dump would be ignored
+/// instead of applied.
 fn check_ir_pipeline(build: &BuildArgs) -> Result<(), String> {
     let codegen = &build.codegen;
     if codegen.ir_pipeline != Some(IrPipeline::Integral) {

@@ -9,6 +9,7 @@ mod analysis;
 mod builder;
 mod core_fast;
 mod exceptions;
+mod facts;
 mod inline_op;
 mod model;
 mod passes;
@@ -20,6 +21,9 @@ mod root_clears;
 mod root_placement;
 mod root_stores;
 mod runtime_table;
+mod sccp;
+mod sccp_apply;
+mod sccp_transfer;
 mod slot_coloring;
 mod slow_paths;
 mod verify;
@@ -31,6 +35,7 @@ pub use analysis::{compute_liveness, plan_roots, Liveness};
 pub use builder::FunctionBuilder;
 pub use core_fast::CoreFastOp;
 pub use exceptions::{Invoke, Region, RegionId};
+pub use facts::{DesiredRepresentation, Fact, Interval, TypeSet, FIXNUM_MAX, FIXNUM_MIN};
 pub use inline_op::InlineOp;
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
@@ -43,6 +48,8 @@ pub use program::{
     Module, PoolItem,
 };
 pub use runtime_table::{verify_runtime_calls, RuntimeDescriptor, RuntimeTable};
+pub use sccp::{analyze, Facts};
+pub use sccp_apply::{propagate_facts, verify_facts, FactReport};
 pub use slow_paths::may_be_boxed_numbers;
 pub use verify::{verify_function, VerifyError, VerifyOptions};
 pub use verify_module::verify_module;

@@ -1,7 +1,8 @@
 //! Contract of the lowering of globals, records, method registration, and
 //! dispatch stubs (#504): `def` globals initialize in source order and every
-//! read is a state read, never a constant; a record builds its field map and
-//! `cljn_make_record` as the direct path does; registrations keep their order
+//! read is a state read, never a constant; a record is allocated with the
+//! constant vector of its field keywords and filled field by field, as the
+//! direct path does (ADR-0036); registrations keep their order
 //! relative to the calls between them; and a protocol or multimethod stub
 //! forwards its arguments to the runtime dispatcher.
 
@@ -91,25 +92,34 @@ fn globals_initialize_in_source_order_and_every_read_reads_state() {
 }
 
 #[test]
-fn a_record_builds_its_field_map_then_the_record() {
+fn a_record_is_allocated_with_its_constant_keys_then_filled() {
     let module = lowered("(defrecord R [a b]) (defn f [x] (->R x 2))");
-    let f = events(function(&module, "->R"));
-    let built: Vec<_> = f
-        .iter()
-        .skip_while(|event| *event != "cljn_map_alloc")
-        .map(String::as_str)
+    let constructor = function(&module, "->R");
+    let built: Vec<_> = events(constructor)
+        .into_iter()
+        .skip_while(|event| event != "cljn_record_alloc")
         .collect();
     assert_eq!(
         built,
         [
-            "cljn_map_alloc",
-            "cljn_map_init",
-            "cljn_map_init",
-            "cljn_make_record"
+            "cljn_record_alloc",
+            "cljn_record_set_field",
+            "cljn_record_set_field"
         ],
         "{}",
         print_module(&module)
     );
+    let loads_keys = constructor
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .any(|instruction| matches!(instruction.kind, InstructionKind::LoadConstant(_)));
+    assert!(loads_keys, "{}", print_module(&module));
+    let stores = effects_of(
+        constructor,
+        |kind| matches!(kind, InstructionKind::RuntimeCall { symbol, .. } if symbol == "cljn_record_set_field"),
+    );
+    assert_eq!(stores, [Effects::WRITES_STATE; 2]);
 }
 
 #[test]

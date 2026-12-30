@@ -1,0 +1,12 @@
+id = "c.clojure_core.catch_class_sets_and_symbol_hashes"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A constant set literal, such as the class set of a `catch`, is built once per site and a plain symbol caches its hasheq (#1477): catch clauses over ExceptionInfo, ArithmeticException, IllegalArgumentException, RuntimeException and Exception, nested and repeated throws, the identity of a quoted set at one site, and the hashes of symbols with and without metadata keep the JVM 1.12.8 results, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1477"
+namespace = "clojure.core"

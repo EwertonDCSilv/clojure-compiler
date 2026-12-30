@@ -390,6 +390,13 @@ tags.
 
 ### Fixed
 
+- `dissoc` of a declared field of a record returns a plain map of the other
+  entries, keeping the metadata, as on the JVM, instead of throwing
+  `ClassCastException` (#1177). `count` of a record with more than eight
+  entries counts them all.
+- A set literal of distinct constants, such as `'#{a b}`, is one object per
+  site, as on the JVM: `identical?` of two evaluations of the same literal is
+  true (#1477).
 - `subvec` throws `IndexOutOfBoundsException` for bounds outside
   0 <= start <= end <= count, as on the JVM, instead of an `ex-info` with
   `:kind :index-out-of-bounds`. A `double` or bigint bound is
@@ -433,6 +440,46 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The integral IR pipeline propagates value facts through each function before
+  planning its roots (#1163): a sparse conditional analysis of type classes and
+  fixnum intervals, refined on the edges of comparisons, type tests and
+  conditions. A branch the facts decide becomes a jump, and a copy, checked
+  operation or loop parameter proven a fixnum gets the `FixnumTagged`
+  representation, so the operations that use it drop their tag guards and it
+  needs no root slot. A counter bounded by a constant, such as that of
+  `(dotimes [i 1000] …)`, is proven a fixnum; checked arithmetic keeps its
+  overflow check. `clojure_ir::verify_facts` rejects a fixnum representation
+  without a justifying fact.
+- A record keeps one slot per declared field and an extension map for the
+  other keys (ADR-0036, #1177). `(->P a b)` is one allocation instead of a
+  record and a field map, and a keyword read of a field compares the field
+  keywords by identity instead of searching a map. The runtime ABI replaces
+  `cljn_make_record` with `cljn_record_alloc` and `cljn_record_set_field`.
+  A vector literal of fixnums, booleans, nil and keywords, such as the
+  record's field keys, is built once per site.
+- Heap slabs that stay idle, with no object allocated in them, for two
+  consecutive collections return to the system once the idle slabs outnumber
+  those in use by more than four, so a heap that shrank by more than half
+  gives the surplus back (#1170). The newest slab of a size class stays, and
+  the slots of a returned slab leave the class's free list first. A slab whose
+  objects all die young is in use, so short-lived garbage keeps its slabs and
+  maps none at each collection; the slab sweep is out of line, so its loop
+  keeps the dead-object mask in a register. The runtime module manifest names
+  the collector's fragments as its own item, `GC_FRAGMENTS`, inside `core`;
+  the link plan does not change.
+- Objects of up to 544 bytes, instead of 512, live in the GC's slab size
+  classes (#1175). A full HAMT node (536 bytes) is now a slab slot, so
+  building and dropping maps and sets no longer calls `malloc` and `free` per
+  node. Text inside a string object stays limited to 480 bytes, so a growing
+  string does not open a slab in every size class.
+- A `catch` no longer rebuilds and rehashes its class set at each throw
+  (#1477).
+  - A set literal of distinct constants, as the class set of a `catch`
+    clause, is built on its first evaluation and kept in the constant cache.
+  - A symbol without metadata caches its hasheq in its header on the first
+    hash.
+  - Creating a host object, such as an `ex-info`, reads its field vector
+    without a `nth` call per field.
 - `subvec` of a persistent vector copies its range in the runtime
   (`cljn_subvec`, #1478) instead of a Clojure loop of `nth` and `conj!`. A range
   of at most 32 items is one wrapper, root and tail. The copy keeps no

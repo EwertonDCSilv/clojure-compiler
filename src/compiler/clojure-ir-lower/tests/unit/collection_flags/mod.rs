@@ -32,18 +32,3 @@ fn a_small_literal_map_of_distinct_keys_needs_no_unique_call() {
         Some(UNIQUE_THROW | UNIQUE_DISTINCT | UNIQUE_HASH)
     );
 }
-
-#[test]
-fn a_record_field_map_stays_an_array_map_of_any_size() {
-    let names: Vec<Ast> = (0..9).map(|i| Ast::Keyword(format!("f{i}"))).collect();
-    let keys: Vec<&Ast> = names.iter().collect();
-    assert_eq!(
-        map_flags(MapKind::Fields, Duplicates::LastWins, &keys),
-        None
-    );
-    let repeated = [&names[0], &names[0]];
-    assert_eq!(
-        map_flags(MapKind::Fields, Duplicates::LastWins, &repeated),
-        Some(0)
-    );
-}

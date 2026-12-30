@@ -56,7 +56,9 @@ Value cljn_host_object_new(Value cls, Value fields) {
     if (!cljn_truthy(cljn_vectorp(fields))) {
         die("objeto do host: campos devem ser um vetor");
     }
-    int64_t n = FIX(cljn_count(fields));
+    /* A transient vector shares the PVec element layout (00_types.c). */
+    PVec *items = (PVec *)fields;
+    int64_t n = items->count;
     if (n > HOST_SLOTS) {
         die("objeto do host: campos demais");
     }
@@ -66,7 +68,7 @@ Value cljn_host_object_new(Value cls, Value fields) {
     gc_sp -= 2;
     GC_INIT(o->cls, cls);
     for (int64_t i = 0; i < HOST_SLOTS; i++) {
-        GC_INIT(o->slots[i], i < n ? cljn_nth(fields, MK_FIX(i)) : NIL); /* nth of a vector allocates nothing */
+        GC_INIT(o->slots[i], i < n ? pv_nth(items, i) : NIL); /* pv_nth allocates nothing (#1477) */
     }
     return (Value)o;
 }

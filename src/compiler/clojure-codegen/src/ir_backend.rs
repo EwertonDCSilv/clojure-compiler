@@ -19,9 +19,15 @@
 //! on a non-fixnum operand or an overflow. The backend reuses the emission
 //! context [`crate::FnGen`] and its operation helpers (ADR-0034 D6).
 //!
+//! Before its roots are planned, each function is rewritten with its SCCP facts
+//! (#1163, [`clojure_ir::propagate_facts`]): branches the facts decide become
+//! jumps, and a value proven a fixnum gets the `FixnumTagged` representation,
+//! so the checked operations that use it drop their tag guards.
+//!
 //! Every check runs before any code is emitted, so a rejected module produces
 //! diagnostics and no object:
-//! - the module must pass `verify_module`;
+//! - the module must pass `verify_module`, and each rewritten function
+//!   `verify_function` and `verify_facts`;
 //! - every construct must be in the subset, or the diagnostic names the issue
 //!   that owns it (#1384 exception regions; #513 guards; #516 unboxed
 //!   results);

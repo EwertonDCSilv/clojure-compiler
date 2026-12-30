@@ -1,0 +1,10 @@
+[:P {:x 1, :y 2}] [:P {:x 1, :y 2, :z 3}] [:P {:x 5, :y 6, :k 7}] 1 2 :none 3 2 3 3
+[:P {:x 10, :y 2}] [:P {:x 1, :y 2, :z 30}] {:y 2} false [:P {:x 1, :y 2}] true [:P {:x 1, :y 2}]
+([:x 1] [:y 2] [:z 3]) (:x :y :z) (1 2 3) true true false [:x 1] nil
+true false false true false true
+{:x 1, :y 2, :z 3} [[:x 1] [:y 2] [:z 3]] [:P {:x 9, :y 2}] [:P {:x 1, :y 2, :w 4}] [:P {:x 1, :y 20, :n 1}] {:x 1, :z 3}
+{:m 1} {:m 1} {:m 1} false true true
+[:Wide {:e 5, :g 7, :c 3, :j 10, :h 8, :b 2, :d 4, :f 6, :i 9, :a 1}] 20 10 9 true
+12 20 true 7
+true true
+[:P {:x 1000, :y 499500}]

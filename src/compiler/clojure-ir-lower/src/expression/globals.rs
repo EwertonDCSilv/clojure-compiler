@@ -3,16 +3,15 @@
 //! A global read is a `GlobalRead` that reads state: it is never a constant,
 //! since a later `def` or registration may run between two reads. A `def` is
 //! a `GlobalDefine` that writes state, in source order, and yields nil. A
-//! record builds its field map as the direct path does (an array map in
-//! declaration order, a repeated field keeping its last value) and then
-//! `cljn_make_record`. Registering a protocol or multimethod implementation,
+//! record is built as on the direct path (ADR-0036): `cljn_record_alloc` with
+//! the constant vector of its field keywords, then `cljn_record_set_field` per
+//! field. Registering a protocol or multimethod implementation,
 //! or a multimethod's dispatch function, is a runtime call that may run any
 //! code, so it keeps its order relative to every call around it.
 
 use super::calls::CALL;
 use super::primitive::PrimitiveCall;
 use super::{Flow, Lowerer};
-use crate::collection_flags::{Duplicates, MapKind};
 use crate::error::LowerError;
 use crate::primitives::descriptor;
 use clojure_analyzer::{Ast, Prim};
@@ -49,36 +48,48 @@ impl Lowerer<'_> {
         Ok(Some(self.nil()))
     }
 
-    /// Builds a record of `type_name` from `fields`, evaluated in order.
+    /// Builds a record of `type_name` from `fields`, evaluated in order
+    /// (ADR-0036): `cljn_record_alloc` with the constant vector of the field
+    /// keywords, then one `cljn_record_set_field` per field, as on the direct
+    /// path.
     pub(super) fn make_record(
         &mut self,
         type_name: &str,
         fields: &[(String, Ast)],
     ) -> Result<Flow, LowerError> {
-        let pairs: Vec<Ast> = fields
+        let values: Vec<Ast> = fields.iter().map(|(_, value)| value.clone()).collect();
+        let Some(values) = self.values(&values)? else {
+            return Ok(None);
+        };
+        let names = fields
             .iter()
-            .flat_map(|(name, value)| [Ast::Keyword(name.clone()), value.clone()])
+            .map(|(name, _)| Ast::Keyword(name.clone()))
             .collect();
-        // The field map is a `hash-map` call with the record's layout.
+        let Some(keys) = self.expression(&Ast::VecLit(names))? else {
+            return Ok(None);
+        };
+        let Some(type_key) = self.expression(&Ast::Keyword(type_name.to_owned()))? else {
+            return Ok(None);
+        };
         let call = PrimitiveCall {
             prim: Prim::HashMap,
             row: descriptor(Prim::HashMap),
-            arguments: &pairs,
+            arguments: &[],
             span: None,
         };
-        let Some(values) = self.values(&pairs)? else {
-            return Ok(None);
-        };
-        let map = self.hash_map(&call, values, MapKind::Fields, Duplicates::LastWins);
-        let type_key = self.expression(&Ast::Keyword(type_name.to_owned()))?;
-        let Some(type_key) = type_key else {
-            return Ok(None);
-        };
-        Ok(Some(self.runtime(
-            &call,
-            "cljn_make_record",
-            vec![type_key, map],
-        )))
+        let record = self.runtime(&call, "cljn_record_alloc", vec![type_key, keys]);
+        for (index, value) in values.into_iter().enumerate() {
+            let index = self.untagged(index as i64);
+            let kind = InstructionKind::RuntimeCall {
+                symbol: "cljn_record_set_field".to_owned(),
+                arguments: vec![record, index, value],
+            };
+            // The store neither allocates nor throws (`noalloc none` in
+            // abi.tsv); writing state keeps it in order and alive.
+            self.builder
+                .append_effect(kind, Effects::WRITES_STATE, None);
+        }
+        Ok(Some(record))
     }
 
     /// Registers `implementation` for `key` of method `method_id`; yields nil.

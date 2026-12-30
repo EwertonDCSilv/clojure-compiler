@@ -20,11 +20,17 @@ static Map *map_obj(int64_t n) {
 }
 /*
  * The entries of map or record `coll` as a fresh list of `[k v]` vectors, in the
- * order `keys` uses, or EMPTY (issue #316).
+ * order `keys` uses, or EMPTY (issue #316); a record lists its fields first
+ * (ADR-0036).
  * GC: `coll` must be rooted by the caller. Allocates n vectors and n cells. O(n).
  */
+static Value record_part_seq(Value rec, int part); /* fwd (60_records_and_dispatch.c) */
+static Value record_dissoc(Value rec, Value key);   /* fwd (60_records_and_dispatch.c) */
 static Value map_entry_seq(Value coll) {
-    Value map = obj_type(coll) == T_RECORD ? ((Record *)coll)->map : coll;
+    if (obj_type(coll) == T_RECORD) {
+        return record_part_seq(coll, 2);
+    }
+    Value map = coll;
     if (obj_type(map) == T_SMAP) {
         return sorted_seq(map, 2);
     }
@@ -343,12 +349,16 @@ static Value arraymap_without(Value map, Value k) {
  *
  * A hash map path-copies the removal and stays a hash map, as on the JVM
  * (#1112); an array map keeps its other pairs in order. Missing keys return
- * the original map. A receiver that is not a map throws the JVM's
- * ClassCastException (#1063). GC: the caller roots `map` and `k`.
+ * the original map. A record follows record_dissoc (ADR-0036). A receiver
+ * that is not a map throws the JVM's ClassCastException (#1063). GC: the
+ * caller roots `map` and `k`.
  */
 Value cljn_map_dissoc(Value map, Value k) {
     if (map == NIL) {
         return NIL;
+    }
+    if (obj_type(map) == T_RECORD) {
+        return record_dissoc(map, k);
     }
     if (!is_map(map)) {
         die_cast("clojure.lang.IPersistentMap", NULL, map, "dissoc: esperava mapa");
@@ -370,7 +380,7 @@ Value cljn_map_keys(Value map) {
     if (map == NIL) {
         return NIL;
     }
-    if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
+    if (obj_type(map) == T_RECORD) return empty_as_nil(record_part_seq(map, 0));
     require_entry_source(map, "keys: esperava mapa");
     if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 0));
     Value acc = EMPTY;
@@ -415,7 +425,7 @@ Value cljn_map_vals(Value map) {
     if (map == NIL) {
         return NIL;
     }
-    if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
+    if (obj_type(map) == T_RECORD) return empty_as_nil(record_part_seq(map, 1));
     require_entry_source(map, "vals: esperava mapa");
     if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 1));
     Value acc = EMPTY;

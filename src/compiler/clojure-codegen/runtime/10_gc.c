@@ -270,9 +270,12 @@ CLJN_INTERNAL Obj *obj_alloc(size_t size, int type) {
     return o;
 }
 
-/* Longest text stored inside its Str object (#479): the object then still fits
- * the largest small size class, so short text costs no malloc and no free. */
-#define STR_INLINE_MAX (SZC_MAX - sizeof(Str))
+/* Longest text stored inside its Str object (#479): the object then fits a
+ * small size class of at most 512 bytes, so short text costs no malloc and no
+ * free. Fixed rather than derived from SZC_MAX, which grew past 512 bytes only
+ * for the HAMT nodes (#1175). */
+#define STR_INLINE_MAX (512 - sizeof(Str))
+_Static_assert(512 <= SZC_MAX, "inline text fits a size class");
 /* Whether `s` keeps its text inside the object rather than in an owned buffer. */
 /* Whether symbol, string or keyword `o` is a MetaSym (#987). Pure. */
 static int sym_meta_p(const Obj *o) { return o->type == T_SYM && o->hash == SYM_META_FLAG; }
@@ -331,7 +334,7 @@ CLJN_INTERNAL Str *str_obj_alloc(int type, size_t len) {
 static Value sym_with_meta(Value sym, Value meta) {
     size_t len = ((const Str *)sym)->len;
     MetaSym *ms;
-    if (len <= SZC_MAX - sizeof(MetaSym)) {
+    if (len <= STR_INLINE_MAX + sizeof(Str) - sizeof(MetaSym)) {
         ms = (MetaSym *)obj_alloc(sizeof(MetaSym) + len, T_SYM);
         ms->s.data = (char *)(ms + 1);
     } else {
@@ -513,6 +516,9 @@ static inline __attribute__((always_inline)) void gc_mark_with(Value v, const in
             Record *r = (Record *)v;
             GC_MARK_CHILD(r->type_name);
             GC_MARK_CHILD(r->map);
+            GC_MARK_CHILD(r->keys);
+            GC_MARK_CHILD(r->meta);
+            for (int64_t i = 0; i < r->n; i++) GC_MARK_CHILD(r->vals[i]);
             return;
         } else if (o->type == T_HOST) {
             v = gc_mark_host_tail((HostObject *)v, sets_old);

@@ -1637,12 +1637,12 @@ impl<'a> FnGen<'a> {
     ///
     /// GC: the accumulator remains rooted during trie allocation.
     fn gen_vec(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
-        // ADR-0009: an all-immediate immutable literal is constructed once and
-        // cached by site.
+        // ADR-0009: an immutable literal of immediates and keywords is
+        // constructed once and cached by site (ADR-0036).
         let all_const = !items.is_empty()
             && items
                 .iter()
-                .all(|it| matches!(it, Ast::Int(_) | Ast::Bool(_) | Ast::Nil));
+                .all(|it| matches!(it, Ast::Int(_) | Ast::Bool(_) | Ast::Nil | Ast::Keyword(_)));
         if all_const {
             if let Some(id) = self.next_const.fresh() {
                 return self.gen_const_vec(id, items);
@@ -1650,11 +1650,25 @@ impl<'a> FnGen<'a> {
         }
         self.gen_vec_build(items)
     }
-    /// Loads or initializes an immediate-only vector literal cache site.
+    /// Loads or initializes the cache site of a vector literal of immediates
+    /// and keywords.
     ///
     /// A newly constructed vector becomes a permanent GC root. The function
     /// does not push its result, matching `gen_vec`.
     fn gen_const_vec(&mut self, id: u32, items: &[Ast]) -> Result<CValue, Diagnostic> {
+        self.cached_site(id, |generator| generator.gen_vec_build(items))
+    }
+
+    /// The value of constant-cache slot `id`, built by `build` and registered
+    /// on the first evaluation, loaded from the slot afterwards (ADR-0009).
+    ///
+    /// GC: a registered value is a permanent root of `cljn_const_cache`. The
+    /// result is not pushed; `build` must leave the shadow stack as it found it.
+    pub(crate) fn cached_site(
+        &mut self,
+        id: u32,
+        build: impl FnOnce(&mut Self) -> Result<CValue, Diagnostic>,
+    ) -> Result<CValue, Diagnostic> {
         let gv = self.data_ref(self.rt.const_cache_data);
         let base = self.builder.ins().symbol_value(self.ptr, gv);
         let slot = self.builder.ins().iadd_imm_s(base, (id as i64) * 8);
@@ -1668,7 +1682,7 @@ impl<'a> FnGen<'a> {
             .brif(nz, merge, &[cached.into()], build_b, &[]);
         self.builder.switch_to_block(build_b);
         self.builder.seal_block(build_b);
-        let built = self.gen_vec_build(items)?;
+        let built = build(self)?;
         let id_v = self.builder.ins().iconst(types::I64, id as i64);
         self.call_void(self.rt.const_register, &[id_v, built]);
         self.builder.ins().jump(merge, &[built.into()]);
@@ -1746,22 +1760,36 @@ impl<'a> FnGen<'a> {
         self.named_value(name, NamedKind::Keyword)
     }
 
-    /// Builds a record with net-zero shadow-stack depth.
+    /// Builds a record with net-zero shadow-stack depth (ADR-0036): the field
+    /// values in order, then `cljn_record_alloc` with the site's constant
+    /// vector of field keywords, then one `cljn_record_set_field` per field.
+    ///
+    /// GC: the values, the keys and the type name stay rooted across the
+    /// allocation; `cljn_record_set_field` does not allocate, so the fields
+    /// are filled after the roots are popped, as `gen_make_fn` fills `freev`.
     fn gen_make_record(
         &mut self,
         type_name: &str,
         fields: &[(String, Ast)],
     ) -> Result<CValue, Diagnostic> {
-        let pairs: Vec<(Ast, Ast)> = fields
+        let mut values = Vec::with_capacity(fields.len());
+        for (_, value) in fields {
+            values.push(self.spill_arg(value)?);
+        }
+        let names: Vec<Ast> = fields
             .iter()
-            .map(|(fname, val)| (Ast::Keyword(fname.clone()), val.clone()))
+            .map(|(name, _)| Ast::Keyword(name.clone()))
             .collect();
-        let map_val = self.gen_map(&pairs, DuplicateKeys::LastWins, MapLayout::Fields)?;
-        self.gc_push_val(map_val);
+        let keys = self.gen_vec(&names)?;
+        self.gc_push_val(keys);
         let tn = self.make_kw_value(type_name);
         self.gc_push_val(tn);
-        let rec = self.call2(self.rt.make_record, tn, map_val);
-        self.gc_popn(2);
+        let rec = self.call2(self.rt.record_alloc, tn, keys);
+        self.gc_popn(values.len() + 2);
+        for (index, value) in values.into_iter().enumerate() {
+            let index = self.builder.ins().iconst(types::I64, index as i64);
+            self.call_void(self.rt.record_set_field, &[rec, index, value]);
+        }
         Ok(rec)
     }
 

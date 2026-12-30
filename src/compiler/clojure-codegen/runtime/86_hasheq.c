@@ -225,6 +225,20 @@ static uint32_t double_hasheq(double d) {
     return (uint32_t)(bits ^ (bits >> 32));
 }
 
+/* Symbol.hasheq of symbol `s`, cached in `h.hash` of a plain symbol (#1477).
+ * INVARIANT: `h.hash` of a symbol is 0 (plain, not yet hashed),
+ * SYM_META_FLAG (a MetaSym, never cached) or the cached hash of a plain
+ * symbol, which is always above SYM_META_FLAG: a hash of 0 or 1 is
+ * recomputed on each call. The text never changes, so the cache never goes
+ * stale. O(len) on the first call, O(1) afterwards; allocates nothing. */
+static uint32_t symbol_hasheq(Str *s) {
+    uint32_t cached = s->h.hash;
+    if (cached > SYM_META_FLAG) return cached;
+    uint32_t h = named_text_hasheq(s->data, s->len);
+    if (cached == 0 && h > SYM_META_FLAG) s->h.hash = h;
+    return h;
+}
+
 /* The JVM's hasheq of heap scalar `v` in `*out`, returning 1, or 0 when this
  * fragment has no formula for its type. Pure. */
 static int heap_scalar_hasheq(Value v, uint32_t *out) {
@@ -241,11 +255,7 @@ static int heap_scalar_hasheq(Value v, uint32_t *out) {
             *out = murmur_hash_int(java_string_hash(s->data, s->len));
             return 1;
         }
-        case T_SYM: {
-            const Str *s = (const Str *)v;
-            *out = named_text_hasheq(s->data, s->len);
-            return 1;
-        }
+        case T_SYM: *out = symbol_hasheq((Str *)v); return 1;
         case T_KW: *out = ((const Obj *)v)->hash; return 1; /* cached at interning */
         case T_FN: *out = (uint32_t)((uintptr_t)v >> 3); return 1;
         default: return 0;

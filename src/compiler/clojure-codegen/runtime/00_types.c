@@ -97,21 +97,25 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
 /* Header of every heap object: `type` is its T_* tag, `mark` its OBJ_* flags
  * (OBJ_OLD for every object; the mark of a small object is in its slab's bitmap),
  * `szc` the size class whose free list recycles it (0 for a direct
- * allocation), `hash` the cached hasheq of a keyword, and `next_all` links the
- * free slots of a class and the large objects. */
+ * allocation), `hash` the cached hasheq of a keyword or plain symbol, and
+ * `next_all` links the free slots of a class and the large objects. */
 typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
-    uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag; T_VEC: VEC_ENTRY_FLAG */
+    uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); plain T_SYM: hasheq cached on first hash (#1477); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag; T_VEC: VEC_ENTRY_FLAG */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 
 /* Non-moving allocator (11_gc_heap.c, #1316): objects of at most SZC_MAX bytes
  * live in slabs segregated by 16-byte size class and swept by bitmap; larger ones
- * are direct allocations with szc == 0. */
+ * are direct allocations with szc == 0. SZC_MAX covers a full HAMT node (an
+ * MNode of 64 slots, 536 bytes), so building and dropping maps and sets needs
+ * no malloc and free (#1175), and no more: each size class costs a slab's
+ * bitmap and object pages once it holds an object, so a program whose objects
+ * span many sizes, such as a growing string, would pay that per class. */
 #define SZC_GRAN 16
-#define SZC_MAX 512
+#define SZC_MAX 544
 #define NSZC (SZC_MAX / SZC_GRAN + 1)
 /* Object and byte counts: an allocation budget or the allocations charged to it. */
 typedef struct { size_t objects, bytes; } GcBudget;
@@ -200,9 +204,10 @@ _Static_assert(offsetof(Obj, hash) == 4, "Obj hash layout");
 _Static_assert(offsetof(Str, len) == 16, "Str length layout");
 _Static_assert(offsetof(Str, data) == 24, "Str data layout");
 /* A T_SYM carrying metadata (ADR-0028 G7, #987): a Str followed by its metadata
- * map, marked by SYM_META_FLAG in `h.hash`, which symbols do not otherwise use.
- * Inline text follows this struct instead of the Str header. INVARIANT: plain
- * symbols, including the interned constants of generated code, keep hash 0. */
+ * map, marked by SYM_META_FLAG in `h.hash`. Inline text follows this struct
+ * instead of the Str header. INVARIANT: `h.hash` of a plain symbol, including
+ * the interned constants of generated code, is 0 or its cached hasheq, which
+ * is above SYM_META_FLAG (symbol_hasheq in 86_hasheq.c, #1477). */
 typedef struct { Str s; Value meta; } MetaSym;
 #define SYM_META_FLAG 1u
 typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fields are GC edges. */
@@ -246,12 +251,18 @@ _Static_assert(offsetof(Fn, code) == 16, "inline Fn.code offset");
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
 typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
-typedef struct { Obj h; Value type_name; Value map; } Record; /* defrecord: nome + mapa */
+/* defrecord (ADR-0036): `vals[i]` holds declared field `keys[i]`, where `keys`
+ * is the vector of the field keywords, shared by the records of one site, or NIL
+ * when `n` is 0. `map` holds the extension entries `assoc` adds, NIL when there
+ * are none. INVARIANT: no extension key is a declared field; `meta` is the
+ * record's metadata or NIL. */
+typedef struct { Obj h; Value type_name; Value map; Value keys; Value meta; int64_t n; Value vals[]; } Record;
 /* Large map HAMT: HMap owns count/root, MNode is bitmap-indexed, and MColl is a
  * same-hash collision node. Maps promote after MAP_ARRAY_MAX pairs. */
 #define MAP_ARRAY_MAX 8
 typedef struct { Obj h; int64_t count; Value root; Value meta; } HMap; /* T_HMAP/T_HSET: count, root MNode, metadata (#962). */
 typedef struct { Obj h; uint32_t bitmap; Value arr[]; } MNode; /* 2*popcount slots */
+_Static_assert(sizeof(MNode) + 64 * sizeof(Value) <= SZC_MAX, "a full HAMT node fits a size class (#1175)");
 typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n */
 #define MNODEKEY ((Value)26)  /* imediato reservado: "este slot guarda um sub-nó" */
 #define MNOTFOUND ((Value)42) /* sentinela interno de "não encontrado" */

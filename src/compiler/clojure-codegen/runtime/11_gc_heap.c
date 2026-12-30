@@ -6,7 +6,10 @@
  * aligned to its size, whose header holds one allocation and one mark bit per
  * 16-byte granule, set at the granule where an object starts. A larger object
  * is a direct allocation (`szc == 0`) on the large-object list, with its mark
- * in its header. Slabs are never returned to the system.
+ * in its header. A slab that a collection finds idle, without any object,
+ * HEAP_RELEASE_AFTER times in a row stays on its class, its slots listed,
+ * until the idle slabs outnumber those in use by HEAP_IDLE_SPARE: then the
+ * surplus goes back to the system (heap_release_idle, #1170).
  *
  * Marks are sticky (ADR-0035, #1173): a collection marks (gc_mark through
  * heap_test_and_mark), then sweeps every slab by its bitmaps (heap_after_mark):
@@ -58,6 +61,7 @@ typedef struct HeapSlab {
     uint32_t granules;        /* granules per object: the size class */
     uint32_t first;           /* granule index of the first object */
     uint32_t limit;           /* granule index past the last object bumped */
+    uint32_t empty_sweeps;    /* consecutive sweeps that found it idle, no object allocated (#1170) */
 } HeapSlab;
 
 /* ABI: src/inline_alloc.rs sets allocation bits inline with this layout (#1172). */
@@ -86,6 +90,8 @@ static inline uint8_t *heap_cards(HeapSlab *s) {
 }
 
 static HeapSlab *heap_slabs[NSZC]; /* every slab of each class, newest first */
+/* Slabs mapped from the system since the start. Test introspection. */
+static size_t heap_mapped_slabs = 0;
 /* Each class's free slots, in cljn_alloc_state for the inline allocation (#1172). */
 #define freelist (cljn_alloc_state.freelist)
 static Obj *heap_large = NULL; /* direct allocations, linked by next_all */
@@ -132,8 +138,9 @@ static int heap_test_and_mark(Obj *o) {
  * twice the size, then the misaligned head and the tail are unmapped. Its
  * pages are resident only once written, so a slab's bitmaps cost memory only
  * for the granules in use. Fatal when the mapping fails.
- * Ownership: the heap keeps the region for the program's life. */
+ * Ownership: the heap keeps the region until heap_unmap_slab. */
 static void *heap_map_slab(void) {
+    heap_mapped_slabs++;
     size_t span = 2 * HEAP_SLAB_BYTES;
     char *raw = mmap(NULL, span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (raw == MAP_FAILED) {
@@ -149,7 +156,8 @@ static void *heap_map_slab(void) {
 }
 
 /* A new empty slab for objects of `granules` granules, pushed on its class.
- * Fatal on OOM. Ownership: the heap keeps the slab for the program's life. */
+ * Fatal on OOM. Ownership: the heap keeps the slab until heap_release_idle
+ * returns it. */
 static HeapSlab *heap_new_slab(unsigned granules) {
     HeapSlab *s = (HeapSlab *)heap_map_slab(); /* Zeroed: empty bitmaps. */
     s->granules = granules;
@@ -160,9 +168,29 @@ static HeapSlab *heap_new_slab(unsigned granules) {
     return s;
 }
 
+/* Sweeps a slab must stay idle before it may return to the system (#1170).
+ * The hysteresis keeps a class whose population swings around a slab boundary
+ * from unmapping a slab it needs again at the next collection. */
+#define HEAP_RELEASE_AFTER 2
+/* Count in `empty_sweeps` whether the sweep of `s` found it idle: `used` is
+ * whether it freed a dead object or kept a survivor, so whether an object was
+ * allocated in it since the last sweep (#1170). */
+static inline void heap_note_idle(HeapSlab *s, int used) {
+    if (used) {
+        s->empty_sweeps = 0;
+    } else if (s->empty_sweeps < HEAP_RELEASE_AFTER) {
+        s->empty_sweeps++; /* saturates, below HEAP_CONDEMNED */
+    }
+}
+
 /* Free the dead objects of `s`, those allocated and unmarked: finalize each
  * that owns a native resource, clear its allocation bit and put its slot on
- * the class's free list. The marks stay, as the survivors are old, unless
+ * the class's free list, and count in `empty_sweeps` whether the slab was
+ * idle: no allocation bit before the sweep, so neither a survivor nor an
+ * object allocated since the last sweep. A slab whose objects all die young
+ * is not idle, so a program of short-lived garbage keeps its slabs and their
+ * free-list slots (#1170).
+ * The marks stay, as the survivors are old, unless
  * `clear`, a constant in each of the two instances heap_sweep_slab selects
  * between. One pass over the bitmap words, touching only the headers of the
  * dead (#1372). The slots freed go in
@@ -175,11 +203,13 @@ static inline __attribute__((always_inline)) void heap_sweep_slab_with(HeapSlab 
     Obj **tail = &head;
     Obj *listed = head;
     size_t words = (s->limit + 63) / 64;
+    uint64_t live = 0;
     for (size_t w = 0; w < words; w++) {
         uint64_t *alloc = heap_alloc_word(s, w);
         uint64_t *mark = heap_mark_word(s, w);
         uint64_t dead = *alloc & ~*mark;
         *alloc ^= dead;
+        live |= *alloc;
         if (clear) {
             *mark = 0;
         }
@@ -194,11 +224,17 @@ static inline __attribute__((always_inline)) void heap_sweep_slab_with(HeapSlab 
             tail = &o->next_all;
         }
     }
+    int used = tail != &head || live != 0;
     *tail = listed;
     freelist[s->granules] = head;
+    heap_note_idle(s, used);
 }
-/* heap_sweep_slab_with with `clear` a constant, so no word tests it. */
-static void heap_sweep_slab(HeapSlab *s, int clear) {
+/* heap_sweep_slab_with with `clear` a constant, so no word tests it. Out of
+ * line, so the loop over the dead objects gets the registers of a whole
+ * function rather than what the collection around it leaves: inlined, a
+ * change elsewhere in gc_finish_collection (NSZC, #1175) spilled the dead
+ * mask to the stack, two more instructions per dead object. */
+static __attribute__((noinline)) void heap_sweep_slab(HeapSlab *s, int clear) {
     if (clear) {
         heap_sweep_slab_with(s, 1);
     } else {
@@ -232,6 +268,96 @@ static size_t heap_sweep_large(int clear) {
     return live;
 }
 
+/* Idle slabs kept beyond one per slab in use (heap_release_idle). A
+ * collection's budget grows with the live heap (gc_budget_after), so a phase
+ * between two collections fills about the slabs in use plus the few of the
+ * base budget: a steady program unmaps none, and a heap that shrank by more
+ * than half returns the surplus. */
+#define HEAP_IDLE_SPARE 4
+/* empty_sweeps of a slab heap_release_idle chose to return. */
+#define HEAP_CONDEMNED UINT32_MAX
+/* Slabs returned to the system since the start. Test introspection. */
+static size_t heap_released_slabs = 0;
+
+/* Unmap slab `s`, which no object and no free-list slot uses. Fatal when
+ * munmap fails. */
+static void heap_unmap_slab(HeapSlab *s) {
+    if (munmap(s, HEAP_SLAB_BYTES) != 0) {
+        die("munmap do heap falhou");
+    }
+}
+/* Whether slab `s` of class `c` is idle enough to return: idle for the last
+ * HEAP_RELEASE_AFTER sweeps and not the class's newest slab, which the bump
+ * allocator fills. A slab holding an object is never idle: its last sweep
+ * found an allocation bit. Pure. */
+static int heap_slab_idle(const HeapSlab *s, unsigned c) {
+    return s != heap_slabs[c] && s->empty_sweeps >= HEAP_RELEASE_AFTER;
+}
+/* The idle slabs of class `c` and, added to `*all`, all its slabs. Pure but
+ * for `*all`. O(slabs of `c`). */
+static size_t heap_idle_slabs(unsigned c, size_t *all) {
+    size_t idle = 0;
+    for (HeapSlab *s = heap_slabs[c]; s; s = s->next) {
+        idle += (size_t)heap_slab_idle(s, c);
+        ++*all;
+    }
+    return idle;
+}
+/* Condemn up to `budget` idle slabs of class `c`; returns how many. */
+static size_t heap_condemn(unsigned c, size_t budget) {
+    size_t n = 0;
+    for (HeapSlab *s = heap_slabs[c]; s && n < budget; s = s->next) {
+        if (heap_slab_idle(s, c)) {
+            s->empty_sweeps = HEAP_CONDEMNED;
+            n++;
+        }
+    }
+    return n;
+}
+/* Unlist the slots of the condemned slabs of class `c`, so the INVARIANT on
+ * slots below `limit` holds for the slabs that stay, then unmap them.
+ * O(free list of `c` plus its slabs). */
+static void heap_return_condemned(unsigned c) {
+    Obj **pp = &freelist[c];
+    while (*pp) {
+        if (heap_slab_of(*pp)->empty_sweeps == HEAP_CONDEMNED) {
+            *pp = (*pp)->next_all;
+        } else {
+            pp = &(*pp)->next_all;
+        }
+    }
+    HeapSlab **sp = &heap_slabs[c];
+    while (*sp) {
+        HeapSlab *s = *sp;
+        if (s->empty_sweeps == HEAP_CONDEMNED) {
+            *sp = s->next;
+            heap_unmap_slab(s);
+            heap_released_slabs++;
+        } else {
+            sp = &s->next;
+        }
+    }
+}
+/* After a sweep: when the idle slabs exceed those in use plus
+ * HEAP_IDLE_SPARE, return the surplus, from the smallest classes first.
+ * O(slabs), plus the free lists of the classes that return one. */
+static void heap_release_idle(void) {
+    size_t all = 0;
+    size_t idle = 0;
+    for (unsigned c = 1; c < NSZC; c++) {
+        idle += heap_idle_slabs(c, &all);
+    }
+    size_t keep = all - idle + HEAP_IDLE_SPARE;
+    size_t surplus = idle > keep ? idle - keep : 0;
+    for (unsigned c = 1; c < NSZC && surplus > 0; c++) {
+        size_t n = heap_condemn(c, surplus);
+        if (n > 0) {
+            heap_return_condemned(c);
+            surplus -= n;
+        }
+    }
+}
+
 /* Whether the last sweep cleared every mark, so the major collection the
  * policy made next needs no clearing pass. INVARIANT: set by heap_after_mark
  * and read only by gc_collect_major, with no marking between. */
@@ -240,7 +366,9 @@ static int heap_marks_clear = 0;
 /* After a collection marks: sweep the large objects and every slab, so each
  * dead object is finalized and its slot is on its class's free list; every
  * survivor stays marked, old, unless `clear`, when the next collection is
- * major. O(slab bitmap words plus dead objects). */
+ * major; then return the surplus of idle slabs. O(slab bitmap words plus
+ * slabs plus
+ * dead objects). */
 static void heap_after_mark(int clear) {
     heap_sweep_large(clear);
     for (unsigned c = 1; c < NSZC; c++) {
@@ -248,6 +376,7 @@ static void heap_after_mark(int clear) {
             heap_sweep_slab(s, clear);
         }
     }
+    heap_release_idle();
     heap_marks_clear = clear;
 }
 

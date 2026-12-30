@@ -114,6 +114,7 @@ pub enum Ast {
         /// Declared record type.
         type_name: String,
         /// Field names and values in declaration order.
+        /// INVARIANT: the names are distinct (ADR-0036).
         fields: Vec<(String, Ast)>,
     },
     /// Runtime registration of a protocol or multimethod implementation.

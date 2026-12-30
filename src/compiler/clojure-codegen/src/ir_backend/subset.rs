@@ -2,7 +2,8 @@
 //! construct outside it.
 //!
 //! The check runs on a verified function before any emission and returns it
-//! with its root plan ([`roots::plan`]), so the emitter may rely on it: every
+//! rewritten with its SCCP facts (#1163) and with its root plan
+//! ([`roots::plan`]), so the emitter may rely on it: every
 //! instruction and terminator it meets is in the subset, every runtime call
 //! names an ABI function with its argument count and minimum effects, and
 //! every heap value live across a safepoint has a proven root slot.
@@ -11,7 +12,7 @@ use super::roots;
 use crate::runtime_abi::AbiRuntimeTable;
 use clojure_ir::{
     verify_runtime_calls, BinaryOp, Function, Instruction, InstructionKind, Representation,
-    Terminator, UnaryOp,
+    Terminator, UnaryOp, VerifyOptions,
 };
 
 /// `function` with its root plan when it is in the subset; otherwise the
@@ -27,7 +28,23 @@ pub(super) fn check(function: &Function) -> Result<Function, String> {
         check_terminator(&block.terminator)?;
     }
     verify_runtime_calls(function, AbiRuntimeTable::shared()).map_err(|error| error.to_string())?;
-    roots::plan(function)
+    let mut function = function.clone();
+    apply_facts(&mut function)?;
+    roots::plan(&function)
+}
+
+/// Rewrites `function` with its SCCP facts (#1163) before its roots are
+/// planned, then checks the result and every narrowed representation.
+///
+/// # Errors
+///
+/// The verifier's message when the rewritten function is invalid or a fixnum
+/// representation lacks a fact.
+fn apply_facts(function: &mut Function) -> Result<(), String> {
+    clojure_ir::propagate_facts(function);
+    clojure_ir::verify_function(function, VerifyOptions::default())
+        .and_then(|()| clojure_ir::verify_facts(function))
+        .map_err(|error| format!("IR inválida após os fatos: {error}"))
 }
 
 /// The diagnostic of `construct`, owned by issue `owner`.

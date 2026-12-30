@@ -147,22 +147,23 @@ static int test_minor_keeps_values_conjed_into_an_old_transient(void) {
 }
 
 /* A barriered store into an old closure too large for a slab (a direct
- * allocation) flags it OBJ_DIRTY, so a minor collection keeps the value.
+ * allocation: 200 captures exceed SZC_MAX) flags it OBJ_DIRTY, so a minor
+ * collection keeps the value.
  * cljn_fn_set_free itself fills only young closures (its ABI contract), so
  * the store here is the GC_WRITE a runtime mutation of the closure would use. */
 static int test_minor_keeps_a_capture_of_an_old_large_closure(void) {
     cljn_gc_force();
     Value base = cljn_gc_enter(1);
-    Value fn = cljn_make_fn(0, 0, (Value)100);
+    Value fn = cljn_make_fn(0, 0, (Value)200);
     cljn_gc_set(base, fn);
     CHECK(((Obj *)fn)->szc == 0);
     gen_minor();
     CHECK(heap_is_marked((Obj *)fn));
     Value cell = gen_cell(9);
-    GC_WRITE(fn, ((Fn *)fn)->freev[99], cell);
+    GC_WRITE(fn, ((Fn *)fn)->freev[199], cell);
     gen_minor();
     CHECK(gen_allocated(cell));
-    CHECK(cljn_fn_free(fn, (Value)99) == cell);
+    CHECK(cljn_fn_free(fn, (Value)199) == cell);
     cljn_gc_leave(base);
     cljn_gc_force();
     return 0;

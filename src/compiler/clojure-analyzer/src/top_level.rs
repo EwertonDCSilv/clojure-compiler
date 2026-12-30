@@ -221,11 +221,7 @@ pub(crate) fn analyze_expanded(
             // Synthesize ->Name as an ordinary function constructing the record.
             let make = Ast::MakeRecord {
                 type_name: rname.clone(),
-                fields: fields
-                    .iter()
-                    .enumerate()
-                    .map(|(i, fld)| (fld.clone(), Ast::Local(i as u32)))
-                    .collect(),
+                fields: distinct_record_fields(&fields),
             };
             let method = FnMethod::new(fields.clone(), None, make, Some(f.span));
             let (name, slots) = (format!("->{rname}"), fields.len() as u32);
@@ -705,6 +701,21 @@ pub(crate) fn parse_params(f: &SForm) -> Option<(Vec<String>, Option<String>)> {
         }
     }
     Some((out, None))
+}
+
+/// The `MakeRecord` fields of `->Name` for a record declared with `fields`:
+/// one per distinct name, at its first position, holding the parameter of its
+/// last occurrence, as a field map with a repeated key kept it (ADR-0036).
+fn distinct_record_fields(fields: &[String]) -> Vec<(String, Ast)> {
+    let mut distinct: Vec<(String, Ast)> = Vec::with_capacity(fields.len());
+    for (index, name) in fields.iter().enumerate() {
+        let parameter = Ast::Local(index as u32);
+        match distinct.iter_mut().find(|(seen, _)| seen == name) {
+            Some(field) => field.1 = parameter,
+            None => distinct.push((name.clone(), parameter)),
+        }
+    }
+    distinct
 }
 
 #[cfg(test)]

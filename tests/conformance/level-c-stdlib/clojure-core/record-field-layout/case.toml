@@ -1,0 +1,12 @@
+id = "c.clojure_core.record_field_layout"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A record keeps one slot per declared field and an extension map for other keys (ADR-0036, #1177): construction, keyword and get reads, count, assoc of a field and of a new key, dissoc of a field (a plain map, as on the JVM), of an extension key and of an absent key, seq, keys, vals, find, equality and hash, into, reduce-kv, conj, merge, select-keys, metadata across updates, a ten-field record with ten extension keys, protocol methods and field access keep the JVM 1.12.8 results, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1177"
+namespace = "clojure.core"

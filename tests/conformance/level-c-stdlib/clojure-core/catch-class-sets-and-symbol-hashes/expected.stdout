@@ -1,0 +1,7 @@
+([:info 1] [:arith Divide by zero] [:iae bad] [:runtime java.lang.IllegalStateException] [:exception java.io.IOException] :ok)
+1999000
+[:outer inner {:k 2}]
+{:z 1}
+true true false #{a c b} true
+true true {:tag 1} nil 1 true -1172211204 -1172211299 -1172211204 true
+{s0 10, s1 10, s2 10} #{a b c} 500

@@ -33,8 +33,6 @@ pub(crate) enum MapKind {
     Literal,
     /// `hash-map`: always a hash map.
     Hash,
-    /// The field map of a record: an array map of any size.
-    Fields,
 }
 
 /// The flags of the `cljn_set_unique` call that finishes every set.
@@ -48,7 +46,6 @@ pub(crate) fn map_flags(kind: MapKind, duplicates: Duplicates, keys: &[&Ast]) ->
     let hash = match kind {
         MapKind::Literal => keys.len() > MAP_ARRAY_MAX,
         MapKind::Hash => true,
-        MapKind::Fields => false,
     };
     let distinct = statically_distinct(keys.iter().copied());
     if distinct && !hash {

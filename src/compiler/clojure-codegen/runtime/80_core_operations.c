@@ -301,8 +301,7 @@ int cljn_equal_raw(Value a, Value b) {
         }
     }
     if (ta == T_RECORD && tb == T_RECORD) {
-        Record *x = (Record *)a, *y = (Record *)b;
-        return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
+        return record_equal(a, b);
     }
     /* Host objects of the same value class compare their first two slots. */
     if (host_same_value_class(a, b)) {
@@ -726,7 +725,7 @@ Value cljn_count(Value v) {
         case T_SMAP: case T_SSET: return MK_FIX(((Sorted *)v)->count);
         case T_TVEC: return MK_FIX(((PVec *)v)->count);
         case T_TBOX: return cljn_count(((TBox *)v)->inner);
-        case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
+        case T_RECORD: return MK_FIX(record_count(v));
         case T_JAVA: return java_collection(JAVA_COUNT, v, NIL, NIL);
     }
     return MK_FIX(count_seq(v));

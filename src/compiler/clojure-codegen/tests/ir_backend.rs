@@ -449,3 +449,52 @@ fn each_type_test_matches_its_golden_clif() {
         assert_eq!(clif, expected, "{name}");
     }
 }
+
+/// `(loop [i 0] (if (< i 1000) (recur (inc i)) i))` with `i` unknown-tagged,
+/// as the lowering builds it.
+fn counted_loop() -> Function {
+    function("ir_count", 0, |builder, _| {
+        let zero = fixnum(builder, 0);
+        let header = builder.create_block(&[Representation::UnknownTagged]);
+        let body = builder.create_block(&[]);
+        let exit = builder.create_block(&[]);
+        builder.terminate(Terminator::Branch {
+            target: header,
+            arguments: vec![zero],
+        });
+        builder.switch_to_block(header);
+        let i = builder.parameters(header)[0];
+        let limit = fixnum(builder, 1000);
+        let below = checked(builder, BinaryOp::LessThan, i, limit);
+        builder.terminate(Terminator::CondBranch {
+            condition: below,
+            then_target: body,
+            then_arguments: Vec::new(),
+            else_target: exit,
+            else_arguments: Vec::new(),
+        });
+        builder.switch_to_block(body);
+        let one = fixnum(builder, 1);
+        let next = checked(builder, BinaryOp::Add, i, one);
+        builder.terminate(Terminator::Branch {
+            target: header,
+            arguments: vec![next],
+        });
+        builder.switch_to_block(exit);
+        builder.terminate(Terminator::Return(i));
+    })
+}
+
+/// The facts of the integral pipeline (#1163) prove the counter of a loop
+/// bounded by a constant a fixnum: the comparison has no tag guard and no
+/// slow path, and the increment keeps only its overflow check. The calls left
+/// are the stack guard, the arity error and that overflow's slow path; without
+/// the facts, the tag guards add the comparison's and the increment's slow
+/// paths.
+#[test]
+fn a_counter_proven_a_fixnum_loses_its_tag_guards() {
+    let clif = clif_of(&module(vec![counted_loop()]), "ir_count");
+    assert_eq!(clif.matches("call fn").count(), 3, "{clif}");
+    assert!(clif.contains("sadd_overflow"), "{clif}");
+    assert!(!clif.contains("band"), "{clif}");
+}

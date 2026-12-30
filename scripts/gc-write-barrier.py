@@ -33,9 +33,9 @@ HEAP_FIELDS = (
     "head", "tail", "meta", "freev", "items", "kv", "type_name", "map", "root",
     "arr", "pairs", "key", "val", "left", "right", "cmp", "edit", "slots", "cls",
     "value", "watches", "inner", "src", "pushback", "jclass", "num", "den",
-    "unscaled",
+    "unscaled", "keys", "vals",
 )
-ARRAY_FIELDS = ("freev", "items", "kv", "arr", "pairs", "slots")
+ARRAY_FIELDS = ("freev", "items", "kv", "arr", "pairs", "slots", "vals")
 FIELD = "|".join(HEAP_FIELDS)
 STORE = re.compile(rf"(?:->|\.)(?P<field>{FIELD})\b(?:\[[^\]=]*\])?\s*(?:=(?!=)|\+=|-=)")
 COPY = re.compile(rf"\bmem(?:cpy|move)\(\s*[^,]*->(?P<field>{'|'.join(ARRAY_FIELDS)})\b")

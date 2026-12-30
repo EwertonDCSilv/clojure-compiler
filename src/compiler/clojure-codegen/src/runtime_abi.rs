@@ -343,7 +343,10 @@ pub(crate) struct Runtime {
     pub(crate) conj_bang: FuncId,   // (t,x)->t
     pub(crate) assoc_bang: FuncId,  // (t,k,v)->t
     pub(crate) dissoc_bang: FuncId, // (t,k)->t
-    pub(crate) make_record: FuncId, // (type_name,map)->record
+    /// `cljn_record_alloc`: a record with nil fields (ADR-0036).
+    pub(crate) record_alloc: FuncId, // (type_name,keys)->record
+    /// `cljn_record_set_field`: fill a field of a fresh record.
+    pub(crate) record_set_field: FuncId, // (record,raw i,v)->void
     // Protocol and capability dispatch.
     pub(crate) type_key: FuncId, // (v)->key
     /// `cljn_protocol_key`: the type key, or the `java.lang.Class` key of a
@@ -667,7 +670,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         conj_bang: f("cljn_conj_bang"),
         assoc_bang: f("cljn_assoc_bang"),
         dissoc_bang: f("cljn_dissoc_bang"),
-        make_record: f("cljn_make_record"),
+        record_alloc: f("cljn_record_alloc"),
+        record_set_field: f("cljn_record_set_field"),
         type_key: f("cljn_type_key"),
         protocol_key: f("cljn_protocol_key"),
         class_code: f("cljn_class_code"),

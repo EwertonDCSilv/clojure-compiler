@@ -138,7 +138,9 @@ executa depois de `make compatibility` (#1215). Ele verifica:
   - o limite de tamanho de `(println (+ 20 22))`.
 
 Um módulo novo precisa de entrada em `MODULES`, fragmentos listados no inventário e
-nenhuma referência a partir do `core`. Um ponto de entrada interno usado por outro
+nenhuma referência a partir do `core`. Os fragmentos do coletor (`10_gc.c`,
+`11_gc_heap.c`, `12_gc_generations.c`) são um item próprio do manifesto,
+`GC_FRAGMENTS`, mas continuam no `core`, então o plano de link não muda (#1170). Um ponto de entrada interno usado por outro
 módulo precisa estar declarado em `02_internal.c`.
 
 O gate proposto em [IO_SPEC](IO_SPEC.md) preserva essa fronteira: handles, buffers e

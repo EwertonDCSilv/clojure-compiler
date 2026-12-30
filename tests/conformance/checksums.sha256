@@ -2584,6 +2584,9 @@ ba90963c2c040bdc4b903db25e4072d6d3c266342dfd73ec319f3dceeb2f8c01  level-c-stdlib
 aea4999a85a3a9beba8ef3cd8f26b53d74264f7028cd7169d278ac9a51ce2a60  level-c-stdlib/clojure-core/cat-mapcat-transducer/case.toml
 c88992b9480d34b112d7bdc004414ebf33623f33abbcb05737167ae1ff1d7432  level-c-stdlib/clojure-core/cat-mapcat-transducer/expected.stdout
 6a0787498ebed694f83c33f8124269f0f6f0d0c5e21be0672293031e1abba62e  level-c-stdlib/clojure-core/cat-mapcat-transducer/input.clj
+272c643702e36e96ddfd1fd00e77a5e3d39251961f1ac459a8ace6c88be31684  level-c-stdlib/clojure-core/catch-class-sets-and-symbol-hashes/case.toml
+9c086f4a6c61382b3147a454e652857df1be8367e85868161d601a87164fd563  level-c-stdlib/clojure-core/catch-class-sets-and-symbol-hashes/expected.stdout
+7c9499b39c4ebe268cf5a352ecc1c5d040052b3024a8e94b69228841ebd0703a  level-c-stdlib/clojure-core/catch-class-sets-and-symbol-hashes/input.clj
 b16e6b0d3e7f0dd5867083687c7b9596a701409ed35e708161738731de70bdcb  level-c-stdlib/clojure-core/clock-sleep/case.toml
 53ee37f77f15de674458c228a81f2ad7de698254c8518dffcd4238ffeece54c4  level-c-stdlib/clojure-core/clock-sleep/expected.stdout
 de2b02f51a4bf96cddfeb6f66e1106eb59a8a31851e4b0760eb2dbb63ac91e4b  level-c-stdlib/clojure-core/clock-sleep/input.clj
@@ -3116,6 +3119,9 @@ b04b03a0e67f416d243835a4bc8ae6f02f95f2ab0c77368a464df4199cbb535a  level-c-stdlib
 c18d12140759f409b463f8f484f8135a51c24afae0534aaee8e4fc4d06ce6897  level-c-stdlib/clojure-core/record-class-constructors/case.toml
 09bd31fea7ed198df6f2319a804652f020e4c59d8ebb7b1e6ccc6dc70240aa1d  level-c-stdlib/clojure-core/record-class-constructors/expected.stdout
 95121da1939ecaa1cfabfd035fce974f77e5cb01704ee07e1275019a5c127e79  level-c-stdlib/clojure-core/record-class-constructors/input.clj
+720600a0b226a39921268f52002bec2f28e269babc05dffb13cc6b1b2f8530e6  level-c-stdlib/clojure-core/record-field-layout/case.toml
+5c58388fb8974c277fe2b0aa28561e39fe4297a66373c2603bf2c7d269bcf05c  level-c-stdlib/clojure-core/record-field-layout/expected.stdout
+9096064be7fd9a1a210f53b9a089bbb4eaf33a7588bbd342d5e8ad3393c72bcf  level-c-stdlib/clojure-core/record-field-layout/input.clj
 d1f7edf4cadfd2fa6d5115ce0e52a29abe83b68141f02703831a2e1054c0abde  level-c-stdlib/clojure-core/reduce-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/reduce-invalid-arity/expected.stderr
 cbc598b633de47374243db427465244520b996beaa1bde010f2225b5e44aa1d5  level-c-stdlib/clojure-core/reduce-invalid-arity/input.clj

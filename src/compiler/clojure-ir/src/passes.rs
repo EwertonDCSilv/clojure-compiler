@@ -125,7 +125,7 @@ fn after_pass(
 }
 
 /// Removes the blocks unreachable from the entry and returns how many.
-fn remove_unreachable_blocks(function: &mut Function) -> usize {
+pub(crate) fn remove_unreachable_blocks(function: &mut Function) -> usize {
     let mut reachable = BTreeSet::new();
     let mut pending = vec![function.entry];
     while let Some(block) = pending.pop() {

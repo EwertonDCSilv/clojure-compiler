@@ -232,8 +232,8 @@ serializer, ask the table and treat an absent text as an absent key.
 ### Texto de strings, símbolos e keywords
 
 Strings, symbols and keywords keep their text inside the object when it has at most
-`STR_INLINE_MAX` bytes (480: the largest small size class, 512 bytes, minus the
-32-byte header), #479. Longer text lives in its own buffer, which the sweep frees. The
+`STR_INLINE_MAX` bytes (480: a 512-byte size class minus the 32-byte header), #479;
+the limit stays at 512 bytes although the size classes reach 544 since #1175. Longer text lives in its own buffer, which the sweep frees. The
 `Str` layout does not change: `data` points just past the header or to the buffer, and
 never changes after creation.
 
@@ -467,9 +467,15 @@ vectors. `key`/`val` read positions 0 and 1. `first`/`rest` materialize the entr
 O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele não
 escaneia conservadoramente a pilha nativa: o codegen mantém referências vivas em uma
 shadow stack.
-The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
-segregated by size class, with allocation and mark bitmaps; a collection marks and
-sweeps every slab by its bitmaps, putting each dead slot on its class's free list.
+The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 544 bytes in slabs
+segregated by size class (a full HAMT node is 536 bytes, #1175), with allocation and
+mark bitmaps; a collection marks and sweeps every slab by its bitmaps, putting each
+dead slot on its class's free list. A slab that two consecutive sweeps find idle, with
+no allocation bit (no survivor and no object allocated since the previous sweep), stays
+on its class with its slots listed; once the idle slabs outnumber those in use by more
+than four (`HEAP_IDLE_SPARE`), the surplus returns to the system with `munmap`, after
+its slots leave the free list. A class's newest slab, the one allocation bumps into,
+always stays (#1170).
 Generated code allocates cons cells and the boxed doubles of float literals inline
 (#1172): it checks both budgets in `cljn_alloc_state`, pops the class's free list,
 sets the slot's allocation bit, writes the header and the fields, and charges the

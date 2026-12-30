@@ -12,15 +12,215 @@
 static int host_capabilities_registered = 0;
 static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 
-/* Allocate a record from rooted type-name and backing-map Values. O(1). */
-Value cljn_make_record(Value type_name, Value map) {
-    Record *r = (Record *)obj_alloc(sizeof(Record), T_RECORD);
+/* A record of `type_name` with the `n` declared fields `keys`, every field nil,
+ * no extension entries and no metadata (ADR-0036). GC: the caller roots both;
+ * the caller fills the fields before its next allocation, or through
+ * cljn_record_set_field. Allocates one object. */
+static Record *record_obj(Value type_name, Value keys, int64_t n) {
+    Record *r = (Record *)obj_alloc(sizeof(Record) + (size_t)n * sizeof(Value), T_RECORD);
     GC_INIT(r->type_name, type_name);
+    GC_INIT(r->keys, keys);
+    r->map = NIL;
+    r->meta = NIL;
+    r->n = n;
+    for (int64_t i = 0; i < n; i++) r->vals[i] = NIL;
+    return r;
+}
+/* A record of `type_name` whose declared fields are the keywords of vector
+ * `keys`, every field nil until cljn_record_set_field fills it (ADR-0036).
+ * ABI: RuntimeAbi::record_alloc. GC: the caller roots both. Allocates one
+ * object. O(fields). */
+Value cljn_record_alloc(Value type_name, Value keys) {
+    return (Value)record_obj(type_name, keys, ((PVec *)keys)->count);
+}
+/* Set field `i`, a raw index below the field count, of the record that
+ * cljn_record_alloc returned. ABI: RuntimeAbi::record_set_field. GC: does not
+ * allocate; the store keeps the write barrier, since a field value allocated
+ * after the record may leave the record old. */
+void cljn_record_set_field(Value record, Value i, Value v) {
+    Record *r = (Record *)record;
+    GC_WRITE(r, r->vals[(int64_t)i], v);
+}
+/* A record of `type_name` without declared fields whose entries are all in
+ * map `map` (or NIL). The runtime tests build records with it; generated code
+ * uses cljn_record_alloc. GC: the caller roots both. Allocates one object. */
+Value cljn_make_record(Value type_name, Value map) {
+    Record *r = record_obj(type_name, NIL, 0);
     GC_INIT(r->map, map);
     return (Value)r;
 }
-/* The metadata of map or record `x` (#962), held by a record's backing map so
- * that field updates keep it, of a symbol (#987) or of a list or cons cell
+/* Declared field key `i` of `r`. Precondition: 0 <= i < r->n. Does not
+ * allocate. */
+static Value record_key(const Record *r, int64_t i) {
+    return pv_nth((PVec *)r->keys, i);
+}
+/* Index of declared field `key` in `r`, or -1 (ADR-0036). The fields are
+ * interned keywords, so the comparison is identity, and no other key is a
+ * field. Does not allocate. O(fields). */
+static int64_t record_field_index(const Record *r, Value key) {
+    if (r->n == 0) return -1;
+    const PVec *keys = (const PVec *)r->keys;
+    if (keys->tail_len == r->n) { /* every key is in the tail node */
+        const Value *slots = ((const VNode *)keys->tail)->slots;
+        for (int64_t i = 0; i < r->n; i++) {
+            if (slots[i] == key) return i;
+        }
+        return -1;
+    }
+    for (int64_t i = 0; i < r->n; i++) {
+        if (record_key(r, i) == key) return i;
+    }
+    return -1;
+}
+/* A copy of record `rec` that shares its fields, extension map and metadata.
+ * GC: the caller roots `rec`. Allocates one object. */
+static Record *record_copy(Value rec) {
+    const Record *src = (const Record *)rec;
+    Record *r = record_obj(src->type_name, src->keys, src->n);
+    GC_INIT(r->map, src->map);
+    GC_INIT(r->meta, src->meta);
+    GC_INIT_COPY(r->vals, src->vals, (size_t)src->n * sizeof(Value));
+    return r;
+}
+/* `rec` with extension map `map`, a fresh copy. GC: the caller roots both.
+ * Allocates one object. */
+static Value record_with_map(Value rec, Value map) {
+    cljn_gc_push(map);
+    Record *r = record_copy(rec);
+    GC_INIT(r->map, gc_stack[gc_sp - 1]);
+    cljn_gc_popn(1);
+    return (Value)r;
+}
+/* The number of entries of record `rec`: its fields and extension entries.
+ * Does not allocate. */
+static int64_t record_count(Value rec) {
+    const Record *r = (const Record *)rec;
+    return r->n + (r->map == NIL ? 0 : FIX(cljn_count(r->map)));
+}
+/* The value of `key` in record `rec`, or `nf` when absent. GC: the caller roots
+ * `rec`, `key` and `nf`. Does not allocate itself. */
+static Value record_get(Value rec, Value key, Value nf) {
+    const Record *r = (const Record *)rec;
+    int64_t i = record_field_index(r, key);
+    if (i >= 0) return r->vals[i];
+    if (r->map == NIL) return nf;
+    if (nf != NIL && cljn_map_contains(r->map, key) == FALSEV) return nf;
+    return cljn_map_get(r->map, key);
+}
+/* Tagged membership of `key` in record `rec`. Does not allocate. */
+static Value record_contains(Value rec, Value key) {
+    const Record *r = (const Record *)rec;
+    if (record_field_index(r, key) >= 0) return TRUEV;
+    return r->map == NIL ? FALSEV : cljn_map_contains(r->map, key);
+}
+/* `rec` with `key` mapped to `v`: a copy with the field replaced, or with
+ * the entry in its extension map (ADR-0036). GC: the caller roots all three.
+ * Allocates. */
+static Value record_assoc(Value rec, Value key, Value v) {
+    int64_t i = record_field_index((const Record *)rec, key);
+    if (i < 0) {
+        return record_with_map(rec, cljn_assoc(((Record *)rec)->map, key, v));
+    }
+    Record *r = record_copy(rec);
+    GC_INIT(r->vals[i], v);
+    return (Value)r;
+}
+static Value map_conj(Value coll, Value x); /* fwd */
+/* A fresh map of every entry of record `rec`, the fields in declaration order
+ * and then the extension entries, with the record's metadata (ADR-0036). An
+ * array map holds the fields whatever their count, as the field map of a
+ * record did before #1177. GC: the caller roots `rec`. Allocates. O(n). */
+static Value record_full_map(Value rec) {
+    const Record *r = (const Record *)rec;
+    Map *m = map_obj(r->n);
+    for (int64_t i = 0; i < r->n; i++) {
+        GC_INIT(m->kv[2 * i], record_key(r, i));
+        GC_INIT(m->kv[2 * i + 1], r->vals[i]);
+    }
+    Value full = (Value)m;
+    if (r->map != NIL) {
+        cljn_gc_push(full);
+        full = map_conj(full, r->map);
+        cljn_gc_popn(1);
+    }
+    Value *slot = map_meta_slot(full);
+    if (slot != NULL && r->meta != NIL) {
+        *slot = r->meta;
+        GC_DIRTY(full); /* a store through the meta slot alias */
+    }
+    return full;
+}
+/* `dissoc` of `key` on record `rec` (ADR-0036): a declared field gives a plain
+ * map of the other entries, keeping the metadata, as on the JVM; an extension
+ * key gives the record without it; an absent key gives `rec` itself. GC: the
+ * caller roots `rec` and `key`. Allocates. */
+static Value record_dissoc(Value rec, Value key) {
+    const Record *r = (const Record *)rec;
+    if (record_field_index(r, key) >= 0) {
+        cljn_gc_push(record_full_map(rec));
+        Value map = cljn_map_dissoc(gc_stack[gc_sp - 1], key);
+        cljn_gc_popn(1);
+        return map;
+    }
+    if (r->map == NIL || cljn_map_contains(r->map, key) == FALSEV) return rec;
+    return record_with_map(rec, cljn_map_dissoc(r->map, key));
+}
+/* The entries (`part` 2), keys (0) or values (1) of record `rec` as a fresh
+ * list, or EMPTY: the fields in declaration order, then the extension map's in
+ * its own order, as the JVM's record seq (ADR-0036). GC: the caller roots `rec`;
+ * the list under construction stays at the shadow-stack top. Allocates n cells,
+ * and n vectors for entries. O(n). */
+static Value record_part_seq(Value rec, int part) {
+    Value map = ((const Record *)rec)->map;
+    Value tail = EMPTY;
+    if (map != NIL) {
+        tail = part == 2 ? map_entry_seq(map) : part == 0 ? cljn_map_keys(map) : cljn_map_vals(map);
+    }
+    cljn_gc_push(tail == NIL ? EMPTY : tail);
+    const Record *r = (const Record *)rec;
+    for (int64_t i = r->n - 1; i >= 0; i--) {
+        hmap_cons_item(record_key(r, i), r->vals[i], part);
+    }
+    Value seq = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return seq;
+}
+/* Whether records `a` and `b` have the same declared fields in the same order.
+ * Does not allocate. */
+static int record_same_fields(const Record *a, const Record *b) {
+    if (a->n != b->n) return 0;
+    if (a->keys == b->keys) return 1;
+    for (int64_t i = 0; i < a->n; i++) {
+        if (record_key(a, i) != record_key(b, i)) return 0;
+    }
+    return 1;
+}
+/* Whether extension maps `a` and `b`, each a map or NIL, hold equal entries. */
+static int record_extras_equal(Value a, Value b) {
+    int64_t na = a == NIL ? 0 : FIX(cljn_count(a));
+    int64_t nb = b == NIL ? 0 : FIX(cljn_count(b));
+    return na == nb && (na == 0 || cljn_equal_raw(a, b));
+}
+/* Record equality (ADR-0036): the same type and equal entries. Records with the
+ * same fields compare slot by slot without allocating; others compare fresh
+ * maps of their entries. GC: the caller roots `a` and `b`. */
+static int record_equal(Value a, Value b) {
+    const Record *x = (const Record *)a, *y = (const Record *)b;
+    if (!cljn_equal_raw(x->type_name, y->type_name)) return 0;
+    if (!record_same_fields(x, y)) {
+        cljn_gc_push(record_full_map(a));
+        cljn_gc_push(record_full_map(b));
+        int equal = cljn_equal_raw(gc_stack[gc_sp - 2], gc_stack[gc_sp - 1]);
+        cljn_gc_popn(2);
+        return equal;
+    }
+    for (int64_t i = 0; i < x->n; i++) {
+        if (!cljn_equal_raw(x->vals[i], y->vals[i])) return 0;
+    }
+    return record_extras_equal(x->map, y->map);
+}
+/* The metadata of map or record `x` (#962), which a record's copies keep
+ * (ADR-0036), of a symbol (#987) or of a list or cons cell
  * (#978); NIL for any other Value, including the empty list. Does not allocate. */
 static Value coll_meta(Value x) {
     if (obj_type(x) == T_SYM) {
@@ -29,7 +229,10 @@ static Value coll_meta(Value x) {
     if (obj_type(x) == T_CONS) {
         return cons_meta_p((Obj *)x) ? ((MetaCons *)x)->meta : NIL;
     }
-    Value *slot = map_meta_slot(obj_type(x) == T_RECORD ? ((Record *)x)->map : x);
+    if (obj_type(x) == T_RECORD) {
+        return ((Record *)x)->meta;
+    }
+    Value *slot = map_meta_slot(x);
     return slot != NULL ? *slot : NIL;
 }
 
@@ -65,12 +268,10 @@ static Value map_with_meta(Value m, Value meta) {
 }
 
 /* A map, set (#1101), record, symbol (#987) or list (#978) equal to `x` with
- * metadata `meta` (#962); a record keeps its type and holds the metadata in a copy of its
- * backing map, a symbol becomes a MetaSym copy and a list a MetaCons copy of its
+ * metadata `meta` (#962); a record becomes a copy with the metadata (ADR-0036), a symbol becomes a MetaSym copy and a list a MetaCons copy of its
  * first cell. `x` itself when it already has `meta`, and the empty list, which
- * carries no metadata natively. GC: the caller roots `x` and `meta`; the new
- * backing map stays rooted while the record is allocated. Fatal for another
- * Value. */
+ * carries no metadata natively. GC: the caller roots `x` and `meta`. Fatal
+ * for another Value. */
 static Value coll_with_meta(Value x, Value meta) {
     if (coll_meta(x) == meta || x == EMPTY) {
         return x;
@@ -87,16 +288,16 @@ static Value coll_with_meta(Value x, Value meta) {
         }
         return map_with_meta(x, meta);
     }
-    cljn_gc_push(map_with_meta(((Record *)x)->map, meta));
-    Value record = cljn_make_record(((Record *)x)->type_name, gc_stack[gc_sp - 1]);
-    cljn_gc_popn(1);
-    return record;
+    Record *record = record_copy(x);
+    GC_INIT(record->meta, meta);
+    return (Value)record;
 }
 
 /* Return a record's type-name Value; does not allocate. */
 Value cljn_record_type(Value r) { return ((Record *)r)->type_name; }
-/* Return a record's persistent backing map; does not allocate. */
-Value cljn_record_map(Value r) { return ((Record *)r)->map; }
+/* A fresh map of every entry of record `r`, fields first (ADR-0036). GC: the
+ * caller roots `r`. Allocates. */
+Value cljn_record_map(Value r) { return record_full_map(r); }
 
 /* Entries are process-lifetime malloc allocations and permanent GC roots. */
 typedef struct MethodEntry {
@@ -468,7 +669,7 @@ static Value bytes_at(Value b, int64_t i) {
 /* Generic associative lookup; returns NIL for absent keys or unsupported types. */
 Value cljn_get(Value coll, Value key) {
     switch (obj_type(coll)) {
-        case T_RECORD: return cljn_map_get(((Record *)coll)->map, key);
+        case T_RECORD: return record_get(coll, key, NIL);
         case T_MAP: case T_HMAP: return cljn_map_get(coll, key);
         case T_VEC: {
             PVec *v = (PVec *)coll;
@@ -502,7 +703,7 @@ Value cljn_get(Value coll, Value key) {
  * receiver without native support. Does not allocate. */
 static Value contains_native(Value coll, Value key) {
     switch (obj_type(coll)) {
-        case T_RECORD: return cljn_map_contains(((Record *)coll)->map, key);
+        case T_RECORD: return record_contains(coll, key);
         case T_MAP: case T_HMAP: return cljn_map_contains(coll, key);
         case T_SET: case T_HSET: return cljn_set_contains(coll, key);
         case T_SMAP: case T_SSET: return cljn_sorted_contains(coll, key);
@@ -565,8 +766,12 @@ static Value keyword_map_get(const Map *map, Value key, Value fallback) {
  * key is an interned keyword. GC: the caller roots coll and key for the generic
  * fallback, which may call the JVM bridge. */
 Value cljn_get_keyword(Value coll, Value key) {
-    if (obj_type(coll) == T_MAP) {
+    int type = obj_type(coll);
+    if (type == T_MAP) {
         return keyword_map_get((Map *)coll, key, NIL);
+    }
+    if (type == T_RECORD) {
+        return record_get(coll, key, NIL);
     }
     return cljn_get(coll, key);
 }
@@ -574,8 +779,12 @@ Value cljn_get_keyword(Value coll, Value key) {
 /* Literal-key get with explicit fallback. ABI: RuntimeAbi::p_get_keyword_or.
  * GC: the caller roots coll, key and fallback across the generic fallback. */
 Value cljn_get_keyword_or(Value coll, Value key, Value fallback) {
-    if (obj_type(coll) == T_MAP) {
+    int type = obj_type(coll);
+    if (type == T_MAP) {
         return keyword_map_get((Map *)coll, key, fallback);
+    }
+    if (type == T_RECORD) {
+        return record_get(coll, key, fallback);
     }
     return cljn_get_or(coll, key, fallback);
 }
@@ -667,14 +876,7 @@ Value cljn_conj(Value coll, Value x) {
  * ClassCastException (#1063). */
 Value cljn_assoc(Value coll, Value k, Value v) {
     switch (obj_type(coll)) {
-        case T_RECORD: {
-            Record *r = (Record *)coll;
-            Value nm = cljn_map_assoc(r->map, k, v);
-            cljn_gc_push(nm); /* GC: protect backing map during record allocation. */
-            Value rec = cljn_make_record(((Record *)coll)->type_name, nm);
-            cljn_gc_popn(1);
-            return rec;
-        }
+        case T_RECORD: return record_assoc(coll, k, v);
         case T_MAP: case T_HMAP: return cljn_map_assoc(coll, k, v);
         case T_SMAP: return cljn_sorted_assoc(coll, k, v);
         case T_VEC: return cljn_vec_assoc(coll, k, v);

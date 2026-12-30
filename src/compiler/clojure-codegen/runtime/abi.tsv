@@ -129,7 +129,7 @@ fn	cljn_sb_delete	Value	Value sb, Value index	noalloc	none
 fn	cljn_sb_resize	Value	Value sb, Value length	noalloc	none
 fn	cljn_sb_capacity	Value	Value sb	noalloc	none
 fn	cljn_sbp	Value	Value x	noalloc	none
-fn	cljn_host_object_new	Value	Value cls, Value fields	alloc	throw,io,state
+fn	cljn_host_object_new	Value	Value cls, Value fields	alloc	none
 fn	cljn_host_object_class	Value	Value v	noalloc	none
 fn	cljn_host_object_slot	Value	Value v, Value index	noalloc	none
 fn	cljn_host_object_set	Value	Value v, Value index, Value value	noalloc	none
@@ -285,7 +285,8 @@ fn	cljn_persistent_bang	Value	Value t	alloc	throw
 fn	cljn_conj_bang	Value	Value t, Value x	alloc	throw,io,state
 fn	cljn_assoc_bang	Value	Value t, Value k, Value v	alloc	throw,io,state
 fn	cljn_dissoc_bang	Value	Value t, Value k	alloc	throw,io,state
-fn	cljn_make_record	Value	Value type_name, Value map	alloc	none
+fn	cljn_record_alloc	Value	Value type_name, Value keys	alloc	none
+fn	cljn_record_set_field	void	Value record, Value i, Value v	noalloc	none
 fn	cljn_type_key	Value	Value v	noalloc	none
 fn	cljn_protocol_key	Value	Value v	noalloc	none
 fn	cljn_class_code	Value	Value v	noalloc	none

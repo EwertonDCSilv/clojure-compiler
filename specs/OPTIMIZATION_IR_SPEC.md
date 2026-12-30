@@ -187,10 +187,12 @@ harness configuration, so the help does not list it and no default changes:
 - `direct`, the default, is the analyzer-AST emitter, which every public mode uses,
   `--ir-opt safe` included;
 - `integral` lowers the whole program, compiled core included, with
-  `clojure-ir-lower` and compiles the module with `compile_ir_program`, with no pass.
-  A lowering failure is the build error `E0120` (`modo IR integral: …`), and no
-  object is written; there is no fallback to the direct emitter. Because it runs no
-  pass, it rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`.
+  `clojure-ir-lower` and compiles the module with `compile_ir_program`. Its only pass
+  is the SCCP fact propagation of §9.3 (#1163), which the backend runs on each
+  function before its root plan. A lowering failure is the build error `E0120`
+  (`modo IR integral: …`), and no object is written; there is no fallback to the
+  direct emitter. Because it runs neither the safe profile nor an experiment, it
+  rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`.
 
 The conformance runner forwards the same flag to every native build
 (`make compatibility CONFORMANCE_ARGS='--ir-pipeline integral'`).
@@ -611,11 +613,13 @@ Globals, records, and dispatch (#504):
   its value, then `GlobalDefine` writes state and the form yields nil. The global's
   slot is a permanent root. Every `GlobalRef` is a `GlobalRead` that reads state, so
   no pass may treat it as a constant: a later `def` can run between two reads.
-- **Records:** `MakeRecord` evaluates its fields in declaration order and builds their
-  map as the direct path does. The map is `cljn_map_alloc` and `cljn_map_set` of an
-  array map of any size, with `cljn_map_unique` only when two field names can repeat.
-  Then the record type's keyword constant is loaded, and `cljn_make_record` builds the
-  record.
+- **Records:** `MakeRecord` evaluates its fields in declaration order, as the direct
+  path does ([ADR-0036](adr/0036-record-fixed-field-layout.md)). The vector of the field
+  keywords is a `LoadConstant`, built once per site, and the record type's keyword
+  constant follows. `cljn_record_alloc(type, keys)` allocates the record, and one
+  `cljn_record_set_field(record, i, value)` per field, with `i` a `FixnumUnboxed`
+  constant, fills it. Each store writes state, so it keeps its order, and it is not a
+  safepoint: it neither allocates nor throws.
 - **Registrations:** `RegisterMethod` calls `cljn_register_method(method, key,
   implementation)`, and `RegisterMulti` calls `cljn_multi_register(method, dispatch)`.
   Each passes the identifier as a `FixnumUnboxed` constant and yields nil. Both calls
@@ -895,6 +899,37 @@ CSE is limited to instructions proven pure and non-throwing. It must not merge:
 A guard may be removed only when a dominating fact proves the same condition on every
 incoming path and no intervening state change invalidates it. Unknown calls invalidate
 facts conservatively.
+
+**Implemented (#1163), integral pipeline:** `clojure_ir::analyze` is a sparse
+conditional propagation (*Engineering a Compiler*, 2nd ed., §9.3 and §10.7.1) of value
+facts over the SSA of a function. A fact is a set of value classes (`nil`, `false`,
+`true`, fixnum, double, character, persistent vector, map or record, host object,
+other) and a fixnum interval; its desired representation is `FixnumRaw`, `DoubleRaw`,
+`CondFlag` or `TaggedValue`.
+
+- A block is evaluated only from an executable edge, and a conditional branch whose
+  condition has a known truth makes one edge executable.
+- Edges refine facts: a numeric comparison makes both operands numbers and bounds a
+  fixnum operand by a fixnum on the other side; a type test gives the tested value its
+  classes or removes them; any condition is truthy or falsy. The refinement reaches the
+  parameters the edge binds and, through a per-block overlay, the blocks that the edge
+  alone enters.
+- Copies, checked arithmetic and comparisons, `not` and type tests compute their facts
+  from their operands. Checked arithmetic on fixnums is a fixnum only when the interval
+  of its result stays in the fixnum range: past it, the slow path returns a boxed long.
+  Every other instruction's fact comes from its declared representation.
+- A block parameter widens its interval to the fixnum range after three changes, so
+  the analysis terminates.
+
+`clojure_ir::propagate_facts` then turns each branch with one executable edge into a
+jump and removes the blocks no edge reaches, removes each `IsFixnum` guard on a proven
+fixnum, and gives `FixnumTagged` to each copy, checked operation and block parameter
+proven a fixnum. A parameter is narrowed only when every edge into its block passes
+arguments that are all `FixnumTagged`. The backend then drops the tag guards of the
+checked operations that use a narrowed value and plans no root slot for it; checked
+arithmetic keeps its overflow check. `clojure_ir::verify_facts` recomputes the facts
+and rejects a `FixnumTagged` copy, checked operation or parameter that no fact
+justifies.
 
 ### 9.4 Loop-invariant code motion
 
