@@ -86,8 +86,9 @@ pub(crate) fn constant_test(op: CoreFastOp) -> Option<(IntCC, i64)> {
 }
 
 /// Whether `name` with `argc` arguments is a compiled-core predicate with an
-/// inline fixnum test: `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`,
-/// `integer?` or `reduced?`.
+/// inline test: `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?` and
+/// `integer?` of fixnums, and `reduced?` of any value that is not a host
+/// object (#1180).
 fn core_fixnum_predicate(name: &str, argc: usize) -> Option<CoreFastOp> {
     use CoreFastOp::*;
     match core_fast_op(name, argc) {
@@ -347,12 +348,8 @@ impl FnGen<'_> {
             roots += usize::from(pushed);
             values.push(value);
         }
-        let fixnums = match values[..] {
-            [x] => self.fix_guard(x),
-            [x, y] => self.fix_both_guard(x, y),
-            _ => unreachable!("core predicates take one or two operands"),
-        };
-        self.branch_with_slow_path(fixnums, roots, targets, |this| {
+        let fast = self.core_fast_guard(op, &values);
+        self.branch_with_slow_path(fast, roots, targets, |this| {
             this.fixnum_predicate(op, &values)
                 .expect("core_fixnum_predicate admits only predicates")
         });

@@ -240,6 +240,8 @@ typedef struct { Cons c; Value meta; } MetaCons;
 #define CORE_CAPABILITY_FIRST_INTERFACE (-5)
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
+/* ABI: src/callables.rs reads `code` of a T_FN callee inline (#1180). */
+_Static_assert(offsetof(Fn, code) == 16, "inline Fn.code offset");
 /* Small immutable collections stored as flat arrays. */
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */

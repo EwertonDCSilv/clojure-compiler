@@ -754,8 +754,9 @@ Final lowering receives verified IR and:
     helpers (`division_values`, `extremum_values`, `count_values`, `nth_values`,
     `zero_values`, and `gen_fix_unop`), with the runtime call of its slow symbol as
     the slow path;
-  - `CallValue` and `Apply` call through `cljn_as_fn` and the entry `cljn_fn_code`
-    returns, and `Apply` spreads its sequence with `cljn_spread_args`;
+  - `CallValue` and `Apply` call the entry at `Fn.code` of a callee that is a
+    function object, and pass any other callee through `cljn_as_fn` first (#1180);
+    `Apply` spreads its sequence with `cljn_spread_args`;
   - `FunctionRef` is the direct path's cached function constant;
   - `MakeClosure` is `cljn_make_fn` followed by `cljn_fn_set_free` for each
     capture, and `Capture` is `cljn_fn_free`;

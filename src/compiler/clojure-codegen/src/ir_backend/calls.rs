@@ -137,15 +137,15 @@ pub(super) fn private(generator: &mut FnGen<'_>, callee: FuncId, words: &[CValue
     generator.builder.inst_results(call)[0]
 }
 
-/// Calls the value `callee` with the tagged `arguments` through
-/// `cljn_as_fn`, which wraps a keyword or a collection and rejects any other
-/// value that is not a function.
+/// Calls the value `callee` with the tagged `arguments`: a function object
+/// directly, any other callable through `cljn_as_fn`, which wraps a keyword or
+/// a collection and rejects any other value that is not a function (#1180).
 pub(super) fn value(generator: &mut FnGen<'_>, callee: CValue, arguments: &[CValue]) -> CValue {
     generator.gc_push_val(callee);
     for &argument in arguments {
         generator.gc_push_val(argument);
     }
-    let callee = generator.call1(generator.rt.as_fn, callee);
+    let callee = generator.callable_function(callee);
     let argc = count(generator, arguments.len());
     let result = indirect(generator, callee, argc);
     generator.gc_popn(1 + arguments.len());
@@ -166,7 +166,7 @@ pub(super) fn apply(
     }
     let fixed_count = count(generator, fixed.len());
     let total = generator.call2(generator.rt.spread_args, fixed_count, sequence);
-    let callee = generator.call1(generator.rt.as_fn, callee);
+    let callee = generator.callable_function(callee);
     let result = indirect(generator, callee, total);
     // Pop the callee, the fixed arguments, and the spread elements.
     let pushed = generator.builder.ins().iadd_imm_s(total, 1);
@@ -203,7 +203,7 @@ pub(super) fn capture(generator: &mut FnGen<'_>, closure: CValue, index: u32) ->
 /// shadow stack.
 fn indirect(generator: &mut FnGen<'_>, callee: CValue, argc: CValue) -> CValue {
     let argv = generator.inline_argv(argc);
-    let code = generator.call1(generator.rt.fn_code, callee);
+    let code = generator.function_code(callee);
     let mut signature = generator.module.make_signature();
     signature.params.push(AbiParam::new(types::I64));
     signature.params.push(AbiParam::new(types::I64));

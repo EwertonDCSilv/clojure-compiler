@@ -54,6 +54,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use target_lexicon::Triple;
 
 mod arity_error;
+mod callables;
 mod collection_literals;
 mod constants;
 mod diagnostics;
@@ -1797,10 +1798,10 @@ impl<'a> FnGen<'a> {
         for a in args {
             self.spill_arg(a)?;
         }
-        let f_val = self.call1(self.rt.as_fn, f_val);
+        let f_val = self.callable_function(f_val);
         let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
         let argv_ptr = self.inline_argv(argc_v);
-        let code = self.call1(self.rt.fn_code, f_val);
+        let code = self.function_code(f_val);
         // ABI: every entry uses (self, argc, argv) -> Value.
         let mut sig = self.module.make_signature();
         sig.params.push(AbiParam::new(types::I64)); // self
@@ -1831,9 +1832,9 @@ impl<'a> FnGen<'a> {
         let n_fixed = self.builder.ins().iconst(types::I64, fixed.len() as i64);
         // Spread collection elements on top and compute fixed plus extra argc.
         let total = self.call2(self.rt.spread_args, n_fixed, coll_val);
-        let f_val = self.call1(self.rt.as_fn, f_val);
+        let f_val = self.callable_function(f_val);
         let argv_ptr = self.inline_argv(total); // topo `total` = fixos + elementos
-        let code = self.call1(self.rt.fn_code, f_val);
+        let code = self.function_code(f_val);
         let mut sig = self.module.make_signature();
         sig.params.push(AbiParam::new(types::I64));
         sig.params.push(AbiParam::new(types::I64));

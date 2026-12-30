@@ -158,7 +158,7 @@ impl FnGen<'_> {
 
     /// An `i8` that is nonzero when `value` is an aligned non-null heap pointer.
     /// ABI: `IS_PTR` in runtime/00_types.c (low bits 000).
-    pub(super) fn is_heap_pointer(&mut self, value: CValue) -> CValue {
+    pub(crate) fn is_heap_pointer(&mut self, value: CValue) -> CValue {
         let low3 = self.builder.ins().band_imm_s(value, 7);
         let aligned = self.builder.ins().icmp_imm_s(IntCC::Equal, low3, 0);
         let nonzero = self.builder.ins().icmp_imm_s(IntCC::NotEqual, value, 0);

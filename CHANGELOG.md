@@ -428,6 +428,18 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- A call of a function value and `reduced?` decide inline (#1180), in the
+  direct path and the IR backend.
+  - The callee of a call of a value or `apply` is used as is when it is a
+    function object, and its entry is read at `Fn.code`. `cljn_as_fn` runs
+    only for a keyword, collection, var, reified `IFn` or a value that is not
+    callable. `cljn_fn_code` is no longer called.
+  - `reduced?` is false without a call for any value that is not a host
+    object, such as the list, vector or map accumulator of a fold.
+  - Measured against `next` below (`--ir-pipeline integral`, median of 5,
+    interleaved): destructive −16.7% instructions (184 → 150 ms), fannkuch
+    −10.1% (1061 → 982 ms), spectral-norm −8.0%, hof −6.2% (368 → 344 ms).
+    No case of the lisp-bench executes more instructions.
 - `next` of a cons cell steps down the list inline (#1476), in the direct path
   and the IR backend (`CoreFast` `next`).
   - A cell whose tail is a cons cell, `nil` or `()` returns the tail or `nil`

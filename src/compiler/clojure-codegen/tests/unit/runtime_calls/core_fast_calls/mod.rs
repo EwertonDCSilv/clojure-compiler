@@ -158,3 +158,21 @@ fn total_core_predicates_as_a_value_call_nothing() {
         assert!(clif.contains("select"), "{name}:\n{clif}");
     }
 }
+
+/// #1180: `(reduced? x)` tests the type byte of a heap operand inline, so
+/// only a host object, the class of a `Reduced`, calls the core; as a value
+/// and as the test of an `if`.
+#[test]
+fn reduced_tests_the_host_type_inline() {
+    let name = "clojure_core__reduced?";
+    let test = || Ast::call(Callee::Fn(name.to_owned()), vec![Ast::Local(0)], None);
+    let value = main_clif(test(), vec![core_stub(name, 1)]);
+    assert_eq!(value.matches("uload8").count(), 1, "{value}");
+    let branch = Ast::If(
+        Box::new(test()),
+        Box::new(Ast::Int(1)),
+        Box::new(Ast::Int(2)),
+    );
+    let branch = main_clif(branch, vec![core_stub(name, 1)]);
+    assert_eq!(branch.matches("uload8").count(), 1, "{branch}");
+}

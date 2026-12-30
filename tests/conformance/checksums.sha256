@@ -3125,6 +3125,9 @@ de5a3015a90bbb9a23632e5c4249c223e8f4cf45fd134af1e1330a9c9e813d4c  level-c-stdlib
 7eed27226f0fffc4b42c9a53a428a91f86ab34d917db35f956bffe1d4b9d17ea  level-c-stdlib/clojure-core/reduce-kv/case.toml
 d888dab2ac3f8d7b4178d76d522a1824e7d4824733ba364ca0c51db9c4ecb991  level-c-stdlib/clojure-core/reduce-kv/expected.stdout
 f0374009aa15c16503aca79203aa9976dec1e4d912d5b1444912a8c78f6c0d2e  level-c-stdlib/clojure-core/reduce-kv/input.clj
+4fc388659050fcb09a1dc693edaa4bd1718e1e89ffa6dd84f6a8dcd4e4068cf8  level-c-stdlib/clojure-core/reduce-reduced-and-callables/case.toml
+005165ccf8636790fae9dcadad2a72c8bbaf3c892b339caa89002cd98d13207d  level-c-stdlib/clojure-core/reduce-reduced-and-callables/expected.stdout
+cd703d5b968847990b044be7f1dc5deaea5f58aaa677ec6f932a98e9abea2b18  level-c-stdlib/clojure-core/reduce-reduced-and-callables/input.clj
 1b976eabbec899e4563f86ce8b7ab93d80275653adb6efb9d3f4d82f1e3bdb9c  level-c-stdlib/clojure-core/reduce-two-arity/case.toml
 cd482822ca3b2c38d1e5a1640bc5658ce731f799e6731fdc4cf51bec5c1d1bcf  level-c-stdlib/clojure-core/reduce-two-arity/expected.stdout
 9d8ad67e7d38c8140cbfb110c77b6e672eb1b25a3105f2ad69b364b8b6b7161b  level-c-stdlib/clojure-core/reduce-two-arity/input.clj

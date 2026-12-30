@@ -26,6 +26,11 @@ pub(crate) const T_CONS: i64 = 2;
 /// Byte offset of `Cons.tail`. ABI: the `Cons` layout in runtime/00_types.c,
 /// checked there by `_Static_assert` (#1172).
 pub(crate) const CONS_TAIL: i32 = 24;
+/// Object type tag of a function (`Fn`). ABI: `T_FN` in runtime/00_types.c.
+pub(crate) const T_FN: i64 = 3;
+/// Byte offset of `Fn.code`, the generic entry address. ABI: the `Fn` layout
+/// in runtime/00_types.c, checked there by `_Static_assert` (#1180).
+pub(crate) const FN_CODE: i32 = 16;
 /// Object type tag of a persistent vector (`PVec`), read from the object header by
 /// inline `vector?` tests and vector fast paths. ABI: `T_VEC` in runtime/00_types.c.
 pub(crate) const T_VEC: i64 = 5;

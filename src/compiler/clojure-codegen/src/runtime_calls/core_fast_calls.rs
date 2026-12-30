@@ -7,8 +7,11 @@
 //! computes the result inline instead. The fixed arities covered are those of
 //! `bit-and`, `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`, the three shifts,
 //! `pos?`, `neg?` and `==`, and of the predicates `zero?`, `even?`, `odd?`,
-//! `integer?` and `reduced?` (#1380). `some?`, `true?` and `false?` compare
-//! their operand with one word for any value, so they need no call at all.
+//! `integer?` and `reduced?` (#1380). `reduced?` is false inline for any
+//! operand that is not a host object, the class of a `Reduced`, such as the
+//! list or vector accumulator of a fold (#1180). `some?`, `true?` and
+//! `false?` compare their operand with one word for any value, so they need
+//! no call at all.
 //!
 //! The slow path is the original call, made with the operand values already
 //! evaluated, so a boxed Long, a Byte, a BigInt, a double or a non-number keeps
@@ -31,11 +34,12 @@
 //! in the contiguous `argv` slots of the generic call.
 
 use super::branch_conditions::core_constant_test;
-use crate::constants::{FALSEV, NIL, TRUEV};
+use crate::constants::{FALSEV, NIL, TRUEV, T_HOST};
 use crate::{CValue, FnGen};
 use clojure_analyzer::Ast;
 use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::MemFlagsData as M;
 use cranelift_codegen::ir::{types, InstBuilder};
 use cranelift_module::FuncId;
 
@@ -93,10 +97,11 @@ impl FnGen<'_> {
         Ok(Some(result))
     }
 
-    /// The result of the fixnum fast operation `op` on the evaluated `values`:
-    /// computed inline when every value is a fixnum (and a shift result stays
-    /// in range), else by the generic call of `callee`, the compiled-core
-    /// function. Shared by the direct path and the IR backend (#1455).
+    /// The result of the fast operation `op` on the evaluated `values`:
+    /// computed inline when [`Self::core_fast_guard`] holds (and a shift
+    /// result stays in range), else by the generic call of `callee`, the
+    /// compiled-core function. Shared by the direct path and the IR backend
+    /// (#1455).
     ///
     /// GC: the caller keeps `values` rooted; the slow path stores the pending
     /// slow-path roots of the IR backend first, and roots its arguments in the
@@ -107,13 +112,7 @@ impl FnGen<'_> {
         values: &[CValue],
         callee: FuncId,
     ) -> CValue {
-        let fixnums = match values {
-            [x] => self.fix_guard(*x),
-            [x, y] => self.fix_both_guard(*x, *y),
-            // INVARIANT: every `CoreFastOp` arity is one or two, and both
-            // callers pass exactly that many values.
-            _ => unreachable!("core fast operations take one or two operands"),
-        };
+        let fixnums = self.core_fast_guard(op, values);
         let fast = self.builder.create_block();
         let slow = self.builder.create_block();
         let merge = self.builder.create_block();
@@ -140,6 +139,47 @@ impl FnGen<'_> {
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
         self.builder.block_params(merge)[0]
+    }
+
+    /// The condition under which `op` on `values` takes its inline path:
+    /// for `reduced?`, that its operand is not a host object, the class of a
+    /// `Reduced` (#1180); for the others, that every value is a fixnum.
+    pub(super) fn core_fast_guard(&mut self, op: CoreFastOp, values: &[CValue]) -> CValue {
+        match (op, values) {
+            (CoreFastOp::IsReduced, [x]) => self.not_host_object(*x),
+            (_, [x]) => self.fix_guard(*x),
+            (_, [x, y]) => self.fix_both_guard(*x, *y),
+            // INVARIANT: every `CoreFastOp` arity is one or two, and every
+            // caller passes exactly that many values.
+            _ => unreachable!("core fast operations take one or two operands"),
+        }
+    }
+
+    /// An `i8` that is nonzero unless the tagged `value` is a host object
+    /// (`T_HOST`): an immediate, a fixnum or any other heap object.
+    ///
+    /// INVARIANT: the type byte is read only from an aligned non-null heap
+    /// pointer, whose header every heap object has.
+    fn not_host_object(&mut self, value: CValue) -> CValue {
+        let header = self.builder.create_block();
+        let done = self.builder.create_block();
+        self.builder.append_block_param(done, types::I8);
+        let pointer = self.is_heap_pointer(value);
+        let yes = self.builder.ins().iconst(types::I8, 1);
+        self.builder
+            .ins()
+            .brif(pointer, header, &[], done, &[yes.into()]);
+        self.builder.switch_to_block(header);
+        self.builder.seal_block(header);
+        let ty = self
+            .builder
+            .ins()
+            .uload8(types::I64, M::trusted(), value, 0);
+        let other = self.builder.ins().icmp_imm_s(IntCC::NotEqual, ty, T_HOST);
+        self.builder.ins().jump(done, &[other.into()]);
+        self.builder.switch_to_block(done);
+        self.builder.seal_block(done);
+        self.builder.block_params(done)[0]
     }
 
     /// `true` or `false` as `argument` compares with `word` by `cc`: the
