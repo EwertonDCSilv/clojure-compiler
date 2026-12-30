@@ -2194,6 +2194,16 @@ impl<'a> FnGen<'a> {
         let sh = self.builder.ins().ishl_imm_s(raw, 1);
         self.builder.ins().bor_imm_s(sh, 1)
     }
+    /// A new block for the runtime fallback of a checked numeric operation,
+    /// marked cold: Cranelift emits it after the function's hot code, so the
+    /// fixnum path of a loop falls through instead of jumping over each call
+    /// (#1516).
+    fn slow_path_block(&mut self) -> Block {
+        let block = self.builder.create_block();
+        self.builder.set_cold_block(block);
+        block
+    }
+
     /// Tests whether `raw` is in the representable fixnum range.
     fn fix_in_range(&mut self, raw: CValue) -> CValue {
         let lo = self
@@ -2216,7 +2226,7 @@ impl<'a> FnGen<'a> {
         slow: FuncId,
         guard: NumericGuard,
     ) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         let doubles = self.guard_fixnums(guard, (a, b), slow_b);
@@ -2314,7 +2324,7 @@ impl<'a> FnGen<'a> {
     /// The fast path multiplies the tagged operands once and takes the slow
     /// path on the overflow flag ([`FnGen::fix_mul_overflow`]).
     fn gen_fix_mul(&mut self, a: CValue, b: CValue, slow: FuncId, guard: NumericGuard) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         let doubles = self.guard_fixnums(guard, (a, b), slow_b);
@@ -2338,7 +2348,7 @@ impl<'a> FnGen<'a> {
 
     /// Emits guarded inline increment/decrement with runtime fallback.
     fn gen_fix_unop(&mut self, a: CValue, delta: i64, slow: FuncId, guard_type: bool) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         if guard_type {
@@ -2384,7 +2394,7 @@ impl<'a> FnGen<'a> {
         slow: FuncId,
         guard_types: bool,
     ) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         if guard_types {
@@ -2450,7 +2460,7 @@ impl<'a> FnGen<'a> {
             let falsehood = self.builder.ins().iconst(types::I64, FALSEV);
             return self.builder.ins().select(comparison, truth, falsehood);
         }
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         let doubles = self.guard_fixnums(guard, (a, b), slow_b);
@@ -2543,7 +2553,7 @@ impl<'a> FnGen<'a> {
         slow: FuncId,
     ) -> CValue {
         let zero = self.builder.ins().icmp_imm_s(IntCC::Equal, right, 0);
-        let slow_block = self.builder.create_block();
+        let slow_block = self.slow_path_block();
         let divide = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);

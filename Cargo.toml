@@ -15,6 +15,8 @@ members = [
     "src/compiler/clojure-native-cli",
     "src/compiler/clojure-test-support",
 ]
+# Patched third-party sources, built only through [patch.crates-io] below.
+exclude = ["vendor/cranelift-codegen"]
 
 [workspace.package]
 version = "0.0.1"
@@ -38,3 +40,8 @@ clojure-test-support = { path = "src/compiler/clojure-test-support" }
 
 [profile.release]
 opt-level = 2
+
+# cranelift-codegen 0.138.1 with loop headers aligned to 32 bytes (#1516);
+# vendor/cranelift-codegen/PATCHES.md records the change and how to update it.
+[patch.crates-io]
+cranelift-codegen = { path = "vendor/cranelift-codegen" }

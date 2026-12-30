@@ -476,6 +476,17 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- Generated loops start at a 32-byte boundary (#1516). The workspace builds
+  `cranelift-codegen` 0.138.1 from `vendor/cranelift-codegen`, trimmed to
+  x86-64, with a patch that pads each loop header with NOPs to 32 bytes and
+  aligns its function to match; `vendor/cranelift-codegen/PATCHES.md` records
+  the change. The runtime call of each checked numeric operation (arithmetic,
+  comparison, division and a comparison fused into a branch, unless a boxed
+  double takes it) is a cold block emitted after the function's hot code, so
+  the fixnum path of a loop falls through instead of jumping over each call.
+  The speed of a hot loop no longer depends on where earlier code happens to
+  place it: the same fibonacci loop took 21 to 28 ms depending on its offset,
+  and 24 to 25 ms aligned; square-root went from 67–89 ms to 56–67 ms.
 - A finite `range` of fixnum bounds and step is realized by the runtime 32
   items at a time, without a compiled closure per chunk (#1515). Reducing a
   range of a million items 20 times runs about 36% fewer instructions; other

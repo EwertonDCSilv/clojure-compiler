@@ -113,10 +113,13 @@ pub(super) fn compare_branch(
     );
     if !fixnums {
         let both = generator.fix_both_guard(a, b);
-        let (fast, slow_block) = (
-            generator.builder.create_block(),
-            generator.builder.create_block(),
-        );
+        let fast = generator.builder.create_block();
+        // A boxed double takes the slow block on its hot path.
+        let slow_block = if scalar::known_double(left, right) {
+            generator.builder.create_block()
+        } else {
+            generator.slow_path_block()
+        };
         generator
             .builder
             .ins()

@@ -32,7 +32,8 @@ is_exact_fixture_or_external() {
       tests/conformance/*/expected.* | \
       tests/conformance/*/stdin.* | \
       tests/conformance/*/work.before/* | \
-      tests/conformance/*/work.after/*)
+      tests/conformance/*/work.after/* | \
+      vendor/*)
       return 0
       ;;
     *)
