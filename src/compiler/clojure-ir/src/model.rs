@@ -368,8 +368,8 @@ pub enum InstructionKind {
     /// A new boxed double of the unboxed `value` (#1488), allocated inline
     /// with the runtime as the slow path.
     DoubleBox(ValueId),
-    /// The IEEE-754 `op` of two unboxed doubles (#1488), unboxed. Only a
-    /// division by zero leaves the inline path, to throw.
+    /// The IEEE-754 `op` of two unboxed doubles (#1488), unboxed, with no
+    /// slow path: a division by zero gives ##Inf, ##-Inf or ##NaN (#1473).
     DoubleArith {
         /// The operation.
         op: DoubleOp,
@@ -449,7 +449,7 @@ impl InstructionKind {
 
     /// Whether the operation has an inline fast path and a slow path that
     /// alone may reach a safepoint: a `Unary`, a `Binary`, a `CoreFast`, an
-    /// `InlineCall`, a `DoubleUnbox`, a `DoubleBox`, or a `DoubleArith`.
+    /// `InlineCall`, a `DoubleUnbox`, or a `DoubleBox`.
     /// Whether it reaches one at all is the instruction's `MAY_SAFEPOINT`.
     pub(crate) fn has_slow_path(&self) -> bool {
         matches!(
@@ -460,7 +460,6 @@ impl InstructionKind {
                 | Self::InlineCall { .. }
                 | Self::DoubleUnbox { .. }
                 | Self::DoubleBox(_)
-                | Self::DoubleArith { .. }
         )
     }
 

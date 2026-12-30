@@ -975,10 +975,13 @@ excludes the definition, and right after the definition otherwise. So no path bo
 value more often than its definition runs. `=` keeps its category rule and is not
 rewritten.
 
-`DoubleArith` and `DoubleCompare` are pure, except a division by zero. Its cold path
-calls `cljn_double_div_bits`, which ends the program as `cljn_div` does for a double
-operand. `DoubleUnbox` and `DoubleBox` are safepoints only on their slow paths, so
-their roots are slow-path stores (§10).
+`DoubleArith` and `DoubleCompare` are pure. A proven double is statically a double as
+the JVM's compiler infers a primitive `double`, so a `DoubleArith` division follows
+IEEE 754 for a zero divisor, as `divide(double, double)` does (#1473). A function with
+exception regions keeps its tagged values; its divisions with a proven double operand
+call `cljn_div_double`, also IEEE 754, while `cljn_div` of two values of unknown type
+throws "Divide by zero" as `divide(Object, Object)`. `DoubleUnbox` and `DoubleBox` are
+safepoints only on their slow paths, so their roots are slow-path stores (§10).
 
 #### 9.3.2 Scalar replacement of fresh tuples and records
 

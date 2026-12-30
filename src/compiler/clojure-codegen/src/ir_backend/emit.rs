@@ -15,6 +15,7 @@ use super::runtime;
 use super::scalar::{self, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
+use crate::inline_double::Division;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
 use clojure_ir::{
@@ -372,11 +373,20 @@ impl<'f> Emitter<'_, 'f> {
                 return Ok(self.generator.cons_values(*head, *tail));
             }
             // #1181: a division of tagged values, one of which may be a
-            // boxed number, divides doubles inline.
+            // boxed number, divides doubles inline; one with a statically
+            // double operand follows IEEE 754 (#1473).
             ("cljn_div", [dividend, divisor], true) => {
-                let known_double = arguments.iter().any(|id| self.boxed.contains(id));
+                let division = if arguments.iter().any(|id| self.boxed.contains(id)) {
+                    Division::MayBeDouble
+                } else {
+                    Division::Generic
+                };
                 let quotient = (*dividend, *divisor);
-                return Ok(self.generator.div_values(quotient, known_double));
+                return Ok(self.generator.div_values(quotient, division));
+            }
+            (clojure_ir::DIVIDE_DOUBLE, [dividend, divisor], true) => {
+                let quotient = (*dividend, *divisor);
+                return Ok(self.generator.div_values(quotient, Division::StaticDouble));
             }
             _ => {}
         }

@@ -33,6 +33,10 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The runtime symbol of `/`, the only double operation lowered as a call.
 pub(crate) const DIVIDE: &str = "cljn_div";
 
+/// The runtime symbol of `/` with a statically double operand (#1473),
+/// which follows IEEE 754 for a zero divisor.
+pub const DIVIDE_DOUBLE: &str = "cljn_div_double";
+
 /// The proven doubles of one function.
 pub(crate) struct DoubleFlow {
     /// Every proven double.
@@ -101,6 +105,11 @@ impl DoubleFlow {
                 doubles.remove(&value);
             }
         }
+    }
+
+    /// Whether `value` is a proven double, a pool constant included.
+    pub(crate) fn is_double(&self, value: ValueId) -> bool {
+        self.doubles.contains(&value)
     }
 
     /// Whether `value` is a proven double that is not a pool constant: its

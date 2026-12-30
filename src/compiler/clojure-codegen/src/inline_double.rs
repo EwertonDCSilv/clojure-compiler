@@ -19,7 +19,12 @@
 //! 1. two fixnums, an overflow or an exact `/`;
 //! 2. an operand that is neither a fixnum nor a double, such as a BigInt, a
 //!    Ratio, a BigDecimal, a Byte or a non-number;
-//! 3. a double divisor of zero, which `cljn_div` rejects.
+//! 3. a double divisor of zero at a site of operands of unknown type, for
+//!    which `cljn_div` throws as the JVM's `divide(Object, Object)` does.
+//!
+//! A `/` with a statically double operand ([`is_static_double`]) divides in
+//! IEEE 754 without testing the divisor, with `cljn_div_double` as the slow
+//! path, as the JVM's `divide(double, Object)` does (#1473).
 //!
 //! INVARIANT: the results equal `cljn_add`, `cljn_sub`, `cljn_mul`,
 //! `cljn_div`, `cljn_lt`, `cljn_le`, `cljn_gt` and `cljn_ge`: those convert a
@@ -36,7 +41,7 @@
 
 use crate::constants::{FALSEV, TRUEV};
 use crate::{CValue, FnGen};
-use clojure_analyzer::Ast;
+use clojure_analyzer::{Ast, Callee, Prim};
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{types, Block, InstBuilder, MemFlagsData as M};
 
@@ -54,8 +59,24 @@ pub(crate) enum DoubleArith {
     Sub,
     /// `*`, `cljn_mul`.
     Mul,
-    /// `/`, `cljn_div`.
+    /// `/`, `cljn_div`: a zero divisor takes the slow path.
     Div,
+    /// `/` with a statically double operand, `cljn_div_double`: IEEE 754.
+    StaticDiv,
+}
+
+/// How a `/` site divides ([`FnGen::div_values`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Division {
+    /// Two operands of unknown type: the call of `cljn_div` alone.
+    Generic,
+    /// Operands of unknown type, one of which may be a boxed double: the
+    /// double path, then `cljn_div` for two fixnums, a zero divisor, or
+    /// another number.
+    MayBeDouble,
+    /// An operand that is statically a double: the double path without a
+    /// zero test, then `cljn_div_double` for another number (#1473).
+    StaticDouble,
 }
 
 /// How a checked arithmetic operation or comparison guards its operands.
@@ -93,6 +114,32 @@ pub(crate) fn is_double_literal(ast: &Ast) -> bool {
     matches!(ast, Ast::Float(_))
 }
 
+/// Whether `ast` is statically a double as the JVM's compiler infers a
+/// primitive `double` (#1473): a double literal, or `+`, `-`, `*`, `/`,
+/// `inc` or `dec` with such an operand, whose result is always a double. A
+/// local is not one on the direct path, even when bound to one.
+pub(crate) fn is_static_double(ast: &Ast) -> bool {
+    match ast {
+        Ast::Float(_) => true,
+        Ast::Call {
+            callee: Callee::Prim(prim),
+            args,
+            ..
+        } => {
+            let arithmetic = [
+                Prim::Add,
+                Prim::Sub,
+                Prim::Mul,
+                Prim::Div,
+                Prim::Inc,
+                Prim::Dec,
+            ];
+            arithmetic.contains(prim) && args.iter().any(is_static_double)
+        }
+        _ => false,
+    }
+}
+
 /// The ordered double condition of the fixnum ordering `cc`; `None` for
 /// equality, whose category rule (`(= 1 1.0)` is false) keeps the runtime
 /// call.
@@ -128,6 +175,7 @@ impl FnGen<'_> {
                 self.nonzero_divisor(y, call);
                 self.builder.ins().fdiv(x, y)
             }
+            DoubleArith::StaticDiv => self.builder.ins().fdiv(x, y),
         };
         let bits = self.builder.ins().bitcast(types::I64, M::new(), result);
         self.float_box_values(bits)
@@ -226,16 +274,17 @@ impl FnGen<'_> {
         self.builder.ins().jump(merge, &[result.into()]);
     }
 
-    /// `(/ a b)` of the tagged `a` and `b`: the call of `cljn_div`, which
-    /// divides exact numbers exactly, preceded by the double path for
-    /// operands that are not two fixnums when one is a `known_double`
-    /// ([`NumericGuard`]).
+    /// `(/ a b)` of the tagged `a` and `b` as `division` describes: the
+    /// call of `cljn_div`, which divides exact numbers exactly, or of
+    /// `cljn_div_double`, preceded by the double path.
     ///
     /// GC: the caller keeps `a` and `b` rooted as for the call.
-    pub(crate) fn div_values(&mut self, (a, b): (CValue, CValue), known_double: bool) -> CValue {
-        if !known_double {
-            return self.call2(self.rt.div, a, b);
-        }
+    pub(crate) fn div_values(&mut self, (a, b): (CValue, CValue), division: Division) -> CValue {
+        let (op, slow) = match division {
+            Division::Generic => return self.call2(self.rt.div, a, b),
+            Division::MayBeDouble => (DoubleArith::Div, self.rt.div),
+            Division::StaticDouble => (DoubleArith::StaticDiv, self.rt.div_double),
+        };
         let (doubles, call, merge) = (
             self.builder.create_block(),
             self.builder.create_block(),
@@ -246,11 +295,11 @@ impl FnGen<'_> {
         self.builder.ins().brif(fixnums, call, &[], doubles, &[]);
         self.builder.switch_to_block(doubles);
         self.builder.seal_block(doubles);
-        self.double_arith_into(DoubleArith::Div, (a, b), (merge, call));
+        self.double_arith_into(op, (a, b), (merge, call));
         self.builder.switch_to_block(call);
         self.builder.seal_block(call);
         self.store_slow_path_roots();
-        let general = self.call2(self.rt.div, a, b);
+        let general = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[general.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
@@ -335,8 +384,8 @@ impl FnGen<'_> {
             .load(types::F64, M::trusted(), value, FLOAT_VALUE)
     }
 
-    /// Branches to `call` when the double divisor `y` is zero, which
-    /// `cljn_div` rejects; continues in a new block otherwise.
+    /// Branches to `call` when the double divisor `y` is zero, for which
+    /// `cljn_div` throws; continues in a new block otherwise.
     fn nonzero_divisor(&mut self, y: CValue, call: Block) {
         let divide = self.builder.create_block();
         let zero = self.builder.ins().f64const(0.0);

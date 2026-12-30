@@ -390,6 +390,15 @@ tags.
 
 ### Fixed
 
+- Division by zero with a double operand no longer ends the program (#1473),
+  and follows the JVM's static types. With an operand that is statically a
+  double (a literal or arithmetic over one, and in the integral pipeline also
+  a double `let` or `loop` local), `/` gives `##Inf`, `##-Inf` or `##NaN`.
+  With two operands of unknown type, such as fn parameters, `apply` or
+  `reduce`, a zero divisor throws the catchable ArithmeticException "Divide by
+  zero", and a NaN operand gives NaN first. On the direct pipeline a double
+  local is not yet static (#1508). The runtime adds `cljn_div_double` and
+  drops `cljn_double_div_bits`.
 - `dissoc` of a declared field of a record returns a plain map of the other
   entries, keeping the metadata, as on the JVM, instead of throwing
   `ClassCastException` (#1177). `count` of a record with more than eight

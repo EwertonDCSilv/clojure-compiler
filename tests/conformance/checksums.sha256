@@ -2647,6 +2647,9 @@ e5418722740071ff54e18f60400be09845a0c371b242e5c837ac33d1fdb30f4e  level-c-stdlib
 d9736bcd8bd834a4963beb95edb20b8775e6fd7d066fa7bc8a6f9b9ace4a0a68  level-c-stdlib/clojure-core/dotimes-while-long-identical/case.toml
 4b7ae9095e3f1c574888521f8f3bcb54ad0afd0e4668f1528a2900b487b6f1b3  level-c-stdlib/clojure-core/dotimes-while-long-identical/expected.stdout
 32dd96c18f2390e17d3a4fa7c94eb6e6c56875e2a3161a7bb07209104585ce0e  level-c-stdlib/clojure-core/dotimes-while-long-identical/input.clj
+8dbc88fccd5997e7d53c7652efbb592ee13395ec7f9124a6e936162c92c86c4a  level-c-stdlib/clojure-core/double-division-by-zero/case.toml
+1ec61daea7a0016ea8e0f7e61959d9fbad86a9b4b1e0ef077c6c0cd74dc4383f  level-c-stdlib/clojure-core/double-division-by-zero/expected.stdout
+8caeb6207f516cbb9ac597ddc35e22adf332a6f01475bc6861832c7d5aab90e2  level-c-stdlib/clojure-core/double-division-by-zero/input.clj
 2750afb4d7696c28000126f8c6d8de18082ded9d1d6545bc05d5a5781a2dc698  level-c-stdlib/clojure-core/drop-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/drop-invalid-arity/expected.stderr
 bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib/clojure-core/drop-invalid-arity/input.clj

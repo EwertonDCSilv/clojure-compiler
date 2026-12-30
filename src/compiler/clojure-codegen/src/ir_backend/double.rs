@@ -10,11 +10,11 @@
 //!
 //! INVARIANT: the operations compute what `cljn_add` and its siblings
 //! compute on a double operand, in IEEE-754 double precision; the ordered
-//! comparisons are false on NaN, as C's are. A division by zero calls
-//! `cljn_double_div_bits`, which ends the program as `cljn_div` does.
+//! comparisons are false on NaN, as C's are. The operands of an unboxed
+//! division are statically doubles, so it divides in IEEE 754 without testing
+//! the divisor, as the JVM's `divide(double, double)` does (#1473).
 //!
-//! GC: the slow paths of the conversion, the box and the division by zero
-//! are the only safepoints of these instructions: each stores the pending
+//! GC: the slow paths of the conversion and the box are the only safepoints of these instructions: each stores the pending
 //! slow-path roots first. Unboxed doubles are never roots.
 //!
 //! ABI: the runtime functions take and return the IEEE-754 bits as `i64`.
@@ -79,40 +79,8 @@ pub(super) fn arith(generator: &mut FnGen<'_>, op: DoubleOp, (x, y): (CValue, CV
         DoubleOp::Add => ins.fadd(x, y),
         DoubleOp::Sub => ins.fsub(x, y),
         DoubleOp::Mul => ins.fmul(x, y),
-        DoubleOp::Div => divide(generator, x, y),
+        DoubleOp::Div => ins.fdiv(x, y),
     }
-}
-
-/// `x / y`, with the runtime's division as the cold path of a zero `y`.
-fn divide(generator: &mut FnGen<'_>, x: CValue, y: CValue) -> CValue {
-    let (quotient, zero, done) = (
-        generator.builder.create_block(),
-        generator.builder.create_block(),
-        generator.builder.create_block(),
-    );
-    generator.builder.set_cold_block(zero);
-    generator.builder.append_block_param(done, types::F64);
-    let nought = generator.builder.ins().f64const(0.0);
-    let is_zero = generator.builder.ins().fcmp(FloatCC::Equal, y, nought);
-    generator
-        .builder
-        .ins()
-        .brif(is_zero, zero, &[], quotient, &[]);
-    generator.builder.switch_to_block(quotient);
-    generator.builder.seal_block(quotient);
-    let result = generator.builder.ins().fdiv(x, y);
-    generator.builder.ins().jump(done, &[result.into()]);
-    generator.builder.switch_to_block(zero);
-    generator.builder.seal_block(zero);
-    generator.store_slow_path_roots();
-    let x_bits = generator.builder.ins().bitcast(types::I64, M::new(), x);
-    let y_bits = generator.builder.ins().bitcast(types::I64, M::new(), y);
-    let bits = generator.call2(generator.rt.double_div_bits, x_bits, y_bits);
-    let general = generator.builder.ins().bitcast(types::F64, M::new(), bits);
-    generator.builder.ins().jump(done, &[general.into()]);
-    generator.builder.switch_to_block(done);
-    generator.builder.seal_block(done);
-    generator.builder.block_params(done)[0]
 }
 
 /// The tagged boolean of the ordered comparison `op` of the `f64` values

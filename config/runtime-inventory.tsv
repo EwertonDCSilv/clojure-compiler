@@ -765,8 +765,8 @@ define	80_core_operations.c	cljn_charp	export
 define	80_core_operations.c	cljn_count	export
 define	80_core_operations.c	cljn_dec	export
 define	80_core_operations.c	cljn_div	export
+define	80_core_operations.c	cljn_div_double	export
 define	80_core_operations.c	cljn_double	export
-define	80_core_operations.c	cljn_double_div_bits	export
 define	80_core_operations.c	cljn_emptyp	export
 define	80_core_operations.c	cljn_eq	export
 define	80_core_operations.c	cljn_equal_raw	export
@@ -2084,6 +2084,7 @@ require	80_core_operations.c	10_gc.c	gc_stack
 require	80_core_operations.c	10_gc.c	obj_alloc
 require	80_core_operations.c	10_gc.c	obj_type
 require	80_core_operations.c	10_gc.c	xalloc
+require	80_core_operations.c	20_values_and_functions.c	arith_exception
 require	80_core_operations.c	20_values_and_functions.c	cljn_cons
 require	80_core_operations.c	20_values_and_functions.c	cljn_kw
 require	80_core_operations.c	20_values_and_functions.c	cljn_str_from

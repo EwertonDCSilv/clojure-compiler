@@ -256,6 +256,7 @@ fn	cljn_file_modified	Value	Value path	alloc	throw,io
 fn	cljn_global_get	Value	Value idx	noalloc	state
 fn	cljn_global_set	Value	Value idx, Value v	noalloc	state
 fn	cljn_div	Value	Value a, Value b	alloc	throw
+fn	cljn_div_double	Value	Value a, Value b	alloc	throw
 fn	cljn_floatp	Value	Value x	noalloc	none
 fn	cljn_double	Value	Value x	alloc	throw
 fn	cljn_unchecked_byte	Value	Value x	alloc	throw
@@ -279,7 +280,6 @@ fn	cljn_http_server_close	Value	Value sv	noalloc	io
 fn	cljn_http_server_stop	Value	Value sv	noalloc	io
 fn	cljn_float_from_bits	Value	Value bits	alloc	none
 fn	cljn_number_double_bits	int64_t	Value v, int64_t op	alloc	throw,state
-fn	cljn_double_div_bits	int64_t	int64_t x, int64_t y	noalloc	none
 fn	cljn_flush	Value	void	alloc	throw,io,state
 fn	cljn_read_char	Value	void	alloc	io,state
 fn	cljn_transient	Value	Value coll	alloc	none

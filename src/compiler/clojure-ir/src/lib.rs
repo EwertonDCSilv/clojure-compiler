@@ -40,6 +40,7 @@ mod verify_regions;
 pub use analysis::{compute_liveness, plan_roots, Liveness};
 pub use builder::FunctionBuilder;
 pub use core_fast::CoreFastOp;
+pub use double_flow::DIVIDE_DOUBLE;
 pub use double_op::{DoubleCmp, DoubleOp, NumberOperator};
 pub use exceptions::{Invoke, Region, RegionId};
 pub use facts::{DesiredRepresentation, Fact, Interval, TypeSet, FIXNUM_MAX, FIXNUM_MIN};

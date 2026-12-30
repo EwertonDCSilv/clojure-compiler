@@ -1,0 +1,11 @@
+##NaN ##Inf ##-Inf ##Inf ##Inf ##NaN
+##-Inf ##Inf ##Inf ##NaN ##Inf ##Inf
+[##Inf ##Inf ##Inf ##Inf] [##-Inf ##-Inf ##-Inf ##-Inf] [##NaN ##NaN ##Inf ##Inf] [##Inf ##Inf ##Inf ##Inf]
+[0.5 1.0 ##Inf] [-1.0 ##-Inf]
+##Inf ##-Inf ##NaN ##Inf
+##Inf ##NaN true true
+[:arithmetic Divide by zero] [:arithmetic Divide by zero] [:arithmetic Divide by zero] [:arithmetic Divide by zero] [:arithmetic Divide by zero]
+##NaN ##NaN ##NaN 0.5
+[:arithmetic Divide by zero] [:arithmetic Divide by zero] [:arithmetic Divide by zero]
+[:arithmetic Divide by zero] [:arithmetic Divide by zero] [:arithmetic Divide by zero]
+[:arithmetic Divide by zero] [:arithmetic Divide by zero] :class-cast :class-cast

@@ -24,7 +24,8 @@ pub enum DoubleOp {
     Sub,
     /// `*`.
     Mul,
-    /// `/`: a zero divisor throws, as `cljn_div` does for a double operand.
+    /// `/` in IEEE 754: a zero divisor gives ##Inf, ##-Inf or ##NaN, as the
+    /// JVM's `divide(double, double)` does (#1473).
     Div,
 }
 

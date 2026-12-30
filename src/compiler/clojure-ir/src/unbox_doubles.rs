@@ -21,9 +21,12 @@
 //!
 //! The pass runs before the root plan: the unboxed values need no root, and
 //! the rewritten arithmetic and comparisons are no longer safepoints. A
-//! function with exception regions is left unchanged.
+//! function with exception regions keeps its tagged values; only its
+//! divisions with a proven double operand call [`DIVIDE_DOUBLE`] (#1473).
 
-use crate::double_flow::{block_parameters, is_ordering, BoxSite, DoubleFlow, DIVIDE};
+use crate::double_flow::{
+    block_parameters, is_ordering, BoxSite, DoubleFlow, DIVIDE, DIVIDE_DOUBLE,
+};
 use crate::{
     BinaryOp, Block, BlockId, Constant, DoubleCmp, DoubleOp, Effects, Function, HeapConstant,
     Instruction, InstructionKind, NumberOperator, Representation, Terminator, UnaryOp, ValueId,
@@ -43,10 +46,11 @@ const BOXING: Effects = Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT);
 /// `pool`, to unboxed doubles, as the module documentation describes.
 /// Returns the number of rewritten operations.
 pub fn unbox_doubles(function: &mut Function, pool: &[HeapConstant]) -> usize {
+    let flow = DoubleFlow::new(function, pool);
     if !function.regions.is_empty() {
+        rename_static_divisions(function, &flow);
         return 0;
     }
-    let flow = DoubleFlow::new(function, pool);
     if flow.doubles.is_empty() {
         return 0;
     }
@@ -59,6 +63,24 @@ pub fn unbox_doubles(function: &mut Function, pool: &[HeapConstant]) -> usize {
         function.representations.remove(value);
     }
     rewriter.rewritten
+}
+
+/// Names [`DIVIDE_DOUBLE`] each division of `function` with a proven double
+/// operand in `flow`, which keeps its tagged values: such a division follows
+/// IEEE 754, as the JVM's `divide(double, Object)` does (#1473), where a
+/// division of two values of unknown type throws for a zero divisor.
+fn rename_static_divisions(function: &mut Function, flow: &DoubleFlow) {
+    let instructions = function
+        .blocks
+        .iter_mut()
+        .flat_map(|block| &mut block.instructions);
+    for instruction in instructions {
+        if let InstructionKind::RuntimeCall { symbol, arguments } = &mut instruction.kind {
+            if symbol == DIVIDE && arguments.iter().any(|value| flow.is_double(*value)) {
+                DIVIDE_DOUBLE.clone_into(symbol);
+            }
+        }
+    }
 }
 
 /// An operation on doubles that a rewritten instruction becomes.
@@ -233,13 +255,8 @@ impl Rewriter {
         let (left, right) = (operands[0], operands[1]);
         let (kind, representation, effects) = match target {
             Target::Arith(op, _) => {
-                let effects = if op == DoubleOp::Div {
-                    SLOW_CALL
-                } else {
-                    Effects::none()
-                };
                 let kind = InstructionKind::DoubleArith { op, left, right };
-                (kind, Representation::DoubleUnboxed, effects)
+                (kind, Representation::DoubleUnboxed, Effects::none())
             }
             Target::Compare(op, _) => {
                 let kind = InstructionKind::DoubleCompare { op, left, right };

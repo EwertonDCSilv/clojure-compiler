@@ -5,7 +5,8 @@
  * Bytes (#461), which widen to the Long of the same value. Long overflow throws
  * the catchable ArithmeticException; a non-number operand throws the JVM's
  * ClassCastException, or NullPointerException for nil, through the core's cast
- * hook (#1062); divide-by-zero errors terminate with Portuguese diagnostics. A
+ * hook (#1062). `/` by zero throws the catchable ArithmeticException "Divide by
+ * zero", except with a statically double operand, which follows IEEE 754 (#1473). A
  * Java handle operand instead throws the catchable
  * :jvm-unsupported-operation (#602), checked only on the failure path.
  * Equality is structural
@@ -87,19 +88,35 @@ Value cljn_mul(Value a, Value b) {
     if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
-/* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
- * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
+static int num_is_nan(Value v);
+/* `(/ a b)` of two values of unknown type, as the JVM's divide(Object, Object):
+ * exact numbers exactly (exact_div: an integer, Ratio or BigDecimal), otherwise a
+ * double. A NaN operand is the result before any other test; then a zero divisor
+ * throws the catchable ArithmeticException "Divide by zero", also for a double
+ * operand (#1473), and a non-number throws as num_to_double does.
+ * GC: may allocate. */
 Value cljn_div(Value a, Value b) {
     double dividend, divisor;
     if (num_double_pair(a, b, &dividend, &divisor) && divisor != 0.0) {
         return mk_float(dividend / divisor);
     }
+    if (num_is_nan(a)) return a;
+    if (num_is_nan(b)) return b;
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_div(a, b);
     double y = num_to_double(b, "/");
-    if (y == 0.0) die("divisão por zero");
+    if (y == 0.0) arith_exception("Divide by zero");
     return mk_float(num_to_double(a, "/") / y);
+}
+/* `(/ a b)` where `a` or `b` is statically a double, as the JVM's
+ * divide(double, Object) and its siblings (#1473): both operands converted with
+ * num_to_double and divided in IEEE 754, so a zero divisor gives ##Inf, ##-Inf or
+ * ##NaN. The slow path of such a site in generated code; a non-number throws as
+ * operator `/`. GC: may allocate. */
+Value cljn_div_double(Value a, Value b) {
+    double dividend = num_to_double(a, "/");
+    return mk_float(dividend / num_to_double(b, "/"));
 }
 /* The operators that cljn_number_double_bits names in its exception, by code.
  * ABI: indexed by NumberOperator::abi_code in clojure-ir/src/double_op.rs. */
@@ -116,19 +133,6 @@ int64_t cljn_number_double_bits(Value v, int64_t op) {
     double d = num_to_double(v, name);
     int64_t bits;
     memcpy(&bits, &d, sizeof bits);
-    return bits;
-}
-/* The bits of `x / y` for the doubles of bits `x` and `y` (#1488); a zero
- * divisor ends the program as cljn_div does for a double operand. The slow
- * path of an unboxed division in generated code. Pure otherwise. */
-int64_t cljn_double_div_bits(int64_t x, int64_t y) {
-    double dividend, divisor;
-    memcpy(&dividend, &x, sizeof dividend);
-    memcpy(&divisor, &y, sizeof divisor);
-    if (divisor == 0.0) die("divisão por zero");
-    double quotient = dividend / divisor;
-    int64_t bits;
-    memcpy(&bits, &quotient, sizeof bits);
     return bits;
 }
 /* `(quot a b)`: int_quot (26_bigint_division.c). GC: may allocate. */

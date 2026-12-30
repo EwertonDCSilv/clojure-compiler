@@ -86,7 +86,7 @@ pub use stats::OptimizationStats;
 
 use constants::{char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, TRUEV};
 use diagnostics::{single, single_d};
-use inline_double::{is_double_literal, DoubleArith, NumericGuard};
+use inline_double::{is_double_literal, is_static_double, Division, DoubleArith, NumericGuard};
 use runtime_abi::{declare_runtime, Runtime};
 use runtime_calls::Targets;
 use runtime_imports::RuntimeImports;
@@ -2913,8 +2913,12 @@ impl<'a> FnGen<'a> {
             Prim::Div => {
                 let (a, pushed_a) = self.operand(&args[0])?;
                 let (b, pushed_b) = self.operand(&args[1])?;
-                let known_double = args.iter().any(is_double_literal);
-                let quotient = self.div_values((a, b), known_double);
+                let division = if args.iter().any(is_static_double) {
+                    Division::StaticDouble
+                } else {
+                    Division::Generic
+                };
+                let quotient = self.div_values((a, b), division);
                 self.gc_popn(usize::from(pushed_a) + usize::from(pushed_b));
                 Ok(quotient)
             }
