@@ -510,11 +510,15 @@ in the direct path:
   the direct path's inline fast path becomes `CoreFast { op, callee, arguments }`
   instead. The arities are `bit-and`, `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`,
   the three shifts, `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`, `integer?`,
-  `reduced?`, `some?`, `true?`, `false?`, and `.charAt`. The table is `CoreFastOp`,
-  which the direct path shares. Another arity of the same function stays a `Call`.
+  `reduced?`, `some?`, `true?`, `false?`, `.charAt`, and `next` (#1476). The table
+  is `CoreFastOp`, which the direct path shares. Another arity of the same function
+  stays a `Call`.
   - Its slow path calls the generic entry of `callee`, so it declares every effect,
     like `Call`.
   - `some?`, `true?`, and `false?` never call. They are pure, with a boolean result.
+  - `next` reads the tail of a cons cell inline when the tail is a cons cell, `nil`
+    or `()`. A cons cell with any other tail calls `cljn_seq` on the tail, which is
+    `(seq (rest c))`. Any other receiver calls `callee`.
   - The module verifier checks that `callee` is the tagged compiled-core function
     whose linkage name and arity are those of `op`.
 - **Inline primitives (#1456, D66):** a call of `unchecked-inc`, `quot`, `mod`,

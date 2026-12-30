@@ -1,0 +1,7 @@
+(2 3) nil nil nil (2) nil
+(1 2) (2 3) nil
+(2 3) nil (b c) ([:b 2]) (2 3)
+(3 4) (2 3) nil (0 1 2) (1 2) (6)
+:illegal-argument :illegal-argument
+20000 [5000 4999] 16
+true false true true

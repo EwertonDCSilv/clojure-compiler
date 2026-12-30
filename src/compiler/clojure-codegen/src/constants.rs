@@ -19,6 +19,13 @@ pub(crate) const NIL: i64 = 2;
 pub(crate) const FALSEV: i64 = 6;
 /// Tagged `true` immediate. ABI: `TRUEV` in runtime/00_types.c.
 pub(crate) const TRUEV: i64 = 10;
+/// The empty list `()`, an immediate. ABI: `EMPTY` in runtime/00_types.c.
+pub(crate) const EMPTY: i64 = 18;
+/// Object type tag of a cons cell (`Cons`). ABI: `T_CONS` in runtime/00_types.c.
+pub(crate) const T_CONS: i64 = 2;
+/// Byte offset of `Cons.tail`. ABI: the `Cons` layout in runtime/00_types.c,
+/// checked there by `_Static_assert` (#1172).
+pub(crate) const CONS_TAIL: i32 = 24;
 /// Object type tag of a persistent vector (`PVec`), read from the object header by
 /// inline `vector?` tests and vector fast paths. ABI: `T_VEC` in runtime/00_types.c.
 pub(crate) const T_VEC: i64 = 5;

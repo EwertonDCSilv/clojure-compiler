@@ -43,10 +43,12 @@ pub(crate) use clojure_ir::CoreFastOp;
 
 /// The fixnum fast operation of a direct call to the function with linkage
 /// name `name` and `argc` arguments; `None` for any other function or arity,
-/// and for the constant tests and `.charAt`, which have their own lowering.
+/// and for the constant tests, `.charAt` and `next`, which have their own
+/// lowering.
 /// The table is [`CoreFastOp::of`], shared with the IR (#1455).
 pub(crate) fn core_fast_op(name: &str, argc: usize) -> Option<CoreFastOp> {
-    CoreFastOp::of(name, argc).filter(|op| !op.is_pure() && *op != CoreFastOp::CharAt)
+    CoreFastOp::of(name, argc)
+        .filter(|op| !op.is_pure() && !matches!(op, CoreFastOp::CharAt | CoreFastOp::Next))
 }
 
 impl FnGen<'_> {
@@ -68,6 +70,9 @@ impl FnGen<'_> {
         }
         if let Some(char) = self.gen_char_at(name, args)? {
             return Ok(Some(char));
+        }
+        if let Some(next) = self.gen_core_next(name, args)? {
+            return Ok(Some(next));
         }
         let Some(op) = core_fast_op(name, args.len()) else {
             return Ok(None);

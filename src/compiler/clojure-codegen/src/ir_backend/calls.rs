@@ -39,8 +39,9 @@ pub(super) fn direct(generator: &mut FnGen<'_>, callee: FuncId, arguments: &[CVa
 
 /// The value of the `CoreFast` of `op` on the tagged `arguments` (#1455,
 /// D65), with the direct path's inline fast path: a word comparison for a
-/// constant test, the ASCII read for `.charAt`, and the fixnum operation for
-/// the others, whose slow path is the generic call of `callee`.
+/// constant test, the ASCII read for `.charAt`, the cons step for `next`
+/// (#1476), and the fixnum operation for the others, whose slow path is the
+/// generic call of `callee`.
 ///
 /// GC: the slow path first stores the pending `SlowPathRootStore`s, then
 /// roots the arguments in `argv` for the call; the fast path never
@@ -63,6 +64,7 @@ pub(super) fn core_fast(
     }
     match (op, arguments) {
         (CoreFastOp::CharAt, [coll, idx]) => generator.char_at_values(*coll, *idx, callee),
+        (CoreFastOp::Next, [coll]) => generator.next_values(*coll, callee),
         _ => generator.core_fast_values(op, arguments, callee),
     }
 }

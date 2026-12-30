@@ -2996,6 +2996,9 @@ f000ed1d1ff066203a70215ad62c22c2706c3f730369193e553c9c97b8463b89  level-c-stdlib
 9b12f1d710acce56dfed788e5cfe7165a9e5ded5541b411db6ad5c9d7ff0eebd  level-c-stdlib/clojure-core/next-drop-last-drop-while/case.toml
 5a1e330aad54e0b2402d4b1f155d8b7c270c0e18d2ba5ca68600943816e2c7d8  level-c-stdlib/clojure-core/next-drop-last-drop-while/expected.stdout
 661876c806ffaeb8617edb28bf829be575871fc94b9baa064cceb26e7d6eb01f  level-c-stdlib/clojure-core/next-drop-last-drop-while/input.clj
+80637f57e74824c17e138e21ae886693aa071bf7c4efa57b5cec75588fbf5af6  level-c-stdlib/clojure-core/next-inline-cons-steps/case.toml
+0cfa526f6230757461ac1fa96e0e92e6e3575cb18f7cd3c87ed015de6175dc89  level-c-stdlib/clojure-core/next-inline-cons-steps/expected.stdout
+7f2909074d4df34287e3f14ebbc0a1e73e4dbabbe30dbf0a8b1ad4697dcd17fb  level-c-stdlib/clojure-core/next-inline-cons-steps/input.clj
 bdc980b9c5b6b3c8152941de711d380f0bd091e27108a43a9d3b9fa598216b4a  level-c-stdlib/clojure-core/nnext-escape-clojure-version/case.toml
 c5b6c98ea09f816757898dbdc8d7af33ed0d69c7190eb019e500d51eddd42841  level-c-stdlib/clojure-core/nnext-escape-clojure-version/expected.stdout
 e1031ede424510542b292aa04f806032c5550b033065c44d1c3d5a92028a3c3c  level-c-stdlib/clojure-core/nnext-escape-clojure-version/input.clj

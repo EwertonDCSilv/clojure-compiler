@@ -428,6 +428,18 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- `next` of a cons cell steps down the list inline (#1476), in the direct path
+  and the IR backend (`CoreFast` `next`).
+  - A cell whose tail is a cons cell, `nil` or `()` returns the tail or `nil`
+    without a call.
+  - A cell with any other tail, such as the lazy rest of a realized lazy seq,
+    calls `cljn_seq` on the tail. That skips the compiled-core `next` and its
+    `cljn_rest`.
+  - Any other receiver keeps the core call, so lazy seqs, vectors, strings,
+    maps and errors are unchanged.
+  - Measured against the double fast paths below (`--ir-pipeline integral`,
+    median of 5, interleaved): takl 91 → 38 ms (−52.6% instructions);
+    string-build −0.8% instructions.
 - The collector is generational (#1173, #1174; ADR-0035). It keeps the non-moving
   slab heap and adds a young generation with sticky mark bits, a 512-byte card
   barrier (`GC_WRITE`) and promotion at the first minor collection.

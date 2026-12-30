@@ -6,7 +6,8 @@
 //! lowering computes the result inline when the operands allow it, and
 //! otherwise makes the original call, which owns the core's exact result or
 //! exception. The constant tests `some?`, `true?` and `false?` compare one
-//! word for any value, so they never call.
+//! word for any value, so they never call; `next` reads the tail of a cons
+//! cell (#1476).
 
 /// A compiled-core function arity with an inline fast path.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -51,6 +52,9 @@ pub enum CoreFastOp {
     IsFalse,
     /// `(.charAt s i)` (`__cljn-host-charAt-1`): byte `i` of an ASCII string.
     CharAt,
+    /// `(next coll)`: the tail of a cons cell whose tail is a cons cell or
+    /// empty (#1476).
+    Next,
 }
 
 impl CoreFastOp {
@@ -65,7 +69,7 @@ impl CoreFastOp {
     }
 
     /// Every operation, in declaration order.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::BitAnd,
         Self::BitOr,
         Self::BitXor,
@@ -86,6 +90,7 @@ impl CoreFastOp {
         Self::IsTrue,
         Self::IsFalse,
         Self::CharAt,
+        Self::Next,
     ];
 
     /// The name of the function in `clojure.core`, as the linkage name spells
@@ -112,6 +117,7 @@ impl CoreFastOp {
             Self::IsTrue => "true?",
             Self::IsFalse => "false?",
             Self::CharAt => "__cljn-host-charAt-1",
+            Self::Next => "next",
         }
     }
 
