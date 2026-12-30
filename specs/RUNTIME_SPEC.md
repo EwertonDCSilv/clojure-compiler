@@ -296,6 +296,27 @@ Todas as funções nativas geradas usam uma convenção uniforme:
 - `apply` materializa os argumentos na shadow stack e usa a mesma convenção;
 - `loop/recur` é um backedge, não uma chamada.
 
+A generic entry consumes its `argv` (#1510): every caller pushes the arguments in
+slots of its own and pops them after the call without reading them, and the entry
+may store nil in `argv[0..argc)` once it has bound the arguments. The direct
+pipeline does so after binding them into frame slots (and building the rest list)
+when the method body has a `loop`, a `recur` or a call of a function, so a lazy seq
+passed as an argument and walked by the callee is not kept alive by the caller; a
+body of only primitives skips the stores. The runtime callers `call_fn1..3` push
+the arguments for the call only; their callers root any argument they use
+afterwards. `cljn_multi_call` passes a copy of `argv` to the dispatch function and
+`argv` itself to the method.
+
+The direct pipeline also clears dead local roots (#1511). At a call in tail
+position of its method (the body, the last form of a `do`, the body of a `let` or
+`loop`, or an `if` branch in such a position), once the callee and the arguments
+are on the shadow stack, it stores nil in every local root slot of the frame; at
+the entry of a `loop` in tail position, in the slots of the locals the loop body
+does not read. `try`, `binding` and `with-out-str` run their bodies in separate
+lambdas, whose locals no handler reads. The integral pipeline clears dead slots
+through its own `RootClear` plan (#1457) and does not clear `argv` words a method
+still reads.
+
 An indirect call or `apply` first passes the callee through `cljn_as_fn` (#317).
 A function object is used as is: generated code tests its type byte inline and
 reads the entry at `Fn.code`, calling `cljn_as_fn` only for another callee
@@ -418,9 +439,15 @@ The native `cljn_seq` returns a concrete cons unchanged, realizes a lazy sequenc
 to determine emptiness, snapshots a native LinkedList, and materializes other
 supported collections through their first/rest contracts. `cljn_lazy_seq`
 constructs a pending lazy body directly; `cljn_lazy_filter` stores the predicate
-and input cursor without evaluating either. Both use the existing T_HOST layout.
-Slot 0 holds the pending thunk or predicate, slot 1 holds the pending filter
-input or cached sequence, and slot 2 is an immediate pending-state marker.
+and input cursor without evaluating either; `cljn_lazy_range` stores the next
+item, end and step of a finite range whose three numbers are fixnums, and
+returns nil for other numbers so that the compiled core's `range` builds its
+own chunks (#1515). All three use the existing T_HOST layout.
+Slot 0 holds the pending thunk, predicate or next range item, slot 1 holds the
+pending filter input, the range end or the cached sequence, slot 2 is an
+immediate pending-state marker, and slot 3 holds a range's immediate step.
+Realizing a pending range builds up to 32 cons cells and a pending range for
+the rest, or nil at the end; an item past the fixnum limit is past the end.
 The GC traces slots 0 and 1 and permanently roots the shared LazySeq class
 symbol; successful realization stores the result and clears
 the pending state. A thrown predicate leaves the cell pending. Filter traversal

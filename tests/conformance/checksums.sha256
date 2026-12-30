@@ -990,6 +990,9 @@ fd04f4b3e8f510ab71d15afca5cc00a8ce8ab92d857177cb3c996622bcb7c131  level-b-semant
 4a24b0766bb39bedfcc4ad9fa1fba1e400d2a1ce3beed78bf99f32e2f7678b38  level-b-semantics/functions/fixed-arity/case.toml
 5d00c29611860fef8ee35002bea473c7e5ae18101fc5d4ca1b9d6239983095f3  level-b-semantics/functions/fixed-arity/expected.stdout
 b3b681ccbdbc0ac3150adf38abe821ef9041b156fda2e34744e2c1efa8f39e3b  level-b-semantics/functions/fixed-arity/input.clj
+e4d50c7215eb1f16e33853c7347eaa50920c6d312765a0281380f68fc7569820  level-b-semantics/functions/frameless-call-shadow-stack/case.toml
+ffc94695ef4f00b2006ca525f0deeed906d5e953dd531d3fbdb0ec3fb64a5fde  level-b-semantics/functions/frameless-call-shadow-stack/expected.stdout
+b318ef9141a1d9cf2f4917272cc4e26094ee3b4e837a37d997349c08eec39a79  level-b-semantics/functions/frameless-call-shadow-stack/input.clj
 a8b30168339ffb6aee38857cdef03cca0e8e010f68a77a45a21c69ad6cd2b8c1  level-b-semantics/functions/higher-order/case.toml
 37dedf3675ab80dc1cdba9d4d6cc386740a0b6de6930cdfb6322bd152dbcb62b  level-b-semantics/functions/higher-order/expected.stdout
 6993e0baaec7a8b8ac24c0008bfdd5bde1d5fe93ffd92d26f7986d4229a229e9  level-b-semantics/functions/higher-order/input.clj
@@ -2903,6 +2906,9 @@ fd60eb156f5c1061ed676148b503b7b60a55f63789e8a08b1617b5035c52d2cf  level-c-stdlib
 f677aba1be0a0147273aa415df3483b14f92fcf44ac224fee5f025eed5555ec0  level-c-stdlib/clojure-core/lazy-concat-family/case.toml
 c5bca5bcf78d14012febe1b029ef759cb9710a113a4a2854b8c467eb3e63f079  level-c-stdlib/clojure-core/lazy-concat-family/expected.stdout
 a6b32d75661feb93adc0cd4a8a3410dcae24e3da3582eb033f730031e807bd6f  level-c-stdlib/clojure-core/lazy-concat-family/input.clj
+a97da20f7987d8b1eb66ae9625ebe976470da1a08254938c06d617b18b576fa6  level-c-stdlib/clojure-core/lazy-finite-range/case.toml
+4cc95e5f3372aca5081fbf594ae52701037ed6770c5e5d93ab4b2968e612af0a  level-c-stdlib/clojure-core/lazy-finite-range/expected.stdout
+b22699cabf1f18cbbe782a732e5f4f540019ec8e4bcb114a9eef0f093039ed71  level-c-stdlib/clojure-core/lazy-finite-range/input.clj
 35ed1a90113f8d3774247db2cbca093433b1556d6f9dde1a723fd8f9c561540b  level-c-stdlib/clojure-core/lazy-for-large/case.toml
 d84acea9bf59d19b70b518006c4f9775278296950e7324097684ea22a2ba659c  level-c-stdlib/clojure-core/lazy-for-large/expected.stdout
 047d650ad14298c2346d54df6de5a539ee2b3012dd6bc3b169cf3bdf5504e869  level-c-stdlib/clojure-core/lazy-for-large/input.clj

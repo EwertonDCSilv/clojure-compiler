@@ -367,6 +367,8 @@ pub(crate) struct Runtime {
     pub(crate) lazy_seq: FuncId,
     /// Lazy filter cursor (cljn_lazy_filter, runtime/99_lazy_filter.c).
     pub(crate) lazy_filter: FuncId,
+    /// Pending fixnum range (cljn_lazy_range, runtime/99_lazy_filter.c, #1515).
+    pub(crate) lazy_range: FuncId, // (start,end,step)->lazy seq or nil
     pub(crate) class_isa: FuncId, // (child,ancestor)->bool (#417)
     pub(crate) map_entry: FuncId, // ABI: 50_sorted_collections.c `cljn_map_entry` (#1116)
     // ABI: runtime/85_writers.c `cljn_reader_class` (#1085).
@@ -687,6 +689,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         seq: f("cljn_seq"),
         lazy_seq: f("cljn_lazy_seq"),
         lazy_filter: f("cljn_lazy_filter"),
+        lazy_range: f("cljn_lazy_range"),
         class_isa: f("cljn_class_isa"),
         map_entry: f("cljn_map_entry"),
         reader_class: f("cljn_reader_class"),

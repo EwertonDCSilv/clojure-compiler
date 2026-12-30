@@ -5,7 +5,7 @@
 use clojure_analyzer::{BuilderOp, HostObjectOp, Prim, PrintOp, QueryOp, RefOp, RegexOp, StringOp};
 
 /// The concrete primitive operations, in declaration order.
-pub const PRIMITIVES: [Prim; 243] = [
+pub const PRIMITIVES: [Prim; 244] = [
     Prim::Add,
     Prim::Sub,
     Prim::Mul,
@@ -167,6 +167,7 @@ pub const PRIMITIVES: [Prim; 243] = [
     Prim::Query(QueryOp::Seq),
     Prim::Query(QueryOp::LazySeq),
     Prim::Query(QueryOp::LazyFilter),
+    Prim::Query(QueryOp::LazyRange),
     Prim::Query(QueryOp::ClassIsa),
     Prim::Query(QueryOp::MapEntry),
     Prim::Query(QueryOp::Identical),

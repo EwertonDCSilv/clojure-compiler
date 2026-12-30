@@ -573,6 +573,7 @@ impl<'f> Emitter<'_, 'f> {
             builder.ins().brif(accepts, matched, &[], next, &[]);
             builder.switch_to_block(matched);
             let arguments = self.method_arguments(method, argc, argv);
+            self.release_argv(method, (argc, argv));
             self.generator.builder.ins().jump(target, &arguments);
             self.generator.builder.switch_to_block(next);
         }
@@ -583,6 +584,18 @@ impl<'f> Emitter<'_, 'f> {
         self.leave();
         self.generator.builder.ins().return_(&[nil]);
         Ok(())
+    }
+
+    /// After `method` has bound its arguments, stores nil in `argv` when no
+    /// safepoint needs it ([`Function::releases_argv`], #1510), so the
+    /// caller's roots keep no argument alive.
+    fn release_argv(&mut self, method: &MethodEntry, arguments: (CValue, CValue)) {
+        if !self.function.releases_argv {
+            return;
+        }
+        let fixed = method.arity.fixed as usize;
+        let variadic = method.arity.variadic;
+        self.generator.release_argv(arguments, fixed, variadic);
     }
 
     /// The arguments of `method` from `argv`: its fixed parameters, then, for

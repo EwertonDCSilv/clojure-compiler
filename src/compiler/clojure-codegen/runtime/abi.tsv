@@ -296,6 +296,7 @@ fn	cljn_zerop	Value	Value v	noalloc	none
 fn	cljn_seq	Value	Value v	alloc	throw,io,state
 fn	cljn_lazy_seq	Value	Value body	alloc	none
 fn	cljn_lazy_filter	Value	Value pred, Value coll	alloc	none
+fn	cljn_lazy_range	Value	Value start, Value end, Value step	alloc	none
 fn	cljn_class_isa	Value	Value child, Value ancestor	noalloc	state
 fn	cljn_map_entry	Value	Value k, Value v	alloc	none
 fn	cljn_reader_class	Value	Value r, Value c	noalloc	none

@@ -225,3 +225,27 @@ fn slow_path_stores_count_only_at_their_checked_operation() {
     let error = verify_function(&stray, STRICT).unwrap_err().to_string();
     assert!(error.contains("sem operação checked em seguida"), "{error}");
 }
+
+/// A static call's entry may release `argv` only when no argument the caller
+/// roots is live at a safepoint (#1510).
+#[test]
+fn argv_is_released_only_when_no_caller_rooted_argument_crosses_a_safepoint() {
+    let function = |return_argument: bool| {
+        generic(Arity::fixed(1), |builder, parameters| {
+            let fresh = alloc(builder, Vec::new());
+            let result = if return_argument {
+                parameters[0]
+            } else {
+                fresh
+            };
+            builder.terminate(Terminator::Return(result));
+        })
+    };
+    let mut unused = function(false);
+    plan_roots(&mut unused);
+    assert!(unused.releases_argv);
+
+    let mut crossing = function(true);
+    plan_roots(&mut crossing);
+    assert!(!crossing.releases_argv);
+}

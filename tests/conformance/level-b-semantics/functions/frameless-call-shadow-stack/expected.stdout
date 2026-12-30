@@ -1,0 +1,10 @@
+[true 42]
+[:a :b 42 :c]
+[true 42]
+(true 42)
+[true 43 43]
+{:k 42, :j 42}
+"x43y"
+[true 42]
+42 true
+8

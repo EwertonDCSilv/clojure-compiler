@@ -47,6 +47,7 @@ pub(super) fn query(op: QueryOp) -> Shape {
         QueryOp::Seq => rt(Calls, 1, "cljn_seq"),
         QueryOp::LazySeq => rt(Calls, 1, "cljn_lazy_seq"),
         QueryOp::LazyFilter => rt(Calls, 2, "cljn_lazy_filter"),
+        QueryOp::LazyRange => rt(Calls, 3, "cljn_lazy_range"),
         QueryOp::ClassIsa => rt(State, 2, "cljn_class_isa"),
         QueryOp::MapEntry => rt(Compute, 2, "cljn_map_entry"),
         QueryOp::Identical => rt(Calls, 2, "cljn_identical"),

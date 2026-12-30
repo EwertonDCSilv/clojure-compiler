@@ -291,6 +291,7 @@ Value cljn_zerop(Value v);
 Value cljn_seq(Value v);
 Value cljn_lazy_seq(Value body);
 Value cljn_lazy_filter(Value pred, Value coll);
+Value cljn_lazy_range(Value start, Value end, Value step);
 Value cljn_class_isa(Value child, Value ancestor);
 Value cljn_map_entry(Value k, Value v);
 Value cljn_reader_class(Value r, Value c);

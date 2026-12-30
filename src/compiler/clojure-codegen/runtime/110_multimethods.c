@@ -168,13 +168,19 @@ static Value multi_fallback(int64_t mid, Value dv) {
  *
  * Missing dispatch functions or implementations terminate with Portuguese
  * diagnostics. The dispatch value is rooted across lookup/default allocation.
+ * GC/ABI: a generic entry consumes its `argv` (#1510), so the dispatch
+ * function gets a copy pushed above the caller's; the method gets `argv`.
  */
 Value cljn_multi_call(Value mid, Value argc, Value argv_) {
     int64_t n = (int64_t)argc;
     Value *argv = (Value *)argv_;
     Value df = multi_dispatch_fn((int64_t)mid);
     if (obj_type(df) != T_FN) { fprintf(stderr, "erro: multimethod sem função de dispatch\n"); exit(1); }
-    Value dv = ((FnCode)((Fn *)df)->code)(df, n, argv);
+    if ((size_t)(gc_sp + n) > GC_STACK_CAP) { fprintf(stderr, "erro: overflow do shadow-stack de GC\n"); exit(1); }
+    for (int64_t i = 0; i < n; i++) gc_stack[gc_sp + i] = argv[i];
+    gc_sp += n;
+    Value dv = ((FnCode)((Fn *)df)->code)(df, n, &gc_stack[gc_sp - n]);
+    gc_sp -= n;
     gc_stack[gc_sp++] = dv;
     Value impl = cljn_lookup_method(mid, dv);
     if (impl == NIL) {

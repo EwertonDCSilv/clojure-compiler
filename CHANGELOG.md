@@ -281,6 +281,12 @@ tags.
 
 ### Changed
 
+- A finite `range` is a lazy seq realized 32 items at a time, as the JVM's
+  chunked ranges, instead of a list built eagerly (#1509). A walk over a
+  range of millions of items in the function that creates it keeps a
+  constant peak resident set (320 MB before for 5 million items), and the
+  items, their types and the printed form are the JVM's; `list?` of a
+  non-empty range is now false, as on the JVM.
 - Three changes cut the generated code of `--ir-pipeline integral` (#1463, #1464,
   #1465):
   - A checked fixnum comparison that only its block's branch uses, also through
@@ -390,6 +396,27 @@ tags.
 
 ### Fixed
 
+- In the direct pipeline, a function without a frame (no heap local and an
+  immediate result) that makes calls restores the shadow-stack pointer when it
+  returns (#1513). The caller reloaded the pointer its last callee left, two or
+  more slots above its own pushes, so `[true (h)]` with `(defn h [] (reset! a 7)
+  42)` printed `[7 42]`, and `future-outcome` read the pushed function as its
+  success flag. The integral pipeline already published the pointer (#507).
+- The direct pipeline clears the root slots of dead locals (#1511): at a call in
+  tail position, after its arguments are on the shadow stack, every local slot;
+  at the entry of a `loop` in tail position, the slots of the locals its body
+  does not read. A parameter read only by a `loop` initializer and `reduce`'s
+  `coll` no longer keep the head of the walked seq alive: 5 million items of
+  `(take n (iterate inc 0))` stay under 32 MB (547 MB before at 4 million).
+- A lazy seq passed to a function and walked by the callee is no longer kept
+  alive by the caller's argument slots (#1510). A generic entry now consumes its
+  `argv`: once the arguments are bound it stores nil in it, on the direct path
+  when the body has a `loop`, a `recur` or a call of a function, and in the IR
+  when no argument it reads from `argv` is live at a safepoint and some
+  safepoint is more than an arithmetic slow path (`Function::releases_argv`).
+  `cljn_multi_call` passes the dispatch function a copy of `argv`. Walking 5 million items of
+  `(take n (iterate inc 0))` with `recur` in the callee peaked at 691 MB before
+  and now stays under 32 MB.
 - Division by zero with a double operand no longer ends the program (#1473),
   and follows the JVM's static types. With an operand that is statically a
   double (a literal or arithmetic over one, and in the integral pipeline also
@@ -449,6 +476,10 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- A finite `range` of fixnum bounds and step is realized by the runtime 32
+  items at a time, without a compiled closure per chunk (#1515). Reducing a
+  range of a million items 20 times runs about 36% fewer instructions; other
+  numbers keep the compiled core's chunks.
 - The integral IR pipeline no longer builds a vector or a record that is only
   read in the function that builds it (#1176).
   - Destructuring a vector literal, `nth`, `get`, the vector called as a

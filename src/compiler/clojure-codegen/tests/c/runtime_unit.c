@@ -3281,6 +3281,41 @@ static int test_lazy_filter_cursor(void) {
     return 0;
 }
 
+/* Sum and count the items of seq `v`, walking it to the end. */
+static int64_t range_test_walk(Value v, int64_t *count) {
+    int64_t sum = 0;
+    *count = 0;
+    for (v = cljn_seq(v); v != NIL; v = cljn_seq(cljn_rest(v))) {
+        sum += FIX(cljn_first(v));
+        (*count)++;
+    }
+    return sum;
+}
+
+/* A native fixnum range (#1515) stays pending until read, realizes 32 cells a
+ * chunk, honors negative steps and the fixnum limit, and leaves other numbers
+ * to the compiled core. */
+static int test_lazy_range_chunks(void) {
+    Value base = cljn_gc_enter(2);
+    int64_t n = 0;
+    Value lazy = cljn_lazy_range(MK_FIX(0), MK_FIX(100), MK_FIX(1));
+    cljn_gc_set(base, lazy);
+    CHECK(((HostObject *)lazy)->slots[0] == MK_FIX(0)); /* nothing realized yet */
+    CHECK(cljn_first(lazy) == MK_FIX(0));
+    Value chunk = cljn_seq(lazy);
+    for (int i = 0; i < 31; i++) chunk = ((Cons *)chunk)->tail;
+    CHECK(obj_type(chunk) == T_CONS && host_lazy_p(((Cons *)chunk)->tail));
+    CHECK(range_test_walk(lazy, &n) == 4950 && n == 100);
+    cljn_gc_set(base + 1, cljn_lazy_range(MK_FIX(10), MK_FIX(-55), MK_FIX(-3)));
+    CHECK(range_test_walk(gc_stack[base + 1], &n) == 10 * 22 - 3 * 231 && n == 22);
+    intptr_t top = FIX(MK_FIX(INTPTR_MAX >> 1));
+    cljn_gc_set(base + 1, cljn_lazy_range(MK_FIX(top - 2), MK_FIX(top), MK_FIX(5)));
+    CHECK(range_test_walk(gc_stack[base + 1], &n) == top - 2 && n == 1);
+    CHECK(cljn_lazy_range(MK_FIX(0), cljn_double(MK_FIX(2)), MK_FIX(1)) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Native seq conversion retains concrete lists and roots materialized cells. */
 static int test_seq_conversion(void) {
     Value base = cljn_gc_enter(2);
@@ -4829,6 +4864,7 @@ int main(void) {
     CHECK(test_seq_conversion() == 0);
     CHECK(test_lazy_constructor() == 0);
     CHECK(test_lazy_filter_cursor() == 0);
+    CHECK(test_lazy_range_chunks() == 0);
     CHECK(test_isa_check_refuses_a_cpu_without_popcnt() == 0);
     puts("runtime C unit tests: ok");
     return 0;

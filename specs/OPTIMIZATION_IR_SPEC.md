@@ -833,6 +833,14 @@ arguments of `Apply`, and the items of `VectorOf` are on the shadow stack while 
 call runs, so they are not live across it and need no slot there. The frame size is
 `Function::root_frame_len`, one more than the highest slot (#1465).
 
+`plan_roots` also sets `Function::releases_argv` when no heap-capable argument that
+the caller roots is live at a safepoint, operands of the safepoint included, and
+some safepoint is more than the slow path of checked arithmetic or of a double box,
+which allocate a bounded box and run no user code. The generic entry of such a
+function then stores nil in the `argv` words of the selected method after the arity
+dispatch, as the direct path does (#1510, a generic entry consumes its `argv`);
+otherwise `argv` stays the root of those arguments.
+
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
 - exception regions and `Invoke` in #1384;

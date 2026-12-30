@@ -65,6 +65,7 @@ mod inline_double;
 mod ir_adapter;
 mod ir_backend;
 mod jvm_bridge;
+mod locals_clearing;
 mod options;
 mod runtime_abi;
 mod runtime_calls;
@@ -72,6 +73,7 @@ mod runtime_imports;
 pub mod runtime_modules;
 mod shadow_stack;
 mod stack_guard;
+mod static_argv;
 mod stats;
 mod strings;
 mod symbol_refs;
@@ -541,11 +543,16 @@ struct FnGen<'a> {
     sp_global: Option<(Block, CValue)>,
     /// The root slot stores of the current block since its last call (#483).
     slot_stores: shadow_stack::SlotStores,
+    /// Whether the code emitted so far pushes a root, so that a call may
+    /// leave the global `gc_sp` above the function's entry value (#1513).
+    pushes_roots: bool,
     /// Root stores that the next checked operation emits on its slow path
     /// only (IR backend, D60 of #510); always empty on the direct path.
     slow_path_roots: Vec<(u32, CValue)>,
     /// Compact source-local to shadow-stack slot mapping.
     root_slots: HashMap<u32, u32>,
+    /// Tail positions of the method body being lowered (#1511).
+    tail_positions: locals_clearing::TailPositions,
     /// Current closure `self`, used to read capture slots.
     self_var: Option<Variable>,
     /// Program-wide constant-vector site counter.
@@ -593,8 +600,10 @@ impl<'a> FnGen<'a> {
             gc_sp_var: None,
             sp_global: None,
             slot_stores: shadow_stack::SlotStores::default(),
+            pushes_roots: false,
             slow_path_roots: Vec::new(),
             root_slots: HashMap::new(),
+            tail_positions: locals_clearing::TailPositions::default(),
             self_var: None,
             next_const,
             enable_adr15,
@@ -991,6 +1000,7 @@ impl<'a> FnGen<'a> {
     /// Pushes one root: stores `v` at `gc_stack[gc_sp]` and increments the
     /// cached sp.  The global is not written until the next `flush_sp`.
     fn gc_push_val(&mut self, v: CValue) {
+        self.pushes_roots = true;
         let sp = self.read_sp();
         self.store_slot(SlotKind::Push, (sp, 0), v);
         let sp1 = self.offset_sp(sp, 1);
@@ -1096,9 +1106,23 @@ impl<'a> FnGen<'a> {
         self.frame_base = Some(base_var);
     }
     /// Restores `gc_sp` to the frame base on exit, releasing every root of the
-    /// frame. Does nothing when the function opened no frame.
+    /// frame, or, in a function without one that pushes roots, publishes the
+    /// cached `gc_sp`.
+    ///
+    /// GC: a call flushes `gc_sp` with its pushes and pops them only in the
+    /// cached copy, so without a frame, whose exit stores its base, the global
+    /// would keep the pushes of the last call, and the caller, which reloads it
+    /// after the call, would push over its own items (#1513). Every push is
+    /// popped before a return, so the cached value is the one the function
+    /// found. A function that never pushes flushes only that value, so it
+    /// needs no store. INVARIANT: the direct path emits its returns after the
+    /// whole method body, so `pushes_roots` covers every path to them; the IR
+    /// backend, which emits returns block by block, publishes unconditionally.
     fn leave_frame(&mut self) {
         let Some(base_var) = self.frame_base else {
+            if self.pushes_roots {
+                self.flush_sp();
+            }
             return;
         };
         let base = self.builder.use_var(base_var);
@@ -1313,6 +1337,10 @@ impl<'a> FnGen<'a> {
             self.bind_local(rest_slot, rest_list);
             param_slots.push(rest_slot);
         }
+        // #1510: every argument is now in this frame's slots.
+        if static_argv::may_outlive_arguments(&m.body) {
+            self.release_argv((argc_v, argv_v), m.params.len(), m.rest.is_some());
+        }
 
         let header = self.builder.create_block();
         self.builder.ins().jump(header, &[]);
@@ -1322,6 +1350,7 @@ impl<'a> FnGen<'a> {
             slots: param_slots,
         });
 
+        self.tail_positions = locals_clearing::TailPositions::of(&m.body);
         let flow = self.expr(&m.body);
         self.recur_targets.pop();
         self.builder.seal_block(header);
@@ -1555,20 +1584,20 @@ impl<'a> FnGen<'a> {
             Ast::Loop { slots, body } => self.gen_loop(slots, body)?,
             Ast::Recur(args) => self.gen_recur(args)?,
             Ast::Call { callee, args, .. } => {
-                let v = self.gen_call(callee, args)?; // Net-zero; result is not pushed.
-                                                      // Immediate results need no root.
+                let v = self.gen_call(callee, args, self.tail_positions.contains(ast))?;
+                // Immediate results need no root.
                 if self.kind_of(ast, &HashMap::new()) == VKind::Heap {
                     self.gc_push_val(v);
                 }
                 Flow::Val(v)
             }
             Ast::CallValue { f, args, .. } => {
-                let v = self.gen_call_value(f, args)?; // net-0
+                let v = self.gen_call_value(f, args, self.tail_positions.contains(ast))?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
             Ast::Apply { f, fixed, coll, .. } => {
-                let v = self.gen_apply(f, fixed, coll)?; // net-0
+                let v = self.gen_apply(f, fixed, coll, self.tail_positions.contains(ast))?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -1820,7 +1849,7 @@ impl<'a> FnGen<'a> {
     }
 
     /// Emits an indirect callable invocation with net-zero shadow-stack depth.
-    fn gen_call_value(&mut self, f: &Ast, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    fn gen_call_value(&mut self, f: &Ast, args: &[Ast], tail: bool) -> Result<CValue, Diagnostic> {
         self.stats.borrow_mut().generic_argv_spills += args.len() as u64;
         let f_val = self.spill_arg(f)?;
         for a in args {
@@ -1837,7 +1866,7 @@ impl<'a> FnGen<'a> {
         sig.params.push(AbiParam::new(self.ptr)); // argv
         sig.returns.push(AbiParam::new(types::I64));
         let sig_ref = self.builder.import_signature(sig);
-        self.flush_sp();
+        self.flush_sp_for_call(tail);
         let call = self
             .builder
             .ins()
@@ -1849,7 +1878,13 @@ impl<'a> FnGen<'a> {
     }
 
     /// Lowers apply by rooting callable/fixed args and spreading the collection.
-    fn gen_apply(&mut self, f: &Ast, fixed: &[Ast], coll: &Ast) -> Result<CValue, Diagnostic> {
+    fn gen_apply(
+        &mut self,
+        f: &Ast,
+        fixed: &[Ast],
+        coll: &Ast,
+        tail: bool,
+    ) -> Result<CValue, Diagnostic> {
         self.stats.borrow_mut().generic_argv_spills += fixed.len() as u64;
         let f_val = self.spill_arg(f)?; // shadow: [f]
         for a in fixed {
@@ -1869,7 +1904,7 @@ impl<'a> FnGen<'a> {
         sig.params.push(AbiParam::new(self.ptr));
         sig.returns.push(AbiParam::new(types::I64));
         let sig_ref = self.builder.import_signature(sig);
-        self.flush_sp();
+        self.flush_sp_for_call(tail);
         let call = self
             .builder
             .ins()
@@ -1998,6 +2033,7 @@ impl<'a> FnGen<'a> {
             }
             slot_ids.push(*slot);
         }
+        self.clear_locals_dead_in_loop(&slot_ids, body);
         let header = self.builder.create_block();
         self.builder.ins().jump(header, &[]);
         self.builder.switch_to_block(header);
@@ -2058,7 +2094,12 @@ impl<'a> FnGen<'a> {
     /// Arguments are evaluated and temporarily rooted before the call. This
     /// function removes those roots and returns an unpushed result; `expr`
     /// decides whether the result itself needs a root.
-    fn gen_call(&mut self, callee: &Callee, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    fn gen_call(
+        &mut self,
+        callee: &Callee,
+        args: &[Ast],
+        tail: bool,
+    ) -> Result<CValue, Diagnostic> {
         match callee {
             Callee::Prim(p) => self.gen_prim(*p, args),
             Callee::ProvenFixnumPrim(p) => self.gen_proven_fixnum_prim(*p, args),
@@ -2104,7 +2145,7 @@ impl<'a> FnGen<'a> {
                 let argv_ptr = self.inline_argv(argc_v);
                 let nil = self.konst(NIL); // Top-level functions have no captures.
                 let fref = self.func_ref(id);
-                self.flush_sp();
+                self.flush_sp_for_call(tail);
                 let call = self.builder.ins().call(fref, &[nil, argc_v, argv_ptr]);
                 self.sync_sp();
                 let r = self.builder.inst_results(call)[0];

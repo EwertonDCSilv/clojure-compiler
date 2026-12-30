@@ -526,24 +526,48 @@
      (if (seq? coll) coll (or (seq coll) ()))
      (recur (dec n) (rest coll)))))
 
+(defn- range-in-bounds?
+  "Whether `i` comes before `end` in the direction of `step`."
+  [i end step]
+  (if (pos? step) (< i end) (> i end)))
+
+(declare range-chunk __cljn-lazy-range)
+
+(defn- range-items
+  "The items of a finite range from `i` toward `end` by `step`: up to 32 of
+  them as realized cells, then the lazy rest (`range-chunk`). Each item adds
+  `step` to the previous one. Iterative, so realizing a chunk takes constant
+  stack depth also in the interpreter."
+  [i end step]
+  (loop [x i acc []]
+    (if (and (< (count acc) 32) (range-in-bounds? x end step))
+      (recur (+ x step) (conj acc x))
+      (loop [k (dec (count acc))
+             items (when (range-in-bounds? x end step) (range-chunk x end step))]
+        (if (neg? k) items (recur (dec k) (cons (nth acc k) items)))))))
+
+(defn- range-chunk
+  "A lazy seq of the finite range from `i` toward `end` by `step`, realized 32
+  items at a time, as the JVM's chunked ranges. Fixnum bounds and steps take
+  the runtime's native range, without a closure per chunk (#1515)."
+  [i end step]
+  (or (__cljn-lazy-range i end step)
+      (lazy-seq (range-items i end step))))
+
 (defn range
   "Without arguments, returns the non-negative integers incrementally from 0.
-  The finite arities eagerly return items from start (inclusive, default 0)
-  to end (exclusive) by step (default 1). A zero step throws :invalid-input."
+  The finite arities return the items from start (inclusive, default 0) to end
+  (exclusive) by step (default 1) as a lazy seq realized 32 items at a time, as
+  the JVM's chunked ranges, so a walk holds only the current chunk (#1509). An
+  empty range is `()`. Each item adds step to the previous one. A zero step
+  throws :invalid-input, where the JVM returns an infinite seq of start."
   ([] (iterate inc 0))
-  ([n]
-   (loop [i 0 acc (list)]
-     (if (< i n)
-       (recur (inc i) (cons i acc))
-       (reverse acc))))
+  ([n] (range 0 n 1))
   ([start end] (range start end 1))
   ([start end step]
    (when (zero? step)
      (throw (ex-info "range: passo zero gera sequência infinita" {:kind :invalid-input})))
-   (loop [i start acc (list)]
-     (if (if (pos? step) (< i end) (> i end))
-       (recur (+ i step) (cons i acc))
-       (reverse acc)))))
+   (if (range-in-bounds? start end step) (range-chunk start end step) ())))
 
 (defn- keep-meta
   "Returns `coll` with the metadata of `source`, or `coll` itself when

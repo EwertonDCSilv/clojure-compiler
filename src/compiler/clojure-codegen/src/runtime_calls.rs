@@ -70,6 +70,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::Seq) => self.una(self.rt.seq, args),
             Prim::Query(QueryOp::LazySeq) => self.una(self.rt.lazy_seq, args),
             Prim::Query(QueryOp::LazyFilter) => self.bin(self.rt.lazy_filter, args),
+            Prim::Query(QueryOp::LazyRange) => self.tern(self.rt.lazy_range, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::MapEntry) => self.bin(self.rt.map_entry, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),

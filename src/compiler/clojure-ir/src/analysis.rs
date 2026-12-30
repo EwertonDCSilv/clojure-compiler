@@ -95,7 +95,10 @@ pub fn compute_liveness(function: &Function) -> Liveness {
 /// and places their stores (D40, D60 and D61 of #510). Earlier root stores are
 /// replaced, so planning again changes nothing.
 ///
-/// - A value the caller roots through `argv` gets no slot.
+/// - A value the caller roots through `argv` gets no slot; when none is live
+///   at a safepoint and some safepoint is more than the slow path of checked
+///   arithmetic or of a double box, [`Function::releases_argv`] is set
+///   (#1510).
 /// - Values never live at the same point may share a slot
 ///   (interference coloring, #1465).
 /// - A value with a safepoint in a loop that does not contain its definition
@@ -113,20 +116,46 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
     let liveness = compute_liveness(function);
     let rooted_by_caller = crate::root_placement::argv_rooted(function);
     let sites = safepoints(function, &liveness);
-    let mut needs_root = BTreeSet::new();
-    for (_, live) in &sites {
-        needs_root.extend(live.iter().copied().filter(|value| {
-            !rooted_by_caller.contains(value)
-                && function
-                    .representations
-                    .get(value)
-                    .is_some_and(|representation| representation.is_heap_capable())
-        }));
-    }
+    let (by_caller, needs_root): (BTreeSet<ValueId>, BTreeSet<ValueId>) = sites
+        .iter()
+        .flat_map(|(_, live)| live.iter().copied())
+        .filter(|value| {
+            function
+                .representations
+                .get(value)
+                .is_some_and(|representation| representation.is_heap_capable())
+        })
+        .partition(|value| rooted_by_caller.contains(value));
+    function.releases_argv = by_caller.is_empty() && reaches_full_safepoint(function, &sites);
     function.root_slots = crate::slot_coloring::color_slots(function, &liveness, &needs_root);
     crate::root_placement::place_root_stores(function, &sites);
     crate::root_clears::place_root_clears(function);
     liveness
+}
+
+/// Whether a site of `sites` is a safepoint other than the slow path of
+/// checked arithmetic or of a double box (#1510). Those slow paths allocate a
+/// bounded number or box and run no user code, so a dead argument kept alive
+/// across them cannot make a walk retain an unbounded prefix; releasing
+/// `argv` in a function with no other safepoint would only cost stores.
+fn reaches_full_safepoint(function: &Function, sites: &[(Site, BTreeSet<ValueId>)]) -> bool {
+    sites.iter().any(|(site, _)| {
+        let Site::Instruction(block, index) = *site else {
+            return true;
+        };
+        let kind = function
+            .block(block)
+            .map(|block| &block.instructions[index].kind);
+        !matches!(
+            kind,
+            Some(
+                InstructionKind::Unary { .. }
+                    | InstructionKind::Binary { .. }
+                    | InstructionKind::DoubleUnbox { .. }
+                    | InstructionKind::DoubleBox(_)
+            )
+        )
+    })
 }
 
 /// Position of a possible safepoint.

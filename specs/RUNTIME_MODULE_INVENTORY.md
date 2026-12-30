@@ -50,8 +50,8 @@ fragments outside it refer to, which a module boundary must expose or root.
 | `90_print.c` | 50 | 10 | `00_types.c` (2), `02_internal.c` (2), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (2), `30_vector.c` (2), `60_records_and_dispatch.c` (5), `80_core_operations.c` (2), `85_writers.c` (3), `89_double_text.c` (2), `95_strings.c` (1), `98_host_objects.c` (9) | libc.so.6 (6), libgcc (1) |
 | `95_strings.c` | 41 | 10 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (7), `20_values_and_functions.c` (2), `29_bigdec.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `90_print.c` (2) | libc.so.6 (10) |
 | `97_string_builder.c` | 15 | 8 | `10_gc.c` (3), `20_values_and_functions.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `95_strings.c` (6) | libc.so.6 (5) |
-| `98_host_objects.c` | 54 | 8 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (3), `30_vector.c` (2), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (6), `90_print.c` (3), `99_lazy_filter.c` (2) | libc.so.6 (6) |
-| `99_lazy_filter.c` | 4 | 1 | `100_exceptions.c` (1), `10_gc.c` (6), `20_values_and_functions.c` (3), `80_core_operations.c` (4) | — |
+| `98_host_objects.c` | 55 | 8 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (3), `30_vector.c` (2), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (6), `90_print.c` (3), `99_lazy_filter.c` (3) | libc.so.6 (6) |
+| `99_lazy_filter.c` | 7 | 2 | `100_exceptions.c` (1), `10_gc.c` (6), `20_values_and_functions.c` (3), `80_core_operations.c` (4) | libc.so.6 (1) |
 | `99_regex_syntax.c` | 30 | 0 | `85_writers.c` (1) | libc.so.6 (3) |
 | `99_regex_parse.c` | 15 | 0 | `99_regex_syntax.c` (9) | libc.so.6 (1) |
 | `99_regex_program.c` | 13 | 1 | `10_gc.c` (5), `20_values_and_functions.c` (1), `85_writers.c` (1), `99_regex_parse.c` (1), `99_regex_syntax.c` (1) | libc.so.6 (5) |

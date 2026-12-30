@@ -738,6 +738,11 @@ pub struct Function {
     /// Empty, every direct call is planned as one to a private entry
     /// (ADR-0015), whose words nothing roots.
     pub argv_callees: BTreeSet<FunctionId>,
+    /// Whether the generic entry stores nil in `argv` once it has bound the
+    /// arguments (#1510), as [`crate::plan_roots`] decides: no value the
+    /// caller roots through `argv` is live at a safepoint, and some safepoint
+    /// is more than the slow path of checked arithmetic or of a double box.
+    pub releases_argv: bool,
     /// Source form of the function; `None` for one the compiler synthesized.
     pub span: Option<Span>,
     /// Calling convention.

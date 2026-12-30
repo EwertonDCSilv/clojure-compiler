@@ -1,0 +1,11 @@
+id = "b.functions.frameless_call_shadow_stack"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A function without a frame (no parameters, an immediate result) that makes calls leaves the shadow-stack pointer where its caller had it (#1513): vector literals, vector, list, hash-map, str and try bodies that evaluate such a call after an item keep their items, and a future whose body calls swap! derefs to its value, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1513"

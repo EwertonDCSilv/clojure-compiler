@@ -35,6 +35,9 @@ pub enum QueryOp {
     LazySeq,
     /// Deferred filtering of a collection by an IFn predicate.
     LazyFilter,
+    /// `__cljn-lazy-range`: a pending native range of fixnum start, end and
+    /// step, realized 32 items at a time, or nil for other numbers (#1515).
+    LazyRange,
     /// `__cljn-class-isa?`: whether one class name symbol is another or one of
     /// its JVM superclasses or interfaces (#417).
     ClassIsa,
@@ -217,6 +220,7 @@ impl QueryOp {
             | QueryOp::Math
             | QueryOp::HashEq
             | QueryOp::Subvec
+            | QueryOp::LazyRange
             | QueryOp::ProcessControl
             | QueryOp::Bits => 3,
         }

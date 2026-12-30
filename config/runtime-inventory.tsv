@@ -1074,6 +1074,7 @@ define	98_host_objects.c	host_reader_get	local
 define	98_host_objects.c	host_repeat_p	local
 define	98_host_objects.c	host_same_value_class	local
 define	98_host_objects.c	host_seq_cell	local
+define	98_host_objects.c	host_seq_pending	local
 define	98_host_objects.c	host_seq_value	local
 define	98_host_objects.c	host_tagged_p	local
 define	98_host_objects.c	host_url_p	local
@@ -1097,9 +1098,12 @@ define	98_host_objects.c	uuid_utf16_units	local
 define	98_host_objects.c	uuid_v4_format	local
 define	98_host_objects.c	write_instant	local
 define	99_lazy_filter.c	cljn_lazy_filter	export
+define	99_lazy_filter.c	cljn_lazy_range	export
 define	99_lazy_filter.c	host_lazy_allocate	local
 define	99_lazy_filter.c	lazy_filter_matches	local
 define	99_lazy_filter.c	lazy_filter_step	local
+define	99_lazy_filter.c	lazy_range_in_bounds	local
+define	99_lazy_filter.c	lazy_range_step	local
 define	99_regex_match.c	cljn_regex_find	export
 define	99_regex_match.c	cljn_regex_matches	export
 define	99_regex_match.c	cljn_regex_next	export
@@ -1481,6 +1485,7 @@ platform	98_host_objects.c	libc.so.6	getentropy
 platform	98_host_objects.c	libc.so.6	memcmp
 platform	98_host_objects.c	libc.so.6	snprintf
 platform	98_host_objects.c	libc.so.6	strlen
+platform	99_lazy_filter.c	libc.so.6	__stack_chk_fail
 platform	99_regex_match.c	libc.so.6	__stack_chk_fail
 platform	99_regex_match.c	libc.so.6	calloc
 platform	99_regex_match.c	libc.so.6	free
@@ -2291,6 +2296,7 @@ require	98_host_objects.c	90_print.c	sb_str
 require	98_host_objects.c	90_print.c	sb_write
 require	98_host_objects.c	99_lazy_filter.c	host_lazy_allocate
 require	98_host_objects.c	99_lazy_filter.c	lazy_filter_step
+require	98_host_objects.c	99_lazy_filter.c	lazy_range_step
 require	99_lazy_filter.c	100_exceptions.c	call_fn1
 require	99_lazy_filter.c	10_gc.c	cljn_gc_popn
 require	99_lazy_filter.c	10_gc.c	cljn_gc_push

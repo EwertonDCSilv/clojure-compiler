@@ -75,8 +75,12 @@ Value cljn_host_object_new(Value cls, Value fields) {
 
 /* Slot 2: pending filter (pred in slot 0, collection in slot 1). */
 #define LAZY_FILTER_PENDING MK_FIX(1)
+/* Slot 2: pending fixnum range (next item in slot 0, end in slot 1, step in
+ * slot 3), all immediates (#1515). */
+#define LAZY_RANGE_PENDING MK_FIX(2)
 static Value host_lazy_allocate(Value first, Value second, Value state);
 static Value lazy_filter_step(Value pred, Value coll);
+static __attribute__((noinline)) Value lazy_range_step(Value next, Value end, Value step);
 
 /* Allocate a LazySeq around a compiler-generated zero-arity thunk without
  * an intermediate vector. The constructor roots body across allocation.
@@ -577,15 +581,21 @@ static Value host_var_value(Value v) {
     return call_fn0(((HostObject *)v)->slots[1]);
 }
 
-/* Realize and cache one thunk or filter cursor; normalize raw bodies before
- * caching. GC: the caller roots its owner, and a fresh non-seq is rooted
- * during conversion. */
+/* Realize the pending value of `seq` by its state marker: a filter cursor, a
+ * fixnum range chunk or a thunk call. GC: the caller roots `seq`. */
+static Value host_seq_pending(HostObject *seq, Value state) {
+    if (state == LAZY_FILTER_PENDING) return lazy_filter_step(seq->slots[0], seq->slots[1]);
+    if (state == LAZY_RANGE_PENDING) return lazy_range_step(seq->slots[0], seq->slots[1], seq->slots[3]);
+    return call_fn0(seq->slots[0]);
+}
+
+/* Realize and cache one thunk, filter cursor or range chunk; normalize raw
+ * bodies before caching. GC: the caller roots its owner, and a fresh non-seq
+ * is rooted during conversion. */
 static Value host_seq_value(HostObject *seq) {
     Value state = seq->slots[2];
     if (seq->slots[0] == NIL && state != LAZY_FILTER_PENDING) return seq->slots[1];
-    Value result = state == LAZY_FILTER_PENDING
-        ? lazy_filter_step(seq->slots[0], seq->slots[1])
-        : call_fn0(seq->slots[0]);
+    Value result = host_seq_pending(seq, state);
     if (state == TRUEV && cljn_seqp(result) != TRUEV) {
         cljn_gc_push(result);
         result = cljn_seq(result);
@@ -593,7 +603,7 @@ static Value host_seq_value(HostObject *seq) {
     }
     GC_WRITE(seq, seq->slots[1], result);
     seq->slots[0] = NIL;
-    seq->slots[2] = NIL;
+    seq->slots[2] = NIL; /* A range's immediate step may stay in slot 3. */
     return result;
 }
 

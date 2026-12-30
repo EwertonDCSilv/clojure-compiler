@@ -168,6 +168,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-seq" => Prim::Query(QueryOp::Seq),
         "__cljn-lazy-new" => Prim::Query(QueryOp::LazySeq),
         "__cljn-lazy-filter" => Prim::Query(QueryOp::LazyFilter),
+        "__cljn-lazy-range" => Prim::Query(QueryOp::LazyRange),
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "__cljn-map-entry" => Prim::Query(QueryOp::MapEntry),
         "__cljn-reader-class!" => Prim::Query(QueryOp::SetReaderClass),

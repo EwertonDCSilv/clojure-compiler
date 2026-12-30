@@ -177,3 +177,4 @@
 99_lazy_filter.c	host_lazy_allocate	slots	GC_INIT
 99_lazy_filter.c	host_lazy_allocate	slots	GC_INIT
 99_lazy_filter.c	host_lazy_allocate	slots	GC_INIT
+99_lazy_filter.c	cljn_lazy_range	slots	GC_INIT
