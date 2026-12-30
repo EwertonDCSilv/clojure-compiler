@@ -194,19 +194,35 @@ fn capture_free_functions_passed_to_reduce_do_not_allocate() {
     // #480: a function reference and a capture-free `fn` literal handed to
     // `reduce` are built once; each `Fn` object used to cost one allocation
     // per evaluation, about 400,000 objects here.
-    let growth = growth_kib(
-        "reduce-function-constant",
-        "(def pair [1 2])\n\
-         (defn add [a x] (+ a x))\n\
-         (defn spin [n]\n  \
-           (loop [i 0 acc 0]\n    \
-             (if (< i n)\n      \
-               (recur (inc i) (+ acc (reduce add 0 pair) (reduce (fn [a x] (+ a x)) 0 pair)))\n      \
-               acc)))",
-    );
+    let growth = growth_kib("reduce-function-constant", FUNCTIONS_PASSED_TO_REDUCE);
     assert!(
         growth < BUDGET_KIB,
         "function values passed to reduce grew {growth} KiB"
+    );
+}
+
+/// The body shared by the two tests of capture-free functions passed to
+/// `reduce`.
+const FUNCTIONS_PASSED_TO_REDUCE: &str = "(def pair [1 2])\n\
+     (defn add [a x] (+ a x))\n\
+     (defn spin [n]\n  \
+       (loop [i 0 acc 0]\n    \
+         (if (< i n)\n      \
+           (recur (inc i) (+ acc (reduce add 0 pair) (reduce (fn [a x] (+ a x)) 0 pair)))\n      \
+           acc)))";
+
+#[test]
+fn integral_capture_free_functions_passed_to_reduce_do_not_allocate() {
+    // #1470: the integral pipeline also builds once a capture-free `fn`
+    // literal that `reduce` only calls, as the direct path does (#480).
+    let growth = growth_kib_built(
+        "reduce-function-constant-integral",
+        ("", FUNCTIONS_PASSED_TO_REDUCE),
+        &["--ir-pipeline", "integral"],
+    );
+    assert!(
+        growth < BUDGET_KIB,
+        "integral function values passed to reduce grew {growth} KiB"
     );
 }
 

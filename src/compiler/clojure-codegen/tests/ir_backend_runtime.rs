@@ -2,7 +2,8 @@
 //! (#1445). Each module is lowered by `clojure-ir-lower` from a hand-built
 //! analyzer program, so the backend compiles the IR the lowering emits:
 //! - every primitive of the catalog compiles, and the object imports each
-//!   runtime symbol its IR calls;
+//!   runtime symbol its IR calls, except one the backend computes inline
+//!   without a fallback, which it never imports;
 //! - a runtime call that the ABI rejects is a diagnostic;
 //! - the C harness `tests/c/ir_backend_runtime.c` runs constants, computed
 //!   collection literals, lookups, `str`, and globals, also under GC stress,
@@ -163,6 +164,11 @@ fn sample_counts(arity: PrimArity) -> Vec<usize> {
     }
 }
 
+/// Runtime symbols whose call the backend replaces by inline code with no
+/// fallback, so the object never imports them: `nil?` compares with the nil
+/// word (#1471).
+const COMPUTED_INLINE: [&str; 1] = ["cljn_nilp"];
+
 /// The runtime symbols the IR of `module` calls.
 fn called_symbols(module: &Module) -> Vec<String> {
     let mut symbols = Vec::new();
@@ -202,8 +208,10 @@ fn every_primitive_compiles_and_imports_the_symbols_its_ir_calls() {
                 Ok(compiled) => {
                     let imported = compiled.object.runtime_symbols;
                     for symbol in called_symbols(&module) {
-                        if !imported.contains(&symbol) {
-                            failures.push(format!("{primitive:?}/{count}: {symbol} not imported"));
+                        let inline = COMPUTED_INLINE.contains(&symbol.as_str());
+                        if imported.contains(&symbol) == inline {
+                            let state = if inline { "imported" } else { "not imported" };
+                            failures.push(format!("{primitive:?}/{count}: {symbol} {state}"));
                         }
                     }
                 }

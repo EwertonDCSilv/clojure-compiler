@@ -150,6 +150,18 @@ pub(super) fn comparison(generator: &FnGen<'_>, op: BinaryOp) -> Option<(IntCC, 
     })
 }
 
+/// `true` when the tagged `word` is nil, else `false`, as `cljn_nilp`
+/// answers: nil is the single immediate word [`NIL`]. `false` when `tagged`
+/// is not set, since an unboxed fixnum is never nil.
+pub(super) fn is_nil(generator: &mut FnGen<'_>, word: CValue, tagged: bool) -> CValue {
+    if !tagged {
+        return generator.konst(FALSEV);
+    }
+    let nil = generator.builder.ins().icmp_imm_s(IntCC::Equal, word, NIL);
+    let (truehood, falsehood) = (generator.konst(TRUEV), generator.konst(FALSEV));
+    generator.builder.ins().select(nil, truehood, falsehood)
+}
+
 /// `true` when `operand` is an object of the types of `kind`, else `false`,
 /// through the direct path's pointer guard and type-byte test (#1441). An
 /// unboxed fixnum is never an object.

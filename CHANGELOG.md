@@ -396,6 +396,13 @@ tags.
 
 ### Fixed
 
+- On the integral pipeline, `(apply f s)` no longer keeps the realized `s`
+  alive while `f` runs (#1469). Root planning gave the spread sequence a root
+  slot, though `cljn_spread_args` roots what it forces and pushes the items as
+  the arguments. `(apply str (repeat n "s"))` with a million items peaked at
+  75.6 MB against 49.4 MB on the direct pipeline, and now matches it; the
+  rewrite-clj `long-string-1m` and `long-tokens` cases went from 89.1 and
+  24.0 MB to 68.0 and 16.5 MB, the direct pipeline's 68.1 and 16.7 MB.
 - In the direct pipeline, a function without a frame (no heap local and an
   immediate result) that makes calls restores the shadow-stack pointer when it
   returns (#1513). The caller reloaded the pointer its last callee left, two or
@@ -486,6 +493,34 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The integral pipeline tests `nil?` inline, comparing the word with nil as
+  the direct path does, instead of calling `cljn_nilp` (#1471). The Cormen
+  `binary-search-tree` case went from +2.0% instructions over the direct
+  pipeline to −1.6% (138.7 M against 141.0 M).
+- On the integral pipeline, a capture-free `fn` literal passed straight to
+  a compiled-core function that only calls it, such as `reduce`, is built
+  once in the constant cache, as on the direct path since #480 (#1470). It
+  was a new `Fn` object at each evaluation. The cracking chapter 07 cases
+  `payroll-protocol`, `card-records` and `file-tree-protocol` went from
+  +3.1%, +1.1% and +3.1% instructions over the direct pipeline to −2.2%,
+  −4.1% and −2.2%, and the first two from 5.1 MB to 2.0 MB of peak RSS,
+  the direct pipeline's.
+- The fallback call of a core function with an inline fixnum path, such as
+  `bit-and`, is a cold block on both pipelines (#1468), as the checked
+  arithmetic fallbacks became in #1516. Cranelift emits it after the hot code,
+  so a loop's fixnum path no longer jumps over the call every iteration.
+  Backend tests check that such a loop holds no call between its header and
+  its back edge, and that its back edge is its only unconditional jump. The lisp-bench `loop` program, which #1468 measured at
+  452 ms and 3.9 instructions per cycle on the integral pipeline, already ran
+  in 162 ms at 6.5 after #1516, and stays there.
+- The integral pipeline no longer emits a quadratic number of root clears
+  when many rooted values die one by one before a run of cold slow paths
+  (#1467). A slow-path clear leaves the slot as the fast path sees it, so
+  every later slow path repeated it. Once a slow path would repeat four or
+  more, they become one full clear there. With 600 escaping vectors summed by
+  `(+ (count x0) … (count x599))`, the function went from 538,502 clears and
+  12.0 s / 2.8 GB of compilation to 2,100 clears and 0.70 s / 153 MB (the
+  direct pipeline takes 0.45 s); 1,200 vectors compile in 2.3 s.
 - Generated loops start at a 32-byte boundary (#1516). The workspace builds
   `cranelift-codegen` 0.138.1 from `vendor/cranelift-codegen`, trimmed to
   x86-64, with a patch that pads each loop header with NOPs to 32 bytes and

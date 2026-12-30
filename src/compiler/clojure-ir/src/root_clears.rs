@@ -17,7 +17,10 @@
 //! stays dead, so every later slow path would repeat the slow-path clear. A
 //! fully cleared slot is known to hold nothing until a value is stored in it
 //! again, so a loop clears at most once per iteration and slot, and a slot
-//! that a live value overwrites before the safepoint needs no clear.
+//! that a live value overwrites before the safepoint needs no clear. A run of
+//! cold slow paths after many deaths would repeat the same slow-path clears at
+//! each of them, so once a slow path would repeat several, they become full
+//! clears there (#1467).
 //!
 //! GC: the strict verifier proves that no safepoint sees a slot that may hold
 //! a dead value (`prove_no_retained_roots`). A clear never removes a needed
@@ -149,17 +152,23 @@ fn walk_block(
         return;
     };
     let last = last_hot_site(function, block, plan);
+    let mut repeated = BTreeSet::new();
     for (index, instruction) in block.instructions.iter().enumerate() {
         if let Some(live) = plan.sites.get(&Site::Instruction(id, index)) {
             let later = last.is_some_and(|last| last > Site::Instruction(id, index));
             let slow = instruction.kind.has_slow_path() && !later;
             let run = slow_run(&block.instructions, index);
             let dead = dead_at_slow_site(state, &run, live);
-            let cleared = clear_dead(state, &dead, slow);
+            let cleared = if slow {
+                clear_on_slow_path(state, &dead, &mut repeated)
+            } else {
+                clear_dead(state, &dead, false)
+            };
             if let Some(out) = out.as_deref_mut() {
                 out.before.entry(index).or_default().extend(cleared);
             }
         }
+        forget_written(&mut repeated, instruction);
         apply(state, instruction);
     }
     if let Some(live) = plan.sites.get(&Site::Terminator(id)) {
@@ -168,6 +177,47 @@ fn walk_block(
         if let Some(out) = out {
             out.terminator.extend(cleared);
         }
+    }
+}
+
+/// The number of slow-path clears that an earlier slow path of the same block
+/// already made, from which a slow path makes them full clears instead.
+const REPEATS_BEFORE_FULL: usize = 4;
+
+/// The clears of the `dead` slots at a slow path. A slot in `repeated`, which
+/// an earlier slow path of the block cleared, would be cleared again by every
+/// later one: once at least [`REPEATS_BEFORE_FULL`] of them repeat, they get
+/// one full clear here, which empties them in `state`, and the slow paths
+/// after it need no clear of them (#1467). Each slot cleared on the slow path
+/// joins `repeated`. The clears of a block thus grow with its slots and slow
+/// paths, not with their product.
+fn clear_on_slow_path(
+    state: &mut MayHold,
+    dead: &[(u32, ValueId)],
+    repeated: &mut BTreeSet<u32>,
+) -> Vec<Instruction> {
+    let (again, fresh): (Vec<_>, Vec<_>) =
+        dead.iter().partition(|(slot, _)| repeated.contains(slot));
+    let mut cleared = Vec::with_capacity(dead.len());
+    let slow = if again.len() >= REPEATS_BEFORE_FULL {
+        cleared.extend(clear_dead(state, &again, false));
+        fresh
+    } else {
+        dead.to_vec()
+    };
+    repeated.extend(slow.iter().map(|(slot, _)| *slot));
+    cleared.extend(clear_dead(state, &slow, true));
+    cleared
+}
+
+/// Removes from `repeated` the slot that `instruction` stores or fully
+/// clears: its next slow-path clear, if any, is not a repeat.
+fn forget_written(repeated: &mut BTreeSet<u32>, instruction: &Instruction) {
+    if let InstructionKind::RootStore { slot, .. }
+    | InstructionKind::SlowPathRootStore { slot, .. }
+    | InstructionKind::RootClear { slot } = instruction.kind
+    {
+        repeated.remove(&slot);
     }
 }
 

@@ -9,6 +9,7 @@
 //! function, so a construct outside the subset here is an internal error.
 
 use super::branch_fusion;
+use super::callbacks;
 use super::calls;
 use super::double;
 use super::runtime;
@@ -48,6 +49,7 @@ pub(super) fn function(
         arguments: None,
         uses: branch_fusion::use_counts(&function.blocks),
         boxed: clojure_ir::may_be_boxed_numbers(function),
+        callbacks: callbacks::hidden_callbacks(module, function),
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
@@ -98,6 +100,9 @@ struct Emitter<'g, 'f> {
     /// The values that may be boxed numbers, whose checked operations get
     /// the inline double path (#1181).
     boxed: BTreeSet<ValueId>,
+    /// The capture-free closures that a direct call only calls, built once
+    /// in the constant cache (#1470).
+    callbacks: HashSet<ValueId>,
 }
 
 impl<'f> Emitter<'_, 'f> {
@@ -195,6 +200,13 @@ impl<'f> Emitter<'_, 'f> {
         let value = match &instruction.kind {
             InstructionKind::Constant(constant) => {
                 scalar::constant(&mut self.generator, constant, representation)
+            }
+            InstructionKind::MakeClosure { function, .. }
+                if instruction
+                    .result
+                    .is_some_and(|result| self.callbacks.contains(&result)) =>
+            {
+                self.function_value(*function)?
             }
             InstructionKind::Copy(source) => {
                 let source = self.operand(*source)?;
@@ -309,11 +321,7 @@ impl<'f> Emitter<'_, 'f> {
                 let sequence = self.tagged(*sequence)?;
                 calls::apply(&mut self.generator, callee, &fixed, sequence)
             }
-            InstructionKind::FunctionRef(function) => {
-                let name = &self.function_at(*function)?.name;
-                let (_, arity) = self.entry(*function)?;
-                self.generator.function_constant(name, arity)
-            }
+            InstructionKind::FunctionRef(function) => self.function_value(*function)?,
             InstructionKind::MakeClosure { function, captures } => {
                 let (entry, arity) = self.entry(*function)?;
                 let captures = self.tagged_all(captures)?;
@@ -392,10 +400,23 @@ impl<'f> Emitter<'_, 'f> {
                 let quotient = (*dividend, *divisor);
                 return Ok(self.generator.div_values(quotient, Division::StaticDouble));
             }
+            // #1471: nil is one immediate word, so `nil?` compares inline, as
+            // on the direct path; an unboxed fixnum is never nil.
+            ("cljn_nilp", [value], tagged) => {
+                return Ok(scalar::is_nil(&mut self.generator, *value, tagged));
+            }
             _ => {}
         }
         let result = runtime::call(&mut self.generator, symbol, &words).map_err(internal)?;
         Ok(result.unwrap_or_else(|| self.generator.konst(NIL)))
+    }
+
+    /// The capture-free value of function `id`, built once in the constant
+    /// cache ([`FnGen::function_constant`]).
+    fn function_value(&mut self, id: FunctionId) -> Result<CValue, Diagnostics> {
+        let name = &self.function_at(id)?.name;
+        let (_, arity) = self.entry(id)?;
+        Ok(self.generator.function_constant(name, arity))
     }
 
     /// The function `id` of the module.

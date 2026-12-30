@@ -100,8 +100,9 @@ impl FnGen<'_> {
     /// The result of the fast operation `op` on the evaluated `values`:
     /// computed inline when [`Self::core_fast_guard`] holds (and a shift
     /// result stays in range), else by the generic call of `callee`, the
-    /// compiled-core function. Shared by the direct path and the IR backend
-    /// (#1455).
+    /// compiled-core function, in a cold block that Cranelift emits after the
+    /// hot code, so a loop's fast path falls through it (#1468). Shared by the
+    /// direct path and the IR backend (#1455).
     ///
     /// GC: the caller keeps `values` rooted; the slow path stores the pending
     /// slow-path roots of the IR backend first, and roots its arguments in the
@@ -114,7 +115,7 @@ impl FnGen<'_> {
     ) -> CValue {
         let fixnums = self.core_fast_guard(op, values);
         let fast = self.builder.create_block();
-        let slow = self.builder.create_block();
+        let slow = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         self.builder.ins().brif(fixnums, fast, &[], slow, &[]);

@@ -830,7 +830,10 @@ whole call (D61 of #510). Before planning, the backend records in each function'
 `argv_callees` the callees of its direct calls with a tagged entry (#1464). An
 argument of such a call, the callee and arguments of `CallValue` and the fixed
 arguments of `Apply`, and the items of `VectorOf` are on the shadow stack while the
-call runs, so they are not live across it and need no slot there. The frame size is
+call runs, so they are not live across it and need no slot there. Neither does the
+sequence of `Apply` that dies there (#1469): `cljn_spread_args` roots what it forces
+and pushes the items as the arguments, as on the direct path, and a slot would keep
+the whole realized sequence alive while the callee runs. The frame size is
 `Function::root_frame_len`, one more than the highest slot (#1465).
 
 `plan_roots` also sets `Function::releases_argv` when no heap-capable argument that
@@ -1112,7 +1115,11 @@ Since #510 (D60 and D61) it places them as late as it can:
   that each slot may hold. Before a safepoint where one of them is dead, a
   `RootClear` stores nil. At a checked operation, a `SlowPathRootClear` stores nil on
   its slow path only, and the slot may still hold the value after the operation; it
-  is a full clear when a later hot safepoint of the block follows (#1465). A store
+  is a full clear when a later hot safepoint of the block follows (#1465). It is
+  also a full clear when at least four slots that an earlier slow path of the
+  block already cleared are dead there, since every later slow path would repeat
+  their clears: the clears of a block grow with its slots plus its slow paths,
+  not with their product (#1467). A store
   that the slow-path run writes into a slot replaces its content at that safepoint,
   so a value stored into a shared slot needs no clear of the dead one. A cleared
   slot is known empty until a value is stored in it again, so a loop clears at most

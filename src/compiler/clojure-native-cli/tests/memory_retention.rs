@@ -166,3 +166,33 @@ fn a_local_still_read_stays_rooted() {
     let expected = |n: u64| (n + 2 * (n / 1000) + 3).to_string();
     assert_constant_memory("kept", body, expected);
 }
+
+/// Length of the sequence that `apply` spreads: every item becomes an
+/// argument on the shadow stack, whose capacity bounds it.
+const SPREAD_LENGTH: u64 = 1_000_000;
+
+/// The sequence of `(apply str s)` is not rooted while `str` runs (#1469):
+/// `cljn_spread_args` pushes its items as the arguments, so on the integral
+/// pipeline a root slot for `s` kept its million realized cells alive for
+/// the whole call, a peak about 50% above the direct path's. The peak of
+/// the integral pipeline stays within 5% of the direct one. Under GC stress
+/// the spread is quadratic, so only the result is checked there, on a
+/// shorter sequence.
+#[test]
+fn the_sequence_spread_by_apply_is_not_retained_during_the_call() {
+    let body = "(defn walk [n] (count (apply str (repeat n \"s\"))))";
+    let (direct, direct_peak) = walk("apply", body, "direct", ("0", SPREAD_LENGTH));
+    let (integral, integral_peak) = walk("apply", body, "integral", ("0", SPREAD_LENGTH));
+    assert_eq!(
+        (&direct, &integral),
+        (&SPREAD_LENGTH.to_string(), &SPREAD_LENGTH.to_string())
+    );
+    assert!(
+        integral_peak * 100 <= direct_peak * 105,
+        "apply: pico de {integral_peak} KiB no integral, {direct_peak} KiB no direct"
+    );
+    for pipeline in ["direct", "integral"] {
+        let (result, _) = walk("apply", body, pipeline, ("1", 2_000));
+        assert_eq!(result, "2000", "{pipeline}, stress 1");
+    }
+}

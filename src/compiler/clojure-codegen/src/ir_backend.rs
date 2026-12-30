@@ -50,6 +50,7 @@
 //! Selecting the backend in a build is the integral IR mode's (#508).
 
 mod branch_fusion;
+mod callbacks;
 mod calls;
 mod double;
 mod emit;

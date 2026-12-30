@@ -7,7 +7,8 @@
 
 use clojure_ir::{
     plan_roots, print_module, verify_function, BinaryOp, Constant, Effects, Function,
-    FunctionBuilder, InstructionKind, Module, Representation, Terminator, ValueId, VerifyOptions,
+    FunctionBuilder, InstructionKind, Module, Representation, Terminator, TypeTestKind, ValueId,
+    VerifyOptions,
 };
 
 /// Effects of an allocating runtime call.
@@ -401,4 +402,109 @@ fn reuse {
 }
 ";
     assert_eq!(print(&function), expected);
+}
+
+/// `count` heap values live across each other's allocations, then a chain of
+/// cold checked additions, before the k-th of which the k-th value dies at a
+/// pure use: the shape of `(+ (count x0) … (count xn))` (#1467).
+fn dying_one_by_one(count: usize) -> Function {
+    let mut builder = FunctionBuilder::new("chain");
+    let values: Vec<ValueId> = (0..count)
+        .map(|_| alloc(&mut builder, Vec::new()))
+        .collect();
+    let mut sum = builder.append(
+        InstructionKind::Constant(Constant::Fixnum(0)),
+        Representation::FixnumTagged,
+        Effects::none(),
+        None,
+    );
+    for value in values {
+        builder.append(
+            InstructionKind::TypeTest {
+                kind: TypeTestKind::PersistentVector,
+                value,
+            },
+            Representation::BooleanImmediate,
+            Effects::none(),
+            None,
+        );
+        sum = builder.append(
+            InstructionKind::Binary {
+                op: BinaryOp::Add,
+                left: sum,
+                right: sum,
+            },
+            Representation::UnknownTagged,
+            Effects::MAY_ALLOCATE
+                .union(Effects::MAY_SAFEPOINT)
+                .union(Effects::MAY_THROW),
+            None,
+        );
+    }
+    builder.terminate(Terminator::Return(sum));
+    builder.finish()
+}
+
+/// The number of root clears of `function`, full or on a slow path.
+fn clear_count(function: &Function) -> usize {
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .filter(|instruction| {
+            matches!(
+                instruction.kind,
+                InstructionKind::RootClear { .. } | InstructionKind::SlowPathRootClear { .. }
+            )
+        })
+        .count()
+}
+
+/// Each slow path clears the slots dead at its safepoint, but a slow-path
+/// clear leaves the slot as the fast path does, so the slow paths after it
+/// would repeat it: O(values × safepoints) clears (#1467). Once a slow path
+/// would repeat several clears, they become full clears there, so the count
+/// grows linearly with the values.
+#[test]
+fn values_dying_one_by_one_before_cold_slow_paths_get_linear_clears() {
+    for count in [16, 64] {
+        let mut function = dying_one_by_one(count);
+        plan_roots(&mut function);
+        verify_function(&function, STRICT).unwrap();
+        let clears = clear_count(&function);
+        assert!(clears <= 6 * count, "{count} valores: {clears} clears");
+    }
+}
+
+/// `(apply f s)` where `s` dies at the call: the generated code passes `s` to
+/// `cljn_spread_args`, which needs no root for it, and pushes its items as
+/// the arguments, so a root slot would keep the whole realized seq alive for
+/// the call (#1469). The callee, pushed for the call, needs no slot either.
+#[test]
+fn the_sequence_of_an_apply_that_dies_there_gets_no_root_slot() {
+    let mut builder = FunctionBuilder::new("spread");
+    let callee = alloc(&mut builder, Vec::new());
+    let sequence = alloc(&mut builder, vec![callee]);
+    let result = builder.append(
+        InstructionKind::Apply {
+            callee,
+            fixed: Vec::new(),
+            sequence,
+        },
+        Representation::UnknownTagged,
+        ALLOC
+            .union(Effects::MAY_THROW)
+            .union(Effects::READS_STATE)
+            .union(Effects::WRITES_STATE)
+            .union(Effects::MAY_PERFORM_IO),
+        None,
+    );
+    builder.terminate(Terminator::Return(result));
+    let mut function = builder.finish();
+    plan_roots(&mut function);
+    verify_function(&function, STRICT).unwrap();
+    let stored = function.blocks.iter().flat_map(|block| &block.instructions).any(
+        |instruction| matches!(instruction.kind, InstructionKind::RootStore { value, .. } if value == sequence),
+    );
+    assert!(!stored, "{}", print(&function));
 }

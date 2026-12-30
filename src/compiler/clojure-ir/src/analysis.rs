@@ -200,8 +200,8 @@ impl Site {
 
 /// Every possible safepoint of `function`, in block order, with the values
 /// that must survive it: those live after it plus its own operands, except
-/// the operands the final lowering pushes on the shadow stack for the call
-/// ([`pushed_operands`]), which that push roots. An instruction's own result
+/// the operands that the final lowering roots for the call itself
+/// ([`call_rooted_operands`]). An instruction's own result
 /// exists only after it, so it is excluded. An invoke's live set is the
 /// block's live-out, so it covers values needed by the landing as well as by
 /// the normal successor.
@@ -221,9 +221,9 @@ pub(crate) fn safepoints(
                 if let Some(result) = instruction.result {
                     live.remove(&result);
                 }
-                let pushed = pushed_operands(function, &instruction.kind);
+                let rooted = call_rooted_operands(function, &instruction.kind);
                 let operands = instruction.kind.operands().into_iter();
-                live.extend(operands.filter(|operand| !pushed.contains(operand)));
+                live.extend(operands.filter(|operand| !rooted.contains(operand)));
                 sites.push((Site::Instruction(block.id, index), live));
             }
         }
@@ -240,27 +240,34 @@ pub(crate) fn safepoints(
     sites
 }
 
-/// The operands of `kind` that the final lowering pushes on the shadow stack
-/// before the call it makes and pops after it (#1464): the arguments of a
-/// `Call` of a generic entry of [`Function::argv_callees`], the callee and
-/// the arguments of `CallValue`, the callee and the fixed arguments of
-/// `Apply`, whose sequence goes to `cljn_spread_args` unrooted, and the items
-/// of `VectorOf`.
+/// The operands of `kind` that need no root slot at its safepoint, because
+/// the final lowering roots them for the call itself (#1464): the arguments
+/// of a `Call` of a generic entry of [`Function::argv_callees`], the callee
+/// and the arguments of `CallValue`, and the items of `VectorOf`, which it
+/// pushes on the shadow stack, and the callee, the fixed arguments and the
+/// sequence of `Apply`. The lowering pushes the first two and passes the
+/// sequence to `cljn_spread_args`, which roots what it forces and pushes the
+/// items as the arguments, as the direct path does (#1469).
 ///
-/// GC: the push roots each of them for the whole call, so one that dies
-/// there needs no slot; one live after the call stays in the live set.
-pub(crate) fn pushed_operands(function: &Function, kind: &InstructionKind) -> Vec<ValueId> {
+/// GC: the push roots each pushed operand for the whole call, so one that
+/// dies there needs no slot; one live after the call stays in the live set.
+/// The sequence of `Apply` is not rooted during the call: a slot for it would
+/// keep the whole realized seq alive while the callee runs.
+pub(crate) fn call_rooted_operands(function: &Function, kind: &InstructionKind) -> Vec<ValueId> {
     match kind {
         InstructionKind::Call { callee, arguments } if function.argv_callees.contains(callee) => {
             arguments.clone()
         }
-        InstructionKind::CallValue { callee, arguments }
-        | InstructionKind::Apply {
-            callee,
-            fixed: arguments,
-            ..
-        } => std::iter::once(*callee)
+        InstructionKind::CallValue { callee, arguments } => std::iter::once(*callee)
             .chain(arguments.iter().copied())
+            .collect(),
+        InstructionKind::Apply {
+            callee,
+            fixed,
+            sequence,
+        } => std::iter::once(*callee)
+            .chain(fixed.iter().copied())
+            .chain(std::iter::once(*sequence))
             .collect(),
         InstructionKind::VectorOf { items } => items.clone(),
         _ => Vec::new(),
