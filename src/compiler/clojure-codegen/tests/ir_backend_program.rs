@@ -229,6 +229,45 @@ fn inline_cons_cells_survive_collections() {
     assert!(ir.object.stats.inline_allocations > 0);
 }
 
+/// `+`, `-`, `*`, `/` and the ordering comparisons of doubles and of a double
+/// and a fixnum compute inline on both paths (#1181), with the runtime's
+/// results: fixnum operands promote to double, `-0.0`, NaN and infinities
+/// behave as on the JVM, two fixnums keep the exact path (`3/4`, promotion on
+/// overflow), and `=` keeps its category rule (`(= 1 1.0)` is false). The
+/// loops box thousands of results across collections, normally and under
+/// GC stress, where every box collects while a list stays live across it.
+#[test]
+fn inline_double_arithmetic_matches_the_runtime() {
+    let source = "(defn halves [n x] (if (= n 0) x (recur (dec n) (+ x 0.5))))\n\
+                  (defn build [n acc] (if (= n 0) acc (recur (dec n) (cons n acc))))\n\
+                  (defn held [n y0] (loop [y y0 l nil i n] (let [z (+ y y0)] \
+                  (if (= i 0) (list z (first l) (count l)) (recur z (cons i nil) (dec i))))))\n\
+                  (defn fact [i x] (if (< i 20) (recur (inc i) (* x i)) x))\n\
+                  (def nan (- ##Inf ##Inf))\n\
+                  (println (+ 1.5 2) (+ 2 1.5) (- 1.0 0.25) (- 3 0.5) (* 2.0 3) (* -0.0 1) \
+                  (/ 1.0 4) (/ 7 2.0) (/ 3 4) (/ -1.0 ##Inf) (* 4611686018427387903 2))\n\
+                  (println (< 1 1.5) (> 1 1.5) (<= 2.0 2) (>= 1.5 2) (< nan 1.0) (> nan 1.0) \
+                  (>= nan nan) (+ nan 1) (= 1 1.0) (= 0.5 0.5))\n\
+                  (println (halves 100000 0.0) (fact 1 1.0) (held 3000 1.5))";
+    let (status, stdout, stderr) = agree(source, "inline-double");
+    assert_eq!(
+        (status, stdout.as_str(), stderr.as_str()),
+        (
+            Some(0),
+            "3.5 3.5 0.75 2.5 6.0 -0.0 0.25 3.5 3/4 -0.0 9223372036854775806\n\
+             true false true false false false false ##NaN false true\n\
+             50000.0 1.21645100408832E17 (4503.0 1 1)\n",
+            ""
+        )
+    );
+    let program = program(source);
+    let direct = compile_program(&program, CodegenOptions::default()).expect("direct");
+    let module = lower_program(&program).expect("lowering");
+    let ir = compile_ir_program(&module, CodegenOptions::default()).expect("IR");
+    assert!(direct.stats.inline_double_operations > 0);
+    assert!(ir.object.stats.inline_double_operations > 0);
+}
+
 #[test]
 fn a_private_entry_takes_unboxed_and_tagged_words() {
     let compiled = compile_ir_program(&private_module(), CodegenOptions::default())

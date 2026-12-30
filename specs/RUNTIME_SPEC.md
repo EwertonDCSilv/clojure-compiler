@@ -60,6 +60,22 @@ range and throw the catchable `java.lang.ArithmeticException` "long overflow" pa
 
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
 mista fixnum/float.
+Doubles have two fast paths (#1181):
+
+- `cljn_add`, `cljn_sub`, `cljn_mul`, `cljn_div`, `cljn_lt`, `cljn_le`, `cljn_gt` and
+  `cljn_ge` first test for a pair of fixnums or `Float`s that are not two fixnums, and
+  then compute in C on the two doubles, before the exact dispatch;
+- where an operand may be a boxed number, the generated `+`, `-`, `*`, `/`, `<`, `<=`,
+  `>` and `>=` do the same inline after a failed fixnum guard, and box the result
+  inline. In the IR, a value may be a boxed number when it is a heap constant, the
+  result of an operation on one, or a block parameter that receives one; on the direct
+  path, when an operand is a double literal. Everywhere else the code is unchanged,
+  since an inline path in fixnum code costs fast-path instructions through register
+  allocation.
+
+Two fixnums (an overflow or an exact `/`), any other operand and a double divisor of
+zero keep the general path, so results, `-0.0`, NaN, infinities and exceptions are
+unchanged. `=` keeps its call: `(= 1 1.0)` is false.
 
 `java.lang.Math` statics (#996) reach `cljn_math` (`82_math.c`) through the internal
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's

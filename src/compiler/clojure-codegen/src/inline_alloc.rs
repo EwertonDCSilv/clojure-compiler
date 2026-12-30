@@ -109,6 +109,9 @@ impl FnGen<'_> {
         self.allocate_small(FLOAT, &[bits], slow, merge);
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
+        // GC: the IR backend's pending slow-path roots, which a double
+        // operation's result box must keep (#1181); none on the direct path.
+        self.store_slow_path_roots_kept();
         let general = self.call1(self.rt.float_from_bits, bits);
         self.finish_inline_alloc(general, merge)
     }

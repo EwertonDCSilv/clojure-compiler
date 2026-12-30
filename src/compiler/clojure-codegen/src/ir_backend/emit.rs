@@ -22,7 +22,7 @@ use clojure_ir::{
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
 use cranelift_module::FuncId;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Emits `function` through `generator` and finalizes it.
 ///
@@ -44,6 +44,7 @@ pub(super) fn function(
         blocks: HashMap::new(),
         arguments: None,
         uses: branch_fusion::use_counts(&function.blocks),
+        boxed: clojure_ir::may_be_boxed_numbers(function),
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
@@ -90,6 +91,9 @@ struct Emitter<'g, 'f> {
     arguments: Option<(CValue, CValue)>,
     /// The number of uses of every IR value, for the branch fusion.
     uses: HashMap<ValueId, usize>,
+    /// The values that may be boxed numbers, whose checked operations get
+    /// the inline double path (#1181).
+    boxed: BTreeSet<ValueId>,
 }
 
 impl<'f> Emitter<'_, 'f> {
@@ -344,8 +348,18 @@ impl<'f> Emitter<'_, 'f> {
         }
         // #1172: a cons of tagged values allocates inline, `cljn_cons` being
         // its slow path; the root plan already treats the call as a safepoint.
-        if let ("cljn_cons", [head, tail], true) = (symbol, words.as_slice(), tagged) {
-            return Ok(self.generator.cons_values(*head, *tail));
+        match (symbol, words.as_slice(), tagged) {
+            ("cljn_cons", [head, tail], true) => {
+                return Ok(self.generator.cons_values(*head, *tail));
+            }
+            // #1181: a division of tagged values, one of which may be a
+            // boxed number, divides doubles inline.
+            ("cljn_div", [dividend, divisor], true) => {
+                let known_double = arguments.iter().any(|id| self.boxed.contains(id));
+                let quotient = (*dividend, *divisor);
+                return Ok(self.generator.div_values(quotient, known_double));
+            }
+            _ => {}
         }
         let result = runtime::call(&mut self.generator, symbol, &words).map_err(internal)?;
         Ok(result.unwrap_or_else(|| self.generator.konst(NIL)))
@@ -646,6 +660,7 @@ impl<'f> Emitter<'_, 'f> {
         Ok(Operand {
             value,
             representation,
+            may_be_boxed: self.boxed.contains(&id),
         })
     }
 

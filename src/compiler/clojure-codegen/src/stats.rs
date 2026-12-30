@@ -40,6 +40,9 @@ pub struct OptimizationStats {
     /// Allocations emitted inline, the runtime allocation kept only on the
     /// slow path (#1172).
     pub inline_allocations: u64,
+    /// Arithmetic operations and comparisons emitted with an inline double
+    /// path before the runtime call (#1181).
+    pub inline_double_operations: u64,
 }
 
 impl OptimizationStats {
@@ -62,7 +65,8 @@ impl OptimizationStats {
                 "  \"gc_sp_global_stores\": {},\n",
                 "  \"inline_core_calls\": {},\n",
                 "  \"flag_branches\": {},\n",
-                "  \"inline_allocations\": {}\n",
+                "  \"inline_allocations\": {},\n",
+                "  \"inline_double_operations\": {}\n",
                 "}}\n"
             ),
             self.generic_entries,
@@ -79,6 +83,7 @@ impl OptimizationStats {
             self.inline_core_calls,
             self.flag_branches,
             self.inline_allocations,
+            self.inline_double_operations,
         )
     }
 }

@@ -358,6 +358,29 @@ static int test_gc_marked_bytes_scale_the_byte_budget(void) {
     return 0;
 }
 
+/* The double-first fast path of the runtime arithmetic (#1181) computes what the
+ * general path does: a fixnum operand converts, two fixnums stay exact, an
+ * ordered comparison is false on NaN, and -0.0 keeps its sign. */
+static int test_runtime_double_fast_path(void) {
+    /* GC: the frame roots the three doubles across the allocations of the results. */
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, mk_float(0.5));
+    cljn_gc_set(base + 1, mk_float(0.0 / 0.0));
+    cljn_gc_set(base + 2, mk_float(-0.0));
+    Value half = gc_stack[base], nan = gc_stack[base + 1];
+    CHECK(((Float *)cljn_add(MK_FIX(1), half))->d == 1.5);
+    CHECK(((Float *)cljn_sub(half, MK_FIX(2)))->d == -1.5);
+    CHECK(((Float *)cljn_mul(MK_FIX(3), half))->d == 1.5);
+    CHECK(((Float *)cljn_div(MK_FIX(1), half))->d == 2.0);
+    CHECK(cljn_add(MK_FIX(1), MK_FIX(2)) == MK_FIX(3));
+    CHECK(cljn_lt(MK_FIX(1), half) == FALSEV && cljn_gt(MK_FIX(1), half) == TRUEV);
+    CHECK(cljn_le(nan, half) == FALSEV && cljn_ge(nan, nan) == FALSEV);
+    double product = ((Float *)cljn_mul(gc_stack[base + 2], MK_FIX(1)))->d;
+    CHECK(product == 0.0 && 1.0 / product < 0.0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* The budget generated code checks before an inline allocation (#1172): the
  * policy's under normal collection, zero under CLJN_GC_STRESS so every
  * allocation calls the runtime and collects, and unbounded under CLJN_GC_OFF. */
@@ -4453,6 +4476,7 @@ int main(void) {
     CHECK(test_gc_budgets_scale_with_live_objects_and_bytes() == 0);
     CHECK(test_gc_marked_bytes_scale_the_byte_budget() == 0);
     CHECK(test_gc_mode_budget_routes_inline_allocation() == 0);
+    CHECK(test_runtime_double_fast_path() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_gc_root_markers_register_once_and_run_each_collection() == 0);

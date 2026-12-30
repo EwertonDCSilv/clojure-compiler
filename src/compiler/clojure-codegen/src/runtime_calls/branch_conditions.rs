@@ -29,6 +29,7 @@
 
 use super::core_fast_calls::{core_fast_op, CoreFastOp};
 use crate::constants::{FALSEV, NIL, TRUEV};
+use crate::inline_double::{double_condition, is_double_literal};
 use crate::value::VKind;
 use crate::{CValue, FnGen};
 use clojure_analyzer::{Ast, Callee, Prim, QueryOp};
@@ -240,10 +241,36 @@ impl FnGen<'_> {
         self.branch_with_slow_path(fixnums, roots, targets, |this| {
             this.builder.ins().icmp(cc, left, right)
         });
+        if is_double_literal(x) || is_double_literal(y) {
+            self.branch_on_doubles(cc, (left, right), roots, targets);
+        }
         let answer = self.call2(slow, left, right);
         self.gc_popn(roots);
         self.branch_on_answer(answer, targets);
         Ok(())
+    }
+
+    /// In the slow block of a comparison `cc` with a double literal operand:
+    /// pops `roots` and branches to `targets` on the comparison of the
+    /// operands as doubles (#1181), then
+    /// leaves a new block current, sealed, for the runtime call, which two
+    /// fixnums, other numbers and non-numbers take.
+    fn branch_on_doubles(
+        &mut self,
+        cc: IntCC,
+        operands: (CValue, CValue),
+        roots: usize,
+        targets: Targets,
+    ) {
+        let Some(condition) = double_condition(cc) else {
+            return;
+        };
+        let call = self.builder.create_block();
+        let holds = self.double_order(condition, operands, call);
+        self.gc_popn(roots);
+        self.branch(holds, targets);
+        self.builder.switch_to_block(call);
+        self.builder.seal_block(call);
     }
 
     /// Emits `brif fast_case, fast, slow`. In the fast block, pops `roots` and

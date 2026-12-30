@@ -60,6 +60,7 @@ mod diagnostics;
 mod function_constants;
 mod gc_frame;
 mod inline_alloc;
+mod inline_double;
 mod ir_adapter;
 mod ir_backend;
 mod jvm_bridge;
@@ -84,6 +85,7 @@ pub use stats::OptimizationStats;
 
 use constants::{char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, TRUEV};
 use diagnostics::{single, single_d};
+use inline_double::{is_double_literal, DoubleArith, NumericGuard};
 use runtime_abi::{declare_runtime, Runtime};
 use runtime_calls::Targets;
 use runtime_imports::RuntimeImports;
@@ -2142,23 +2144,26 @@ impl<'a> FnGen<'a> {
         b: CValue,
         add: bool,
         slow: FuncId,
-        guard_types: bool,
+        guard: NumericGuard,
     ) -> CValue {
         let slow_b = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
-        if guard_types {
-            let both = self.fix_both_guard(a, b);
-            let fast_b = self.builder.create_block();
-            self.builder.ins().brif(both, fast_b, &[], slow_b, &[]);
-            self.builder.switch_to_block(fast_b);
-            self.builder.seal_block(fast_b);
-        }
+        let doubles = self.guard_fixnums(guard, (a, b), slow_b);
         let (tagged, overflow) = self.fix_add_overflow(a, b, add);
         self.builder
             .ins()
             .brif(overflow, slow_b, &[], merge, &[tagged.into()]);
 
+        if let Some(doubles) = doubles {
+            let op = if add {
+                DoubleArith::Add
+            } else {
+                DoubleArith::Sub
+            };
+            self.enter_doubles(doubles);
+            self.double_arith_into(op, (a, b), (merge, slow_b));
+        }
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
         self.store_slow_path_roots();
@@ -2238,20 +2243,18 @@ impl<'a> FnGen<'a> {
     ///
     /// The fast path multiplies the tagged operands once and takes the slow
     /// path on the overflow flag ([`FnGen::fix_mul_overflow`]).
-    fn gen_fix_mul(&mut self, a: CValue, b: CValue, slow: FuncId, guard_types: bool) -> CValue {
+    fn gen_fix_mul(&mut self, a: CValue, b: CValue, slow: FuncId, guard: NumericGuard) -> CValue {
         let slow_b = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
-        if guard_types {
-            let both = self.fix_both_guard(a, b);
-            let fast_b = self.builder.create_block();
-            self.builder.ins().brif(both, fast_b, &[], slow_b, &[]);
-            self.builder.switch_to_block(fast_b);
-            self.builder.seal_block(fast_b);
-        }
+        let doubles = self.guard_fixnums(guard, (a, b), slow_b);
         let (product, overflow) = self.fix_mul_overflow(a, b);
         self.branch_on_mul_overflow(product, overflow, slow_b, merge);
 
+        if let Some(doubles) = doubles {
+            self.enter_doubles(doubles);
+            self.double_arith_into(DoubleArith::Mul, (a, b), (merge, slow_b));
+        }
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
         self.store_slow_path_roots();
@@ -2368,30 +2371,29 @@ impl<'a> FnGen<'a> {
         b: CValue,
         cc: IntCC,
         slow: FuncId,
-        guard_types: bool,
+        guard: NumericGuard,
     ) -> CValue {
         // INVARIANT: tagging preserves signed fixnum ordering and equality.
-        if !guard_types {
+        if guard == NumericGuard::Proven {
             let comparison = self.builder.ins().icmp(cc, a, b);
             let truth = self.builder.ins().iconst(types::I64, TRUEV);
             let falsehood = self.builder.ins().iconst(types::I64, FALSEV);
             return self.builder.ins().select(comparison, truth, falsehood);
         }
-        let both = self.fix_both_guard(a, b);
-        let fast_b = self.builder.create_block();
         let slow_b = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
-        self.builder.ins().brif(both, fast_b, &[], slow_b, &[]);
-
-        self.builder.switch_to_block(fast_b);
-        self.builder.seal_block(fast_b);
+        let doubles = self.guard_fixnums(guard, (a, b), slow_b);
         let c = self.builder.ins().icmp(cc, a, b);
         let t = self.builder.ins().iconst(types::I64, TRUEV);
         let f = self.builder.ins().iconst(types::I64, FALSEV);
         let r = self.builder.ins().select(c, t, f);
         self.builder.ins().jump(merge, &[r.into()]);
 
+        if let Some(doubles) = doubles {
+            self.enter_doubles(doubles);
+            self.double_order_into(cc, (a, b), (merge, slow_b));
+        }
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
         self.store_slow_path_roots();
@@ -2418,16 +2420,18 @@ impl<'a> FnGen<'a> {
             pushed += p as usize;
             vals.push(v);
         }
+        let guard = NumericGuard::new(!guard_types, args.iter().any(is_double_literal));
         let mut acc = vals[0];
         for v in &vals[1..] {
-            acc = self.gen_fix_arith(acc, *v, add, slow, guard_types);
+            acc = self.gen_fix_arith(acc, *v, add, slow, guard);
         }
         self.gc_popn(pushed);
         Ok(acc)
     }
     /// Lowers a two-argument comparison with an inline fixnum fast path and the
     /// runtime function `slow` for other numbers. `guard_types` is false when the
-    /// arguments are proven fixnums.
+    /// arguments are proven fixnums; a double literal operand adds the double
+    /// path (#1181).
     fn fix_cmp2(
         &mut self,
         args: &[Ast],
@@ -2437,7 +2441,8 @@ impl<'a> FnGen<'a> {
     ) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let (b, pb) = self.operand(&args[1])?;
-        let r = self.gen_fix_cmp(a, b, cc, slow, guard_types);
+        let guard = NumericGuard::new(!guard_types, args.iter().any(is_double_literal));
+        let r = self.gen_fix_cmp(a, b, cc, slow, guard);
         self.gc_popn(pa as usize + pb as usize);
         Ok(r)
     }
@@ -2614,7 +2619,8 @@ impl<'a> FnGen<'a> {
                 if args.len() == 1 {
                     let (value, pushed) = self.operand(&args[0])?;
                     let zero = self.konst(1);
-                    let result = self.gen_fix_arith(zero, value, false, self.rt.sub, false);
+                    let proven = NumericGuard::Proven;
+                    let result = self.gen_fix_arith(zero, value, false, self.rt.sub, proven);
                     self.gc_popn(pushed as usize);
                     Ok(result)
                 } else {
@@ -2631,7 +2637,7 @@ impl<'a> FnGen<'a> {
                 }
                 let mut result = values[0];
                 for value in &values[1..] {
-                    result = self.gen_fix_mul(result, *value, self.rt.mul, false);
+                    result = self.gen_fix_mul(result, *value, self.rt.mul, NumericGuard::Proven);
                 }
                 self.gc_popn(pushed);
                 Ok(result)
@@ -2732,9 +2738,10 @@ impl<'a> FnGen<'a> {
                     pushed += p as usize;
                     vals.push(v);
                 }
+                let guard = NumericGuard::new(false, args.iter().any(is_double_literal));
                 let mut acc = vals[0];
                 for v in &vals[1..] {
-                    acc = self.gen_fix_mul(acc, *v, self.rt.mul, true);
+                    acc = self.gen_fix_mul(acc, *v, self.rt.mul, guard);
                 }
                 self.gc_popn(pushed);
                 Ok(acc)
@@ -2874,7 +2881,14 @@ impl<'a> FnGen<'a> {
             Prim::FileP => self.una(self.rt.filep, args),
             Prim::FileSize => self.una(self.rt.file_size, args),
             Prim::FileModified => self.una(self.rt.file_modified, args),
-            Prim::Div => self.bin(self.rt.div, args),
+            Prim::Div => {
+                let (a, pushed_a) = self.operand(&args[0])?;
+                let (b, pushed_b) = self.operand(&args[1])?;
+                let known_double = args.iter().any(is_double_literal);
+                let quotient = self.div_values((a, b), known_double);
+                self.gc_popn(usize::from(pushed_a) + usize::from(pushed_b));
+                Ok(quotient)
+            }
             Prim::FloatP => self.una(self.rt.floatp, args),
             Prim::DoubleOf => self.una(self.rt.double_of, args),
             Prim::UncheckedByte => self.una(self.rt.unchecked_byte, args),

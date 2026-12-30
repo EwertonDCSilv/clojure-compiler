@@ -74,6 +74,13 @@ impl HotSites {
     }
 }
 
+/// The values of `function` that may be boxed numbers, as the module
+/// documentation defines them. The backend lowers a checked operation with
+/// an inline double path only when an operand is one of them (#1181).
+pub fn may_be_boxed_numbers(function: &Function) -> BTreeSet<ValueId> {
+    HotSites::new(function).boxed
+}
+
 /// Whether the result of an instruction of `kind` and `representation` may be
 /// a boxed number, given the values `boxed` already known to be.
 fn derives_boxed(

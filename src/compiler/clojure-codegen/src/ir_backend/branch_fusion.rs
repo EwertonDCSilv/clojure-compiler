@@ -14,6 +14,7 @@
 
 use super::scalar::{self, Operand};
 use crate::constants::{FALSEV, NIL};
+use crate::inline_double::double_condition;
 use crate::{CValue, FnGen};
 use clojure_ir::{BinaryOp, Block, Instruction, InstructionKind, Terminator, UnaryOp, ValueId};
 use cranelift_codegen::ir::condcodes::IntCC;
@@ -122,6 +123,9 @@ pub(super) fn compare_branch(
             .brif(both, fast, &[], slow_block, &[]);
         generator.builder.switch_to_block(slow_block);
         generator.builder.seal_block(slow_block);
+        if scalar::known_double(left, right) {
+            double_branch(generator, condition, (a, b), then, otherwise);
+        }
         generator.store_slow_path_roots();
         let answer = generator.call2(slow, a, b);
         let not_nil = generator
@@ -141,6 +145,28 @@ pub(super) fn compare_branch(
     let holds = generator.builder.ins().icmp(condition, a, b);
     branch(generator, holds, then, otherwise);
     Some(())
+}
+
+/// In the slow block of a fused comparison `cc` of the tagged `a` and `b`,
+/// one of which may be a boxed number ([`scalar::known_double`]):
+/// branches on the comparison of their doubles (#1181), then leaves a new
+/// block current, sealed, for the runtime call, which two fixnums, other
+/// numbers and non-numbers take. Emits nothing for equality.
+fn double_branch(
+    generator: &mut FnGen<'_>,
+    cc: IntCC,
+    operands: (CValue, CValue),
+    then: Edge<'_>,
+    otherwise: Edge<'_>,
+) {
+    let Some(condition) = double_condition(cc) else {
+        return;
+    };
+    let call = generator.builder.create_block();
+    let holds = generator.double_order(condition, operands, call);
+    branch(generator, holds, then, otherwise);
+    generator.builder.switch_to_block(call);
+    generator.builder.seal_block(call);
 }
 
 /// `brif condition, then, otherwise`.

@@ -790,6 +790,8 @@ define	80_core_operations.c	is_sequential	local
 define	80_core_operations.c	mk_float	local
 define	80_core_operations.c	named_slash	local
 define	80_core_operations.c	need_fix	local
+define	80_core_operations.c	num_double_pair	local
+define	80_core_operations.c	num_fast_double	local
 define	80_core_operations.c	num_is_nan	local
 define	80_core_operations.c	num_to_double	local
 define	80_core_operations.c	object_array_first	local

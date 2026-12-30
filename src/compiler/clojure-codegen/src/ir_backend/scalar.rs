@@ -9,6 +9,7 @@
 //! known fixnums.
 
 use crate::constants::{ir_type_test_tags, FALSEV, NIL, TRUEV};
+use crate::inline_double::NumericGuard;
 use crate::{CValue, FnGen};
 use clojure_ir::{BinaryOp, Constant, Representation, TypeTestKind, UnaryOp};
 use cranelift_codegen::ir::condcodes::IntCC;
@@ -23,6 +24,10 @@ pub(super) struct Operand {
     pub(super) value: CValue,
     /// The IR representation of the value.
     pub(super) representation: Representation,
+    /// Whether the value may be a boxed number
+    /// ([`clojure_ir::may_be_boxed_numbers`]), which gives a checked
+    /// operation on it the inline double path (#1181).
+    pub(super) may_be_boxed: bool,
 }
 
 impl Operand {
@@ -108,7 +113,8 @@ pub(super) fn binary(
     left: Operand,
     right: Operand,
 ) -> CValue {
-    let guard = !(left.is_fixnum() && right.is_fixnum());
+    let proven = left.is_fixnum() && right.is_fixnum();
+    let guard = NumericGuard::new(proven, known_double(left, right));
     let (a, b) = (tagged(generator, left), tagged(generator, right));
     let runtime = generator.rt;
     if let Some((condition, slow)) = comparison(generator, op) {
@@ -120,6 +126,13 @@ pub(super) fn binary(
         // INVARIANT: every comparison returned above, so `op` is `Add`.
         _ => generator.gen_fix_arith(a, b, true, runtime.add, guard),
     }
+}
+
+/// Whether `left` or `right` may be a boxed number, such as a loaded double
+/// constant or a result computed from one, which gives a checked operation
+/// the double path (#1181).
+pub(super) fn known_double(left: Operand, right: Operand) -> bool {
+    left.may_be_boxed || right.may_be_boxed
 }
 
 /// The fixnum condition and the runtime slow path of the comparison `op`;

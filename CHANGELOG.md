@@ -454,6 +454,30 @@ tags.
     with equal instructions. The cause is code layout: the difference persists
     with `CLJN_GC_OFF=1` and vanishes when both sides are rebuilt or their
     functions are aligned to 64 bytes.
+- Doubles have fast paths in generated code and in the runtime (#1181).
+  - Where an operand may be a boxed number (a heap constant, a result computed
+    from one, or a loop parameter that receives one, in the IR; a double literal
+    on the direct path), a failed fixnum guard of `+`, `-`, `*`, `/`, `<`, `<=`,
+    `>` or `>=` reads the fixnum or `Float` operands as doubles, computes on the
+    FPU and boxes the result inline. Other sites keep their code: an inline path
+    in fixnum code cost up to 6% more instructions there, through register
+    allocation alone.
+  - `cljn_add`, `cljn_sub`, `cljn_mul`, `cljn_div`, `cljn_lt`, `cljn_le`,
+    `cljn_gt` and `cljn_ge` compute a pair of fixnums or doubles, not two
+    fixnums, before their exact dispatch.
+  - Two fixnums, other numbers, non-numbers and a double divisor of zero keep
+    the general path, so results, `-0.0`, NaN, infinities and errors are
+    unchanged; `=` keeps its category rule.
+  - The optimization stats count these sites as `inline_double_operations`.
+  - Measured against the inline allocation above (`--ir-pipeline integral`,
+    median of 3), per case: float 409 → 259 ms (−37.3% instructions), fibfp 139
+    → 104 ms (−28.6%), nbody 485 → 422 ms (−12.8%), spectral-norm 257 → 245 ms
+    (−7.8%). No case of any suite executes more than 0.02% more instructions
+    than that candidate, or more than 0.5% more than the one before #1173
+    (the largest is rewrite-clj extreme-long-tokens, +0.47%), and every
+    output is unchanged. ctak
+    takes 5.3% more CPU with equal instructions; both sides rebuilt, the gap
+    is 0.0%, and with functions aligned to 64 bytes, −1.3%.
 - Generated code allocates cons cells and the boxed doubles of float literals
   inline (#1172): `cons` onto nil, the empty list or a cons, and every float
   literal, check the budgets, pop the size class's free list and write the

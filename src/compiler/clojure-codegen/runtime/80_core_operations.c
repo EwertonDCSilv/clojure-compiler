@@ -40,8 +40,30 @@ CLJN_INTERNAL double num_to_double(Value v, const char *op) {
     throw_not_number(v, op);
     return 0.0;
 }
+/* The double of `v` in `*out` when `v` is a fixnum, converted as
+ * exact_to_double does, or a Float; 0 for any other Value. Pure. */
+static int num_fast_double(Value v, double *out) {
+    if (IS_FIX(v)) {
+        *out = (double)FIX(v);
+        return 1;
+    }
+    if (obj_type(v) == T_FLOAT) {
+        *out = ((const Float *)v)->d;
+        return 1;
+    }
+    return 0;
+}
+/* Whether `a` and `b` are a fixnum or Float each and not two fixnums, with their
+ * doubles in `*x` and `*y`: the double-first fast path of the arithmetic and the
+ * ordering comparisons (#1181), which then compute what their general path does.
+ * Pure. */
+static int num_double_pair(Value a, Value b, double *x, double *y) {
+    return !(IS_FIX(a) && IS_FIX(b)) && num_fast_double(a, x) && num_fast_double(b, y);
+}
 /* Add: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_add(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return mk_float(x + y);
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, 1);
@@ -49,6 +71,8 @@ Value cljn_add(Value a, Value b) {
 }
 /* Subtract: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return mk_float(x - y);
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, -1);
@@ -56,6 +80,8 @@ Value cljn_sub(Value a, Value b) {
 }
 /* Multiply: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return mk_float(x * y);
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
@@ -64,6 +90,10 @@ Value cljn_mul(Value a, Value b) {
 /* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
  * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
 Value cljn_div(Value a, Value b) {
+    double dividend, divisor;
+    if (num_double_pair(a, b, &dividend, &divisor) && divisor != 0.0) {
+        return mk_float(dividend / divisor);
+    }
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_div(a, b);
@@ -91,13 +121,33 @@ Value cljn_dec(Value a) {
 /* TRUEV or FALSEV for the C truth value `b`. */
 CLJN_INTERNAL Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`: exact for rationals and BigDecimals (#912, #914), else as doubles. */
-Value cljn_lt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
+Value cljn_lt(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x < y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) < 0);
+    return b2v(num_to_double(a, "<") < num_to_double(b, "<"));
+}
 /* Return tagged boolean `a <= b`. */
-Value cljn_le(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<=0); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
+Value cljn_le(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x <= y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) <= 0);
+    return b2v(num_to_double(a, "<=") <= num_to_double(b, "<="));
+}
 /* Return tagged boolean `a > b`. */
-Value cljn_gt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>0); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
+Value cljn_gt(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x > y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) > 0);
+    return b2v(num_to_double(a, ">") > num_to_double(b, ">"));
+}
 /* Return tagged boolean `a >= b`. */
-Value cljn_ge(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>=0); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
+Value cljn_ge(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x >= y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) >= 0);
+    return b2v(num_to_double(a, ">=") >= num_to_double(b, ">="));
+}
 
 /* Whether `v` is a NaN double; any other Value, numeric or not, is not.
  * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */

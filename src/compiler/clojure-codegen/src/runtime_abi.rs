@@ -689,12 +689,16 @@ impl Runtime {
     /// The arithmetic and comparison operations compute on numbers in C; on
     /// a non-number, like the arity and stack-overflow throws, they call a
     /// compiled-core hook only to build the exception they throw. The frame
-    /// entry `cljn_gc_enter` only clears slots or exits.
+    /// entry `cljn_gc_enter` only clears slots or exits, and
+    /// `cljn_float_from_bits`, the slow path of a boxed double (#1181), only
+    /// allocates.
     pub(crate) fn cannot_recurse(&self, id: FuncId) -> bool {
         [
             self.add,
             self.sub,
             self.mul,
+            self.div,
+            self.float_from_bits,
             self.quot,
             self.mod_,
             self.inc,

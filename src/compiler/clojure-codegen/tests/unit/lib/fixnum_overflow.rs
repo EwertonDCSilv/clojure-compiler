@@ -78,9 +78,19 @@ fn promoting_arithmetic_has_a_fixnum_fast_path() {
     }
 }
 
+/// The `band` tag tests of `clif`, `x & 1`: the double path's pointer test
+/// (#1181) masks with 7 and is not one.
+fn tag_tests(clif: &str) -> usize {
+    clif.lines()
+        .filter(|line| line.contains("= band") && line.ends_with("= 1"))
+        .count()
+}
+
 /// A constant fixnum operand is folded: `(- x 1)`, `(+ 1 x)` and `(< x 2)`
-/// guard only `x`, with one `band`, its tag test, and the sum uses the
-/// shifted constant; `(* x 5)` multiplies by the constant payload, unshifted.
+/// guard only `x`, with one tag test, and the sum uses the shifted constant;
+/// `(* x 5)` multiplies by the constant payload, unshifted, after clearing
+/// the tag of `x` with its one other `band`. The double path converts the
+/// constant at compile time, so it tests no tag either (#1181).
 #[test]
 fn a_constant_operand_is_folded_into_the_fast_path() {
     let x = || Ast::Local(0);
@@ -90,10 +100,11 @@ fn a_constant_operand_is_folded_into_the_fast_path() {
         prim(Prim::Lt, vec![x(), Ast::Int(2)]),
     ] {
         let (clif, _) = main_clif(expression);
-        assert_eq!(clif.matches("= band").count(), 1, "{clif}");
+        assert_eq!(tag_tests(&clif), 1, "{clif}");
         assert!(!clif.contains("iconst.i64 -2"), "{clif}");
     }
     let (clif, _) = main_clif(prim(Prim::Mul, vec![x(), Ast::Int(5)]));
-    assert_eq!(clif.matches("= band").count(), 2, "{clif}");
+    assert_eq!(tag_tests(&clif), 1, "{clif}");
+    assert_eq!(clif.matches("iconst.i64 -2").count(), 1, "{clif}");
     assert!(!clif.contains("sshr"), "{clif}");
 }

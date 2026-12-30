@@ -158,6 +158,16 @@ impl FnGen<'_> {
         }
     }
 
+    /// Stores the IR backend's slow-path roots as
+    /// [`FnGen::store_slow_path_roots`] does, but keeps them pending for the
+    /// operation's own runtime call: an inline double operation boxes its
+    /// result on a slow path of its own (#1181).
+    pub(crate) fn store_slow_path_roots_kept(&mut self) {
+        for (slot, value) in self.slow_path_roots.clone() {
+            self.set_frame_slot(slot, value);
+        }
+    }
+
     /// Stores the cached `gc_sp` to the global so that GC or callee functions
     /// see the current root depth. Called before every call; elided when the
     /// global already holds the cached value in this block (#483).

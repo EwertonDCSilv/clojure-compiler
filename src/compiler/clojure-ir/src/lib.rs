@@ -43,5 +43,6 @@ pub use program::{
     Module, PoolItem,
 };
 pub use runtime_table::{verify_runtime_calls, RuntimeDescriptor, RuntimeTable};
+pub use slow_paths::may_be_boxed_numbers;
 pub use verify::{verify_function, VerifyError, VerifyOptions};
 pub use verify_module::verify_module;
