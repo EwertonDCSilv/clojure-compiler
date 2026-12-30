@@ -50,6 +50,9 @@ pub enum QueryOp {
     VecMeta,
     /// `__cljn-vec-with-meta`: copy the vector wrapper with new metadata.
     VecWithMeta,
+    /// `__cljn-subvec`: copy the elements `[start, end)` of a persistent vector,
+    /// fixnum bounds the compiled core's `subvec` has checked (#1478).
+    Subvec,
     /// `__cljn-bit-and`: two's-complement AND of two 64-bit Longs (#859,
     /// #890).
     BitAnd,
@@ -213,6 +216,7 @@ impl QueryOp {
             | QueryOp::PromotingArith
             | QueryOp::Math
             | QueryOp::HashEq
+            | QueryOp::Subvec
             | QueryOp::ProcessControl
             | QueryOp::Bits => 3,
         }

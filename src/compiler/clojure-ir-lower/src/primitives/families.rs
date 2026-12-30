@@ -60,6 +60,7 @@ pub(super) fn query(op: QueryOp) -> Shape {
         ),
         QueryOp::VecMeta => rt(Calls, 1, "cljn_vec_meta"),
         QueryOp::VecWithMeta => rt(Calls, 2, "cljn_vec_with_meta"),
+        QueryOp::Subvec => rt(Calls, 3, "cljn_subvec"),
         QueryOp::BitAnd => rt(Compute, 2, "cljn_bit_and"),
         QueryOp::Bits => rt(Compute, 3, "cljn_bits"),
         QueryOp::LongOf => rt(Compute, 1, "cljn_long"),

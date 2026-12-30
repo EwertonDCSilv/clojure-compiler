@@ -205,6 +205,8 @@ pub(crate) struct Runtime {
     pub(crate) vec_empty: FuncId, // ()->vec
     /// `cljn_vec_of(items, n)`: a vector of `n <= 32` rooted items (#654).
     pub(crate) vec_of: FuncId, // (ptr,i64)->vec
+    /// `cljn_subvec(v, start, end)`: a copy of a checked range of a persistent vector (#1478).
+    pub(crate) subvec: FuncId, // (vec,fixnum,fixnum)->vec
     pub(crate) set_alloc: FuncId, // (n)->set
     pub(crate) set_push: FuncId,  // (set,x)->void, no membership check
     pub(crate) map_alloc: FuncId, // (n)->map
@@ -645,6 +647,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         vec_meta: f("cljn_vec_meta"),
         vec_with_meta: f("cljn_vec_with_meta"),
         vectorp: f("cljn_vectorp"),
+        subvec: f("cljn_subvec"),
         bytesp: f("cljn_bytesp"),
         str_split: f("cljn_str_split"),
         parse_http_request: f("cljn_parse_http_request"),

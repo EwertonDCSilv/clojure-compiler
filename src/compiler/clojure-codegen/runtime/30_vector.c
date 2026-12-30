@@ -112,6 +112,50 @@ Value cljn_vec_of(const Value *items, int64_t n) {
     v->tail_len = n;
     return (Value)v;
 }
+/* Elements [s, e) of `src`, at most VWIDTH of them, as a one-tail vector:
+ * cljn_vec_of copies them from a C buffer. GC: its one safepoint frees none of
+ * them, because they stay reachable from `src`, which the caller roots and
+ * nobody mutates, and the collector never moves an object. */
+static Value subvec_tail(PVec *src, int64_t s, int64_t e) {
+    Value items[VWIDTH];
+    for (int64_t i = s; i < e; i++) items[i - s] = pv_nth(src, i);
+    return cljn_vec_of(items, e - s);
+}
+/* Elements [s, e) of `src` conj!ed into a transient, then frozen. GC: the
+ * empty vector and the transient stay on the shadow stack across every
+ * allocation; `src` is rooted by the caller. */
+static Value subvec_conj(PVec *src, int64_t s, int64_t e) {
+    Value empty = cljn_vec_empty();
+    cljn_gc_push(empty);
+    Value t = cljn_transient(empty);
+    cljn_gc_push(t);
+    for (int64_t i = s; i < e; i++) cljn_conj_bang(t, pv_nth(src, i));
+    Value out = cljn_persistent_bang(t);
+    cljn_gc_popn(2);
+    return out;
+}
+/*
+ * The persistent vector of the elements [start, end) of persistent vector `v`
+ * (`subvec`, #1478): a copy that shares no node with `v` and has no metadata.
+ * The JVM returns an O(1) view that retains `v` instead.
+ *
+ * Accepts: a T_VEC `v` and fixnums 0 <= start <= end <= count, which the
+ * compiled core's `subvec` checks and converts before the call; anything else
+ * is an internal error and fatal. GC: `v` is rooted by the caller; a range of
+ * at most VWIDTH items allocates only the wrapper, root and tail of
+ * cljn_vec_of. Returns a new vector the caller must root.
+ * Complexity: O((end - start) log32 count). ABI: counterpart `subvec` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_subvec(Value v, Value start, Value end) {
+    if (obj_type(v) != T_VEC || !IS_FIX(start) || !IS_FIX(end)) {
+        die("subvec: argumentos fora do contrato do primitivo");
+    }
+    PVec *src = (PVec *)v;
+    int64_t s = FIX(start), e = FIX(end);
+    if (s < 0 || e < s || e > src->count) die("subvec: índices fora dos limites");
+    return (e - s <= VWIDTH) ? subvec_tail(src, s, e) : subvec_conj(src, s, e);
+}
 /* Index of the first element held in the tail. */
 static int64_t pv_tailoff(PVec *v) { return v->count - v->tail_len; }
 /* Element `i` of `v`, from the tail or by descending the trie five index bits

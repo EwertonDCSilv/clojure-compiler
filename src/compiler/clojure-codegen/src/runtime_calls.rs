@@ -107,6 +107,7 @@ impl FnGen<'_> {
             }
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
+            Prim::Query(QueryOp::Subvec) => self.tern(self.rt.subvec, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {
                 self.gen_type_test(prim, args)
             }

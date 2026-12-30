@@ -390,6 +390,11 @@ tags.
 
 ### Fixed
 
+- `subvec` throws `IndexOutOfBoundsException` for bounds outside
+  0 <= start <= end <= count, as on the JVM, instead of an `ex-info` with
+  `:kind :index-out-of-bounds`. A `double` or bigint bound is
+  truncated to a long, as the JVM's int cast does, instead of ending the
+  program with "nth: índice deve ser inteiro" (#1478).
 - Under `--ir-pipeline integral`, a function without root slots that calls a
   tagged function through `argv` no longer leaves that call's arguments on the
   shadow stack when it returns. The IR backend now stores its cached `gc_sp` at
@@ -428,6 +433,13 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- `subvec` of a persistent vector copies its range in the runtime
+  (`cljn_subvec`, #1478) instead of a Clojure loop of `nth` and `conj!`. A range
+  of at most 32 items is one wrapper, root and tail. The copy keeps no
+  reference to the source vector, where the JVM returns a view that retains
+  it. Measured against the change below (`--ir-pipeline integral`, median of
+  3): browse −25.7% instructions (174 → 129 ms), fannkuch −19.0%
+  (1002 → 803 ms). No case of the lisp-bench executes more instructions.
 - A call of a function value and `reduced?` decide inline (#1180), in the
   direct path and the IR backend.
   - The callee of a call of a value or `apply` is used as is when it is a

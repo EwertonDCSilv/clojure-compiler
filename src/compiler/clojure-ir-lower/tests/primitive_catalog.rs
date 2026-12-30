@@ -162,5 +162,5 @@ fn the_path_matrix_is_stable() {
         counts[index] += 1;
     }
     // runtime call, by arity, inline fast path, sequence, control
-    assert_eq!(counts, [201, 3, 24, 12, 2]);
+    assert_eq!(counts, [202, 3, 24, 12, 2]);
 }

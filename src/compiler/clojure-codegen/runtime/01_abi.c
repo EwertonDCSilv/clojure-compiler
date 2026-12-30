@@ -260,6 +260,7 @@ Value cljn_keywordp(Value x);
 Value cljn_vec_meta(Value x);
 Value cljn_vec_with_meta(Value x, Value meta);
 Value cljn_vectorp(Value x);
+Value cljn_subvec(Value v, Value start, Value end);
 Value cljn_bytesp(Value x);
 Value cljn_str_split(Value s, Value sep);
 Value cljn_parse_http_request(Value sv);

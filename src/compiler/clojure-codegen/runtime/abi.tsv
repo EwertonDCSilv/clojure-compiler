@@ -265,6 +265,7 @@ fn	cljn_keywordp	Value	Value x	noalloc	none
 fn	cljn_vec_meta	Value	Value x	noalloc	none
 fn	cljn_vec_with_meta	Value	Value x, Value meta	alloc	throw,io,state
 fn	cljn_vectorp	Value	Value x	noalloc	none
+fn	cljn_subvec	Value	Value v, Value start, Value end	alloc	throw,io,state
 fn	cljn_bytesp	Value	Value x	noalloc	none
 fn	cljn_str_split	Value	Value s, Value sep	alloc	throw,io,state
 fn	cljn_parse_http_request	Value	Value sv	alloc	throw,io,state

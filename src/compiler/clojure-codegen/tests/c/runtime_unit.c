@@ -501,6 +501,46 @@ static int test_vector_trie_boundaries_and_persistence(void) {
     return 0;
 }
 
+/* Whether `got` holds the fixnums start..end-1 of the source `0, 1, ...`. */
+static int subvec_holds(Value got, int64_t start, int64_t end) {
+    if (obj_type(got) != T_VEC || ((PVec *)got)->count != end - start) return 0;
+    for (int64_t i = start; i < end; i++) {
+        if (FIX(pv_nth((PVec *)got, i - start)) != i) return 0;
+    }
+    return cljn_vec_meta(got) == NIL;
+}
+
+/* subvec copies the range (#1478): an empty, a one-tail and a multi-level
+ * range, across the tail and trie boundaries, survive a collection, and the
+ * source keeps its elements. A range of at most 32 items allocates only the
+ * wrapper, root and tail of cljn_vec_of. */
+static int test_subvec_copies_the_range(void) {
+    Value base = cljn_gc_enter(5);
+    Value source = cljn_vec_empty();
+    for (int64_t i = 0; i < 1100; i++) {
+        cljn_gc_set(base, source);
+        source = cljn_vec_conj(source, MK_FIX(i));
+    }
+    cljn_gc_set(base, source);
+    gc_disabled++;
+    size_t before = alloc_since_gc;
+    Value small = cljn_subvec(source, MK_FIX(1020), MK_FIX(1052));
+    CHECK(alloc_since_gc - before == 3);
+    gc_disabled--;
+    cljn_gc_set(base + 1, small);
+    cljn_gc_set(base + 2, cljn_subvec(source, MK_FIX(7), MK_FIX(7)));
+    cljn_gc_set(base + 3, cljn_subvec(source, MK_FIX(5), MK_FIX(1090)));
+    cljn_gc_set(base + 4, cljn_subvec(source, MK_FIX(0), MK_FIX(1100)));
+    cljn_gc_force();
+    CHECK(subvec_holds(small, 1020, 1052));
+    CHECK(subvec_holds(gc_stack[(size_t)base + 2], 7, 7));
+    CHECK(subvec_holds(gc_stack[(size_t)base + 3], 5, 1090));
+    CHECK(subvec_holds(gc_stack[(size_t)base + 4], 0, 1100));
+    CHECK(subvec_holds(source, 0, 1100));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* The metadata map stays alive through the vector and survives updates. */
 static int test_persistent_vector_metadata(void) {
     Value base = cljn_gc_enter(3);
@@ -4484,6 +4524,7 @@ int main(void) {
     CHECK(test_multimethods_without_an_exact_method_ask_the_isa_hook() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
+    CHECK(test_subvec_copies_the_range() == 0);
     CHECK(test_persistent_vector_metadata() == 0);
     CHECK(test_hamt_promotion_update_and_removal() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);

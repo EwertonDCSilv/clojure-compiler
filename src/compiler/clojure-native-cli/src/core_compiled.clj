@@ -188,7 +188,7 @@
   (reduce-kv (fn [acc k v] (conj acc (__cljn-map-entry k v))) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
-         __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref
+         __cljn-persistent-vector? __cljn-subvec __cljn-host-object volatile! vreset! deref
          host-throwable host-unsupported)
 
 (defn- reduce-vector
@@ -603,18 +603,21 @@
   "Returns the items of vector `v` from `start` (inclusive) to `end` (exclusive,
   default `(count v)`) as a new vector.
 
-  Eager: the range is copied, where the JVM shares structure with `v`. Throws an
-  `ex-info` with `:kind :index-out-of-bounds` unless 0 <= start <= end <= count,
-  where the JVM throws IndexOutOfBoundsException."
+  Eager: the range is copied, natively for a persistent vector (#1478), where
+  the JVM returns an O(1) view that keeps `v` alive. `start` and `end` are
+  truncated to longs, as the JVM's int cast does. Throws
+  IndexOutOfBoundsException unless 0 <= start <= end <= count, as the JVM."
   ([v start] (subvec v start (count v)))
   ([v start end]
-   (when (or (< start 0) (< end start) (< (count v) end))
-     (throw (ex-info "subvec: índices fora dos limites"
-                     {:kind :index-out-of-bounds :start start :end end})))
-   (loop [i start acc (transient [])]
-     (if (< i end)
-       (recur (inc i) (conj! acc (nth v i)))
-       (persistent! acc)))))
+   (let [start (long start) end (long end)]
+     (when (or (< start 0) (< end start) (< (count v) end))
+       (throw (host-throwable 'java.lang.IndexOutOfBoundsException nil nil nil)))
+     (if (__cljn-persistent-vector? v)
+       (__cljn-subvec v start end)
+       (loop [i start acc (transient [])]
+         (if (< i end)
+           (recur (inc i) (conj! acc (nth v i)))
+           (persistent! acc)))))))
 
 (defn- map-indexed-from
   "Returns a lazy seq of `(f i item)` for the items of `coll`, counting from `i`."

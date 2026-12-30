@@ -3278,6 +3278,9 @@ c35e4e7ef21500d0b4ae69ddb2ddaedc85e55856479d7978e949f368b0e45b6e  level-c-stdlib
 3041abc13d2db1daee4acaa5f2b47917e1095d28fc6a35a407fe8eeedc77ec0e  level-c-stdlib/clojure-core/subs-keyword/case.toml
 164631444e1cd5a9cf9f1abab212d1f5ae5bf3c419523863b9e784211c3de7c7  level-c-stdlib/clojure-core/subs-keyword/expected.stdout
 7ff92b749f8fe0a16dfb0a0dd36b66e335b80ca9d81dc0223be03de8fef6e732  level-c-stdlib/clojure-core/subs-keyword/input.clj
+8220cac646d22b1ecf2a4b9b997b6ddff12ede4339d1664ff9b0b6ca75e1195b  level-c-stdlib/clojure-core/subvec-native-copy/case.toml
+212175cf0829e04f6dc29a1626219c9aa7feb76020d2e9a201dde67528ce6e41  level-c-stdlib/clojure-core/subvec-native-copy/expected.stdout
+b6b40e1cda15a59ddc3f6799107f06be392e837a0e9773175636fe2f3728bf44  level-c-stdlib/clojure-core/subvec-native-copy/input.clj
 3f8cd12135521baba31bb04e3147adc26b81a10cd5565a9daa7c5c9d4df4ecfb  level-c-stdlib/clojure-core/subvec/case.toml
 fb823dedb82d11967d5769620db02c52401c6bbde20d0d1bc0902e4fb40f8086  level-c-stdlib/clojure-core/subvec/expected.stdout
 c50d7c740a471955970940533fa32ef16ba0a4f5d68836411289797161c497ba  level-c-stdlib/clojure-core/subvec/input.clj
