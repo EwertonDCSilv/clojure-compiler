@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_for_large_stress"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 30000
+gc_stress = true
+reason = "for over 10 000 filtered items, a 100 x 10 product and 1 000 outer items joined by concat, under GC stress: the lazy-for-large paths at a size a collection at every safepoint finishes (ADR-0028 G6, #1479)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1479"
+namespace = "clojure.core"

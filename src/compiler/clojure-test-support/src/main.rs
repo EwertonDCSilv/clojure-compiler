@@ -7,10 +7,11 @@
 //! `clojure_test_support`.
 
 use clojure_test_support::{
-    blocking_case_lines, human_summary, list_cases, load_reader_coverage, parity_baseline,
-    parity_report, parity_report_text, parse_level, parse_status, reader_coverage_summary,
-    run_oracle, verify, write_parity_report, BaselineMode, BaselineOptions, Filters, OracleMode,
-    OracleOptions, Shard, VerifyOptions, BASELINE_FILE, MAX_JOBS,
+    blocking_case_lines, gc_stress_exemption_lines, human_summary, list_cases,
+    load_reader_coverage, parity_baseline, parity_report, parity_report_text, parse_level,
+    parse_status, reader_coverage_summary, run_oracle, verify, write_parity_report, BaselineMode,
+    BaselineOptions, Filters, OracleMode, OracleOptions, Shard, VerifyOptions, BASELINE_FILE,
+    MAX_JOBS,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -72,7 +73,11 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 ir_experiment: common.ir_experiment,
                 ir_pipeline: common.ir_pipeline,
             })?;
-            for line in blocking_case_lines(&report.cases) {
+            let exempted = gc_stress_exemption_lines(&report.cases);
+            for line in blocking_case_lines(&report.cases)
+                .into_iter()
+                .chain(exempted)
+            {
                 println!("{line}");
             }
             println!("{}", human_summary(&report));

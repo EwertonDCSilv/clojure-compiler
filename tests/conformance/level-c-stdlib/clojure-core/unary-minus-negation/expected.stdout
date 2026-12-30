@@ -1,0 +1,11 @@
+[-0.0 0.0 ##NaN ##-Inf ##Inf]
+[-0.0 0.0 -1.5 2.5 ##NaN ##-Inf ##Inf]
+[0.0 -0.0 0.0]
+[[-0.0 0.0] [-0.0 0.0]]
+[-0.0 0.0 -7 7 -1/2 -2M -2.50M -3N]
+[-5 5 0 -9223372036854775807 9223372036854775807]
+[-1/2 3/4 -2M -2.50M 0.0M]
+[-3N clojure.lang.BigInt java.math.BigDecimal]
+[[:arithmetic "long overflow"] :class-cast :null-pointer]
+[true true]
+"-0.0 -0.0 -0.0"

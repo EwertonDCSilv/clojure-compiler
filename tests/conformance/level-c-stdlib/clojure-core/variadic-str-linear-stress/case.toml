@@ -1,0 +1,12 @@
+id = "c.clojure_core.variadic_str_linear_stress"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "apply str of a 10 000-character string and the same mixed arguments, under GC stress: the variadic-str-linear paths at a size a collection at every safepoint finishes (#1479)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1479"
+namespace = "clojure.core"

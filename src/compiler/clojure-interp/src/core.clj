@@ -428,12 +428,15 @@
 
 (defn subvec
   "The elements of vector `v` from `start` up to `end`, the end of `v` by
-  default, as a vector. Unlike the JVM, the result copies the elements."
+  default, as a vector. Each index is truncated to an integer, as the JVM's
+  int cast does (#1521). Unlike the JVM, the result copies the elements."
   ([v start] (subvec v start (count v)))
   ([v start end]
-   (if (and (<= 0 start) (<= start end) (<= end (count v)))
-     (vec (take (- end start) (drop start v)))
-     (throw (IndexOutOfBoundsException.)))))
+   (let [start (long start)
+         end (long end)]
+     (if (and (<= 0 start) (<= start end) (<= end (count v)))
+       (vec (take (- end start) (drop start v)))
+       (throw (IndexOutOfBoundsException.))))))
 
 ;; Protocols (#1224). The protocol macros expand to these helpers (see
 ;; protocols.rs).

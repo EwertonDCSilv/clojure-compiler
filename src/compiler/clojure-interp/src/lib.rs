@@ -347,6 +347,9 @@ impl Interp {
         match &form.node {
             Form::Symbol(n) => self.resolve_symbol(n, env, form.span),
             Form::Vector(items) => {
+                if let Some(constant) = self.constant_vector(items, form.span) {
+                    return Ok(constant);
+                }
                 let mut v = Vec::with_capacity(items.len());
                 for it in items {
                     v.push(self.eval(it, env)?);

@@ -25,6 +25,8 @@ use std::rc::Rc;
 /// The compiled-core function that throws the JVM's `ArityException` of a
 /// call: `[n target]`.
 const ARITY_HOOK: &str = "throw-arity-error";
+/// The interface a called value is cast to.
+const CALLABLE: &str = "clojure.lang.IFn";
 
 impl Interp {
     /// Calls the data value `f` with `args`, as [`callable_data::invoke`];
@@ -37,7 +39,7 @@ impl Interp {
         };
         let Some(result) = callable_data::invoke(f, &args) else {
             let msg = format!("{} não é chamável", f.type_name());
-            return Err(EvalError { msg, span }.into());
+            return Err(self.not_callable_failure(EvalError { msg, span }, f));
         };
         result.map_err(|msg| {
             let error = EvalError { msg, span };
@@ -46,6 +48,20 @@ impl Interp {
                 false => Control::Err(error),
             }
         })
+    }
+
+    /// The failure of calling `f`, which is not a function: `error`, with the
+    /// JVM's `ClassCastException` to `clojure.lang.IFn`, as the executable's
+    /// `cljn_as_fn` throws (#1521).
+    fn not_callable_failure(&mut self, error: EvalError, f: &Value) -> Control {
+        let cast = NativeError::Cast {
+            detail: CALLABLE,
+            value: f.clone(),
+        };
+        match cast.throw() {
+            Throw::Call(hook, hook_args) => self.typed_failure(error, hook, hook_args),
+            Throw::Exception(..) => Control::Err(error),
+        }
     }
 
     /// The failure of calling `closure` with `count` arguments that none of

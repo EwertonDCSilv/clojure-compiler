@@ -69,6 +69,7 @@ https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	símbolo não reso
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	case=c.clojure_core.test_check_host_members
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	overflow em
 https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	esperava número, recebeu string
+https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	divisão por zero
 
 # hash order of small sets, and equality of function references
 

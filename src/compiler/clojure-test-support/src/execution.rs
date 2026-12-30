@@ -86,6 +86,9 @@ pub struct CaseReport {
     pub error_category: Option<String>,
     /// Where the run stopped, when it did not match its expectation.
     pub phase: Option<Phase>,
+    /// Whether the run dropped a `CLJN_GC_STRESS` inherited from the runner,
+    /// because the case is `gc_stress_exempt` (#1479).
+    pub gc_stress_exempted: bool,
 }
 
 impl CaseReport {
@@ -107,8 +110,29 @@ impl CaseReport {
             message: String::new(),
             error_category: None,
             phase: None,
+            gc_stress_exempted: false,
         }
     }
+}
+
+/// The variable that turns on the runtime's GC stress mode.
+const GC_STRESS: &str = "CLJN_GC_STRESS";
+
+/// Sets the GC stress mode of the case process `run`: on for a `gc_stress`
+/// case, removed for a `gc_stress_exempt` one, so that it does not inherit
+/// the runner's (#1479), and inherited otherwise.
+pub(crate) fn apply_gc_stress(run: &mut Command, manifest: &CaseManifest) {
+    if manifest.gc_stress {
+        run.env(GC_STRESS, "1");
+    } else if manifest.gc_stress_exempt {
+        run.env_remove(GC_STRESS);
+    }
+}
+
+/// Whether an AOT run of `manifest` drops a `CLJN_GC_STRESS` that the runner
+/// would otherwise pass on.
+pub(crate) fn drops_inherited_gc_stress(manifest: &CaseManifest) -> bool {
+    manifest.gc_stress_exempt && std::env::var_os(GC_STRESS).is_some()
 }
 
 /// Aggregate counters for a verification or oracle run.
@@ -325,9 +349,7 @@ pub(crate) fn execute_build_run(
     run.args(&case.manifest.run.args)
         .envs(&case.manifest.run.env)
         .current_dir(&work_directory);
-    if case.manifest.gc_stress {
-        run.env("CLJN_GC_STRESS", "1");
-    }
+    apply_gc_stress(&mut run, &case.manifest);
     let stdin = match read_stdin(case) {
         Ok(bytes) => bytes,
         Err(error) => {

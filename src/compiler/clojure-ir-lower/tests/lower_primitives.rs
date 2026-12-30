@@ -171,12 +171,13 @@ fn variadic_arithmetic_folds_left_through_checked_binaries() {
     let module = lowered("(defn f [a b] (+ a b b))");
     let printed = print_module(&module);
     assert!(printed.contains(expected), "{printed}");
-    let negate = lowered("(defn g [a] (- a))");
-    assert!(
-        print_module(&negate).contains("sub.checked v3, v2"),
-        "{}",
-        print_module(&negate)
-    );
+    // `(- a)` multiplies by -1, which keeps the sign of -0.0 (#1506).
+    let negate = print_module(&lowered("(defn g [a] (- a))"));
+    let negation = "\
+    v3:fixnum = const.fixnum -1
+    v4:tagged = mul.checked v3, v2 effects=0x1c @0:12..17
+";
+    assert!(negate.contains(negation), "{negate}");
 }
 
 /// The inline primitives with a fast path lower as `InlineCall` (#1456,

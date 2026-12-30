@@ -405,6 +405,41 @@ tags.
   for byte identical (#1411).
 
 ### Fixed
+- A conformance matrix that exports `CLJN_GC_STRESS=1` for every case no
+  longer times out on the six cases too large for a collection at every
+  safepoint (#1479). Before, `lazy-for-large`, `lazy-concat-family-large`,
+  `lazy-sequence-functions-million-items`, `variadic-str-linear`,
+  `clojure-string/join-linear` and `shell-and-process` timed out. They now
+  declare `gc_stress_exempt = true`, which drops the inherited variable, and
+  each run is reported as `GC-STRESS EXEMPT <id> [<engine>/<context>]` and as
+  `gc_stress_exempted` in `report.json`, schema version 4. Each case has a
+  `-stress` sibling with the same code on a smaller input and
+  `gc_stress = true`, which runs in 0.3–3.2 s under stress on both pipelines.
+- The bootstrap interpreter now agrees with the JVM and with compiled code in
+  four cases (#1521):
+  - `subvec` truncates fractional indices.
+  - A vector literal whose items are all constants evaluates to one object,
+    so `(identical? (f) (f))` holds.
+  - `next` and `cons` on a value that is not seqable throw
+    `IllegalArgumentException`.
+  - Calling a value that is not a function throws `ClassCastException`.
+
+  `subvec-native-copy`, `local-tuple-and-record-reads`,
+  `next-inline-cons-steps` and `reduce-reduced-and-callables` are now
+  `agree` in the parity baseline.
+- `(- x)` now negates a double as the JVM's `Numbers.minus(x)` does (#1506).
+  `(- 0.0)` gives `-0.0` and `(- -0.0)` gives `0.0` on both pipelines.
+  Both lower one-argument `-` as `(* -1 x)`, where they used to compute
+  `(- 0 x)`, which gave `0.0`. A fixnum still overflows at `Long/MIN_VALUE`
+  with "long overflow", and a ratio, BigInt or BigDecimal keeps its type and
+  scale. The new fixture `unary-minus-negation` checks this.
+- On the direct pipeline, `/` now treats a `let` or `loop` local bound to a
+  double as a static double, as the JVM's compiler and the integral pipeline
+  do (#1508). `(let [d (* x 1.0)] (/ d 0))` gives `##Inf`; it used to throw
+  ArithmeticException "Divide by zero". A loop slot counts when its
+  initializer and every `recur` of the loop pass a double. A local of
+  unknown type, such as `(identity 1.0)`, still throws. The new fixture
+  `double-local-division` checks this.
 
 - On the integral pipeline, `(apply f s)` no longer keeps the realized `s`
   alive while `f` runs (#1469). Root planning gave the spread sequence a root

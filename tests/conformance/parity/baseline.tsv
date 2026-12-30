@@ -105,6 +105,7 @@ b.functions.callable_collections	agree	pass	pass	pass	-	-
 b.functions.defn_attr_map	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	fn: método deve ser
 b.functions.direct_recursion	agree	pass	pass	pass	-	-
 b.functions.fixed_arity	agree	pass	pass	pass	-	-
+b.functions.frameless_call_shadow_stack	agree	pass	pass	pass	-	-
 b.functions.higher_order	agree	pass	pass	pass	-	-
 b.functions.letfn	agree	pass	pass	pass	-	-
 b.functions.letfn_star	agree	pass	pass	pass	-	-
@@ -192,7 +193,7 @@ b.macro_body.destructure_vector_nested	agree	pass	pass	pass	-	-
 b.macro_body.exception_cause	agree	pass	pass	pass	-	-
 b.macro_body.exception_ex_info	agree	pass	pass	pass	-	-
 b.macro_body.exception_finally_order	agree	pass	pass	pass	-	-
-b.macro_body.exception_host_class	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	erro: divisão por zero
+b.macro_body.exception_host_class	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	divisão por zero
 b.macro_body.exception_rethrow	agree	pass	pass	pass	-	-
 b.macro_body.metadata_equality	agree	pass	pass	pass	-	-
 b.macro_body.metadata_reader	agree	pass	pass	pass	-	-
@@ -543,6 +544,7 @@ c.clojure_core.butlast_partition_by	agree	pass	pass	pass	-	-
 c.clojure_core.byte_array_indexed_access	agree	pass	pass	pass	-	-
 c.clojure_core.byte_values	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1254	operação requer inteiros
 c.clojure_core.cat_mapcat_transducer	agree	pass	pass	pass	-	-
+c.clojure_core.catch_class_sets_and_symbol_hashes	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeException
 c.clojure_core.clock_sleep	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 c.clojure_core.comment	agree	pass	pass	pass	-	-
 c.clojure_core.comp	agree	pass	pass	pass	-	-
@@ -562,6 +564,8 @@ c.clojure_core.count_if	agree	pass	pass	pass	-	-
 c.clojure_core.declare	agree	pass	pass	pass	-	-
 c.clojure_core.dissoc_concat_variadic	agree	pass	pass	pass	-	-
 c.clojure_core.dotimes_while_long_identical	agree	pass	pass	pass	-	-
+c.clojure_core.double_division_by_zero	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
+c.clojure_core.double_local_division	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1252	divisão por zero
 c.clojure_core.drop	agree	pass	pass	pass	-	-
 c.clojure_core.drop_repeat_take_nth_merge_values	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1396	apply: último argumento deve ser
 c.clojure_core.ensure_reduced	agree	pass	pass	pass	-	-
@@ -602,12 +606,17 @@ c.clojure_core.keep_distinct	agree	pass	pass	pass	-	-
 c.clojure_core.last	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_concat_family	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_concat_family_large	agree	pass	pass	pass	-	-
+c.clojure_core.lazy_concat_family_large_stress	agree	pass	pass	pass	-	-
+c.clojure_core.lazy_finite_range	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 c.clojure_core.lazy_for	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_for_large	agree	pass	pass	pass	-	-
+c.clojure_core.lazy_for_large_stress	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_sequence_functions	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_sequence_functions_million_items	agree	pass	pass	pass	-	-
+c.clojure_core.lazy_sequence_functions_million_items_stress	agree	pass	pass	pass	-	-
 c.clojure_core.list_metadata	agree	pass	pass	pass	-	-
 c.clojure_core.list_star	agree	pass	pass	pass	-	-
+c.clojure_core.local_tuple_and_record_reads	agree	pass	pass	pass	-	-
 c.clojure_core.long_array	agree	pass	pass	pass	-	-
 c.clojure_core.long_bit_operations	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 c.clojure_core.long_byte_statics	agree	pass	pass	pass	-	-
@@ -631,6 +640,7 @@ c.clojure_core.newline.boundary	agree	pass	pass	pass	-	-
 c.clojure_core.newline.error	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	cljn.io/
 c.clojure_core.newline.normal	agree	pass	pass	pass	-	-
 c.clojure_core.next_drop_last_drop_while	agree	pass	pass	pass	-	-
+c.clojure_core.next_inline_cons_steps	agree	pass	pass	pass	-	-
 c.clojure_core.nnext_escape_clojure_version	agree	pass	pass	pass	-	-
 c.clojure_core.not_eq	agree	pass	pass	pass	-	-
 c.clojure_core.numeric_cast_errors	agree	pass	pass	pass	-	-
@@ -673,8 +683,10 @@ c.clojure_core.readable_printing	bootstrap-gap	pass	fail:compare	fail:compare	ht
 c.clojure_core.reader_conditional	agree	pass	pass	pass	-	-
 c.clojure_core.reader_jvm_classes	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: *in*
 c.clojure_core.record_class_constructors	agree	pass	pass	pass	-	-
+c.clojure_core.record_field_layout	agree	pass	pass	pass	-	-
 c.clojure_core.reduce	agree	pass	pass	pass	-	-
 c.clojure_core.reduce_kv	agree	pass	pass	pass	-	-
+c.clojure_core.reduce_reduced_and_callables	agree	pass	pass	pass	-	-
 c.clojure_core.reduce_two_arity	agree	pass	pass	pass	-	-
 c.clojure_core.reduce_vector_edges	agree	pass	pass	pass	-	-
 c.clojure_core.reduced	agree	pass	pass	pass	-	-
@@ -721,6 +733,7 @@ c.clojure_core.string_sequences	agree	pass	pass	pass	-	-
 c.clojure_core.string_utf16_units	agree	pass	pass	pass	-	-
 c.clojure_core.subs_keyword	agree	pass	pass	pass	-	-
 c.clojure_core.subvec	agree	pass	pass	pass	-	-
+c.clojure_core.subvec_native_copy	agree	pass	pass	pass	-	-
 c.clojure_core.symbol_metadata	agree	pass	pass	pass	-	-
 c.clojure_core.symbol_of_var	agree	pass	pass	pass	-	-
 c.clojure_core.system_exit	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
@@ -732,6 +745,8 @@ c.clojure_core.throwable_map_and_printing	bootstrap-gap	pass	fail:compare	fail:c
 c.clojure_core.transduce	agree	pass	pass	pass	-	-
 c.clojure_core.type_predicates	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 c.clojure_core.type_queries_gensym	agree	pass	pass	pass	-	-
+c.clojure_core.unary_minus_negation	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
+c.clojure_core.unboxed_double_arithmetic	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 c.clojure_core.unchecked_int_num_keywordize	agree	pass	pass	pass	-	-
 c.clojure_core.update	agree	pass	pass	pass	-	-
 c.clojure_core.update_in	agree	pass	pass	pass	-	-
@@ -739,6 +754,7 @@ c.clojure_core.var_metadata	agree	pass	pass	pass	-	-
 c.clojure_core.variadic_comparison_calls	agree	pass	pass	pass	-	-
 c.clojure_core.variadic_prims_as_values	agree	pass	pass	pass	-	-
 c.clojure_core.variadic_str_linear	agree	pass	pass	pass	-	-
+c.clojure_core.variadic_str_linear_stress	agree	pass	pass	pass	-	-
 c.clojure_core.vec	agree	pass	pass	pass	-	-
 c.clojure_core.vector_metadata	agree	pass	pass	pass	-	-
 c.clojure_core.when_let	agree	pass	pass	pass	-	-
@@ -802,6 +818,7 @@ c.clojure_string.includes_q	agree	pass	pass	pass	-	-
 c.clojure_string.index-of	agree	pass	pass	pass	-	-
 c.clojure_string.join	agree	pass	pass	pass	-	-
 c.clojure_string.join_linear	agree	pass	pass	pass	-	-
+c.clojure_string.join_linear_stress	agree	pass	pass	pass	-	-
 c.clojure_string.lower-case	agree	pass	pass	pass	-	-
 c.clojure_string.replace	agree	pass	pass	pass	-	-
 c.clojure_string.replace_regex	agree	pass	pass	pass	-	-
@@ -897,6 +914,7 @@ e.java_interop.protocol_interface_targets	agree	pass	pass	pass	-	-
 e.java_interop.ring_codec_bytes	agree	pass	pass	pass	-	-
 e.java_interop.ring_codec_tokens	agree	pass	pass	pass	-	-
 e.java_interop.shell_and_process	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
+e.java_interop.shell_and_process_stress	allowed-difference	pass	fail:run	fail:build	ADR-0030 AD1	símbolo não resolvido: __cljn-process-
 e.java_interop.simple_date_format	agree	pass	pass	pass	-	-
 e.java_interop.slf4j_logger_mdc	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1393	símbolo não resolvido: getenv
 e.java_interop.static_method	agree	pass	pass	pass	-	-

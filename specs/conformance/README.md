@@ -226,6 +226,16 @@ directories, and declared symlink targets must match exactly. Fixture paths must
 relative normal components: absolute paths and `..` are rejected before execution.
 A platform mismatch is reported as skipped rather than passed.
 
+`gc_stress = true` runs the program with `CLJN_GC_STRESS=1`, a collection at
+every safepoint. Without it, the program inherits the runner's environment, so
+a matrix that exports `CLJN_GC_STRESS=1` stresses every case. Optional
+`gc_stress_exempt = true` drops that inherited variable (#1479). Only a
+`build-run` case without `gc_stress` may set it: one whose input makes a
+collection at every safepoint outlast its timeout. A `<name>-stress` sibling
+runs the same code on a smaller input with `gc_stress = true`. Each exempted
+run is printed as `GC-STRESS EXEMPT <id> [<engine>/<context>]` and has
+`gc_stress_exempted` set in `report.json`.
+
 `run.source_roots` adds source roots for namespaces that live outside the case
 directory, such as the pinned Pedestal corpus, so a case can run the original
 sources without copying them. Each path is relative to the directory that contains
@@ -271,10 +281,11 @@ engine (ADR-0030 AD3). An expectation that declares an allowed difference
 compares with `expected.<engine>.stdout`. The `build-time` context is
 rejected until the runner executes it.
 
-`report.json` (schema version 3) has one entry per run, with `engine`,
-`context` and, for a run that does not match, the `phase` where it stopped:
-`setup`, `build`, `run` or `compare`. Oracle reports use the engine `jvm`.
-A failing run is printed as `FAIL <id> [<engine>/<context>, <phase>]: ...`.
+`report.json` (schema version 4) has one entry per run, with `engine`,
+`context`, `gc_stress_exempted` and, for a run that does not match, the `phase`
+where it stopped: `setup`, `build`, `run` or `compare`. Oracle reports use the
+engine `jvm`. A failing run is printed as
+`FAIL <id> [<engine>/<context>, <phase>]: ...`.
 `examples/generate_suite.rs` keeps the `engines` and `contexts` lines of a
 case it regenerates.
 

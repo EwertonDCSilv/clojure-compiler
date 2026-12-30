@@ -22,7 +22,8 @@
 //! 3. a double divisor of zero at a site of operands of unknown type, for
 //!    which `cljn_div` throws as the JVM's `divide(Object, Object)` does.
 //!
-//! A `/` with a statically double operand ([`is_static_double`]) divides in
+//! A `/` with a statically double operand
+//! ([`crate::static_double::StaticDoubles`]) divides in
 //! IEEE 754 without testing the divisor, with `cljn_div_double` as the slow
 //! path, as the JVM's `divide(double, Object)` does (#1473).
 //!
@@ -41,7 +42,7 @@
 
 use crate::constants::{FALSEV, TRUEV};
 use crate::{CValue, FnGen};
-use clojure_analyzer::{Ast, Callee, Prim};
+use clojure_analyzer::Ast;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{types, Block, InstBuilder, MemFlagsData as M};
 
@@ -112,32 +113,6 @@ impl NumericGuard {
 /// double path ([`NumericGuard::Double`]).
 pub(crate) fn is_double_literal(ast: &Ast) -> bool {
     matches!(ast, Ast::Float(_))
-}
-
-/// Whether `ast` is statically a double as the JVM's compiler infers a
-/// primitive `double` (#1473): a double literal, or `+`, `-`, `*`, `/`,
-/// `inc` or `dec` with such an operand, whose result is always a double. A
-/// local is not one on the direct path, even when bound to one.
-pub(crate) fn is_static_double(ast: &Ast) -> bool {
-    match ast {
-        Ast::Float(_) => true,
-        Ast::Call {
-            callee: Callee::Prim(prim),
-            args,
-            ..
-        } => {
-            let arithmetic = [
-                Prim::Add,
-                Prim::Sub,
-                Prim::Mul,
-                Prim::Div,
-                Prim::Inc,
-                Prim::Dec,
-            ];
-            arithmetic.contains(prim) && args.iter().any(is_static_double)
-        }
-        _ => false,
-    }
 }
 
 /// The ordered double condition of the fixnum ordering `cc`; `None` for

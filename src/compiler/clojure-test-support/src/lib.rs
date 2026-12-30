@@ -62,7 +62,10 @@ pub use manifest::{
 };
 pub use normalize::{normalize_generated_names, Normalization};
 pub use oracle::{run_oracle, OracleMode, OracleOptions};
-pub use report::{blocking_case_lines, human_summary, VerifyReport, REPORT_SCHEMA_VERSION};
+pub use report::{
+    blocking_case_lines, gc_stress_exemption_lines, human_summary, VerifyReport,
+    REPORT_SCHEMA_VERSION,
+};
 pub use shard::Shard;
 
 /// Maximum number of case workers accepted by [`verify`].

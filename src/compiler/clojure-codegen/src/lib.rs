@@ -74,6 +74,7 @@ pub mod runtime_modules;
 mod shadow_stack;
 mod stack_guard;
 mod static_argv;
+mod static_double;
 mod stats;
 mod strings;
 mod symbol_refs;
@@ -88,7 +89,7 @@ pub use stats::OptimizationStats;
 
 use constants::{char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, TRUEV};
 use diagnostics::{single, single_d};
-use inline_double::{is_double_literal, is_static_double, Division, DoubleArith, NumericGuard};
+use inline_double::{is_double_literal, Division, DoubleArith, NumericGuard};
 use runtime_abi::{declare_runtime, Runtime};
 use runtime_calls::Targets;
 use runtime_imports::RuntimeImports;
@@ -553,6 +554,8 @@ struct FnGen<'a> {
     root_slots: HashMap<u32, u32>,
     /// Tail positions of the method body being lowered (#1511).
     tail_positions: locals_clearing::TailPositions,
+    /// The double `let` and `loop` locals of the body being lowered (#1508).
+    static_doubles: static_double::StaticDoubles,
     /// Current closure `self`, used to read capture slots.
     self_var: Option<Variable>,
     /// Program-wide constant-vector site counter.
@@ -604,6 +607,7 @@ impl<'a> FnGen<'a> {
             slow_path_roots: Vec::new(),
             root_slots: HashMap::new(),
             tail_positions: locals_clearing::TailPositions::default(),
+            static_doubles: static_double::StaticDoubles::default(),
             self_var: None,
             next_const,
             enable_adr15,
@@ -1241,6 +1245,7 @@ impl<'a> FnGen<'a> {
             .collect();
         let rooted = self.expr_pushes(&method.body, &environment);
         self.enter_planned_frame(rooted);
+        self.static_doubles = static_double::StaticDoubles::of(&method.body);
 
         let mut parameter_slots = Vec::with_capacity(parameters.len());
         for (slot, raw) in parameters.into_iter().enumerate() {
@@ -1351,6 +1356,7 @@ impl<'a> FnGen<'a> {
         });
 
         self.tail_positions = locals_clearing::TailPositions::of(&m.body);
+        self.static_doubles = static_double::StaticDoubles::of(&m.body);
         let flow = self.expr(&m.body);
         self.recur_targets.pop();
         self.builder.seal_block(header);
@@ -1382,6 +1388,7 @@ impl<'a> FnGen<'a> {
         let argc64 = self.builder.ins().uextend(types::I64, argc);
         self.call_void(self.rt.set_args, &[argc64, argv]);
         self.root_slots = (0..local_count).map(|slot| (slot, slot)).collect();
+        self.static_doubles = static_double::StaticDoubles::of_forms(body);
         self.enter_planned_frame(true);
         for a in body {
             let (_, pushed) = self.operand(a)?;
@@ -2801,9 +2808,12 @@ impl<'a> FnGen<'a> {
             Prim::Add => self.fold_fix(args, true, self.rt.add, true),
             Prim::Sub => {
                 if args.len() == 1 {
+                    // `(- x)` is `(* -1 x)`, the negation of every number, where
+                    // `0 - x` gives 0.0 for `(- 0.0)` (#1506). MK_FIX(-1) is
+                    // immediate and unrooted.
                     let (v, pv) = self.operand(&args[0])?;
-                    let zero = self.konst(1); // MK_FIX(0) is immediate and unrooted.
-                    let r = self.call2(self.rt.sub, zero, v);
+                    let minus_one = self.konst(-1);
+                    let r = self.call2(self.rt.mul, minus_one, v);
                     self.gc_popn(pv as usize);
                     Ok(r)
                 } else {
@@ -2964,7 +2974,7 @@ impl<'a> FnGen<'a> {
             Prim::Div => {
                 let (a, pushed_a) = self.operand(&args[0])?;
                 let (b, pushed_b) = self.operand(&args[1])?;
-                let division = if args.iter().any(is_static_double) {
+                let division = if args.iter().any(|arg| self.static_doubles.contains(arg)) {
                     Division::StaticDouble
                 } else {
                     Division::Generic

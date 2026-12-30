@@ -143,7 +143,19 @@ impl Lowerer<'_> {
     /// The checked `Unary` or `Binary` of `call` on `values` when its
     /// primitive has one ([`checked_kind`]), else the runtime call of `symbol`.
     fn scalar(&mut self, call: &PrimitiveCall<'_>, symbol: &str, values: Vec<ValueId>) -> ValueId {
-        match checked_kind(call.prim, &values) {
+        self.scalar_as(call.prim, call, symbol, values)
+    }
+
+    /// As [`Self::scalar`], with the checked instruction of `prim` in place
+    /// of the call's own primitive.
+    fn scalar_as(
+        &mut self,
+        prim: Prim,
+        call: &PrimitiveCall<'_>,
+        symbol: &str,
+        values: Vec<ValueId>,
+    ) -> ValueId {
+        match checked_kind(prim, &values) {
             Some(kind) => {
                 let representation = call.row.result.representation();
                 self.builder
@@ -179,7 +191,7 @@ impl Lowerer<'_> {
     }
 
     /// Folds `values` from the left through the binary slow path. One value
-    /// is itself, except for `-`, which subtracts it from zero.
+    /// is itself, except for `-`, which negates it (see [`NEGATION_SLOW`]).
     fn fold(
         &mut self,
         call: &PrimitiveCall<'_>,
@@ -194,8 +206,9 @@ impl Lowerer<'_> {
             return Err(call.defect(self, "aritmética sem operando"));
         };
         if call.prim == Prim::Sub && values.len() == 0 {
-            let zero = self.constant(Constant::Fixnum(0), Representation::FixnumTagged);
-            return Ok(self.scalar(call, symbol, vec![zero, accumulator]));
+            let minus_one = self.constant(Constant::Fixnum(-1), Representation::FixnumTagged);
+            let operands = vec![minus_one, accumulator];
+            return Ok(self.scalar_as(Prim::Mul, call, NEGATION_SLOW, operands));
         }
         for value in values {
             accumulator = self.scalar(call, symbol, vec![accumulator, value]);
@@ -284,6 +297,13 @@ impl PrimitiveCall<'_> {
         )))
     }
 }
+
+/// The slow path of `(- x)`, lowered as `(* -1 x)` (#1506): the JVM's
+/// `Numbers.minus(x)` is `-x`, and `-1 * x` is `-x` for every number, where
+/// `0 - x` is not for a double: it gives `0.0` for `(- 0.0)`, not `-0.0`.
+/// A fixnum keeps the checked overflow of `Long/MIN_VALUE`, and a ratio, a
+/// BigInt or a BigDecimal its exact type and scale.
+const NEGATION_SLOW: &str = "cljn_mul";
 
 /// The checked scalar instruction of `prim` on `values` (#1452): `inc` and
 /// `dec` of one value, and the arithmetic, comparison, and `=` of two. The

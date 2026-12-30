@@ -22,6 +22,7 @@ fn case(id: &str, status: CaseStatus, oracle: Oracle) -> Case {
             oracle,
             timeout_ms: 100,
             gc_stress: false,
+            gc_stress_exempt: false,
             reason: "test".into(),
             tracking: "test".into(),
             namespace: None,

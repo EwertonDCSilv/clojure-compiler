@@ -107,6 +107,8 @@ fn execute_run(case: &Case, run: EngineRun, native: &NativeTools) -> CaseReport 
         );
         return report;
     }
+    report.gc_stress_exempted =
+        matches!(run.engine, Engine::Aot) && drops_inherited_gc_stress(manifest);
     let outcome = match run.engine {
         Engine::Aot => execute_target(case, native),
         Engine::Bootstrap => {

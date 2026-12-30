@@ -18,6 +18,7 @@ fn run(id: &str, engine: &'static str, context: &'static str, result: ResultKind
         message: String::new(),
         error_category: None,
         phase: None,
+        gc_stress_exempted: false,
     }
 }
 

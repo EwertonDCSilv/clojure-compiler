@@ -156,6 +156,13 @@ pub struct CaseManifest {
     pub timeout_ms: u64,
     /// Whether generated programs run with the runtime's GC stress mode enabled.
     pub gc_stress: bool,
+    /// Whether the program runs without a `CLJN_GC_STRESS` inherited from the
+    /// runner, as when a matrix exports it for every case (#1479). Only a
+    /// `build-run` case without `gc_stress` may set it: one whose size makes a
+    /// collection at every safepoint outlast its timeout. A `*-stress` sibling
+    /// with a smaller input keeps its paths under stress.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gc_stress_exempt: bool,
     /// Human-readable rationale, required for non-active cases.
     pub reason: String,
     /// Issue, specification, or source reference that tracks the case.
@@ -355,6 +362,8 @@ pub(crate) fn load_case(root: &Path, manifest_path: &Path) -> Result<Case, Strin
         .ok_or_else(|| format!("{}: missing parent directory", manifest_path.display()))?
         .to_path_buf();
     validate_manifest(root, &directory, &manifest)?;
+    check_gc_stress_exemption(&manifest)
+        .map_err(|message| format!("{}: {message}", manifest_path.display()))?;
     let source_roots = resolve_source_roots(root, &manifest.run.source_roots)
         .map_err(|message| format!("{}: {message}", manifest_path.display()))?;
     Ok(Case {
@@ -388,6 +397,25 @@ pub(crate) fn resolve_source_roots(root: &Path, roots: &[String]) -> Result<Vec<
             }
         })
         .collect()
+}
+
+/// Checks that `gc_stress_exempt` is set only on a `build-run` case without
+/// `gc_stress`.
+///
+/// # Errors
+///
+/// Returns the violated rule.
+pub(crate) fn check_gc_stress_exemption(manifest: &CaseManifest) -> Result<(), String> {
+    if !manifest.gc_stress_exempt {
+        return Ok(());
+    }
+    if manifest.target != Target::BuildRun {
+        return Err("gc_stress_exempt is valid only for build-run cases".to_string());
+    }
+    if manifest.gc_stress {
+        return Err("gc_stress_exempt requires gc_stress = false".to_string());
+    }
+    Ok(())
 }
 
 /// Checks the manifest rules that the schema cannot express.
