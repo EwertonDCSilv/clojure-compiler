@@ -766,6 +766,7 @@ define	80_core_operations.c	cljn_count	export
 define	80_core_operations.c	cljn_dec	export
 define	80_core_operations.c	cljn_div	export
 define	80_core_operations.c	cljn_double	export
+define	80_core_operations.c	cljn_double_div_bits	export
 define	80_core_operations.c	cljn_emptyp	export
 define	80_core_operations.c	cljn_eq	export
 define	80_core_operations.c	cljn_equal_raw	export
@@ -791,6 +792,7 @@ define	80_core_operations.c	cljn_name	export
 define	80_core_operations.c	cljn_namespace	export
 define	80_core_operations.c	cljn_nilp	export
 define	80_core_operations.c	cljn_not	export
+define	80_core_operations.c	cljn_number_double_bits	export
 define	80_core_operations.c	cljn_quot	export
 define	80_core_operations.c	cljn_ref_get	export
 define	80_core_operations.c	cljn_ref_kind	export
@@ -823,6 +825,7 @@ define	80_core_operations.c	num_double_pair	local
 define	80_core_operations.c	num_fast_double	local
 define	80_core_operations.c	num_is_nan	local
 define	80_core_operations.c	num_to_double	local
+define	80_core_operations.c	number_operators	local
 define	80_core_operations.c	object_array_first	local
 define	80_core_operations.c	object_array_rest	local
 define	80_core_operations.c	object_array_size	local

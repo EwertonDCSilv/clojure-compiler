@@ -128,6 +128,7 @@ fn literal(pool: &[HeapConstant], item: &PoolItem) -> Result<Ast, String> {
         PoolItem::Immediate(Constant::Fixnum(value)) => Ok(Ast::Int(*value)),
         PoolItem::Immediate(Constant::Boolean(value)) => Ok(Ast::Bool(*value)),
         PoolItem::Immediate(Constant::Nil) => Ok(Ast::Nil),
+        PoolItem::Immediate(Constant::Double(bits)) => Ok(Ast::Float(f64::from_bits(*bits))),
         PoolItem::Pooled(id) => pooled(pool, *id),
     }
 }

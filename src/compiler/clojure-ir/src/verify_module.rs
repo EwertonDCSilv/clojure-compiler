@@ -231,7 +231,10 @@ fn verify_call(
         let actual = caller.representations[argument];
         let compatible = actual == parameter.representation
             || (parameter.representation == Representation::UnknownTagged
-                && actual != Representation::FixnumUnboxed);
+                && !matches!(
+                    actual,
+                    Representation::FixnumUnboxed | Representation::DoubleUnboxed
+                ));
         if !compatible {
             return Err(VerifyError::new(format!(
                 "chamada de f{} mistura {actual:?} com {:?}",

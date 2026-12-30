@@ -43,6 +43,9 @@ pub struct OptimizationStats {
     /// Arithmetic operations and comparisons emitted with an inline double
     /// path before the runtime call (#1181).
     pub inline_double_operations: u64,
+    /// Arithmetic operations and comparisons of the IR backend on unboxed
+    /// doubles, without a box per result (#1488).
+    pub unboxed_double_operations: u64,
 }
 
 impl OptimizationStats {
@@ -66,7 +69,8 @@ impl OptimizationStats {
                 "  \"inline_core_calls\": {},\n",
                 "  \"flag_branches\": {},\n",
                 "  \"inline_allocations\": {},\n",
-                "  \"inline_double_operations\": {}\n",
+                "  \"inline_double_operations\": {},\n",
+                "  \"unboxed_double_operations\": {}\n",
                 "}}\n"
             ),
             self.generic_entries,
@@ -84,6 +88,7 @@ impl OptimizationStats {
             self.flag_branches,
             self.inline_allocations,
             self.inline_double_operations,
+            self.unboxed_double_operations,
         )
     }
 }

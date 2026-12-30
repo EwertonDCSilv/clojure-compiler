@@ -2921,6 +2921,9 @@ da9a6543075426a31b270009b3c7d40b7e742ad4d66f743713421f9d1e59158a  level-c-stdlib
 5662b57ea92029349934c25c44583415d6c60ba213dfb5402fd0a80c127e4ff6  level-c-stdlib/clojure-core/list-star/case.toml
 702b25c68138708db6b578dc73094406b9126fb85c08f0ce6ab46e3dcf25cb43  level-c-stdlib/clojure-core/list-star/expected.stdout
 9a11c0756e5197b619fa226ef12dcef81b8dfd4d28af9ce2edb32e25f1551c3f  level-c-stdlib/clojure-core/list-star/input.clj
+3718d2e96481f5f5d83ffad4e252d80494d7cb6753c4df6f86312633fce9d873  level-c-stdlib/clojure-core/local-tuple-and-record-reads/case.toml
+9d2622e8b7bbfdda9974a4cc30c8bef77ea248c265c260ed16763c71a64ec942  level-c-stdlib/clojure-core/local-tuple-and-record-reads/expected.stdout
+2dd315b1481427acde15ec6b74efd7b5cdea1e7a001d37730d398ad5ec8a71b3  level-c-stdlib/clojure-core/local-tuple-and-record-reads/input.clj
 57eee6f62fb6a1a7ec8b47cf42fc9cda07dfc4203e0efc36c0f3a44830a9702b  level-c-stdlib/clojure-core/long-array/case.toml
 2bf3f1e2d2a925a59b1fef293d1b83ad801be1933178596c12414960d7f9604e  level-c-stdlib/clojure-core/long-array/expected.stdout
 a975752fbaaaa1f659516b1412e7c78a256c0bf61ed26f40c8ed03ddee1ba71e  level-c-stdlib/clojure-core/long-array/input.clj
@@ -3326,6 +3329,9 @@ c246f5d2bd73c12f6591f59d374f04e3f0adba739d5f8cf52d7a6aea3595e33c  level-c-stdlib
 df532a9cdd6b64ed6d786a7ca4eb4ff6a44da9340563685eb5b09eaad114b871  level-c-stdlib/clojure-core/type-queries-gensym/case.toml
 47aa79fd11c7e763645a9616be76a8de510a0535edbd6549d4ed7df6764a3d5f  level-c-stdlib/clojure-core/type-queries-gensym/expected.stdout
 6bcdaa902ae964d09aaf12a9b9848fa2c3de65a50c7ccc65319b0f8dc278bce2  level-c-stdlib/clojure-core/type-queries-gensym/input.clj
+893be42d600fd719fd1b930a429e8b4623610143c184a9b2ea34ea7a6f9c9df5  level-c-stdlib/clojure-core/unboxed-double-arithmetic/case.toml
+714b73ccf5bcbb11bc1859db968632d3016047921c0ec9af6a2c19151afa10d4  level-c-stdlib/clojure-core/unboxed-double-arithmetic/expected.stdout
+6a615ad9b1084df856545ec22c0b71277128ca7ad986dd9138607626ff801c7a  level-c-stdlib/clojure-core/unboxed-double-arithmetic/input.clj
 e8587bd70e080290c0e2e386a5837ffa3a0d8f8f1e0b685513812b42983da799  level-c-stdlib/clojure-core/unchecked-int-num-keywordize/case.toml
 5ae58a4144eb191fbd935e7c0e394e3d779a368e59b99075fd0a4a1bacdfff82  level-c-stdlib/clojure-core/unchecked-int-num-keywordize/expected.stdout
 97f633fce162ca38e4681d8bcd91028a3ef23e9c2641e0378c2a4b85f70c8026  level-c-stdlib/clojure-core/unchecked-int-num-keywordize/input.clj

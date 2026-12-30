@@ -187,9 +187,11 @@ harness configuration, so the help does not list it and no default changes:
 - `direct`, the default, is the analyzer-AST emitter, which every public mode uses,
   `--ir-opt safe` included;
 - `integral` lowers the whole program, compiled core included, with
-  `clojure-ir-lower` and compiles the module with `compile_ir_program`. Its only pass
-  is the SCCP fact propagation of §9.3 (#1163), which the backend runs on each
-  function before its root plan. A lowering failure is the build error `E0120`
+  `clojure-ir-lower` and compiles the module with `compile_ir_program`. The backend
+  runs three passes on each function before its root plan, in this order:
+  - the scalar replacement of §9.3.2 (#1176);
+  - the unboxed doubles of §9.3.1 (#1488);
+  - the SCCP fact propagation of §9.3 (#1163). A lowering failure is the build error `E0120`
   (`modo IR integral: …`), and no object is written; there is no fallback to the
   direct emitter. Because it runs neither the safe profile nor an experiment, it
   rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`.
@@ -363,6 +365,7 @@ Every produced value has one `ValueId` and a conservative representation fact:
 UnknownTagged
 FixnumTagged
 FixnumUnboxed
+DoubleUnboxed
 BooleanImmediate
 NilImmediate
 HeapReference
@@ -377,6 +380,11 @@ operation prevents a stronger proof.
 The public Clojure ABI continues to receive and return tagged `Value`s. An unboxed
 fixnum is legal only inside a function and must be checked and retagged before an ABI
 boundary or a merge that requires `UnknownTagged`.
+
+`DoubleUnboxed` (#1488) is an IEEE-754 double in a register, also legal only inside a
+function. Only `DoubleArith`, `DoubleCompare`, `DoubleBox`, and `Copy` read one, and
+only an edge to a `DoubleUnboxed` parameter carries one: no tagged operand, return,
+branch condition, call argument, or root slot may hold it (`verify_double`).
 
 `State` is the runtime state that `SaveState(region)` captures when a try region is
 entered (#497): today's `Handler` record holds the previous handler, the shadow-stack
@@ -930,6 +938,83 @@ checked operations that use a narrowed value and plans no root slot for it; chec
 arithmetic keeps its overflow check. `clojure_ir::verify_facts` recomputes the facts
 and rejects a `FixnumTagged` copy, checked operation or parameter that no fact
 justifies.
+
+#### 9.3.1 Unboxed doubles
+
+**Implemented (#1488), integral pipeline:** `clojure_ir::unbox_doubles` runs before the
+SCCP propagation. A value is a *proven double* when every value it can hold is one:
+
+- a double constant of the module pool;
+- the result of `+`, `-`, `*`, `/` (`cljn_div`), `inc`, or `dec` with a proven double
+  operand, since the runtime converts both operands with `num_to_double` when one is a
+  double;
+- a copy of a proven double;
+- a parameter of a block that only branch edges enter, all with proven doubles.
+
+The set is a greatest fixed point, so a loop parameter fed by its own update stays a
+double; the entry block and blocks entered by other edges keep tagged parameters. A
+function with exception regions is left unchanged.
+
+The pass gives each proven double `DoubleUnboxed` and rewrites the operations:
+
+- arithmetic with a proven double result becomes `DoubleArith` (`fadd`, `fsub`,
+  `fmul`, `fdiv`; `inc` and `dec` add or subtract `1.0`);
+- an ordering comparison with a proven double operand becomes `DoubleCompare`, false
+  on NaN;
+- each other operand is converted by a `DoubleUnbox` right before the operation. It
+  converts a fixnum inline and reads a boxed double inline. On the cold path,
+  `cljn_number_double_bits` converts any other number and throws for a non-number as
+  the operator does.
+- a double constant gets a `Constant::Double` for its double uses. Its load, which
+  boxes a new double each time it runs, stays only when it also has an escaping use.
+
+A use *escapes* unless it is an operand of a rewritten operation or an argument of an
+edge to a `DoubleUnboxed` parameter. A value with escaping uses gets one `DoubleBox`.
+The box goes in the only block of those uses when that block lies in no loop that
+excludes the definition, and right after the definition otherwise. So no path boxes a
+value more often than its definition runs. `=` keeps its category rule and is not
+rewritten.
+
+`DoubleArith` and `DoubleCompare` are pure, except a division by zero. Its cold path
+calls `cljn_double_div_bits`, which ends the program as `cljn_div` does for a double
+operand. `DoubleUnbox` and `DoubleBox` are safepoints only on their slow paths, so
+their roots are slow-path stores (§10).
+
+#### 9.3.2 Scalar replacement of fresh tuples and records
+
+**Implemented (#1176), integral pipeline:** `clojure_ir::replace_scalars` runs first.
+Two instructions build a fresh, immutable object of known contents:
+
+- `VectorOf`, a vector of its items;
+- a direct call of a *record factory*, a record whose field `i` is argument `i`.
+
+`clojure_ir::record_factories` names the factories of a module. A factory is a
+function whose single fixed-arity method only allocates the record with
+`cljn_record_alloc`, fills each field in order from the parameter of the same
+position, and returns it. This is the `->R` that `defrecord` defines and that
+`(R. …)` calls.
+
+A use *reads* the object when the object is only its first operand and the use is
+one of these:
+
+- `nth` (inline, `cljn_nth`, or the vector called as a function) at a constant
+  index within the vector;
+- `cljn_nth_or` at a constant index, which yields the default past the end;
+- `count`;
+- `cljn_get_keyword` of a record with the keyword of one of its fields.
+
+Every other use *escapes*: an argument of any other call, an item of a collection,
+a closure capture, a `def`, a returned or thrown value, or an edge argument.
+
+Since the object is immutable, every read becomes its value, whether the object
+escapes or not. An object without escaping uses is not built. An object whose
+escaping uses all lie in one later block is built there instead, before the first
+of them. That block must lie outside any loop that excludes the definition. An
+`nth` outside the vector escapes, so its exception is kept. A function with
+exception regions is left unchanged.
+
+**Planned:** a record built by a call that inlining (#515) exposes, such as the
+`step` of the `record` benchmark, which returns it.
 
 ### 9.4 Loop-invariant code motion
 

@@ -338,6 +338,12 @@ pub(crate) struct Runtime {
     pub(crate) http_server_close: FuncId, // (server)->nil
     pub(crate) http_server_stop: FuncId, // (server)->nil (para o loop)
     pub(crate) float_from_bits: FuncId, // (raw_i64)->float (literais)
+    /// `cljn_number_double_bits`: the double bits of a number, the slow
+    /// path of an unboxed double operand (#1488).
+    pub(crate) number_double_bits: FuncId, // (v,op code)->raw bits
+    /// `cljn_double_div_bits`: the slow path of an unboxed division by zero
+    /// (#1488).
+    pub(crate) double_div_bits: FuncId, // (raw x,raw y)->raw bits
     pub(crate) transient: FuncId,   // (coll)->transient
     pub(crate) persistent_bang: FuncId, // (t)->coll
     pub(crate) conj_bang: FuncId,   // (t,x)->t
@@ -663,6 +669,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         http_server_close: f("cljn_http_server_close"),
         http_server_stop: f("cljn_http_server_stop"),
         float_from_bits: f("cljn_float_from_bits"),
+        number_double_bits: f("cljn_number_double_bits"),
+        double_div_bits: f("cljn_double_div_bits"),
         flush: f("cljn_flush"),
         read_char: f("cljn_read_char"),
         transient: f("cljn_transient"),

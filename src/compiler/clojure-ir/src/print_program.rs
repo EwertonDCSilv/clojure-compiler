@@ -80,6 +80,9 @@ fn print_item(output: &mut String, item: &PoolItem) {
             let _ = write!(output, "bool {value}");
         }
         PoolItem::Immediate(Constant::Nil) => output.push_str("nil"),
+        PoolItem::Immediate(Constant::Double(bits)) => {
+            let _ = write!(output, "f64 {:?}", f64::from_bits(*bits));
+        }
     }
 }
 

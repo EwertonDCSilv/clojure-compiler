@@ -2,7 +2,9 @@
 //! construct outside it.
 //!
 //! The check runs on a verified function before any emission and returns it
-//! rewritten with its SCCP facts (#1163) and with its root plan
+//! rewritten with its fresh tuples and records replaced by their values
+//! (#1176), with its unboxed doubles (#1488), with its SCCP facts (#1163),
+//! and with its root plan
 //! ([`roots::plan`]), so the emitter may rely on it: every
 //! instruction and terminator it meets is in the subset, every runtime call
 //! names an ABI function with its argument count and minimum effects, and
@@ -11,13 +13,18 @@
 use super::roots;
 use crate::runtime_abi::AbiRuntimeTable;
 use clojure_ir::{
-    verify_runtime_calls, BinaryOp, Function, Instruction, InstructionKind, Representation,
-    Terminator, UnaryOp, VerifyOptions,
+    verify_runtime_calls, BinaryOp, Function, FunctionId, HeapConstant, Instruction,
+    InstructionKind, Representation, Terminator, UnaryOp, VerifyOptions,
 };
+use std::collections::BTreeMap;
 
 /// `function` with its root plan when it is in the subset; otherwise the
 /// reason, in the diagnostic's words.
-pub(super) fn check(function: &Function) -> Result<Function, String> {
+pub(super) fn check(
+    function: &Function,
+    pool: &[HeapConstant],
+    factories: &BTreeMap<FunctionId, Vec<String>>,
+) -> Result<Function, String> {
     if !function.regions.is_empty() {
         return Err(unsupported("região de exceção", 1384));
     }
@@ -29,6 +36,8 @@ pub(super) fn check(function: &Function) -> Result<Function, String> {
     }
     verify_runtime_calls(function, AbiRuntimeTable::shared()).map_err(|error| error.to_string())?;
     let mut function = function.clone();
+    clojure_ir::replace_scalars(&mut function, pool, factories);
+    clojure_ir::unbox_doubles(&mut function, pool);
     apply_facts(&mut function)?;
     roots::plan(&function)
 }
@@ -73,7 +82,11 @@ fn check_instruction(instruction: &Instruction) -> Result<(), String> {
         | InstructionKind::Capture { .. }
         | InstructionKind::LoadConstant(_)
         | InstructionKind::GlobalRead(_)
-        | InstructionKind::GlobalDefine { .. } => None,
+        | InstructionKind::GlobalDefine { .. }
+        | InstructionKind::DoubleUnbox { .. }
+        | InstructionKind::DoubleBox(_)
+        | InstructionKind::DoubleArith { .. }
+        | InstructionKind::DoubleCompare { .. } => None,
         InstructionKind::RuntimeCall { .. } => return check_runtime_result(instruction),
         InstructionKind::Unary { op, .. } => return check_result(instruction, *op != UnaryOp::Not),
         InstructionKind::Binary { op, .. } => return check_result(instruction, is_arithmetic(*op)),

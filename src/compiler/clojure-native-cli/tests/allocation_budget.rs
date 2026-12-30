@@ -37,6 +37,16 @@ fn growth_kib(name: &str, body: &str) -> i64 {
 ///
 /// Panics when the build or the run fails, or the output is malformed.
 fn growth_kib_in(name: &str, header: &str, body: &str) -> i64 {
+    growth_kib_built(name, (header, body), &[])
+}
+
+/// Like [`growth_kib_in`], building with the extra `options`, such as the
+/// IR pipeline.
+///
+/// # Panics
+///
+/// Panics when the build or the run fails, or the output is malformed.
+fn growth_kib_built(name: &str, (header, body): (&str, &str), options: &[&str]) -> i64 {
     let dir: PathBuf =
         std::env::temp_dir().join(format!("cljn-alloc-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -51,6 +61,7 @@ fn growth_kib_in(name: &str, header: &str, body: &str) -> i64 {
         .arg(dir.join("main.clj"))
         .arg("-o")
         .arg(dir.join("app"))
+        .args(options)
         .output()
         .unwrap();
     assert!(
@@ -83,6 +94,52 @@ fn binary_max_and_min_do_not_allocate() {
              (if (< i n) (recur (inc i) (max hi i) (min lo (- i))) [hi lo])))",
     );
     assert!(growth < BUDGET_KIB, "(max a b)/(min a b) grew {growth} KiB");
+}
+
+#[test]
+fn integral_double_loops_do_not_allocate() {
+    // #1488: in the integral IR pipeline, loop doubles stay unboxed: no box
+    // per `+`, `-`, `*`, `/` or `inc`, nor for a fixnum operand.
+    let growth = growth_kib_built(
+        "double-loop",
+        (
+            "",
+            "(defn spin [n]\n  \
+               (loop [i 0 x 0.0 y 1.5]\n    \
+                 (if (< i n)\n      \
+                   (recur (inc i) (+ (* x 0.5) (/ y 2.0) n) (- (inc y) (* x x)))\n      \
+                   (if (> x y) 1 0))))",
+        ),
+        &["--ir-pipeline", "integral"],
+    );
+    assert!(
+        growth < BUDGET_KIB,
+        "integral double loop grew {growth} KiB"
+    );
+}
+
+#[test]
+fn integral_local_tuples_and_records_do_not_allocate() {
+    // #1176: a vector literal destructured in the same function and a record
+    // read only by its field keywords are replaced by their values.
+    let growth = growth_kib_built(
+        "local-tuples",
+        (
+            "",
+            "(defrecord Pair [x y])\n\
+             (defn spin [n]\n  \
+               (loop [i 0 acc 0]\n    \
+                 (if (< i n)\n      \
+                   (let [[a b] [i (inc i)] v [a b acc] p (->Pair a b)]\n        \
+                     (recur (inc i) (+ (:x p) (:y p) (nth v 2) (count v) (v 0))))\n      \
+                   acc)))",
+        ),
+        &["--ir-pipeline", "integral"],
+    );
+    assert!(
+        growth < BUDGET_KIB,
+        "integral local tuples grew {growth} KiB"
+    );
 }
 
 #[test]

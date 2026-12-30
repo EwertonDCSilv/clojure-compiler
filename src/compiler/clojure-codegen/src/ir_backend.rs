@@ -51,6 +51,7 @@
 
 mod branch_fusion;
 mod calls;
+mod double;
 mod emit;
 mod roots;
 mod runtime;
@@ -298,10 +299,11 @@ struct Emitted {
 fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
     let mut planned = Vec::with_capacity(module.functions.len());
+    let factories = clojure_ir::record_factories(module);
     for function in &module.functions {
         let mut function = function.clone();
         function.argv_callees = module.argv_callees(&function);
-        match subset::check(&function) {
+        match subset::check(&function, &module.constants, &factories) {
             Ok(function) => planned.push(function),
             Err(reason) => diagnostics.push(Diagnostic::error(
                 "E0120",

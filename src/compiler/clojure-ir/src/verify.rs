@@ -136,6 +136,7 @@ fn collect_definitions(function: &Function) -> Result<Definitions, VerifyError> 
 /// below the function's captures, an immediate boolean result of a type test,
 /// and tagged operands at a type test or a tagged call or definition boundary.
 fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<(), VerifyError> {
+    crate::verify_double::verify_double_instruction(function, instruction)?;
     let tagged = match &instruction.kind {
         InstructionKind::RuntimeCall { symbol, .. } if symbol.is_empty() => {
             return Err(VerifyError::new("runtime call sem símbolo"));
@@ -187,14 +188,13 @@ fn verify_instruction(function: &Function, instruction: &Instruction) -> Result<
         .try_for_each(|value| require_tagged(function, value))
 }
 
-/// Error when `value` is an unboxed fixnum, which may not cross a tagged ABI
-/// boundary.
+/// Error when `value` is an unboxed fixnum or double, which may not cross a
+/// tagged ABI boundary, or a region state.
 pub(crate) fn require_tagged(function: &Function, value: ValueId) -> Result<(), VerifyError> {
     match function.representations.get(&value) {
-        Some(Representation::FixnumUnboxed) => Err(VerifyError::new(format!(
-            "v{} cruza ABI tagged ainda unboxed",
-            value.0
-        ))),
+        Some(Representation::FixnumUnboxed | Representation::DoubleUnboxed) => Err(
+            VerifyError::new(format!("v{} cruza ABI tagged ainda unboxed", value.0)),
+        ),
         Some(Representation::State) => Err(VerifyError::new(format!(
             "v{} é um estado de região, não um valor",
             value.0
@@ -211,7 +211,9 @@ pub(crate) fn accepts(parameter: Representation, actual: Representation) -> bool
         || (parameter == Representation::UnknownTagged
             && !matches!(
                 actual,
-                Representation::FixnumUnboxed | Representation::State
+                Representation::FixnumUnboxed
+                    | Representation::DoubleUnboxed
+                    | Representation::State
             ))
 }
 
@@ -228,6 +230,10 @@ fn verify_terminator(
         Terminator::Return(value) if function.abi == FunctionAbi::Tagged => {
             require_tagged(function, *value)
         }
+        Terminator::CondBranch {
+            condition: value, ..
+        }
+        | Terminator::Return(value) => crate::verify_double::reject_double(function, *value),
         Terminator::ArityDispatch(_) | Terminator::ForwardDispatch(_) => {
             crate::verify_dispatch::verify_dispatch(function, block, blocks)
         }

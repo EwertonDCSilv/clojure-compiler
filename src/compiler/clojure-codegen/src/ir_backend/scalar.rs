@@ -47,6 +47,7 @@ pub(super) fn constant(
     representation: Representation,
 ) -> CValue {
     let word = match constant {
+        Constant::Double(bits) => return super::double::constant(generator, *bits),
         Constant::Fixnum(payload) if representation == Representation::FixnumUnboxed => *payload,
         Constant::Fixnum(payload) => (payload << 1) | 1,
         Constant::Boolean(true) => TRUEV,

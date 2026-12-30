@@ -8,6 +8,8 @@
 mod analysis;
 mod builder;
 mod core_fast;
+mod double_flow;
+mod double_op;
 mod exceptions;
 mod facts;
 mod inline_op;
@@ -16,24 +18,29 @@ mod passes;
 mod print;
 mod print_program;
 mod program;
+mod record_factory;
 mod region_prune;
 mod root_clears;
 mod root_placement;
 mod root_stores;
 mod runtime_table;
+mod scalar_replace;
 mod sccp;
 mod sccp_apply;
 mod sccp_transfer;
 mod slot_coloring;
 mod slow_paths;
+mod unbox_doubles;
 mod verify;
 mod verify_dispatch;
+mod verify_double;
 mod verify_module;
 mod verify_regions;
 
 pub use analysis::{compute_liveness, plan_roots, Liveness};
 pub use builder::FunctionBuilder;
 pub use core_fast::CoreFastOp;
+pub use double_op::{DoubleCmp, DoubleOp, NumberOperator};
 pub use exceptions::{Invoke, Region, RegionId};
 pub use facts::{DesiredRepresentation, Fact, Interval, TypeSet, FIXNUM_MAX, FIXNUM_MIN};
 pub use inline_op::InlineOp;
@@ -47,9 +54,12 @@ pub use program::{
     Arity, ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, HeapConstant, MethodEntry,
     Module, PoolItem,
 };
+pub use record_factory::record_factories;
 pub use runtime_table::{verify_runtime_calls, RuntimeDescriptor, RuntimeTable};
+pub use scalar_replace::replace_scalars;
 pub use sccp::{analyze, Facts};
 pub use sccp_apply::{propagate_facts, verify_facts, FactReport};
 pub use slow_paths::may_be_boxed_numbers;
+pub use unbox_doubles::unbox_doubles;
 pub use verify::{verify_function, VerifyError, VerifyOptions};
 pub use verify_module::verify_module;

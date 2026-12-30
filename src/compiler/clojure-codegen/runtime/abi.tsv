@@ -278,6 +278,8 @@ fn	cljn_http_server_respond	Value	Value sv, Value response	alloc	throw,io,state
 fn	cljn_http_server_close	Value	Value sv	noalloc	io
 fn	cljn_http_server_stop	Value	Value sv	noalloc	io
 fn	cljn_float_from_bits	Value	Value bits	alloc	none
+fn	cljn_number_double_bits	int64_t	Value v, int64_t op	alloc	throw,state
+fn	cljn_double_div_bits	int64_t	int64_t x, int64_t y	noalloc	none
 fn	cljn_flush	Value	void	alloc	throw,io,state
 fn	cljn_read_char	Value	void	alloc	io,state
 fn	cljn_transient	Value	Value coll	alloc	none

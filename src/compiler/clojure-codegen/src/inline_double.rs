@@ -288,7 +288,7 @@ impl FnGen<'_> {
 
     /// The tagged `value` as an `f64`: a fixnum converted, a boxed double
     /// read; branches to `call` for any other value.
-    fn double_of(&mut self, value: CValue, call: Block) -> CValue {
+    pub(crate) fn double_of(&mut self, value: CValue, call: Block) -> CValue {
         let fixnum = self.builder.create_block();
         let object = self.builder.create_block();
         let done = self.builder.create_block();

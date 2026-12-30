@@ -101,6 +101,36 @@ Value cljn_div(Value a, Value b) {
     if (y == 0.0) die("divisão por zero");
     return mk_float(num_to_double(a, "/") / y);
 }
+/* The operators that cljn_number_double_bits names in its exception, by code.
+ * ABI: indexed by NumberOperator::abi_code in clojure-ir/src/double_op.rs. */
+static const char *const number_operators[] = {
+    "+", "-", "*", "/", "inc", "dec", "<", "<=", ">", ">=",
+};
+/* The IEEE-754 bits of the number `v` as a double (#1488), converted as
+ * num_to_double converts it for the arithmetic of a double operand; a non-number
+ * throws as operator `op` does. The slow path of an unboxed double operand in
+ * generated code. ABI: returns the bits, not a Value. GC: allocates only to throw. */
+int64_t cljn_number_double_bits(Value v, int64_t op) {
+    size_t count = sizeof number_operators / sizeof number_operators[0];
+    const char *name = op >= 0 && (size_t)op < count ? number_operators[op] : "+";
+    double d = num_to_double(v, name);
+    int64_t bits;
+    memcpy(&bits, &d, sizeof bits);
+    return bits;
+}
+/* The bits of `x / y` for the doubles of bits `x` and `y` (#1488); a zero
+ * divisor ends the program as cljn_div does for a double operand. The slow
+ * path of an unboxed division in generated code. Pure otherwise. */
+int64_t cljn_double_div_bits(int64_t x, int64_t y) {
+    double dividend, divisor;
+    memcpy(&dividend, &x, sizeof dividend);
+    memcpy(&divisor, &y, sizeof divisor);
+    if (divisor == 0.0) die("divisão por zero");
+    double quotient = dividend / divisor;
+    int64_t bits;
+    memcpy(&bits, &quotient, sizeof bits);
+    return bits;
+}
 /* `(quot a b)`: int_quot (26_bigint_division.c). GC: may allocate. */
 Value cljn_quot(Value a, Value b) { return int_quot(a, b); }
 /* `(mod a b)`: int_mod (26_bigint_division.c). GC: may allocate. */

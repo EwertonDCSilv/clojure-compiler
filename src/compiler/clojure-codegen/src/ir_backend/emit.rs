@@ -1,6 +1,7 @@
 //! Emission of one IR function of the backend's subset (#505): its blocks in
-//! reverse postorder, each IR block a Cranelift block with one `i64`
-//! parameter per block parameter.
+//! reverse postorder, each IR block a Cranelift block with one parameter per
+//! block parameter: an `f64` for an unboxed double (#1488), an `i64`
+//! otherwise.
 //!
 //! The generic entry opens with the direct path's stack check
 //! ([`FnGen::begin_checked_entry`]) and its arity dispatch reads the method
@@ -9,6 +10,7 @@
 
 use super::branch_fusion;
 use super::calls;
+use super::double;
 use super::runtime;
 use super::scalar::{self, Operand};
 use crate::constants::NIL;
@@ -58,11 +60,12 @@ pub(super) fn function(
     emitter.bind_entry(&parameters)?;
     for &id in &order[1..] {
         let block = emitter.generator.builder.create_block();
-        for _ in &emitter.ir_block(id)?.parameters {
-            emitter
-                .generator
-                .builder
-                .append_block_param(block, types::I64);
+        for parameter in &emitter.ir_block(id)?.parameters {
+            let ty = match parameter.representation {
+                Representation::DoubleUnboxed => types::F64,
+                _ => types::I64,
+            };
+            emitter.generator.builder.append_block_param(block, ty);
         }
         emitter.blocks.insert(id, block);
     }
@@ -230,6 +233,22 @@ impl<'f> Emitter<'_, 'f> {
             InstructionKind::TypeTest { kind, value } => {
                 let operand = self.operand(*value)?;
                 scalar::type_test(&mut self.generator, *kind, operand)
+            }
+            InstructionKind::DoubleUnbox { op, value } => {
+                let operand = self.operand(*value)?;
+                double::unbox(&mut self.generator, *op, operand)
+            }
+            InstructionKind::DoubleBox(value) => {
+                let value = self.operand(*value)?.value;
+                double::box_value(&mut self.generator, value)
+            }
+            InstructionKind::DoubleArith { op, left, right } => {
+                let operands = (self.operand(*left)?.value, self.operand(*right)?.value);
+                double::arith(&mut self.generator, *op, operands)
+            }
+            InstructionKind::DoubleCompare { op, left, right } => {
+                let operands = (self.operand(*left)?.value, self.operand(*right)?.value);
+                double::compare(&mut self.generator, *op, operands)
             }
             kind @ (InstructionKind::RuntimeCall { .. }
             | InstructionKind::LoadConstant(_)

@@ -94,6 +94,21 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
         K::Constant(Constant::Fixnum(value)) => emit(out, format_args!("const.fixnum {value}")),
         K::Constant(Constant::Boolean(value)) => emit(out, format_args!("const.bool {value}")),
         K::Constant(Constant::Nil) => out.push_str("const.nil"),
+        K::Constant(Constant::Double(bits)) => {
+            emit(out, format_args!("const.f64 {:?}", f64::from_bits(*bits)));
+        }
+        K::DoubleUnbox { op, value } => {
+            emit(out, format_args!("unbox.f64[{}] v{}", op.symbol(), value.0));
+        }
+        K::DoubleBox(value) => emit(out, format_args!("box.f64 v{}", value.0)),
+        K::DoubleArith { op, left, right } => {
+            let name = op.mnemonic();
+            emit(out, format_args!("{name} v{}, v{}", left.0, right.0));
+        }
+        K::DoubleCompare { op, left, right } => {
+            let name = op.mnemonic();
+            emit(out, format_args!("{name} v{}, v{}", left.0, right.0));
+        }
         K::Copy(value) => emit(out, format_args!("copy v{}", value.0)),
         K::Unary { op, value } => emit(out, format_args!("{} v{}", unary_name(*op), value.0)),
         K::Binary { op, left, right } => {
@@ -254,6 +269,7 @@ fn representation_name(representation: Representation) -> &'static str {
         Representation::UnknownTagged => "tagged",
         Representation::FixnumTagged => "fixnum",
         Representation::FixnumUnboxed => "i63",
+        Representation::DoubleUnboxed => "f64",
         Representation::BooleanImmediate => "bool",
         Representation::NilImmediate => "nil",
         Representation::HeapReference => "heap",

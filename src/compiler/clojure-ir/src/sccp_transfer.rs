@@ -50,6 +50,7 @@ pub(crate) fn constant_fact(constant: &Constant) -> Fact {
         Constant::Fixnum(value) => Fact::fixnum(*value),
         Constant::Boolean(value) => Fact::boolean(*value),
         Constant::Nil => Fact::of(TypeSet::NIL),
+        Constant::Double(_) => Fact::of(TypeSet::DOUBLE),
     }
 }
 

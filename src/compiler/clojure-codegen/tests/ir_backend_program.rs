@@ -230,7 +230,9 @@ fn inline_cons_cells_survive_collections() {
 }
 
 /// `+`, `-`, `*`, `/` and the ordering comparisons of doubles and of a double
-/// and a fixnum compute inline on both paths (#1181), with the runtime's
+/// and a fixnum compute inline on both paths: through the checked double path
+/// on the direct one (#1181), on unboxed doubles in the IR backend (#1488),
+/// with the runtime's
 /// results: fixnum operands promote to double, `-0.0`, NaN and infinities
 /// behave as on the JVM, two fixnums keep the exact path (`3/4`, promotion on
 /// overflow), and `=` keeps its category rule (`(= 1 1.0)` is false). The
@@ -265,7 +267,8 @@ fn inline_double_arithmetic_matches_the_runtime() {
     let module = lower_program(&program).expect("lowering");
     let ir = compile_ir_program(&module, CodegenOptions::default()).expect("IR");
     assert!(direct.stats.inline_double_operations > 0);
-    assert!(ir.object.stats.inline_double_operations > 0);
+    // The IR backend computes the double loops on unboxed doubles (#1488).
+    assert!(ir.object.stats.unboxed_double_operations > 0);
 }
 
 #[test]

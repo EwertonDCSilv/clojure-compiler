@@ -273,6 +273,8 @@ Value cljn_http_server_respond(Value sv, Value response);
 Value cljn_http_server_close(Value sv);
 Value cljn_http_server_stop(Value sv);
 Value cljn_float_from_bits(Value bits);
+int64_t cljn_number_double_bits(Value v, int64_t op);
+int64_t cljn_double_div_bits(int64_t x, int64_t y);
 Value cljn_flush(void);
 Value cljn_read_char(void);
 Value cljn_transient(Value coll);

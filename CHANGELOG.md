@@ -440,6 +440,30 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The integral IR pipeline no longer builds a vector or a record that is only
+  read in the function that builds it (#1176).
+  - Destructuring a vector literal, `nth`, `get`, the vector called as a
+    function at a constant index, and `count` read the items directly.
+  - So does reading the fields of a record built by `->R` or `(R. …)` with
+    their keywords.
+  - An object that escapes, such as one stored in a collection, an atom or a
+    closure, returned, thrown, or passed to another function, is still built.
+    When it escapes on one path only, it is built only on that path.
+- The integral IR pipeline keeps doubles unboxed inside a function (#1488).
+  - The values proven doubles are double constants, `+`, `-`, `*`, `/`, `inc` and
+    `dec` with a double operand, and loop parameters fed only by doubles. They
+    stay in registers, and their arithmetic and ordered comparisons are emitted
+    as floating-point instructions.
+  - A double is boxed once, and only where it leaves the function: in a call, a
+    collection, a closure, a return, or a tagged loop parameter.
+  - Another operand is converted where the checked operation converted it. A
+    fixnum or boxed double is converted inline; other numbers are converted, and
+    non-numbers throw, through the new runtime function
+    `cljn_number_double_bits`.
+  - A loop over doubles, such as the escape loop of the `float` benchmark,
+    allocates nothing per iteration.
+  - The optimization statistics count these operations as
+    `unboxed_double_operations`.
 - The integral IR pipeline propagates value facts through each function before
   planning its roots (#1163): a sparse conditional analysis of type classes and
   fixnum intervals, refined on the edges of comparisons, type tests and

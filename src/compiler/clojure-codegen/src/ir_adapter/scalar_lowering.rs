@@ -182,6 +182,7 @@ impl<'a> ScalarFolder<'a> {
             Some(Constant::Fixnum(value)) => Ast::Int(*value),
             Some(Constant::Boolean(value)) => Ast::Bool(*value),
             Some(Constant::Nil) => Ast::Nil,
+            Some(Constant::Double(bits)) => Ast::Float(f64::from_bits(*bits)),
             None => ast,
         })
     }

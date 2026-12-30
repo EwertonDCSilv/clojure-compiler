@@ -365,10 +365,12 @@ fn simplify_constant_branches(function: &mut Function) -> bool {
                     target: *else_target,
                     arguments: else_arguments.clone(),
                 }),
-                Some(Constant::Boolean(true) | Constant::Fixnum(_)) => Some(Terminator::Branch {
-                    target: *then_target,
-                    arguments: then_arguments.clone(),
-                }),
+                Some(Constant::Boolean(true) | Constant::Fixnum(_) | Constant::Double(_)) => {
+                    Some(Terminator::Branch {
+                        target: *then_target,
+                        arguments: then_arguments.clone(),
+                    })
+                }
                 None => None,
             },
             _ => None,

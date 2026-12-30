@@ -1,8 +1,8 @@
 //! Core identifiers, effects, values, instructions, and CFG containers.
 
 use crate::{
-    ConstId, CoreFastOp, DispatchTarget, FunctionAbi, FunctionId, GlobalId, InlineOp, Invoke,
-    MethodEntry, Region, RegionId,
+    ConstId, CoreFastOp, DispatchTarget, DoubleCmp, DoubleOp, FunctionAbi, FunctionId, GlobalId,
+    InlineOp, Invoke, MethodEntry, NumberOperator, Region, RegionId,
 };
 use clojure_span::Span;
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +24,9 @@ pub enum Representation {
     FixnumTagged,
     /// An unboxed signed fixnum payload, legal only inside a function.
     FixnumUnboxed,
+    /// An unboxed IEEE-754 double, legal only inside a function (#1488):
+    /// never a root, never a tagged operand.
+    DoubleUnboxed,
     /// One of the immediate tagged booleans.
     BooleanImmediate,
     /// The immediate tagged `nil` value.
@@ -117,6 +120,8 @@ pub enum Constant {
     Boolean(bool),
     /// Nil immediate.
     Nil,
+    /// The IEEE-754 bits of an unboxed double (#1488).
+    Double(u64),
 }
 
 impl Constant {
@@ -126,6 +131,7 @@ impl Constant {
             Self::Fixnum(_) => Representation::FixnumTagged,
             Self::Boolean(_) => Representation::BooleanImmediate,
             Self::Nil => Representation::NilImmediate,
+            Self::Double(_) => Representation::DoubleUnboxed,
         }
     }
 }
@@ -350,6 +356,38 @@ pub enum InstructionKind {
         /// Sequence spread after them.
         sequence: ValueId,
     },
+    /// The unboxed double of the tagged number `value` (#1488): a fixnum
+    /// converted, a boxed double read inline, any other number converted by
+    /// the runtime on the slow path, where a non-number throws as `op` does.
+    DoubleUnbox {
+        /// The operator whose operand is converted.
+        op: NumberOperator,
+        /// The tagged operand.
+        value: ValueId,
+    },
+    /// A new boxed double of the unboxed `value` (#1488), allocated inline
+    /// with the runtime as the slow path.
+    DoubleBox(ValueId),
+    /// The IEEE-754 `op` of two unboxed doubles (#1488), unboxed. Only a
+    /// division by zero leaves the inline path, to throw.
+    DoubleArith {
+        /// The operation.
+        op: DoubleOp,
+        /// Left unboxed operand.
+        left: ValueId,
+        /// Right unboxed operand.
+        right: ValueId,
+    },
+    /// The ordered comparison `op` of two unboxed doubles (#1488), an
+    /// immediate boolean.
+    DoubleCompare {
+        /// The comparison.
+        op: DoubleCmp,
+        /// Left unboxed operand.
+        left: ValueId,
+        /// Right unboxed operand.
+        right: ValueId,
+    },
     /// Save the dynamic state that the landing of the region restores.
     SaveState(RegionId),
     /// Restore the dynamic state saved for `region`, first in its landing.
@@ -380,8 +418,12 @@ impl InstructionKind {
             | Self::SlowPathRootStore { value, .. }
             | Self::GlobalDefine { value, .. }
             | Self::Capture { closure: value, .. }
+            | Self::DoubleUnbox { value, .. }
+            | Self::DoubleBox(value)
             | Self::RestoreState { state: value, .. } => vec![*value],
-            Self::Binary { left, right, .. } => vec![*left, *right],
+            Self::Binary { left, right, .. }
+            | Self::DoubleArith { left, right, .. }
+            | Self::DoubleCompare { left, right, .. } => vec![*left, *right],
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
             | Self::CoreFast { arguments, .. }
@@ -406,8 +448,8 @@ impl InstructionKind {
     }
 
     /// Whether the operation has an inline fast path and a slow path that
-    /// alone may reach a safepoint: a `Unary`, a `Binary`, a `CoreFast`, or an
-    /// `InlineCall`.
+    /// alone may reach a safepoint: a `Unary`, a `Binary`, a `CoreFast`, an
+    /// `InlineCall`, a `DoubleUnbox`, a `DoubleBox`, or a `DoubleArith`.
     /// Whether it reaches one at all is the instruction's `MAY_SAFEPOINT`.
     pub(crate) fn has_slow_path(&self) -> bool {
         matches!(
@@ -416,6 +458,9 @@ impl InstructionKind {
                 | Self::Binary { .. }
                 | Self::CoreFast { .. }
                 | Self::InlineCall { .. }
+                | Self::DoubleUnbox { .. }
+                | Self::DoubleBox(_)
+                | Self::DoubleArith { .. }
         )
     }
 
@@ -453,8 +498,12 @@ impl InstructionKind {
             | Self::SlowPathRootStore { value, .. }
             | Self::GlobalDefine { value, .. }
             | Self::Capture { closure: value, .. }
+            | Self::DoubleUnbox { value, .. }
+            | Self::DoubleBox(value)
             | Self::RestoreState { state: value, .. } => vec![value],
-            Self::Binary { left, right, .. } => vec![left, right],
+            Self::Binary { left, right, .. }
+            | Self::DoubleArith { left, right, .. }
+            | Self::DoubleCompare { left, right, .. } => vec![left, right],
             Self::RuntimeCall { arguments, .. }
             | Self::Call { arguments, .. }
             | Self::CoreFast { arguments, .. }
