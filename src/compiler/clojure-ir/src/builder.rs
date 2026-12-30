@@ -208,6 +208,7 @@ impl FunctionBuilder {
             root_slots: BTreeMap::new(),
             argv_callees: BTreeSet::new(),
             releases_argv: false,
+            own_id: None,
             span: self.span,
             abi: self.abi,
             captures: self.captures,

@@ -18,6 +18,11 @@
 //!
 //! GC: the release runs after the binding stores and `collect_rest`, the only
 //! allocation of the entry, so no safepoint sees an argument only in `argv`.
+//!
+//! The IR backend's integral pipeline reads its arguments from `argv` without
+//! copying them, so it releases the whole `argv` only when no argument is live
+//! at a safepoint. Otherwise it clears the word of each dead argument at a
+//! loop entry or before a tail call (`FnGen::release_argv_word`, #1514).
 
 use crate::constants::NIL;
 use crate::locals_clearing::for_each_child;
@@ -73,6 +78,16 @@ impl FnGen<'_> {
         if variadic {
             self.release_rest_argv((argc, argv), fixed);
         }
+    }
+
+    /// Stores nil in `argv[word]`, whose arguments are dead (#1514).
+    ///
+    /// ABI: `argv` is the generic entry's argument vector, which the entry
+    /// consumes (#1510); `word` is below the received argument count.
+    pub(crate) fn release_argv_word(&mut self, argv: CValue, word: u32) {
+        let nil = self.konst(NIL);
+        let offset = i32::try_from(i64::from(word) * SLOT_BYTES).expect("argv offset");
+        self.builder.ins().store(M::trusted(), nil, argv, offset);
     }
 
     /// Stores nil in `argv[fixed..argc)` and continues in a new block.

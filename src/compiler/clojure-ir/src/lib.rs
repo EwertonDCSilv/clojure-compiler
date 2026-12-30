@@ -6,6 +6,7 @@
 //! types; final machine lowering remains owned by `clojure-codegen`.
 
 mod analysis;
+mod argv_clears;
 mod builder;
 mod core_fast;
 mod double_flow;

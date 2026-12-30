@@ -28,7 +28,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The value each root slot certainly holds at one program point.
 type SlotContents = BTreeMap<u32, ValueId>;
 
-/// Removes every root store of `function`, so planning can start over.
+/// Removes every root store and clear of `function`, `argv` clears included,
+/// so planning can start over.
 pub(crate) fn strip_root_stores(function: &mut Function) {
     for block in &mut function.blocks {
         block.instructions.retain(|instruction| {
@@ -38,6 +39,7 @@ pub(crate) fn strip_root_stores(function: &mut Function) {
                     | InstructionKind::SlowPathRootStore { .. }
                     | InstructionKind::RootClear { .. }
                     | InstructionKind::SlowPathRootClear { .. }
+                    | InstructionKind::ArgvClear { .. }
             )
         });
     }

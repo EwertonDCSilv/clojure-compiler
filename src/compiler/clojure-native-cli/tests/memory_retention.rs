@@ -132,21 +132,23 @@ fn a_seq_passed_to_a_static_call_is_not_retained_by_the_caller() {
 }
 
 /// A parameter read only by a `loop` initializer is cleared at the entry of
-/// the loop, in tail position (#1511).
+/// the loop, in tail position (#1511); on the integral pipeline, its `argv`
+/// word is (#1514).
 #[test]
 fn a_parameter_read_only_by_a_loop_initializer_is_not_retained() {
     let body = "(defn sum-items [s]\n  \
                 (loop [s (seq s) acc 0]\n    \
                 (if s (recur (next s) (+ acc (first s))) acc)))\n\
                 (defn walk [n] (sum-items (take n (iterate inc 0))))";
-    assert_constant_memory_on(&["direct"], "loop-entry", body, prefix_sum);
+    assert_constant_memory("loop-entry", body, prefix_sum);
 }
 
-/// `reduce`'s `coll` is cleared at its tail call of the fold (#1511).
+/// `reduce`'s `coll` is cleared at its tail call of the fold (#1511), and its
+/// `argv` word on the integral pipeline (#1514).
 #[test]
 fn reduce_does_not_retain_the_head_of_the_folded_seq() {
     let body = "(defn walk [n] (reduce + (take n (iterate inc 0))))";
-    assert_constant_memory_on(&["direct"], "reduce", body, prefix_sum);
+    assert_constant_memory("reduce", body, prefix_sum);
 }
 
 /// A local read after a loop or a call that is not in tail position, or read
@@ -162,5 +164,5 @@ fn a_local_still_read_stays_rooted() {
                 d (tag-count (str \"a\" \"b\") (take (quot n 1000) (iterate inc 0)))]\n    \
                 (+ c d (reduce + items))))";
     let expected = |n: u64| (n + 2 * (n / 1000) + 3).to_string();
-    assert_constant_memory_on(&["direct"], "kept", body, expected);
+    assert_constant_memory("kept", body, expected);
 }

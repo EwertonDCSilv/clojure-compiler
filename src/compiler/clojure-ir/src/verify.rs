@@ -448,7 +448,8 @@ fn verify_edges(
 /// Checks the root plan: slots hold heap-capable values, no two values of one
 /// slot are live at the same safepoint (#1465), every heap-capable value live
 /// across a possible safepoint has a slot, and the root stores put it there
-/// on every path (D40).
+/// on every path (D40), except an argument rooted by `argv` whose word no
+/// path has cleared (#1514).
 fn verify_roots(function: &Function) -> Result<(), VerifyError> {
     let liveness = compute_liveness(function);
     for value in function.root_slots.keys() {
@@ -481,7 +482,8 @@ fn verify_roots(function: &Function) -> Result<(), VerifyError> {
         }
     }
     crate::root_stores::prove_root_stores(function, &sites)?;
-    crate::root_stores::prove_no_retained_roots(function, &sites)
+    crate::root_stores::prove_no_retained_roots(function, &sites)?;
+    crate::argv_clears::prove_argv_clears(function, &sites)
 }
 
 /// Checks that no two values of `live`, the live set of safepoint `site`,

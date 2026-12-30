@@ -65,7 +65,8 @@ use crate::runtime_imports::{self, RuntimeImports};
 use crate::{CodegenOptions, CompiledObject, ConstSites, FnGen, OptimizationStats};
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_ir::{
-    verify_module, DispatchTarget, Function, FunctionAbi, Module, Terminator, VerifyOptions,
+    verify_module, DispatchTarget, Function, FunctionAbi, FunctionId, Module, Terminator,
+    VerifyOptions,
 };
 use cranelift_codegen::ir::{types, AbiParam, InstBuilder, Signature};
 use cranelift_codegen::settings::{self, Configurable};
@@ -295,14 +296,16 @@ struct Emitted {
 /// Every function of `module` with its root plan, or a diagnostic for each
 /// function outside the subset. Each function first gets its
 /// [`Function::argv_callees`] from the module, so the plan gives no slot to
-/// an argument that the generic call's `argv` roots (#1464).
+/// an argument that the generic call's `argv` roots (#1464), and its
+/// [`Function::own_id`], so the plan knows a call of itself (#1514).
 fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
     let mut planned = Vec::with_capacity(module.functions.len());
     let factories = clojure_ir::record_factories(module);
-    for function in &module.functions {
+    for (index, function) in (0u32..).zip(&module.functions) {
         let mut function = function.clone();
         function.argv_callees = module.argv_callees(&function);
+        function.own_id = Some(FunctionId(index));
         match subset::check(&function, &module.constants, &factories) {
             Ok(function) => planned.push(function),
             Err(reason) => diagnostics.push(Diagnostic::error(

@@ -126,6 +126,7 @@ fn print_instruction(out: &mut String, instruction: &InstructionKind) {
         }
         K::RootClear { slot } => emit(out, format_args!("root.clear r{slot}")),
         K::SlowPathRootClear { slot } => emit(out, format_args!("root.clear.slow r{slot}")),
+        K::ArgvClear { word } => emit(out, format_args!("argv.clear a{word}")),
         K::LoadConstant(id) => emit(out, format_args!("const.load c{}", id.0)),
         K::GlobalRead(id) => emit(out, format_args!("global.read g{}", id.0)),
         K::GlobalDefine { global, value } => {

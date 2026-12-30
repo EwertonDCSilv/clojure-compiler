@@ -98,7 +98,8 @@ pub fn compute_liveness(function: &Function) -> Liveness {
 /// - A value the caller roots through `argv` gets no slot; when none is live
 ///   at a safepoint and some safepoint is more than the slow path of checked
 ///   arithmetic or of a double box, [`Function::releases_argv`] is set
-///   (#1510).
+///   (#1510); otherwise an `ArgvClear` stores nil in the word of each dead
+///   argument at a loop entry or before a tail call (#1514).
 /// - Values never live at the same point may share a slot
 ///   (interference coloring, #1465).
 /// - A value with a safepoint in a loop that does not contain its definition
@@ -130,6 +131,7 @@ pub fn plan_roots(function: &mut Function) -> Liveness {
     function.root_slots = crate::slot_coloring::color_slots(function, &liveness, &needs_root);
     crate::root_placement::place_root_stores(function, &sites);
     crate::root_clears::place_root_clears(function);
+    crate::argv_clears::place_argv_clears(function);
     liveness
 }
 
@@ -143,19 +145,23 @@ fn reaches_full_safepoint(function: &Function, sites: &[(Site, BTreeSet<ValueId>
         let Site::Instruction(block, index) = *site else {
             return true;
         };
-        let kind = function
+        function
             .block(block)
-            .map(|block| &block.instructions[index].kind);
-        !matches!(
-            kind,
-            Some(
-                InstructionKind::Unary { .. }
-                    | InstructionKind::Binary { .. }
-                    | InstructionKind::DoubleUnbox { .. }
-                    | InstructionKind::DoubleBox(_)
-            )
-        )
+            .is_none_or(|block| is_full_safepoint(&block.instructions[index].kind))
     })
+}
+
+/// Whether a safepoint at an operation of `kind` is a full one: anything but
+/// the slow path of checked arithmetic or of a double box, which allocates a
+/// bounded number or box and runs no user code (#1510).
+pub(crate) fn is_full_safepoint(kind: &InstructionKind) -> bool {
+    !matches!(
+        kind,
+        InstructionKind::Unary { .. }
+            | InstructionKind::Binary { .. }
+            | InstructionKind::DoubleUnbox { .. }
+            | InstructionKind::DoubleBox(_)
+    )
 }
 
 /// Position of a possible safepoint.
@@ -168,6 +174,21 @@ pub(crate) enum Site {
 }
 
 impl Site {
+    /// The block of the site.
+    pub(crate) fn block(self) -> BlockId {
+        match self {
+            Self::Instruction(block, _) | Self::Terminator(block) => block,
+        }
+    }
+
+    /// The instruction index of the site, `None` for a terminator.
+    pub(crate) fn index(self) -> Option<usize> {
+        match self {
+            Self::Instruction(_, index) => Some(index),
+            Self::Terminator(_) => None,
+        }
+    }
+
     /// The site as diagnostics name it: `bN iK`, or `de bN (invoke)`.
     pub(crate) fn name(self) -> String {
         match self {

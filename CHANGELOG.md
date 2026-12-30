@@ -408,6 +408,16 @@ tags.
   does not read. A parameter read only by a `loop` initializer and `reduce`'s
   `coll` no longer keep the head of the walked seq alive: 5 million items of
   `(take n (iterate inc 0))` stay under 32 MB (547 MB before at 4 million).
+- On the integral pipeline, an argument that is dead before a loop or a tail call
+  no longer keeps the head of the walked seq alive through the caller's `argv`
+  (#1514). The IR reads arguments from `argv` without copying them, so it released
+  `argv` only when no argument crossed a safepoint. It now stores nil in the word
+  of each dead argument at a loop entry and before a tail call (`ArgvClear`),
+  which the strict verifier proves. A parameter read only by a `loop` initializer
+  and `reduce`'s `coll` walk 5 million items of `(take n (iterate inc 0))` under
+  32 MB, against 691 MB before. A call that is neither in tail position nor in a
+  loop gets no store. Neither does a runtime operation in tail position such as
+  `cons`, nor a tail call of the function itself.
 - A lazy seq passed to a function and walked by the callee is no longer kept
   alive by the caller's argument slots (#1510). A generic entry now consumes its
   `argv`: once the arguments are bound it stores nil in it, on the direct path

@@ -61,7 +61,7 @@ pub(crate) fn argv_rooted(function: &Function) -> BTreeSet<ValueId> {
         return BTreeSet::new();
     }
     let edges = incoming_edges(function);
-    let seeds = argv_arguments(function, &edges);
+    let seeds: BTreeSet<ValueId> = argv_arguments(function, &edges).into_keys().collect();
     let sources = candidate_sources(function, &edges);
     let mut rooted: BTreeSet<ValueId> = seeds.iter().chain(sources.keys()).copied().collect();
     // Greatest fixed point: drop each candidate that may hold another value.
@@ -82,6 +82,42 @@ pub(crate) fn argv_rooted(function: &Function) -> BTreeSet<ValueId> {
         }
         for value in dropped {
             rooted.remove(&value);
+        }
+    }
+}
+
+/// The `argv` words that each value of [`argv_rooted`] may hold (#1514): its
+/// own word for a fixed argument, and the union of the words of the values a
+/// block parameter or copy may hold. A least fixed point; every set is
+/// non-empty and bounded by the largest fixed arity.
+pub(crate) fn argv_words(function: &Function) -> BTreeMap<ValueId, BTreeSet<u32>> {
+    let rooted = argv_rooted(function);
+    if rooted.is_empty() {
+        return BTreeMap::new();
+    }
+    let edges = incoming_edges(function);
+    let mut words: BTreeMap<ValueId, BTreeSet<u32>> = argv_arguments(function, &edges)
+        .into_iter()
+        .map(|(value, word)| (value, BTreeSet::from([word])))
+        .collect();
+    let sources = candidate_sources(function, &edges);
+    loop {
+        let mut changed = false;
+        for (value, holds) in sources.iter().filter(|(value, _)| rooted.contains(value)) {
+            let held: BTreeSet<u32> = holds
+                .iter()
+                .flatten()
+                .filter_map(|held| words.get(held))
+                .flatten()
+                .copied()
+                .collect();
+            let known = words.entry(*value).or_default();
+            let before = known.len();
+            known.extend(held);
+            changed |= known.len() != before;
+        }
+        if !changed {
+            return words;
         }
     }
 }
@@ -150,12 +186,12 @@ fn incoming_edges(function: &Function) -> BTreeMap<BlockId, Vec<Option<Vec<Value
 }
 
 /// The fixed parameters of each method block whose only entry is the arity
-/// dispatch that fills them from `argv`.
+/// dispatch that fills them from `argv`, each with its `argv` word.
 fn argv_arguments(
     function: &Function,
     edges: &BTreeMap<BlockId, Vec<Option<Vec<ValueId>>>>,
-) -> BTreeSet<ValueId> {
-    let mut seeds = BTreeSet::new();
+) -> BTreeMap<ValueId, u32> {
+    let mut seeds = BTreeMap::new();
     for block in &function.blocks {
         let Terminator::ArityDispatch(methods) = &block.terminator else {
             continue;
@@ -173,7 +209,8 @@ fn argv_arguments(
                     .parameters
                     .iter()
                     .take(fixed)
-                    .map(|parameter| parameter.value),
+                    .zip(0..)
+                    .map(|(parameter, word)| (parameter.value, word)),
             );
         }
     }

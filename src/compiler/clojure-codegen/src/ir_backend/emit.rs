@@ -231,6 +231,10 @@ impl<'f> Emitter<'_, 'f> {
                 self.generator.slow_path_roots.push((*slot, nil));
                 return Ok(());
             }
+            InstructionKind::ArgvClear { word } => {
+                self.clear_argv_word(*word)?;
+                return Ok(());
+            }
             InstructionKind::TypeTest { kind, value } => {
                 let operand = self.operand(*value)?;
                 scalar::type_test(&mut self.generator, *kind, operand)
@@ -596,6 +600,20 @@ impl<'f> Emitter<'_, 'f> {
         let fixed = method.arity.fixed as usize;
         let variadic = method.arity.variadic;
         self.generator.release_argv(arguments, fixed, variadic);
+    }
+
+    /// Stores nil in word `word` of the generic entry's `argv`
+    /// ([`InstructionKind::ArgvClear`], #1514).
+    ///
+    /// GC: the strict verifier proved that no argument rooted by that word is
+    /// live at a later safepoint and that the word is below the fixed arity
+    /// of every method reaching the clear, so the store stays inside `argv`.
+    fn clear_argv_word(&mut self, word: u32) -> Result<(), Diagnostics> {
+        let (_, argv) = self
+            .arguments
+            .ok_or_else(|| internal("argv.clear fora de uma entrada genérica".into()))?;
+        self.generator.release_argv_word(argv, word);
+        Ok(())
     }
 
     /// The arguments of `method` from `argv`: its fixed parameters, then, for

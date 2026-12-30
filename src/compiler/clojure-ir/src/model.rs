@@ -273,6 +273,15 @@ pub enum InstructionKind {
         /// Fixed function-local root slot.
         slot: u32,
     },
+    /// Store nil in word `word` of the generic entry's `argv` (#1514): every
+    /// argument that the caller roots through that word is dead at each later
+    /// safepoint, so the caller's frame no longer keeps it alive. Only a
+    /// tagged function, whose generic entry consumes its `argv` (#1510), and
+    /// only for a word below the fixed arity of every method reaching it.
+    ArgvClear {
+        /// Index of the cleared `argv` word.
+        word: u32,
+    },
     /// Materialize a heap constant of the module pool.
     LoadConstant(ConstId),
     /// Read a top-level `def` global.
@@ -409,7 +418,8 @@ impl InstructionKind {
             | Self::FunctionRef(_)
             | Self::SaveState(_)
             | Self::RootClear { .. }
-            | Self::SlowPathRootClear { .. } => Vec::new(),
+            | Self::SlowPathRootClear { .. }
+            | Self::ArgvClear { .. } => Vec::new(),
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
@@ -488,7 +498,8 @@ impl InstructionKind {
             | Self::FunctionRef(_)
             | Self::SaveState(_)
             | Self::RootClear { .. }
-            | Self::SlowPathRootClear { .. } => Vec::new(),
+            | Self::SlowPathRootClear { .. }
+            | Self::ArgvClear { .. } => Vec::new(),
             Self::Copy(value)
             | Self::Unary { value, .. }
             | Self::Guard { value, .. }
@@ -743,6 +754,9 @@ pub struct Function {
     /// caller roots through `argv` is live at a safepoint, and some safepoint
     /// is more than the slow path of checked arithmetic or of a double box.
     pub releases_argv: bool,
+    /// The function's own index in its module, once the backend knows it, so
+    /// root planning recognizes a call of itself (#1514); `None` before.
+    pub own_id: Option<FunctionId>,
     /// Source form of the function; `None` for one the compiler synthesized.
     pub span: Option<Span>,
     /// Calling convention.

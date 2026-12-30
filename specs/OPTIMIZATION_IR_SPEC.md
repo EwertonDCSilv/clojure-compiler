@@ -839,7 +839,26 @@ some safepoint is more than the slow path of checked arithmetic or of a double b
 which allocate a bounded box and run no user code. The generic entry of such a
 function then stores nil in the `argv` words of the selected method after the arity
 dispatch, as the direct path does (#1510, a generic entry consumes its `argv`);
-otherwise `argv` stays the root of those arguments.
+otherwise `argv` stays the root of those arguments. In that case `plan_roots` ends
+with an `ArgvClear` of each word whose arguments, and every block parameter or copy
+that may hold them, are dead at one of two points (#1514):
+- at the end of a block with an edge into a loop from outside it. An argument of
+  that edge counts as live only when its parameter is also rooted by `argv`; any
+  other parameter, such as one that `recur` also sets, has a root slot of its own;
+- right before a call whose result the block returns, through copies or through
+  empty join blocks that return their parameter, as the join of a `cond` in tail
+  position does. The call must invoke a Clojure function (`Call`, `CallValue` or
+  `Apply`) other than the function itself (`Function::own_id`). A runtime operation
+  in tail position, such as `cons`, gets no clear, nor does a tail call of the
+  function itself, whose frames the native stack keeps alive anyway.
+
+These are the points after which the call may run unboundedly, as the direct path's
+clears at a tail call and at a `loop` entry (#1511). A call that is neither in tail
+position nor in a loop gets no clear, nor does a tail call of the function itself,
+so a recursive function such as `fib` or `tak` keeps its instructions. A
+forward dataflow clears each word at most once on a path, and only below the fixed
+arity of every method that reaches the clear. The strict verifier proves that no
+safepoint sees a live argument whose word some path has cleared.
 
 Every other construct is a diagnostic naming its owner, emitted before any code. They
 are **Planned** as follows:
