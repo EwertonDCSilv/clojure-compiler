@@ -579,7 +579,8 @@ tags.
   `cranelift-codegen` 0.138.1 from `vendor/cranelift-codegen`, trimmed to
   x86-64, with a patch that pads each loop header with NOPs to 32 bytes and
   aligns its function to match; `vendor/cranelift-codegen/PATCHES.md` records
-  the change. The runtime call of each checked numeric operation (arithmetic,
+  the change, and the compiler image's build context includes the crate. The
+  runtime call of each checked numeric operation (arithmetic,
   comparison, division and a comparison fused into a branch, unless a boxed
   double takes it) is a cold block emitted after the function's hot code, so
   the fixnum path of a loop falls through instead of jumping over each call.
