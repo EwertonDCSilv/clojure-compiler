@@ -291,6 +291,9 @@ tags.
 
 ### Changed
 
+- Split collection metadata and sequence operations into focused core runtime
+  fragments without changing their ABI or function bodies (#1431).
+
 - A finite `range` is a lazy seq realized 32 items at a time, as the JVM's
   chunked ranges, instead of a list built eagerly (#1509). A walk over a
   range of millions of items in the function that creates it keeps a
