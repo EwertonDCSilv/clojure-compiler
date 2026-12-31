@@ -26,3 +26,5 @@ books/
 /temp/
 # Local editor settings (machine-specific paths).
 .vscode/
+
+randon-rewritte-clj-test/*

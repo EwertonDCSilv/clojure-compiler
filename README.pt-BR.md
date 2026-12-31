@@ -1,201 +1,138 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="clojure-native" width="112">
+  <img src="docs/assets/logo.svg" alt="Logotipo do clojure-native" width="88" height="88">
 </p>
 
-<h1 align="center">clojure-compiler</h1>
+<h1 align="center">Clojure Compiler</h1>
 
-<p align="center"><strong>Clojure compilado em código nativo. Sem JVM.</strong></p>
+<p align="center">
+  <strong>Código-fonte Clojure. Código de máquina nativo. Sem JVM por padrão.</strong>
+</p>
 
 <p align="center">
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml/badge.svg?branch=master"></a>
-  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Imagem do compilador" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
-  <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?include_prereleases&sort=semver&label=release&color=b8f34b&labelColor=0b1612"></a>
-  <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-clojure--compiler-2496ED?logo=docker&logoColor=white&labelColor=0b1612"></a>
-  <a href="tests/conformance"><img alt="Conformidade" src="https://img.shields.io/badge/conformidade-913%20ativos-b8f34b?labelColor=0b1612"></a>
-  <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-1.74%2B-orange?logo=rust&labelColor=0b1612"></a>
-  <a href="https://clojure.org/releases/downloads"><img alt="Clojure" src="https://img.shields.io/badge/Clojure-1.12.5-5881D8?logo=clojure&logoColor=white&labelColor=0b1612"></a>
-  <a href="Cargo.toml"><img alt="Licença" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?labelColor=0b1612"></a>
-  <a href="https://ewertondcsilv.github.io/clojure-compiler/"><img alt="Site" src="https://img.shields.io/badge/site-github.io-0b1612?logo=github&labelColor=0b1612"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Build da imagem" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Última release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?label=release"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GitHub Container Registry" src="https://img.shields.io/badge/GHCR-clojure--compiler-2496ED?logo=docker&logoColor=white"></a>
+  <a href="Cargo.toml"><img alt="MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
 </p>
 
-[English](README.md) · [Português (Brasil)](README.pt-BR.md)
+<p align="center">
+  <a href="README.md">English (US)</a> · <a href="README.pt-BR.md">Português (Brasil)</a>
+  <br>
+  <a href="https://ewertondcsilv.github.io/clojure-compiler/">Site do projeto</a> · <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases">Releases</a> · <a href="docs/README.md">Documentação</a> · <a href="https://github.com/EwertonDCSilv/clojure-compiler/issues">Issues</a>
+</p>
 
-[Site do projeto](https://ewertondcsilv.github.io/clojure-compiler/) ·
-[Código-fonte](https://github.com/EwertonDCSilv/clojure-compiler)
+O **clojure-compiler** é uma implementação experimental de Clojure capaz de ler,
+interpretar e compilar antecipadamente (AOT) código-fonte Clojure para executáveis
+nativos. Desenvolvido com **Rust, Cranelift, C11 e Clojure**, disponibiliza uma
+ferramenta de linha de comando chamada `clojure-native` e um runtime embarcado.
 
-Compilação nativa de Clojure sem JVM, construída com Rust, Cranelift e um runtime C
-compacto. O repositório se chama `clojure-compiler`; seu binário de linha de comando se
-chama `clojure-native`.
+Os programas gerados normalmente executam sem JVM, bytecode Java ou uma
+distribuição Clojure instalada. A interoperabilidade com Java está disponível
+por meio de uma integração explícita e opcional com a JVM.
 
-> Projeto experimental em desenvolvimento ativo. Ele implementa um subconjunto
-> documentado de Clojure e ainda não está pronto para produção.
+> **Status:** desenvolvimento ativo. O compilador implementa um subconjunto
+> substancial e testado de Clojure, mas ainda não está pronto para produção nem
+> substitui integralmente o Clojure/JVM. Consulte o [snapshot auditado](docs/SNAPSHOT.md)
+> e o [histórico de mudanças](CHANGELOG.md) para acompanhar a implementação e as releases.
 
-> Snapshot auditado da implementação:
-> [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`
-> (2026-11-28).
-> Consulte a [política do snapshot e as medições atuais](docs/SNAPSHOT.md).
+## Índice
 
-## Visão geral
+- [Por que Clojure nativo?](#por-que-clojure-nativo)
+- [Início rápido com Docker](#início-rápido-com-docker)
+- [Compilação e instalação local](#compilação-e-instalação-local)
+- [Como utilizar o compilador](#como-utilizar-o-compilador)
+- [Como funciona](#como-funciona)
+- [Compatibilidade da linguagem e do ecossistema](#compatibilidade-da-linguagem-e-do-ecossistema)
+- [Desempenho](#desempenho)
+- [Desenvolvimento e qualidade](#desenvolvimento-e-qualidade)
+- [Direção do projeto](#direção-do-projeto)
+- [Documentação](#documentação)
+- [Contribuições e licença](#contribuições-e-licença)
 
-O `clojure-native` lê, interpreta e compila antecipadamente código-fonte Clojure para
-executáveis nativos autônomos. O programa gerado não precisa de JVM em tempo de
-execução: o Cranelift produz um objeto nativo, que é linkado com o runtime C embutido.
+## Por que Clojure nativo?
 
-O repositório funciona tanto como implementação quanto como registro arquitetural.
-Especificações, limites de compatibilidade, planos de implementação e decisões
-arquiteturais ficam em [`specs/`](specs/README.md).
+Clojure combina uma linguagem pequena e expressiva, estruturas de dados
+imutáveis, composição funcional e um sistema de macros extensível. Sua
+implementação consolidada na JVM também oferece acesso a um amplo ecossistema
+de bibliotecas Java.
 
-## Documentação
+A pergunta que motiva este projeto é se essas características podem ser
+preservadas em um ambiente de execução nativo e independente, especialmente
+em cargas nas quais o tempo de inicialização, o consumo de memória e a
+simplicidade da implantação são importantes.
 
-| Guia | Conteúdo |
+O projeto evoluiu de um reader, um interpretador bootstrap e um gerador de
+código nativo para um compilador com runtime próprio, compilação de dependências
+a partir do código-fonte, contratos executáveis de compatibilidade, I/O nativo
+e um provedor HTTP. Essa evolução é registrada nas
+[decisões arquiteturais](specs/adr/) e no [histórico das releases](CHANGELOG.md),
+acompanhando desempenho e corretude ao longo do desenvolvimento.
+
+Os casos de uso pretendidos incluem ferramentas de linha de comando,
+automação, processos de curta duração, funções serverless e serviços de rede
+leves. São objetivos de projeto, não garantias de que qualquer aplicação
+Clojure existente já execute nativamente.
+
+O princípio orientador é **preservar a semântica da linguagem, medir o resultado
+e otimizar somente quando as evidências justificarem a mudança**.
+
+## Início rápido com Docker
+
+Para quem deseja apenas utilizar o compilador, a imagem de contêiner é o caminho
+mais simples. Não é necessário instalar Rust, um compilador C ou Java na máquina,
+nem clonar este repositório.
+
+### Obter a imagem
+
+O compilador é publicado no
+[GitHub Container Registry (GHCR)](https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler).
+
+```bash
+IMAGE=ghcr.io/ewertondcsilv/clojure-compiler:edge
+docker pull "$IMAGE"
+docker run --rm "$IMAGE" --help
+```
+
+Para repetir um build com a mesma imagem, selecione uma versão publicada ou um
+digest verificado em vez de uma tag móvel.
+
+| Tag da imagem | Finalidade |
 | --- | --- |
-| [`docs/README.md`](docs/README.md) | Índice documental e política de fonte de verdade |
-| [`docs/overview.md`](docs/overview.md) | Recursos e limitações atuais |
-| [`docs/usage.md`](docs/usage.md) | CLI, Makefile, instalação, testes e benchmarks |
-| [`docs/architecture.md`](docs/architecture.md) | Crates, pipeline AOT, runtime e GC |
-| [`docs/SNAPSHOT.md`](docs/SNAPSHOT.md) | HEAD auditado, commit medido e resultados atuais |
-| [`CHANGELOG.md`](CHANGELOG.md) | Trabalho ainda não lançado e histórico das releases |
-| [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
-| [`specs/conformance/README.md`](specs/conformance/README.md) | Contrato executável de compatibilidade A–E |
-| [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Connector HTTP nativo planejado e subconjunto compatível com Pedestal |
-| [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
-| [Pinned upstream corpus](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Dependency lock, original sources and reproducible native blockers |
-| [`benchmarks/README.md`](benchmarks/README.md) | Catálogo e metodologia de 98 cargas de desempenho Native × JVM |
+| `edge` | Build mais recente da `master` publicado com sucesso. |
+| `latest` | Release estável de maior versão, quando publicada; não acompanha a `master`. |
+| Tag Git de release | Uma release ou pre-release específica já publicada. |
+| `sha-<full-commit>` | Uma revisão específica da master publicada pelo workflow. |
+| `@sha256:<digest>` | Seleciona exatamente o conteúdo de uma imagem por seu digest. |
 
-## Recursos atuais
+A disponibilidade das tags depende da conclusão do workflow de publicação e
+da visibilidade do pacote. Consulte o [guia de contêineres](docs/container.md)
+para conhecer a política de publicação, os builds locais e a autenticação.
 
-- Reader com spans de código-fonte, macros de leitura, suporte a Unicode e diagnósticos
-  determinísticos.
-- [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
-  metadata and scoped gensyms with explicit source resolution (#11). Os templates rodam
-  em build-time dentro de macros do usuário (#212/#213); dados com `quote`, símbolos e
-  templates em runtime compilam nativamente (#214).
-- [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
-  escapes (#13). Bootstrap data preserves their identity; native matching and closed-
-  pattern validation remain planned.
-- Interpretador de bootstrap usado por `eval`, scripts e infraestrutura de macros.
-- Geração AOT com Cranelift para executáveis nativos autônomos.
-- Carregamento estático de fontes multi-arquivo com globais de topo qualificados por
-  namespace; formas `ns` aceitam aliases em `:require`, `:refer`, `:refer :all` e `:use`.
-- Macros do usuário (`defmacro`) no mesmo namespace e em namespaces requeridos,
-  expandidas em build-time pelo interpretador de bootstrap, que também lê configuração
-  de build (`System/getenv`).
-- Funções, closures, funções de ordem superior, aridades fixas, variádicas e múltiplas,
-  além de `apply`.
-- `if`, `do`, `let`, `loop/recur`, recursão direta, `case`, `cond`, `condp`, `for`,
-  `doseq`, macros de threading e condicionais (`->`, `cond->`, `some->`, `when-let`,
-  `if-some`, ...), destructuring sequencial e associativo (inclusive `& {:keys ...}`)
-  e `fn` nomeada autorreferente.
-- Fixnums tagueados com fast paths nativos verificados para `+`, `-`, `*`, `quot`,
-  `mod`, `inc`, `dec` e comparações inteiras.
-- Strings, listas, keywords, vetores persistentes e mapas/sets persistentes híbridos.
-  Vetores usam trie bitmap de 32 vias; mapas/sets pequenos promovem para HAMT de 32 vias.
-- Strings indexadas em unidades UTF-16 sobre armazenamento WTF-8, como na JVM (`count`,
-  `nth`, `subs`, `clojure.string/index-of`, inclusive caracteres astrais); strings,
-  mapas e records são sequências; keywords, símbolos, mapas, sets e vetores podem ser
-  chamados como funções.
-- Mapas e sets ordenados apoiados em árvore rubro-negra persistente inclinada à esquerda.
-- Vetores transientes com construção mutável em lote, além de wrappers transientes de
-  map/set com `transient`, `persistent!`, `conj!`, `assoc!` e `dissoc!`.
-- `mapv` e `into` constroem por transientes estruturais. Um passe conservador do
-  analyzer também promove acumuladores frescos de vetor em loops, incluindo o primeiro
-  padrão suportado de parâmetro linear interprocedural.
-- Vetores literais constantes formados somente por imediatos são construídos uma vez
-  por site compilado, mantidos em cache e registrados como roots permanentes do GC.
-- Records e protocolos com `defrecord` (métodos inline, `->Nome`, `map->Nome`),
-  `defprotocol`, `extend-type`, `extend-protocol` no topo (incluindo alvos `nil`),
-  `satisfies?`, `record?` e `type`. Implementações de protocolos
-  aceitam atualmente métodos de aridade única com parâmetros simples.
-- `throw` e `try`/`catch`/`finally` nativos, incluindo unwind aninhado e capturas
-  léxicas seguras sob GC.
-- Dispatch de multimétodos por valor com `defmulti`, `defmethod`, fallback `:default`
-  e funções de dispatch keyword.
-- `clojure.core` compilado com cerca de 105 funções sobre ~160 primitivas do runtime:
-  funções de sequência (`map`, `filter`, `reduce` com `reduced`, `partition-by`,
-  `group-by`, ...), de mapas e strings (`subs`, subconjunto de `format`), referências
-  (`atom`, `swap!`, `volatile!`, `delay`, `memoize`), Vars `^:dynamic` do usuário com
-  `binding` e reflexão de namespaces (`resolve`, `ns-resolve`, `find-ns`).
-- `clojure.string` (sem regex), `clojure.set`, `clojure.walk`, `clojure.zip`,
-  `clojure.data`, `clojure.core.reducers` (`fold` sequencial),
-  `clojure.java.browse`, a parte de relatório de erros de `clojure.repl`,
-  `clojure.main` e `clojure.stacktrace`, subconjunto de
-  `clojure.pprint`, `clojure.edn/read-string` e `clojure.java.io` sobre o `cljn.io`
-  nativo (arquivos, diretórios, streams de texto e bytes, acesso aleatório, symlinks)
-  e `cljn.process` (`getenv`, `cwd`).
-- GC mark-sweep preciso, não móvel e single-thread com shadow stack de roots gerado.
-- Loads/stores diretos na pilha de roots no código gerado, retirando chamadas auxiliares
-  dos caminhos quentes.
-- O runtime C está separado por subsistema para manutenção, mas continua compilado como
-  uma única unidade de tradução com a mesma ABI.
-- Servidor HTTP nativo `cljn.pedestal.*`, com roteamento, interceptors síncronos,
-  parsing HTTP/1.x, serialização e testes de lifecycle.
-- O namespace original `io.pedestal.service.protocols` do Pedestal compila e executa
-  sua extensão para nil normalmente e sob GC stress. A aplicação upstream completa
-  e sua integração com o connector nativo seguem no
-  [roadmap](specs/ROADMAP_PEDESTAL.md).
+### Compilar seu primeiro programa
 
-Ainda não disponível nativamente: interop Java (o registro da
-[ADR-0021](specs/adr/0021-native-host-class-registry.md) está sendo entregue por
-fatias), regex, sequências lazy ou infinitas, bignums e ratios, threads, futures e
-`core.async`, `eval` e `require` em runtime, metadados e `catch` por classe. Das 44
-fontes fixadas do Pedestal upstream, 4 compilam hoje.
+Crie um arquivo chamado `hello.clj` em um diretório com permissão de escrita:
 
-O estado detalhado está em [`specs/README.md`](specs/README.md). O roteiro de otimização
-e sua decisão arquitetural estão em [`specs/optime.md`](specs/optime.md) e na
-[`ADR-0006`](specs/adr/0006-codegen-optimization.md). O estudo de alocação e a decisão
-interprocedural parcialmente implementada estão na
-[`ADR-0009`](specs/adr/0009-benchmark-performance-study.md) e na
-[`ADR-0010`](specs/adr/0010-interprocedural-ephemeral-vectors.md).
-O gate proposto de I/O nativo está separado na
-[`IO_SPEC`](specs/IO_SPEC.md) e na
-[`ADR-0007`](specs/adr/0007-native-io-and-runtime-reader.md); hoje só estão entregues
-os casos de conformidade marcados como `active`.
+```clojure
+(ns hello.core)
 
-## Requisitos
+(defn -main []
+  (println "Hello from native Clojure"))
 
-- Rust e Cargo compatíveis com Cargo.lock (Cranelift exige Rust 1.94;
-  este snapshot foi validado com Rust 1.97.1).
-- GNU Make.
-- Python 3.9+ (somente biblioteca padrão) para o corpus offline em `make test`.
-- Um compilador C disponível como `cc` ou configurado pela variável de ambiente `CC`.
-- GNU `time` em `/usr/bin/time` para os benchmarks.
-- `cargo-llvm-cov` e o componente Rust `llvm-tools-preview` para `make coverage`,
-  `make all` e `make ci`.
-- Java para a comparação opcional `make benchmarks-compare` com Clojure/JVM. Os
-  relatórios de referência usam Java 21; `curl` e rede são necessários somente para
-  preencher o cache de artefatos na primeira execução.
-- Uma plataforma host suportada pela configuração atual do Cranelift e do linker nativo.
-
-## Compilar o compilador
-
-```bash
-make release
-./target/release/clojure-native --help
+(-main)
 ```
 
-Use `make help` para listar os alvos de build, qualidade, testes, compatibilidade,
-benchmarks e instalação.
-
-A [imagem Docker experimental](docs/container.md) oferece uma alternativa de
-instalação para Linux amd64: `make container-build container-test`.
-A publicação no GitHub ficará disponível após a integração do workflow em `master`.
-
-## Instalar no Linux
+A partir desse diretório, usando um shell compatível com Bash e a variável
+`IMAGE` definida anteriormente:
 
 ```bash
-make install
-~/.local/bin/clojure-native --help
-```
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$PWD,target=/work" \
+  "$IMAGE" build hello.clj -o hello-native
 
-O destino padrão é `~/.local/bin`. Garanta que ele esteja no `PATH` ou altere o destino
-com `PREFIX=/usr/local`, `BINDIR=/outro/bin` e, para empacotamento, `DESTDIR`. Uma
-instalação global pode usar `sudo make install PREFIX=/usr/local`.
-
-## Compilar e executar um programa nativo
-
-```bash
-./target/release/clojure-native build examples/hello.clj -o hello-native
-./hello-native
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$PWD,target=/work" \
+  --entrypoint /work/hello-native "$IMAGE"
 ```
 
 Saída esperada:
@@ -204,255 +141,369 @@ Saída esperada:
 Hello from native Clojure
 ```
 
-A otimização do Cranelift pode ser escolhida com `--opt-level none`, `speed` ou
-`speed-and-size`. O padrão atual é `none`; os modos otimizados continuam explícitos
-enquanto suas regressões nos benchmarks são investigadas.
+O primeiro comando grava um executável no seu diretório local; o segundo
+o executa no ambiente compatível do contêiner. Em um host Linux compatível,
+também é possível executá-lo diretamente com `./hello-native`.
 
-A IR mantida pelo compilador pode ser ativada explicitamente com `--ir-opt safe`. A
-implementação parcial atual otimiza ilhas escalares verificadas e propaga fatos
-conservadores de fixnum por loops e chamadas diretas que não escapam. O gate Cormen com
-sete pares e escala 25 passou, com melhorias medianas de 4,32% em wall e 4,35% em CPU;
-`--ir-opt none` permanece como padrão.
+**Plataforma:** a imagem foi testada para Linux amd64. Ela utiliza Debian
+Bookworm e inclui o compilador, a toolchain C e as dependências de linkagem.
+Os executáveis podem depender da glibc e de outras bibliotecas do sistema;
+não são necessariamente estáticos nem diretamente executáveis no macOS ou
+Windows. A imagem nativa não inclui o JDK necessário para a interoperabilidade
+opcional com a JVM.
 
-A ADR-0015 possui um candidato diagnóstico adicional:
-`--ir-opt safe --ir-experiment adr15`. Ele adiciona regiões fixnum sem tag, frames de
-roots compactos e entradas especializadas para chamadas diretas. O candidato continua
-fora de `safe`: o primeiro gate completo registrou razões candidato/controle de 1,0066
-em wall e 1,0054 em CPU, em vez do ganho de 3% exigido, e ultrapassou o teto de
-estimativa pontual por caso. `--ir-stats relatorio.json` grava métricas estruturais
-agregadas e determinísticas.
+Para utilizar outros diretórios de código-fonte ou recursos, monte-os no
+contêiner e informe os caminhos na CLI. Caso precise construir a imagem a
+partir do repositório, utilize `make container-build` e `make container-test`.
 
-## Outros comandos da CLI
+## Compilação e instalação local
 
-```bash
-# Imprime as forms produzidas pelo reader
-./target/release/clojure-native read examples/hello.clj
+A compilação local é indicada para desenvolver o compilador, executar a
+verificação completa do projeto ou trabalhar sem contêineres.
 
-# Avalia uma expressão com o interpretador de bootstrap
-./target/release/clojure-native eval '(reduce + 0 (range 10))'
-
-# Executa um arquivo-fonte pelo interpretador
-./target/release/clojure-native run examples/demo.clj
-```
-
-## Testes e validação
+**Pré-requisitos:** Git, Rust e Cargo (ao menos Rust 1.97, exigido pelo gerador
+de código Cranelift vendorizado; 1.97.1 é a toolchain validada), GNU Make e um compilador C
+compatível disponível como `cc` ou configurado por `CC`. Python 3.9+ é
+necessário para as ferramentas de teste do repositório. Java é opcional para
+o oracle JVM, benchmarks comparativos e interoperabilidade com a JVM.
 
 ```bash
-make quality
-make coverage
-make compatibility
-make benchmarks
+git clone https://github.com/EwertonDCSilv/clojure-compiler.git
+cd clojure-compiler
 
-# Executa todos os gates locais acima
-make all
+make release
+./target/release/clojure-native --help
 
-# Reproduz os comandos usados pelo GitHub Actions
-make ci
+./target/release/clojure-native build examples/hello.clj -o hello-native
+./hello-native
 ```
 
-O gate de lint Clojure usa uma versão de `clj-kondo` fixada e validada por checksum. No
-Linux x86_64, o script instala a ferramenta em `target/tools/` quando necessário; em
-outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
-`CLJ_KONDO_BIN`. Fixtures de conformidade deliberadamente inválidas ficam fora, mas os
-dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
-verificados com warnings tratados como erro.
-
-A matriz executável de compatibilidade contém 959 casos nos níveis A–E:
-913 ativos, 23 falhas esperadas e 23 pendentes. As contagens são verificadas por
-`make compatibility`. Os níveis D e E
-agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
-lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
-World em Pedestal e 13 exemplares conceituais oficiais do Exercism. A matriz também
-abrange toda a superfície proposta de I/O: os recortes implementados estão ativos e as
-lacunas executáveis restantes continuam como falhas esperadas. A verificação roda
-offline e sem JVM, confere a integridade das fixtures e grava relatórios em
-`target/conformance/`.
-
-O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
-1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
-possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 96,12%
-têm evidência nativa ativa e 87,60% têm igualdade estrita comprovada com a JVM.
+No Linux, instale a CLI no diretório local de executáveis:
 
 ```bash
-make reader-syntax-coverage
-make compatibility-list CONFORMANCE_ARGS="--level A"
-make compatibility-list CONFORMANCE_ARGS="--namespace clojure.core"
-make compatibility
+make install
+export PATH="$HOME/.local/bin:$PATH"
+clojure-native --help
 ```
 
-Consulte
-[`specs/conformance/READER_SYNTAX_COVERAGE.md`](specs/conformance/READER_SYNTAX_COVERAGE.md)
-para as fórmulas e [`specs/conformance/README.md`](specs/conformance/README.md) para
-filtros, checksums, relatórios e o oracle manual opcional com Clojure/JVM 1.12.5.
+O destino padrão é `~/.local/bin`. A instalação aceita as variáveis `PREFIX`,
+`BINDIR` e `DESTDIR`, mas não modifica automaticamente a configuração do shell.
+Consulte o [guia de uso](docs/usage.md) para os requisitos completos e as opções de
+instalação.
 
-## Benchmarks
+## Como utilizar o compilador
 
-As três suítes têm um runner nativo e um runner de comparação. Seus CSVs registram
-tempo de parede, tempo de CPU e pico de memória:
+A CLI oferece caminhos de execução distintos:
 
-Comece pelo [catálogo central de benchmarks](benchmarks/README.md) para consultar a
-metodologia, as métricas, os relatórios e os links diretos para os 98 casos de desempenho.
+| Comando | Comportamento |
+| --- | --- |
+| `read FILE` | Lê um arquivo e imprime uma representação determinística de suas formas. |
+| `eval EXPR` | Avalia uma expressão no interpretador bootstrap. |
+| `run FILE` | Executa o código no interpretador, sem gerar um executável nativo. |
+| `run FILE --main` | Executa as formas de topo e chama `-main` explicitamente ao final. |
+| `build FILE [-o OUTPUT]` | Compila antecipadamente e realiza a linkagem de um executável nativo; sem `-o`, a saída recebe o nome do arquivo sem a extensão. |
+
+A partir da raiz do repositório, com a CLI instalada:
 
 ```bash
-make benchmarks
-make benchmarks-compare
-make benchmarks-charts
+clojure-native read examples/hello.clj
+clojure-native eval '(reduce + 0 (range 10))'
+clojure-native run examples/demo.clj
 
-# Filtra uma suíte mantendo a mesma entrada
-make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
+clojure-native build examples/hello.clj -o hello-native
+./hello-native
 ```
 
-- [`benchmarks/cracking`](benchmarks/cracking/README.md): 60 casos organizados por
-  capítulo, inspirados em *Cracking the Coding Interview*.
-- [`benchmarks/cormen`](benchmarks/cormen/README.md): 30 casos de algoritmos no estilo
-  CLRS, com validação por checksum.
-- [`benchmarks/exercism`](benchmarks/exercism/README.md): oito soluções públicas com
-  cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
-  soluções é mantido separadamente pela suíte de conformidade.
-
-A referência Native × JVM publicada usa o compilador `68ba56e`, medido em
-2026-12-30 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
-fixa a revisão upstream `4a4c4fd`.
-
-| Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
-| --- | ---: | ---: | ---: |
-| Cracking | 1,77 / 22,39 s | 1,72 / 47,79 s | 2,0 / 120,1 MiB |
-| Cormen/CLRS | 5,40 / 16,20 s | 5,36 / 30,45 s | 5,0 / 273,0 MiB |
-| Exercism | 5,77 / 8,16 s | 5,75 / 11,88 s | 5,0 / 428,9 MiB |
-
-Os 98 checksums coincidem. As medições foram refeitas com `make pre-release-check`: dez rodadas completas,
-980 comparações Native/JVM validadas, novos dados e 18 SVGs regenerados. A
-[proveniência](benchmarks/results/native-jvm-metadata.json) registra os hashes do
-compilador, das entradas e das amostras brutas.
-
-A [comparação nativa pareada de 2026-11-28](benchmarks/cormen/results/issue-196/README.md)
-compara master `6568db6` com a branch integrada `da33eff`: 30 casos Cormen,
-sete pares alternados, escala 25 e 420 amostras válidas. As razões pareadas de
-parede/CPU são 0,9794/0,9793; os intervalos de 95% incluem empate. Não há ganho global
-ou regressão por caso/capítulo estatisticamente confirmados. Gate de promoção:
-**NOT PROMOTED**. Essa comparação não substitui a referência Native × JVM.
-
-## Estrutura do projeto
-
-O repositório é um workspace Cargo. Os crates Rust ficam em `src/compiler/`, os
-namespaces Clojure compilados em `src/stdlib/`, e os demais diretórios de primeiro nível
-servem à verificação, à medição de desempenho ou à documentação.
+Para um projeto com múltiplos arquivos, utilize o arquivo de entrada e informe
+os diretórios de código-fonte e de recursos necessários. Por exemplo, considere
+um projeto com a seguinte estrutura:
 
 ```text
-clojure-compiler/
+my-app/
 ├── src/
-│   ├── compiler/        Crates Rust do workspace: reader → analyzer → IR → codegen → CLI
-│   └── stdlib/          Namespaces Clojure nativos (cljn.*, clojure.edn/string/java.io)
-├── tests/
-│   ├── conformance/     Matriz executável de compatibilidade A–E e oracle JVM
-│   ├── differential/    Comparações diferenciais Nativo × JVM
-│   ├── upstream/        Fontes upstream fixadas e sem alterações (Pedestal)
-│   └── scripts/         Testes e fixtures dos scripts do repositório
-├── benchmarks/          Suítes Cracking, Cormen, Exercism e HTTP, com relatórios de resultados
-├── examples/            Programas Clojure curtos usados nos guias e em smoke tests
-├── specs/               Especificações, planos, registro de riscos e ADRs
-├── docs/                Guias de uso, snapshot auditado e site do projeto
-├── scripts/             Automação de qualidade, cobertura, conformidade e benchmarks
-├── config/              Baselines de cobertura e de tamanho de arquivos Rust usadas nos gates
-├── .github/             Workflow de CI, Dependabot e template de pull request
-├── .githooks/           Hooks de pre-commit e pre-push
-├── Makefile             Ponto de entrada único para build, qualidade, testes e benchmarks
-└── Cargo.toml           Membros do workspace e dependências compartilhadas
+│   └── my_app/
+│       └── main.clj
+├── vendor/
+└── resources/
 ```
 
-### Crates do compilador (`src/compiler/`)
+```bash
+clojure-native build src/my_app/main.clj \
+  --source-path src \
+  --source-path vendor \
+  --resource-path resources \
+  -o my-app-native
+```
 
-Listados na ordem do pipeline. Os contratos de cada componente estão indexados em
-[`docs/architecture.md`](docs/architecture.md) e
-[`specs/COMPILER_PIPELINE.md`](specs/COMPILER_PIPELINE.md).
+As dependências Clojure locais suportadas são compiladas a partir do
+código-fonte, incluindo os namespaces alcançáveis. A ferramenta ainda não
+oferece um resolvedor genérico de dependências Maven ou deps.edn: disponibilize
+explicitamente os diretórios de código-fonte e recursos necessários.
 
-| Crate | Responsabilidade |
+As opções avançadas incluem `--print-build-config` para imprimir a configuração
+efetiva do build sem compilar, `--link-report FILE` para inspecionar a seleção
+dos módulos do runtime, `--opt-level none|speed|speed-and-size` para otimização
+no Cranelift e `--ir-opt none|safe` para a IR própria do compilador. Ambos os
+seletores de otimização utilizam `none` por padrão; os demais modos são opcionais
+e possuem limites de validação documentados. Consulte o
+[guia de uso](docs/usage.md) e a [especificação da IR](specs/OPTIMIZATION_IR_SPEC.md)
+antes de selecioná-los.
+
+## Como funciona
+
+O compilador possui frontend e runtime próprios. Seu caminho de compilação
+nativa não traduz Clojure para código-fonte Java nem utiliza um build
+GraalVM Native Image.
+
+```mermaid
+flowchart TD
+    S["Código-fonte Clojure (.clj / .cljc suportado)"] --> R["Reader: formas e posições no código"]
+    R --> I["Interpretador bootstrap"]
+    I --> V["eval / run"]
+    R --> N["Dependências de código-fonte e expansão de macros"]
+    I -. "Avaliação de macros durante o build" .-> N
+    N --> A["Análise semântica"]
+    A --> C["Geração de código com Cranelift"]
+    A -. "IR opcional" .-> O["Otimização escalar verificada"]
+    O --> C
+    C --> B["Arquivo objeto nativo"]
+    B --> L["Toolchain C e linker do sistema"]
+    T["Runtime C11 embarcado"] --> L
+    L --> E["Executável nativo"]
+```
+
+1. O **reader** reconhece a sintaxe de Clojure, cria as formas e preserva as
+   posições do código-fonte para produzir diagnósticos.
+2. A infraestrutura de **expansão e bootstrap** resolve namespaces de
+   código-fonte suportados e expande macros e formas derivadas. O interpretador
+   bootstrap também oferece execução direta do código.
+3. O **analisador** resolve bindings, funções, capturas, fluxo de controle e
+   outros aspectos semânticos da linguagem.
+4. O **Cranelift** transforma código analisado em código de máquina nativo.
+   Uma IR própria, opcional, otimiza regiões escalares suportadas antes dessa
+   transformação.
+5. A **toolchain C do sistema** realiza a linkagem do objeto gerado com o
+   runtime embarcado e as bibliotecas de plataforma necessárias.
+
+### Runtime e gerenciamento de memória
+
+O runtime nativo implementa os valores da linguagem, chamadas de função,
+coleções, exceções, I/O, gerenciamento de memória e operações de integração
+com a plataforma. Utiliza valores imediatos com tags e objetos no heap,
+estruturas de dados persistentes e um coletor de lixo preciso, não móvel,
+do tipo mark-and-sweep, com raízes gerenciadas por shadow stack.
+
+O caminho padrão de linkagem seleciona módulos do runtime de acordo com os
+símbolos do runtime importados pelo programa e suas dependências. Isso permite que uma
+ferramenta pequena de linha de comando evite incluir componentes como HTTP,
+regex e bibliotecas matemáticas quando não forem necessários. O relatório de
+linkagem e o inventário do runtime tornam essa seleção auditável.
+
+O interpretador e a execução AOT compartilham partes da expansão do core e da
+semântica da linguagem, mas ainda não são intercambiáveis em todos os casos.
+A paridade bootstrap/AOT é uma frente de engenharia testada separadamente,
+especialmente para macros que precisam executar antes da geração de código
+nativo.
+
+Consulte a [arquitetura](docs/architecture.md) e a
+[especificação do pipeline](specs/COMPILER_PIPELINE.md) para conhecer as crates
+Rust, a ABI de valores, os limites do runtime e o modelo de verificação.
+
+## Compatibilidade da linguagem e do ecossistema
+
+A compatibilidade é definida pelo comportamento executável, não apenas pela
+capacidade de ler uma forma sintática ou pelo encerramento de uma issue.
+
+| Área | Escopo implementado e limites |
 | --- | --- |
-| `clojure-span` | Armazenamento de fonte UTF-8, spans em bytes e posições de exibição |
-| `clojure-diagnostics` | Códigos de diagnóstico estáveis e renderização determinística |
-| `clojure-syntax` | Formas do reader com spans e representação de metadados |
-| `clojure-expand` | Vocabulário de formas compartilhado pelo compilador e pelo interpretador de bootstrap: como um símbolo nomeia uma forma ou macro de `clojure.core`, os expansores das macros do core e o destructuring |
-| `clojure-reader` | Tokenização, reader macros, syntax quote e parsing de formas |
-| `clojure-value` | Valores do interpretador de bootstrap |
-| `clojure-interp` | Interpretador de bootstrap usado por `eval`, `run` e pela infraestrutura de macros |
-| `clojure-analyzer` | Expansão de macros, resolução léxica, closures, `recur`, records, protocolos e análise de transients |
-| `clojure-ir` | IR escalar opcional com verificação (`--ir-opt safe`) |
-| `clojure-ir-lower` | lowering AST → IR do programa inteiro, para toda construção do analisador (valores, controle de fluxo, chamadas, closures, chamadas de primitiva e testes de tipo, `try`, globais, registros e dispatch), e catálogo de primitivas; ainda não usado pelos builds |
-| `clojure-codegen` | Lowering Cranelift, frames de GC e emissão de objeto, mais o backend do IR, ainda não usado pelos builds; o runtime C embutido fica em `runtime/` |
-| `clojure-native-cli` | Comandos `read`, `eval`, `run` e `build`; embute o subconjunto compilado de `clojure.core` (`src/core_compiled.clj`) |
-| `clojure-test-support` | Runner de conformidade, schema de fixtures, oracle, checksums e relatórios |
+| Linguagem | Macros do reader, destructuring, funções, closures, macros, namespaces locais, controle de fluxo, records, protocols, multimethods e comportamentos selecionados de exceções. |
+| Dados e core | Coleções persistentes, transients, funções sobre sequências (incluindo operações lazy suportadas), tipos numéricos, metadados e partes suportadas de `clojure.core`. |
+| Bibliotecas padrão | Implementações nativas selecionadas de namespaces como `clojure.string`, `clojure.set`, `clojure.walk`, `clojure.zip`, `clojure.edn` e `clojure.java.io`. |
+| Integração com o sistema | Caminhos, arquivos, streams de texto e bytes, operações de processo e um conjunto crescente de classes de host no estilo JVM. |
+| HTTP | Provedor nativo `cljn.pedestal.*` com roteamento, interceptors, tratamento de requisições/respostas e keep-alive HTTP/1.1. Isso não equivale à compatibilidade integral com o Pedestal original. |
+| Bibliotecas de terceiros | Compilação a partir do código-fonte e testes direcionados de bibliotecas upstream; o suporte depende das funções exercitadas e das dependências. |
 
-### Namespaces Clojure nativos (`src/stdlib/`)
+O [catálogo de compatibilidade de bibliotecas](https://ewertondcsilv.github.io/clojure-compiler/libraries.html)
+registra as versões upstream testadas, os namespaces exercitados e os bloqueios.
+Para a pre-release v0.0.6-alpha.1, documenta 15 bibliotecas cujos smoke tests produziram
+saídas idênticas byte a byte ao Clojure/JVM 1.12.5, incluindo rewrite-clj,
+tools.reader, test.check, core.unify, data.csv, data.json e math.combinatorics.
+Um smoke test bem-sucedido não demonstra a compatibilidade integral da biblioteca.
 
-| Caminho | Conteúdo |
+### Interoperabilidade opcional com Java
+
+Classes de host suportadas podem ser implementadas nativamente, sem JVM.
+Quando um programa precisa utilizar classes Java fora desse conjunto, uma
+ponte JNI opcional está disponível por meio de `--jvm-interop` e
+`--jvm-classpath CP`.
+
+Esse modo exige um JDK durante o build e acesso à biblioteca compartilhada da
+JVM e ao classpath relevante em tempo de execução; a JVM é carregada na
+primeira chamada Java. Sem a opção, o build nativo não inclui essa ponte.
+
+As classes do JDK emuladas nativamente ficam ativas por padrão e desativadas
+com `--jvm-interop`, quando a JVM fornece as classes reais;
+`--emulated-jdk-classes` e `--no-emulated-jdk-classes` substituem essa escolha.
+Trata-se de um limite deliberado de interoperabilidade, não de suporte
+genérico ao ecossistema Java nem de um requisito para programas Clojure comuns.
+
+Consulte a [ADR da integração Java](specs/adr/0024-transitive-native-compilation-and-jvm-boundary.md)
+e os [contratos de conformidade](specs/conformance/README.md) para os limites
+da implementação.
+
+## Desempenho
+
+O desempenho é avaliado com cargas Clojure determinísticas, saídas
+equivalentes, dados publicados e procedimentos de medição reproduzíveis.
+O projeto mantém suítes separadas para algoritmos e HTTP, permitindo medir
+características distintas da execução nativa.
+
+### Benchmarks de algoritmos
+
+A referência publicada em **31 de dezembro de 2026**, para o compilador
+[`68ba56e`](https://github.com/EwertonDCSilv/clojure-compiler/commit/68ba56e6566937a3af68aa32eee8220288410f3e),
+contém 98 cargas e 980 comparações com checksums equivalentes. O lado nativo
+foi medido em dez rodadas com escala 25; as medições da JVM foram reutilizadas
+da referência `12dc182` (Clojure 1.12.5, OpenJDK 21).
+O ambiente utilizou AMD Ryzen 5 8600G com Linux e os seletores padrão de
+otimização do Cranelift e da IR (`none`).
+
+| Suíte | Casos | Tempo de parede, nativo / JVM | Tempo de CPU, nativo / JVM | Pico de RSS mediano, nativo / JVM |
+| --- | ---: | ---: | ---: | ---: |
+| Cracking the Coding Interview | 60 | 1,77 / 22,39 s | 1,72 / 47,78 s | 2,0 / 120,1 MiB |
+| Cormen / CLRS | 30 | 5,40 / 16,20 s | 5,36 / 30,45 s | 5,0 / 273,0 MiB |
+| Exercism | 8 | 5,77 / 8,16 s | 5,75 / 11,88 s | 5,0 / 428,9 MiB |
+
+Os tempos de parede e CPU são totais das suítes calculados a partir das
+medianas por caso; a memória é a mediana do pico de RSS por processo.
+O tempo de execução inclui a inicialização do processo, não medindo apenas
+o desempenho da JVM em regime estável.
+
+Consulte o [catálogo de benchmarks](benchmarks/README.md), a
+[proveniência das medições](benchmarks/results/native-jvm-metadata.json) e o
+[painel interativo de benchmarks](https://ewertondcsilv.github.io/clojure-compiler/)
+para conhecer as cargas individuais, os perfis de execução e suas limitações.
+
+### HTTP nativo
+
+O [benchmark Protobuf server-driven UI](benchmarks/http/protobuf-ui/README.md)
+compara uma implementação HTTP nativa com a referência JVM executando o mesmo
+código-fonte da aplicação. Antes da medição, um gate de equivalência verifica
+o status, os cabeçalhos comparados e os bytes das respostas.
+
+Resultados publicados para a mesma revisão do compilador, com 32 conexões
+persistentes (mediana de cinco rodadas, loopback, perfil nativo `speed`/`safe` e
+referência JVM reutilizada de `12dc182`):
+
+| Métrica | Nativo | Referência JVM |
+| --- | ---: | ---: |
+| Vazão | 157.660 req/s | 35.061 req/s |
+| Latência P99 | 0,39 ms | 2,19 ms |
+| CPU por requisição | 6,3 µs | 40,8 µs |
+| Pico de memória anônima | 3,6 MiB | 164,3 MiB |
+
+São medições controladas de uma carga específica, não afirmações gerais sobre
+o Clojure/JVM, a capacidade HTTP em produção ou a superioridade de um runtime
+em todos os cenários.
+
+## Desenvolvimento e qualidade
+
+O projeto é organizado em torno de especificações, casos executáveis de
+conformidade, testes diferenciais, sanitizadores do runtime e gates de regressão.
+
+Na [validação de pre-release de 31 de dezembro de 2026](docs/SNAPSHOT.md),
+o candidato `68ba56e` passou pelo gate documentado com:
+
+- **1.660 casos ativos de conformidade aprovados**, de 1.706 casos catalogados
+  (28 falhas esperadas e 18 pendentes).
+- **124/129 cenários do reader (96,12%)** com evidência nativa ativa.
+- **113/129 cenários do reader (87,60%)** com igualdade estrita frente ao
+  oracle Clojure 1.12.5 na JVM.
+
+Esses números medem escopos diferentes. A cobertura do reader não equivale à
+compatibilidade total da linguagem, e a aprovação de um gate de pre-release
+não certifica a prontidão para produção.
+
+Comandos frequentes, a partir da raiz do repositório:
+
+```bash
+make help                  # Consultar os alvos disponíveis
+make quality               # Formatação, lint, documentação e testes
+make coverage              # Gates de cobertura
+make compatibility         # Matriz executável de compatibilidade A–E
+make reader-syntax-coverage
+make test-runtime-sanitize # Sanitizadores do runtime nativo
+make parity-baseline-check # Verifica a baseline de paridade bootstrap/AOT
+make benchmarks            # Cargas determinísticas nativas
+make benchmarks-compare    # Comparação nativo versus Clojure/JVM
+```
+
+A verificação de conformidade executa offline por padrão. O oracle JVM é
+uma operação de referência separada, utilizando artefatos com versões fixadas.
+Consulte a [estratégia de testes](specs/TESTING_STRATEGY.md), a
+[suíte de conformidade](specs/conformance/README.md) e a
+[metodologia de cobertura do reader](specs/conformance/READER_SYNTAX_COVERAGE.md).
+
+O projeto utiliza a branch `pre-release` para integração e a `master` para
+mudanças promovidas. Siga o [guia de contribuição](CONTRIBUTING.md) para os
+requisitos de validação, branches e revisão.
+
+## Direção do projeto
+
+As próximas etapas buscam aprofundar o compilador, em vez de simplesmente
+aumentar a quantidade de formas sintáticas aceitas:
+
+- **Paridade semântica:** alinhar a interpretação bootstrap, a avaliação de
+  macros, a execução nativa e a referência Clojure/JVM.
+- **Adoção no ecossistema:** ampliar a compatibilidade verificada com bibliotecas
+  compiladas a partir do código-fonte e reduzir os bloqueios de aplicações reais.
+- **Eficiência do runtime:** reduzir alocações, custo do coletor de lixo,
+  tempo de inicialização e código vinculado desnecessariamente por meio de
+  mudanças medidas.
+- **Otimização do compilador:** ampliar a IR verificada e a geração de código
+  nativo preservando o comportamento observável e evitando regressões.
+- **Serviços de rede:** evoluir o provedor HTTP nativo, o I/O, a concorrência e
+  a integração com o Pedestal original.
+- **Distribuição:** aprimorar releases versionadas, a publicação de imagens de
+  contêiner e a experiência de quem precisa apenas utilizar a ferramenta.
+
+Essas são prioridades de desenvolvimento, não compromissos de que todos os
+recursos estejam entregues. Acompanhe as [especificações](specs/README.md),
+o [roadmap Pedestal](specs/ROADMAP_PEDESTAL.md) e as
+[issues](https://github.com/EwertonDCSilv/clojure-compiler/issues) para conhecer
+o escopo e o estado de cada frente.
+
+## Documentação
+
+| Por onde começar | O que você encontrará |
 | --- | --- |
-| `cljn/io.clj`, `cljn/process.clj` | I/O nativo e contexto de processo |
-| `cljn/http/` | Modelo de requisição e resposta HTTP |
-| `cljn/pedestal/` | Roteamento, cadeia de interceptors, serviço e conector compatíveis com Pedestal |
-| `clojure/edn.clj` | Subconjunto suportado de `clojure.edn` |
-| `clojure/java/io.clj` | Native path-string `as-file` and UTF-8 `writer`; options and `resource` explicitly unsupported (#232) |
+| [Guia de uso](docs/usage.md) | CLI, instalação, organização das entradas e alvos do Makefile. |
+| [Guia de contêineres](docs/container.md) | Contrato da imagem, tags, publicação e verificação local. |
+| [Arquitetura](docs/architecture.md) | Componentes, runtime, GC e pipeline do compilador. |
+| [Snapshot auditado](docs/SNAPSHOT.md) | Evidências atuais e revisões medidas. |
+| [Especificações e ADRs](specs/README.md) | Contratos da linguagem, decisões técnicas e trabalho planejado. |
+| [Conformidade](specs/conformance/README.md) | Inventário executável e metodologia de compatibilidade. |
+| [Benchmarks](benchmarks/README.md) | Cargas, dados e metodologia de reprodução. |
+| [Changelog](CHANGELOG.md) | Mudanças por release e trabalho ainda não lançado. |
 
-### Testes, benchmarks e exemplos
+O repositório separa a implementação do compilador (`src/compiler/`), os
+namespaces Clojure nativos (`src/stdlib/`), os exemplos de uso (`examples/`),
+os testes (`tests/`) e as evidências de engenharia
+(`benchmarks/`, `specs/`, `docs/`).
 
-| Caminho | Finalidade |
-| --- | --- |
-| [`tests/conformance`](specs/conformance/README.md) | Fixtures dos níveis A (sintaxe) a E (ecossistema), checksums e oracle Clojure/JVM opcional |
-| `tests/differential/pedestal` | Comparação Nativo × JVM da cadeia de interceptors do Pedestal |
-| [`tests/upstream/pedestal`](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Corpus upstream fixado do Pedestal e bloqueios nativos reproduzíveis |
-| `tests/scripts` | Testes e fixtures dos scripts de `scripts/` |
-| [`benchmarks`](benchmarks/README.md) | Catálogo de desempenho, metodologia, geradores de gráficos e resultados publicados |
-| `examples` | Exemplos Clojure e cargas de desempenho |
+## Contribuições e licença
 
-Os testes unitários e de integração em Rust ficam junto de cada crate, em
-`src/compiler/<crate>/tests/`.
+Contribuições relacionadas à corretude, compatibilidade, arquitetura do
+compilador, desempenho do runtime, testes e documentação são bem-vindas.
+Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md) e consulte a especificação
+e os testes relevantes antes de propor uma mudança. As contribuições devem
+incluir evidências reproduzíveis e respeitar os contratos de compatibilidade
+e regressão do projeto.
 
-### Documentação e especificações
+Para relatar um problema, abra uma [issue no GitHub](https://github.com/EwertonDCSilv/clojure-compiler/issues)
+com a revisão do compilador, sistema operacional, arquitetura, comando
+executado, código Clojure mínimo e comportamento esperado versus observado.
 
-| Caminho | Finalidade |
-| --- | --- |
-| [`docs/`](docs/README.md) | Visão geral, uso, arquitetura, snapshot auditado e site (`index.html`) |
-| [`specs/`](specs/README.md) | Escopo da linguagem e da biblioteca, modelo de runtime e memória, planos e registro de riscos |
-| [`specs/adr/`](specs/adr) | Registros de decisões arquiteturais (ADRs) |
-| [`specs/conformance/`](specs/conformance/README.md) | Contrato de compatibilidade e catálogo de cobertura da sintaxe do reader |
-| [`CHANGELOG.md`](CHANGELOG.md) | Trabalho não publicado e histórico de releases |
-| [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md) | Roadmap do conector nativo Pedestal |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Fluxo de contribuição |
-
-### Ferramentas e automação para contribuidores
-
-| Caminho | Finalidade |
-| --- | --- |
-| [`Makefile`](Makefile) | Build, qualidade, testes, compatibilidade, benchmarks e instalação Linux (`make help`) |
-| `scripts/` | Scripts de lint, cobertura, documentação, higiene de arquivos, conformidade e página de benchmarks chamados pelo `make` |
-| `config/` | Baselines de cobertura e de tamanho de arquivos Rust aplicadas pelos gates de qualidade |
-| `.github/`, `.githooks/` | Workflow de CI, Dependabot, template de pull request e hooks Git locais |
-| [`AGENTS.md`](AGENTS.md), `.claude/`, `.agents/`, `.cursor/` | Instruções, regras e skills para contribuidores de IA |
-
-`target/`, `books/` e `osaca-analysis/` são diretórios locais, ignorados pelo Git, e não
-fazem parte da árvore publicada.
-
-## Limitações conhecidas
-
-- Este é um subconjunto de Clojure, não um substituto direto para Clojure/JVM.
-- A execução nativa compilada aceita doubles IEEE-754 boxeados e aritmética mista entre
-  fixnums e floats. Bignums, ratios e BigDecimal não existem.
-- Macros definidas pelo usuário, sequências lazy/infinitas, carregamento dinâmico de
-  namespaces e resolução geral de dependências não estão disponíveis no caminho
-  nativo. O carregamento estático de fontes locais multi-arquivo já é suportado.
-- `ex-info`, `ex-data` e `ex-message` compilados usam mapas nativos tagueados.
-  Os catches ainda são catch-all: hierarquia tipada, múltiplas cláusulas de catch
-  e conversão geral de falhas fatais em valores capturáveis permanecem
-  incompletos.
-- Multimétodos exigem uma função de dispatch explícita e suportam igualdade mais
-  `:default`; dispatch por hierarquia com `derive`/`isa?` ainda não existe.
-- O runtime nativo inclui streams padrão e em memória, arquivos textuais e binários,
-  paths, bytes, primitivas de filesystem, contexto do processo e leitura de dados em
-  runtime. O gate completo de I/O continua aberto porque APIs derivadas, opções EDN
-  completas e vários contratos de lifecycle/erro ainda estão incompletos.
-- A compilação nativa usa o host e invoca um linker C do sistema.
-- O GC é single-thread e não móvel. O rooting ainda é eager; uma fase planejada usará
-  liveness para posicionar roots nos safepoints de alocação.
-- Mapas/sets CHAMP, edit tokens de transients, `disj!`, `pop!` e invalidação depois de
-  `persistent!` continuam como trabalho futuro.
-- A interoperabilidade Java e bibliotecas do ecossistema JVM estão fora do runtime
-  nativo atual.
+O projeto declara o licenciamento duplo **MIT OR Apache-2.0**, conforme
+registrado no [Cargo.toml](Cargo.toml). Dependências de terceiros e fixtures
+upstream mantêm suas respectivas licenças.
