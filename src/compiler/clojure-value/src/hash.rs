@@ -57,7 +57,8 @@ pub(crate) fn trie_position(v: &Value) -> i64 {
 }
 
 /// `Util.hasheq` of `v`: the hash `clojure.core/hash` returns, and the
-/// key of the persistent maps and sets.
+/// key of the persistent maps and sets. A reified value with a hash identity
+/// hashes as its method did (#1367).
 pub fn hasheq(v: &Value) -> i32 {
     match v.unmeta() {
         Value::Nil => 0,
@@ -70,7 +71,10 @@ pub fn hasheq(v: &Value) -> i32 {
         Value::Symbol(name) => symbol_hasheq(name),
         Value::Keyword(name) => (symbol_hasheq(name) as u32).wrapping_add(GOLDEN) as i32,
         Value::Vector(items) => hash_ordered(items.iter()),
-        Value::Map(pairs) => hash_unordered(pairs.iter().map(|(k, v)| entry_hash(k, v))),
+        Value::Map(pairs) => match crate::reify_identity::identity_of(pairs) {
+            Some(identity) => crate::reify_identity::identity_hash(&identity),
+            None => hash_unordered(pairs.iter().map(|(k, v)| entry_hash(k, v))),
+        },
         Value::Set(items) => hash_unordered(items.iter().map(hasheq)),
         other @ Value::Host(object) => {
             crate::host::host_hash(object).unwrap_or_else(|| identity_hash(other))

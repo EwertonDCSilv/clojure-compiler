@@ -156,9 +156,27 @@ static int map_out_entry(void *ctx, Value k, Value v) {
     return 0;
 }
 
+static Value record_key(const Record *r, int64_t i); /* fwd (60_records_and_dispatch.c) */
+/* Append record `r` as `#Type{k v, ...}`: the fields in declaration order, then
+ * the extension entries, as the JVM's print-map of a record (ADR-0036), which
+ * never lifts a namespace. GC: values may run print-method hooks that collect;
+ * the caller roots `r`. */
+static void write_record(SB *b, const Record *r, int mode) {
+    sb_putc(b, '#');
+    if (obj_type(r->type_name) == T_KW) {
+        const Str *n = (const Str *)r->type_name;
+        sb_write(b, n->data, n->len);
+    }
+    MapOut o = {b, mode, 0, 1};
+    sb_putc(b, '{');
+    for (int64_t i = 0; i < r->n; i++) map_out_entry(&o, record_key(r, i), r->vals[i]);
+    if (r->map != NIL) map_visit(r->map, map_out_entry, &o);
+    sb_putc(b, '}');
+}
+
 /* Append map `m` as `{k v, ...}`, or as `#:ns{...}` when `lift` is set and
- * map_lift_prefix finds a shared namespace (#642). A record body passes
- * `lift` 0: the JVM prints records through print-map, which never lifts.
+ * map_lift_prefix finds a shared namespace (#642); write_record prints a
+ * record's body itself, without lifting.
  * GC: values may run print-method hooks that collect; `m` must be rooted by the
  * caller, which also keeps alive the key that `ns` points into. */
 static void write_map(SB *b, Value m, int mode, int lift) {
@@ -686,13 +704,7 @@ static void write_native(SB *b, Value v, int mode) {
             if (jvm_hooks.write) { jvm_hooks.write(b, ((JavaHandle *)v)->ref, mode); return; }
             sb_str(b, "#object[java]");
             return;
-        case T_RECORD: {
-            Record *r = (Record *)v;
-            sb_putc(b, '#');
-            if (obj_type(r->type_name) == T_KW) { Str *n = (Str *)r->type_name; sb_write(b, n->data, n->len); }
-            write_map(b, r->map, inner, 0);
-            return;
-        }
+        case T_RECORD: write_record(b, (const Record *)v, inner); return;
         case T_WRITER: write_writer(b, (const Writer *)v, mode); return;
         default: sb_str(b,"#<obj>");
     }

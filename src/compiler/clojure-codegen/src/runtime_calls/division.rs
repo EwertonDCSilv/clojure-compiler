@@ -18,16 +18,36 @@ impl FnGen<'_> {
     pub(crate) fn gen_division(&mut self, prim: Prim, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let (b, pb) = self.operand(&args[1])?;
-        let is_quot = prim == Prim::Quot;
-        let slow = if is_quot { self.rt.quot } else { self.rt.mod_ };
-        let result = match &args[1] {
+        let power_of_two = match &args[1] {
             Ast::Int(divisor) if *divisor > 0 && (*divisor as u64).is_power_of_two() => {
-                self.gen_power_two_div(a, b, *divisor, is_quot)
+                Some(*divisor)
             }
-            _ => self.gen_fix_div(a, b, is_quot, slow, true),
+            _ => None,
         };
+        let result = self.division_values(a, b, prim == Prim::Quot, power_of_two);
         self.gc_popn(pa as usize + pb as usize);
         Ok(result)
+    }
+
+    /// `quot` (`is_quot`) or `mod` of the evaluated `a` and `b`: by a shift or
+    /// a mask when `power_of_two` is the positive power-of-two literal
+    /// divisor, else by the guarded fixnum division, with the runtime call as
+    /// the slow path. Shared by the direct path and the IR backend (#1456).
+    ///
+    /// GC: the caller keeps `a` and `b` rooted; the slow path stores the
+    /// pending slow-path roots of the IR backend first.
+    pub(crate) fn division_values(
+        &mut self,
+        a: CValue,
+        b: CValue,
+        is_quot: bool,
+        power_of_two: Option<i64>,
+    ) -> CValue {
+        let slow = if is_quot { self.rt.quot } else { self.rt.mod_ };
+        match power_of_two {
+            Some(divisor) => self.gen_power_two_div(a, b, divisor, is_quot),
+            None => self.gen_fix_div(a, b, is_quot, slow, true),
+        }
     }
 
     /// Guards the dividend and lowers an exact positive power-of-two divisor.
@@ -50,6 +70,7 @@ impl FnGen<'_> {
         self.builder.ins().jump(merge, &[result.into()]);
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
+        self.store_slow_path_roots();
         let operation = if is_quot { self.rt.quot } else { self.rt.mod_ };
         let result = self.call2(operation, a, b);
         self.builder.ins().jump(merge, &[result.into()]);

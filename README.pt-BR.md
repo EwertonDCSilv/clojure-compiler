@@ -310,15 +310,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
   soluções é mantido separadamente pela suíte de conformidade.
 
-A referência Native × JVM publicada usa o compilador `12dc182`, medido em
-2026-12-25 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
+A referência Native × JVM publicada usa o compilador `68ba56e`, medido em
+2026-12-30 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
 fixa a revisão upstream `4a4c4fd`.
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 2,74 / 22,39 s | 2,61 / 47,79 s | 2,0 / 120,1 MiB |
-| Cormen/CLRS | 6,75 / 16,20 s | 6,67 / 30,45 s | 5,0 / 273,0 MiB |
-| Exercism | 7,24 / 8,16 s | 7,22 / 11,88 s | 5,0 / 428,9 MiB |
+| Cracking | 1,77 / 22,39 s | 1,72 / 47,79 s | 2,0 / 120,1 MiB |
+| Cormen/CLRS | 5,40 / 16,20 s | 5,36 / 30,45 s | 5,0 / 273,0 MiB |
+| Exercism | 5,77 / 8,16 s | 5,75 / 11,88 s | 5,0 / 428,9 MiB |
 
 Os 98 checksums coincidem. As medições foram refeitas com `make pre-release-check`: dez rodadas completas,
 980 comparações Native/JVM validadas, novos dados e 18 SVGs regenerados. A
@@ -377,7 +377,8 @@ Listados na ordem do pipeline. Os contratos de cada componente estão indexados 
 | `clojure-interp` | Interpretador de bootstrap usado por `eval`, `run` e pela infraestrutura de macros |
 | `clojure-analyzer` | Expansão de macros, resolução léxica, closures, `recur`, records, protocolos e análise de transients |
 | `clojure-ir` | IR escalar opcional com verificação (`--ir-opt safe`) |
-| `clojure-codegen` | Lowering Cranelift, frames de GC e emissão de objeto; o runtime C embutido fica em `runtime/` |
+| `clojure-ir-lower` | lowering AST → IR do programa inteiro, para toda construção do analisador (valores, controle de fluxo, chamadas, closures, chamadas de primitiva e testes de tipo, `try`, globais, registros e dispatch), e catálogo de primitivas; ainda não usado pelos builds |
+| `clojure-codegen` | Lowering Cranelift, frames de GC e emissão de objeto, mais o backend do IR, ainda não usado pelos builds; o runtime C embutido fica em `runtime/` |
 | `clojure-native-cli` | Comandos `read`, `eval`, `run` e `build`; embute o subconjunto compilado de `clojure.core` (`src/core_compiled.clj`) |
 | `clojure-test-support` | Runner de conformidade, schema de fixtures, oracle, checksums e relatórios |
 

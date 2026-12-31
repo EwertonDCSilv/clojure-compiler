@@ -16,7 +16,7 @@
 //! `true` under that ID, which `satisfies?` then finds.
 
 use crate::analysis::Analyzer;
-use crate::ast::{Ast, Dispatch, Function};
+use crate::ast::{Ast, Function};
 use crate::primitives::unsupported;
 use crate::top_level::{core_capability_mid, key_for, MethodDecl, MethodImpls};
 use clojure_diagnostics::Diagnostics;
@@ -180,18 +180,9 @@ fn implementation(
     let lambda = format!("__impl_{}", an.lam);
     an.lam += 1;
     let arity = methods[0].params.len();
-    an.functions.push(Function {
-        name: lambda.clone(),
-        methods,
-        local_count,
-        is_lambda: true,
-        dispatch: Dispatch::None,
-    });
-    Ok(Ast::MakeFn {
-        lambda,
-        arity,
-        captures,
-    })
+    let function = Function::of_methods(lambda.clone(), methods, local_count, true, Some(span));
+    an.functions.push(function);
+    Ok(Ast::make_fn(lambda, arity, captures, Some(span)))
 }
 
 #[cfg(test)]

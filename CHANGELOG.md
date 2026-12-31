@@ -8,6 +8,873 @@ tags.
 
 ## [Unreleased]
 
+### Added
+- `clojure-native build --print-build-config` prints the effective build
+  configuration, as `key=value` lines: the IR pipeline, the IR mode, the
+  experiment, the Cranelift level, the JVM bridge, the JDK emulation and the
+  arguments. It builds nothing (#1474). The benchmark runners record it for
+  each measured compiler. `cracking/run.sh --csv` (and so Cormen and
+  Exercism), `cormen/compare-ir.sh`, `lisp/compare.sh` and
+  `rewrite-clj/run.sh` write it with the compiler SHA-256 and the repository
+  state, `dirty` included, to `<raw>.metadata.txt`, and the reports summarize
+  it per side. A wrapper that injects `--ir-pipeline integral` therefore shows
+  up in the report, which before named only the revision.
+- ADR-0035 (#1169) proposes a non-moving young generation for the slab heap:
+  sticky mark bits, a 512-byte card-marking write barrier (`GC_WRITE`), promotion
+  at the first minor collection, and a mandatory `CLJN_GC_VERIFY` mode that checks
+  every minor collection against a full mark. Its prototype measured that 81% to 96%
+  of the marking in the GC-bound cases goes to objects that survived the previous
+  collection. Accepting it changes no collector behavior; #1173 and #1174 implement it.
+- `CLJN_GC_VERIFY=1` (#1173) checks the generational write barrier of ADR-0035: at
+  every minor collection it marks the heap again from scratch and stops with
+  `erro: CLJN_GC_VERIFY: barreira de escrita ausente` when the full mark reaches an
+  object the minor marking missed, naming its type and the type of an object that
+  holds it. The C harnesses run under `CLJN_GC_STRESS=1 CLJN_GC_VERIFY=1` too.
+- `scripts/perf-compare-table.py` and `scripts/perf-compare-charts.py` (#1174) compare
+  three compilers case by case from recorded benchmark data: master (a recorded A/B),
+  a base candidate and a candidate. The table gives one Markdown row per case of the
+  five suites, with instructions, CPU and maximum RSS of each side, the candidate's
+  change against the other two, its output against the base and its gate D72 verdict.
+  The charts draw one PNG per suite with both changes per case (matplotlib). Nothing
+  is aggregated. `make perf-compare` (or `perf-compare-table`, `perf-compare-charts`)
+  runs them with `PERF_MASTER_DIR`, `PERF_BASE_DIR`, `PERF_CANDIDATE_DIR`, the
+  `PERF_CONFIG_*` texts and `PERF_COMPARE_OUT` (default `target/perf-compare`);
+  `PERF_COMPARE_PYTHON` names an interpreter with matplotlib.
+  `make test-perf-compare` runs their unit contracts.
+- `make gc-write-inventory` and `make gc-write-inventory-check` (#1173) scan the C
+  runtime for stores of a Value into a heap object. The check fails on a store that
+  does not go through `GC_WRITE`, `GC_INIT` or `GC_DIRTY`, and keeps
+  `config/gc-write-inventory.tsv` current: 32 barrier stores, 130 stores that need
+  none and 5 dirtied aliases or nodes. `make test` runs the check and its unit contracts.
+- `clojure-native build --ir-pipeline integral` (#508), a diagnostic flag that the
+  help does not list, compiles the whole program, compiled core included, through
+  the IR lowering and the IR backend, with no pass. No default and no public mode
+  changes: `--ir-opt none` and `safe` keep the direct emitter.
+  - A lowering failure fails the build with `E0120` (`modo IR integral: …`) and
+    writes no object. There is no fallback to the direct emitter.
+  - The flag rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`, which it
+    would otherwise ignore.
+  - The conformance runner forwards `--ir-pipeline` to every native build.
+  - Conformance gives the same result in `none`, `integral`, and `safe`: 1642 of
+    1642 active cases pass, 28 xfail fail as declared, and there is no unexpected
+    pass. A CLI test checks that the integral executable carries the IR backend's
+    `__cljn_ir_main` and prints what the direct one prints, also under GC stress.
+- The IR backend compiles whole programs (#1446). `--ir-pipeline integral` selects
+  the backend (#508).
+  - `compile_ir_program` adds the process entry `main`, which does what the direct
+    path's does.
+  - The backend compiles variadic methods, private entries, and protocol and
+    multimethod dispatch stubs.
+  - A `.clj` program with closures, several arities, variadic functions, protocols,
+    a record, a multimethod, and a global compiles without the AST emitter. It
+    prints the same output as the direct path, also under GC stress. Arity,
+    protocol, and multimethod errors also match the direct path's.
+- The IR backend compiles runtime calls, heap constants, and `def` globals (#1445).
+  No build uses the backend yet.
+  - A `RuntimeCall` calls its `runtime/abi.tsv` import, with unboxed counts and flag
+    words as machine words. The backend rejects a symbol, argument count, or effect
+    set that the ABI does not declare, before emitting anything.
+  - A heap constant uses the direct path's literal code and constant cache, and a
+    global uses its `cljn_global_get` and `cljn_global_set`.
+  - Every primitive of the catalog now compiles in the backend. A C harness, also
+    under GC stress, runs constant and computed collection literals, lookups,
+    `str`, and globals, and the bounds and type errors match the runtime
+    function's.
+- The IR backend compiles calls and closures (#1444). No build uses the backend yet.
+  - `Call`, `CallValue`, `Apply`, `FunctionRef`, `MakeClosure`, and `Capture` emit
+    the direct path's runtime calls, with every call argument on the shadow stack.
+  - A C harness, also under GC stress, checks direct and recursive calls, function
+    values, a keyword called on a map, `apply`, and closures over fixnum and heap
+    captures, and that arity and non-callable errors are the runtime's.
+  - Runtime calls, heap constants, and globals (#1445) and private entries,
+    variadic methods, and dispatch stubs (#1446) remain outside the backend.
+- The IR backend roots heap values live across safepoints (#507). No build uses
+  the backend yet.
+  - It plans roots with `plan_roots`, and the strict verifier must prove the plan.
+  - It enters one shadow-stack frame in the entry, stores each value in its slot
+    after its definition, and leaves the frame at every return.
+  - It no longer limits a function to values its caller already roots. A C harness
+    under GC stress checks a heap value live across an allocation it is not an
+    operand of, and a loop-carried accumulator.
+  - Constructs still outside the backend now name the slices of #506: #1444, #1445,
+    and #1446.
+- The optimization IR gains the pure `TypeTest` instruction (#1441). `map?`, the
+  persistent-vector test, and the host-object test lower to it, so every analyzer
+  construct now lowers. No build uses the lowering or the backend yet.
+  - The verifier requires a tagged operand and an immediate boolean result.
+  - The IR backend emits the direct path's inline test, which now shares its code
+    with the backend. A C harness checks every map type, a vector, a host object,
+    nil, and a fixnum against `cljn_mapp` and `cljn_vectorp`.
+- `clojure-codegen` compiles a verified IR module to an object for the scalar subset
+  (#505), without the AST emitter. No build uses the backend yet.
+  - It covers blocks and their parameters, constants, checked fixnum arithmetic and
+    comparison, `=`, `not`, branches, `return`, `throw`, and the arity dispatch of the
+    generic entry.
+  - Each checked operation keeps the direct path's runtime slow path, such as
+    `cljn_add` on an overflow; the IR does not model that edge.
+  - Any other construct is a diagnostic naming the issue that owns it, and nothing is
+    emitted. Without root frames (#507), only values the caller already roots may stay
+    live across a slow path.
+- `clojure-ir-lower` lowers `def` globals, records, method registrations, and protocol
+  and multimethod stubs (#504). No build uses the lowering yet, and every analyzer
+  construct except the three inline tag tests (#1441) now lowers.
+  - Globals initialize in source order. Every read is a state read, never a constant.
+  - A record builds its field map and then `cljn_make_record`, as the direct path does.
+  - Registrations declare every effect, so they keep their order around the calls
+    whose dispatch they change.
+  - A stub is a single entry block that forwards to the runtime dispatcher.
+- `clojure-ir-lower` lowers `try`, `catch`, and `finally` (#503). No build uses the
+  lowering yet.
+  - As on the direct path, the analyzer's three thunks become closures, a missing
+    clause is nil, and the operation is the runtime call `cljn_try` with every effect.
+  - The runtime keeps owning the handler, the frame base, and the thrown value. The
+    caller roots the closures and every heap value live across the call.
+- `runtime/abi.tsv` gains a sixth column with each function's throw, I/O, and state
+  effects (#502). Generated code is unchanged.
+  - `make runtime-abi-gc` derives it from the runtime's call graph, together with the
+    `gc` column, and `make runtime-abi` fails when it is stale.
+  - The optimization IR requires every runtime call to declare at least these effects.
+    The columns are lower bounds: a function's mutation of a heap object it receives
+    is declared by the primitive catalog.
+  - 18 catalog rows now declare the effects that the graph derives for their symbols,
+    such as every effect for `cons`, `compare`, and `vector`, and I/O for `rand`.
+- `clojure-ir-lower` lowers primitive calls and computed collection literals through
+  the primitive catalog (#1435). No build uses the lowering yet.
+  - Each operation becomes runtime calls of its row's symbols, in the direct path's
+    order, without inline fast paths: variadic arithmetic folds from the left, and
+    printing evaluates every argument first.
+  - Vector, set, and map literals with a computed item build their collection with
+    the direct path's uniqueness flags.
+  - The three inline tag tests without a runtime symbol remain owned by #505.
+  - The catalog rows of `print`, `println`, and `prn` now list the symbols the
+    direct path calls.
+- `clojure-ir-lower` lowers calls, function values, closures, and captures (#501).
+  No build uses the lowering yet.
+  - Lowered: direct calls through the generic entry (including a function calling
+    itself), calls of function values, `apply`, references to functions, closures,
+    and capture reads.
+  - The callee is evaluated first, then the arguments from left to right.
+  - Arity and callability stay checked at run time, and the called function builds
+    any rest sequence.
+  - A capture outside a closure, or a call naming no function of the program, is a
+    lowering error.
+- `clojure-ir-lower` catalogs all 242 concrete primitive operations (#500).
+  - Each operation has one descriptor: accepted arity, result fact, minimum effects,
+    error class, and the direct backend's path (runtime call, call chosen by arity,
+    inline fast path that keeps its slow-path symbols, call sequence, or control).
+  - An operation without a descriptor does not compile. Codegen tests check every
+    descriptor against `runtime/abi.tsv`, the direct path's result facts, and the
+    symbols each operation actually imports.
+  - Calls of primitives and collection literals with computed items now name #1435
+    as the issue that owns their lowering, and `MakeRecord` names #504.
+- New crate `clojure-ir-lower` lowers whole analyzer programs into the optimization
+  IR (#499). No build uses it yet.
+  - Lowered: literals (fixnums, booleans and nil as immediates; other literals,
+    including constant collections, through the module constant pool), locals,
+    `do`, `let`, `if`, `loop`, `recur`, `throw`, method parameters with arity
+    dispatch, and `main`.
+  - Any other construct is an error that names the issue owning its lowering. No
+    partial module is returned.
+- The optimization IR proves its GC root plan (#498).
+  - Root planning stores each rooted value in its slot right after its
+    definition: after the instruction, at the start of the block for a block
+    parameter, and after the landing's state restore for a thrown value.
+  - The strict verifier rejects a value live across a safepoint whose slot may
+    not hold it on some path, unwind edges included. It also rejects a store into
+    another value's slot.
+  - The result of a call no longer needs a root for the call itself.
+  - A deterministic generator checks 300 random functions with branches and
+    loops that carry heap values.
+- The optimization IR models exceptions with explicit CFG edges (#497).
+  - An `Invoke` terminator wraps a call that can throw and has a normal edge and
+    an unwind edge.
+  - Try regions save the runtime handler state on entry (`SaveState`). Their
+    landing block restores it (`RestoreState`), so a nested `finally` rethrows to
+    the outer landing.
+  - The verifier rejects a throwing instruction or a `Throw` inside a region, an
+    edge into the middle of a region, and a value that is live across an invoke
+    safepoint without a root.
+  - Removing a dead try also removes its region.
+  - Codegen injects a runtime-effect table built from `runtime/abi.tsv` into the
+    IR. An allocating runtime call that is declared pure is rejected.
+- The optimization IR models whole programs (#496). A `Module` now holds the
+  heap-constant pool, the number of globals, and the program entry.
+  - A Clojure function is one IR function. Its entry ends in `ArityDispatch` over
+    one block per method, or in `ForwardDispatch` for a protocol or multimethod
+    stub.
+  - New instructions: `Call`, `CallValue`, `Apply`, `MakeClosure`, `Capture`,
+    `FunctionRef`, `GlobalRead`, `GlobalDefine`, and `LoadConstant`.
+  - A private ADR-0015 entry is a separate function, reachable only by a direct
+    call.
+  - `verify_module` checks every function, constant, and global reference, the
+    JVM arity rules, and that no unboxed value crosses a tagged boundary.
+  - No AST lowering uses the new model yet, so the generated code is unchanged.
+- ADR-0034 (#491, **Proposed**) plans the migration to the optimization IR:
+  complete the whole-function IR behind `--ir-opt safe`, admit each pass by a
+  fixed rule, and change the default only after a versioned gate and maintainer
+  approval. It fixes compile budgets against `--ir-opt none` (compiler
+  instructions ≤ 1.10× in total and ≤ 1.15× per program, RSS ≤ 1.10×, executable
+  size ≤ 1.00×) and an HTTP no-regression rule. The direct path is frozen once the
+  integral IR mode lands, and removed after one release with no open IR-only
+  critical defect. After that, `--ir-opt none` selects the IR without optional
+  passes. No default changes now.
+- `clojure-native build --ir-opt safe --ir-dump ARQUIVO` writes the optimization IR
+  of each scalar island folded from a primitive call (#494). Each record shows the
+  source function, the input IR and the IR after each safe pass, root planning
+  included. An unchanged pass shows as a header only. `--ir-dump-fn NOME` keeps one
+  function, as `ns/name` or by linkage symbol. The dump is deterministic and the
+  executable is byte-identical with and without it. Without `--ir-opt safe` the
+  build stops with `--ir-dump requer --ir-opt safe`. `clojure_ir` gains
+  `run_safe_pipeline_observed`, and `clojure_codegen` gains
+  `compile_program_with_ir_dump` and `CompiledObject::ir_dump`.
+- `make lisp-bench` measures 20 classic Lisp programs (#1158) against SBCL 2.2.9,
+  generic and typed, and C `-O2`: the 2026-12-23 baseline, six Gabriel benchmarks
+  and four Benchmarks Game programs. Every version must print the same text. The
+  run counts user-space instructions, CPU time and maximum RSS on one fixed CPU, and
+  writes the per-program Native/SBCL ratios and their geometric means to
+  `benchmarks/lisp/results/report.md`. SBCL runs in a Docker image pinned by digest
+  and package version; `make test-lisp-bench` tests the report offline.
+- `make lisp-bench-ab` compares a control and a candidate build on the lisp-bench
+  programs (#1159), in alternated pairs on one CPU. It fails when the outputs
+  differ, when any case regresses in user-space instructions beyond its noise, or
+  when the candidate misses the milestone named by `--milestone`. Milestone
+  targets come from `benchmarks/lisp/milestones.tsv`, in instructions against
+  SBCL generic. Time is reported without failing the run. `--cormen-report`
+  appends the Cormen IR A/B to the same report. Comparing a build with itself
+  under the same options requires `--aa`.
+- `make lisp-structure` checks a structural baseline of the lisp-bench programs
+  (#492), in `benchmarks/lisp/structure/baseline.tsv`. The baseline holds x86-64
+  sentinels per program function, with lambdas and compiled core summed, plus the
+  portable `--ir-stats` counters and the linked runtime modules. The check fails
+  when a row grows beyond its limit in `structure/metrics.tsv`, when a function
+  symbol disappears, or when the toolchain, target or build options differ. It
+  never rewrites the baseline; `make lisp-structure-baseline` regenerates it
+  explicitly.
+- `make rewrite-clj-bench` runs 24 extreme rewrite-clj cases (#1389), as
+  versioned in `benchmarks/rewrite-clj/`. The suite includes the rewrite-clj
+  sources pinned at upstream `d6346fb`, the vendored `clojure.zip` and
+  tools.reader, and the JVM reference output of every case. Each run first checks
+  `manifest.json`, which pins every input, the reference outputs and the four JVM
+  jars. It then requires every case to match its reference byte for byte, and
+  measures wall time, instructions, CPU time and maximum RSS per process; `--jvm`
+  and `--bb` add those engines. `make rewrite-clj-bench-ab` is the A/B of two
+  native builds through the lisp-bench gate. That gate's `--suite` option names
+  the suite in the report title, and the report omits the SBCL and baseline
+  milestone lines when the suite has no such data. The file-hygiene check keeps the
+  original whitespace of the suite's pinned sources and reference outputs.
+- `scripts/asm-patterns.py` counts stores to the `gc_sp` global
+  (`gc_sp_stores`) and to the shadow stack (`gc_stack_stores`). It also counts
+  register calls whose target symbol is known (`icall_known`), and calls to
+  `cljn_check_arity` made through a register.
+- `runtime/abi.tsv` has a fifth column with the GC effect of each runtime function
+  (#1263): `alloc` when the function can reach `obj_alloc` or `gc_collect`, or makes
+  an indirect call, and `noalloc` otherwise (94 of the 281 functions). `make
+  runtime-abi-gc` derives the column from the runtime's call graph, and `make
+  runtime-abi` and `make runtime-inventory-check` fail when it is stale. Codegen
+  asserts that the calls it emits while values are unrooted (`cljn_set_push`,
+  `cljn_map_set`, `cljn_intp`) are `noalloc`. Generated code does not change.
+- The build-time interpreter has sorted maps and sets (#1392): `sorted-map`,
+  `sorted-set`, `sorted?`, and the compiled core's `sorted-map-by` and
+  `sorted-set-by`, ordered by `compare` or by a comparator read as
+  `clojure.lang.AFunction.compare` reads it. They print, hash, compare and
+  iterate in key order; `assoc`, `dissoc`, `conj`, `disj`, `get`,
+  `contains?`, `empty`, `rseq` and `.comparator` keep the order and the
+  metadata, `class` names `PersistentTreeMap` and `PersistentTreeSet`, and
+  `instance?` accepts `clojure.lang.Sorted`. Keys the comparator finds equal
+  are one key, and a key without a value throws the JVM's
+  `IllegalArgumentException`. `disj` keeps a set's metadata, and any
+  function is a `java.util.Comparator`. An update copies the collection in
+  linear time, where the JVM copies O(log n) tree nodes.
+  The parity baseline records 600 agreeing cases (580 before): 20 cases that
+  stopped at `sorted-map` or `sorted-set` agree on the three engines, and the
+  other 8 stop at a later cause, now filed under #1253, #1394 or #1397.
+
+### Changed
+
+- The project site marks release 0.0.6-alpha.1. Its release badge compares
+  versions as SemVer, so a pre-release tag such as `v0.0.6-alpha.1` is valid
+  and orders before its release.
+  The libraries page names the compendium run of compiler `68ba56e`: the
+  same 15 libraries print output identical to Clojure 1.12.5 on the JVM, the
+  other 35 projects stop at the same first diagnostic, and the native binaries
+  of 7 of the 15 are smaller (rewrite-clj from 5.9 to 5.0 MiB).
+
+- Split collection metadata and sequence operations into focused core runtime
+  fragments without changing their ABI or function bodies (#1431).
+
+- A finite `range` is a lazy seq realized 32 items at a time, as the JVM's
+  chunked ranges, instead of a list built eagerly (#1509). A walk over a
+  range of millions of items in the function that creates it keeps a
+  constant peak resident set (320 MB before for 5 million items), and the
+  items, their types and the printed form are the JVM's; `list?` of a
+  non-empty range is now false, as on the JVM.
+- Three changes cut the generated code of `--ir-pipeline integral` (#1463, #1464,
+  #1465):
+  - A checked fixnum comparison that only its block's branch uses, also through
+    a one-argument `not`, which the IR now lowers to its `Unary` `not`, is fused
+    into the branch (#1463). The fast path is one compare and a branch, and the
+    runtime comparison stays the slow path, without materializing a boolean.
+  - An argument of a direct call to a tagged function, of `CallValue` or `Apply`,
+    or an item of `VectorOf`, is on the shadow stack while the call runs, so it
+    no longer needs a root slot there (#1464). `Function` records these callees in
+    `argv_callees`, which `verify_module` checks.
+  - Root slots are colored by interference: values never live at the same point
+    share a slot, and the verifier rejects two values of one slot live at the same
+    safepoint (#1465). A slow-path store or clear that a later hot safepoint of the
+    block repeats becomes one full store or clear, where a safepoint is hot unless
+    it is a checked operation whose operands are not known to be boxed numbers.
+  - On the lisp-bench, instructions against the direct path go from a 1.012× to a
+    0.960× geometric mean: `tak` 1.21× to 0.90×, `fib` 1.10× to 0.96×, `float`
+    1.11× to 1.01×, and no program does worse than before. `binary-trees` peaks at
+    169 MB, as before.
+- The IR builds a computed vector of up to 32 items, literal or `vector`, as one
+  `VectorOf` instruction, whose final lowering calls `cljn_vec_of` over the items
+  spilled to the shadow stack, as the direct path does (#1458). It used to build
+  every vector through a transient.
+  - The lisp-bench `binary-trees` program runs 18.3 G instructions under
+    `--ir-pipeline integral`, down from 29.7 G (direct path: 18.2 G), in 1.77 s
+    instead of 4.63 s.
+- The IR lowers the primitives `unchecked-inc`, `quot`, `mod`, `max`, `min`,
+  `count`, two-argument `nth`, and `zero?` as a new `InlineCall` instruction
+  (#1456). A power-of-two literal divisor keeps the direct path's shift or mask.
+  - The IR backend emits the direct path's fast path through the same helpers,
+    with the runtime call as the slow path, and stores live heap values only there.
+  - The lisp-bench `vec` program runs 1.74 G instructions under
+    `--ir-pipeline integral`, down from 2.07 G (direct path: 1.72 G).
+- The IR lowers direct calls to the compiled-core arities that have an inline fast
+  path on the direct path as a new `CoreFast` instruction (#1455). These are the
+  bit operations and shifts, `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`,
+  `integer?`, `reduced?`, `some?`, `true?`, `false?`, and `.charAt`.
+  - The IR backend emits the same fast path through the direct path's helpers,
+    and stores live heap values only on the slow path.
+  - The lisp-bench `loop` program runs 9.6 G instructions under
+    `--ir-pipeline integral`, down from 55.8 G.
+- The IR lowering turns the checked fixnum arithmetic and comparison of `+`, `-`,
+  `*`, `inc`, `dec`, `<`, `<=`, `>`, `>=`, and `=` into checked `Unary`/`Binary`
+  instructions (#1452), instead of runtime calls. The integral pipeline therefore
+  takes the inline fixnum fast path of the direct one, and stores live heap values
+  only on the slow path.
+- The IR root plan stores heap values as late as it can (#510). A path without a
+  safepoint stores nothing.
+  - An argument that the generic entry loads from `argv` gets no slot, because the
+    caller roots `argv` for the whole call. The rest list of a variadic method and
+    the values of a private entry keep theirs.
+  - A value is stored right before each safepoint that needs it. A value that a
+    loop needs but defines outside the loop is still stored once, after its
+    definition.
+  - At a checked `Unary` or `Binary`, the new `SlowPathRootStore` stores the value
+    on the slow path only, which is the operation's only safepoint. The lowering
+    does not produce these operations yet, so for now this applies only to
+    hand-built IR (D62).
+  - The strict verifier proves the new placement, and the integral pipeline
+    survives GC stress with heap values in one branch, arguments, captures,
+    results, `finally`, and loops.
+
+- Native executables built on x86-64 require a CPU with POPCNT: on one
+  without it they exit with status 1 and the diagnostic `erro: este processador
+  não tem a extensão POPCNT, que este binário exige (x86-64 com POPCNT,
+  ADR-0032)` instead of running (#1381, ADR-0032).
+- `Ast::MakeFn`, `Ast::DefGlobal`, `Function` and `FnMethod` carry the span of
+  their source form (#1405). A function takes the span of its `fn`, `defn`,
+  `defrecord`, `defprotocol`, `defmulti`, `defmethod` or `extend-type` form.
+  Each arity of a multi-arity `fn` takes the span of its own `([params] ...)`
+  list, and a single-arity `fn` takes the span of the whole form.
+  Compiler-synthesized lambdas (primitive values) have none. The IR `Function`
+  gains a span (`FunctionBuilder::set_span`), which `print_module` writes in the
+  header as `fn name @source:start..end {`. The generated code does not change:
+  the 20 lisp-bench executables are byte for byte identical to master's.
+- `Ast::Call`, `Ast::CallValue` and `Ast::Apply` carry the span of their
+  source form, and the scalar IR lowering copies it to the instruction it emits,
+  which used to have no span (#493). Calls that the analyzer lowers from a form
+  (including `try`, `with-out-str`, `set!`, regex literals and `get-method`) get
+  that form's span. A call inside a macro expansion keeps the span of its own
+  form. Compiler-synthesized calls have none. Rewrites keep the span of the node
+  they rebuild. The generated code does not change: the 20 lisp-bench
+  executables are byte for byte identical to master's.
+- The parity baseline no longer files every unresolved interpreter symbol under
+  #1197, whose compiled-core tranche is delivered. `parity/causes.tsv` sends the
+  73 remaining bootstrap gaps to issues of their own: sorted collections (#1392,
+  28 cases), `*file*`, `*in*` and `getenv` (#1393, 15), namespace introspection
+  (#1394, 4), `promise`, `agent`, `time`, `print-dup` and `re-matcher` (#1395, 6),
+  `read-string`, `format`, `apply` and coercion errors (#1396, 11), and the
+  remaining causes (#1397, 9), which is now the default for an unresolved symbol.
+  Every case keeps its class and engine results.
+- Patterns that match `Ast::Call`, `Ast::CallValue`, `Ast::Apply`,
+  `Ast::MakeFn` or `Ast::DefGlobal` now end in `..`, so a new field on those
+  variants only touches their constructors. The scalar IR lowering takes the
+  primitive-to-operation tables and the result representation out of
+  `lower_primitive` (70 to 42 lines), and `Function`, `FnMethod`, `Dispatch` and
+  `Program` move from `ast.rs` to `ast/function.rs` (789 to 703 lines), keeping
+  their public paths. This prepares the source spans of #493 and #1405 and
+  changes no behavior: the 20 lisp-bench executables are byte for byte identical
+  to master's.
+- `clojure-native build` parses its arguments in `build_args.rs`, which returns
+  the message of the first invalid argument instead of printing it, and writes
+  its reports through `build_reports::write_requested` (`cmd_build` 255 to 149
+  lines). This prepares `--ir-dump` (#494) and changes no behavior: every
+  message, exit code and output of a 20-case argument and report matrix is byte
+  for byte identical (#1411).
+
+### Fixed
+- A conformance matrix that exports `CLJN_GC_STRESS=1` for every case no
+  longer times out on the six cases too large for a collection at every
+  safepoint (#1479). Before, `lazy-for-large`, `lazy-concat-family-large`,
+  `lazy-sequence-functions-million-items`, `variadic-str-linear`,
+  `clojure-string/join-linear` and `shell-and-process` timed out. They now
+  declare `gc_stress_exempt = true`, which drops the inherited variable, and
+  each run is reported as `GC-STRESS EXEMPT <id> [<engine>/<context>]` and as
+  `gc_stress_exempted` in `report.json`, schema version 4. Each case has a
+  `-stress` sibling with the same code on a smaller input and
+  `gc_stress = true`, which runs in 0.3–3.2 s under stress on both pipelines.
+- The bootstrap interpreter now agrees with the JVM and with compiled code in
+  four cases (#1521):
+  - `subvec` truncates fractional indices.
+  - A non-empty vector literal whose items are all constants evaluates to
+    one object, so `(identical? (f) (f))` holds. These vectors are cached
+    apart from the macro expansions, so they never evict one, and `[]` is
+    not cached; the `macro-body` build of `lazy-concat-family-large` stays
+    within its 60 s limit.
+  - `next` and `cons` on a value that is not seqable throw
+    `IllegalArgumentException`.
+  - Calling a value that is not a function throws `ClassCastException`.
+
+  `subvec-native-copy`, `local-tuple-and-record-reads`,
+  `next-inline-cons-steps` and `reduce-reduced-and-callables` are now
+  `agree` in the parity baseline.
+- `(- x)` now negates a double as the JVM's `Numbers.minus(x)` does (#1506).
+  `(- 0.0)` gives `-0.0` and `(- -0.0)` gives `0.0` on both pipelines.
+  Both lower one-argument `-` as `(* -1 x)`, where they used to compute
+  `(- 0 x)`, which gave `0.0`. A fixnum still overflows at `Long/MIN_VALUE`
+  with "long overflow", and a ratio, BigInt or BigDecimal keeps its type and
+  scale. The new fixture `unary-minus-negation` checks this.
+- On the direct pipeline, `/` now treats a `let` or `loop` local bound to a
+  double as a static double, as the JVM's compiler and the integral pipeline
+  do (#1508). `(let [d (* x 1.0)] (/ d 0))` gives `##Inf`; it used to throw
+  ArithmeticException "Divide by zero". A loop slot counts when its
+  initializer and every `recur` of the loop pass a double. A local of
+  unknown type, such as `(identity 1.0)`, still throws. The new fixture
+  `double-local-division` checks this.
+
+- On the integral pipeline, `(apply f s)` no longer keeps the realized `s`
+  alive while `f` runs (#1469). Root planning gave the spread sequence a root
+  slot, though `cljn_spread_args` roots what it forces and pushes the items as
+  the arguments. `(apply str (repeat n "s"))` with a million items peaked at
+  75.6 MB against 49.4 MB on the direct pipeline, and now matches it; the
+  rewrite-clj `long-string-1m` and `long-tokens` cases went from 89.1 and
+  24.0 MB to 68.0 and 16.5 MB, the direct pipeline's 68.1 and 16.7 MB.
+- In the direct pipeline, a function without a frame (no heap local and an
+  immediate result) that makes calls restores the shadow-stack pointer when it
+  returns (#1513). The caller reloaded the pointer its last callee left, two or
+  more slots above its own pushes, so `[true (h)]` with `(defn h [] (reset! a 7)
+  42)` printed `[7 42]`, and `future-outcome` read the pushed function as its
+  success flag. The integral pipeline already published the pointer (#507).
+- The direct pipeline clears the root slots of dead locals (#1511): at a call in
+  tail position, after its arguments are on the shadow stack, every local slot;
+  at the entry of a `loop` in tail position, the slots of the locals its body
+  does not read. A parameter read only by a `loop` initializer and `reduce`'s
+  `coll` no longer keep the head of the walked seq alive: 5 million items of
+  `(take n (iterate inc 0))` stay under 32 MB (547 MB before at 4 million).
+- On the integral pipeline, an argument that is dead before a loop or a tail call
+  no longer keeps the head of the walked seq alive through the caller's `argv`
+  (#1514). The IR reads arguments from `argv` without copying them, so it released
+  `argv` only when no argument crossed a safepoint. It now stores nil in the word
+  of each dead argument at a loop entry and before a tail call (`ArgvClear`),
+  which the strict verifier proves. A parameter read only by a `loop` initializer
+  and `reduce`'s `coll` walk 5 million items of `(take n (iterate inc 0))` under
+  32 MB, against 691 MB before. A call that is neither in tail position nor in a
+  loop gets no store. Neither does a runtime operation in tail position such as
+  `cons`, nor a tail call of the function itself.
+- A lazy seq passed to a function and walked by the callee is no longer kept
+  alive by the caller's argument slots (#1510). A generic entry now consumes its
+  `argv`: once the arguments are bound it stores nil in it, on the direct path
+  when the body has a `loop`, a `recur` or a call of a function, and in the IR
+  when no argument it reads from `argv` is live at a safepoint and some
+  safepoint is more than an arithmetic slow path (`Function::releases_argv`).
+  `cljn_multi_call` passes the dispatch function a copy of `argv`. Walking 5 million items of
+  `(take n (iterate inc 0))` with `recur` in the callee peaked at 691 MB before
+  and now stays under 32 MB.
+- Division by zero with a double operand no longer ends the program (#1473),
+  and follows the JVM's static types. With an operand that is statically a
+  double (a literal or arithmetic over one, and in the integral pipeline also
+  a double `let` or `loop` local), `/` gives `##Inf`, `##-Inf` or `##NaN`.
+  With two operands of unknown type, such as fn parameters, `apply` or
+  `reduce`, a zero divisor throws the catchable ArithmeticException "Divide by
+  zero", and a NaN operand gives NaN first. On the direct pipeline a double
+  local is not yet static (#1508). The runtime adds `cljn_div_double` and
+  drops `cljn_double_div_bits`.
+- `dissoc` of a declared field of a record returns a plain map of the other
+  entries, keeping the metadata, as on the JVM, instead of throwing
+  `ClassCastException` (#1177). `count` of a record with more than eight
+  entries counts them all.
+- A set literal of distinct constants, such as `'#{a b}`, is one object per
+  site, as on the JVM: `identical?` of two evaluations of the same literal is
+  true (#1477).
+- `subvec` throws `IndexOutOfBoundsException` for bounds outside
+  0 <= start <= end <= count, as on the JVM, instead of an `ex-info` with
+  `:kind :index-out-of-bounds`. A `double` or bigint bound is
+  truncated to a long, as the JVM's int cast does, instead of ending the
+  program with "nth: índice deve ser inteiro" (#1478).
+- Under `--ir-pipeline integral`, a function without root slots that calls a
+  tagged function through `argv` no longer leaves that call's arguments on the
+  shadow stack when it returns. The IR backend now stores its cached `gc_sp` at
+  every return of such a function, as leaving a frame does. Before, every call
+  leaked the pushed arguments, and the slots kept their objects alive: the
+  Cormen `04-bellman-ford` at scale 25 peaked at 129 MB instead of 5 MB, and a
+  loop of two million calls of `(defn total [v] (reduce + 0 v))` overflowed
+  the shadow stack. #1464 had left more functions without slots. The bug itself
+  dates from #508.
+- The IR root plan no longer keeps dead heap objects reachable through its frame
+  slots (#1457). After placing the stores, planning stores nil into each slot whose
+  value is dead at the next safepoint, on the slow path only at a checked
+  operation, and the strict verifier proves that no safepoint retains a dead value.
+  On the lisp-bench under `--ir-pipeline integral`:
+  - `binary-trees` peaks at 174 MB, down from 372 MB (169 MB on the direct path);
+  - `hmap` runs in 0.23 s, down from 0.42 s (equal to the direct path).
+- The IR backend loads the cached `gc_sp` in the entry of every function,
+  including functions without planned root slots (#1446). Before, a constant
+  load in only one branch read the cached value as 0 on the other path. Its slow
+  path then reset the caller's shadow stack, which broke
+  `(map (fn [x] (if x :a :a)) …)` in a whole-program build. This adds one load
+  to each entry; the golden CLIFs of the three type tests change accordingly.
+- `.charAt` of a string out of range throws `StringIndexOutOfBoundsException`
+  with the JVM's message, as `nth` does, instead of an `ExceptionInfo` with
+  `:index-out-of-bounds` (#1386).
+- `scripts/asm-patterns.py` `tag_tests` also counts the fixnum-bit tests
+  (`test $0x1`) that generated code uses. Before, it only matched the `$0x7` mask,
+  and reported 0 for typical fixnum fast paths.
+- In the bootstrap interpreter, native collections (`set`, `hash-set`, map keys,
+  `contains?`, `distinct`, `frequencies`, `=` of collections) hash and compare a
+  `reify` that defines `hasheq` or `hashCode` by its methods, as compiled code and
+  the JVM do (#1367). `(count (set [(point 1 2) (point 1 2)]))` is now 1, not 2. The
+  interpreter calls the methods once, when it builds the value. It gives the value
+  the hash identity of an earlier live value that its `equals` accepts, so the
+  results stay fixed afterwards, as the JVM's hash collections assume of their keys.
+  The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
+
+### Performance
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `68ba56e` (2026-12-30, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, charts, the individual production
+  comparison and documentation. Against production (`12dc182`), 83 per-case
+  native metrics improve beyond tolerance (Cormen/CLRS 45, Cracking 28,
+  Exercism 10) and none regresses; native HTTP throughput at 32 connections
+  rises from 150,581 to 157,660 req/s. The JVM medians are reused from
+  production, and the Exercism inventory is unchanged (79 of 101 reference
+  solutions compile).
+- The integral pipeline tests `nil?` inline, comparing the word with nil as
+  the direct path does, instead of calling `cljn_nilp` (#1471). The Cormen
+  `binary-search-tree` case went from +2.0% instructions over the direct
+  pipeline to −1.6% (138.7 M against 141.0 M).
+- On the integral pipeline, a capture-free `fn` literal passed straight to
+  a compiled-core function that only calls it, such as `reduce`, is built
+  once in the constant cache, as on the direct path since #480 (#1470). It
+  was a new `Fn` object at each evaluation. The cracking chapter 07 cases
+  `payroll-protocol`, `card-records` and `file-tree-protocol` went from
+  +3.1%, +1.1% and +3.1% instructions over the direct pipeline to −2.2%,
+  −4.1% and −2.2%, and the first two from 5.1 MB to 2.0 MB of peak RSS,
+  the direct pipeline's. A core function passed as a value, as in
+  `(reduce + 0 v)`, is one too (#1475): a frameless function called 30
+  million times with it went from 37.87 G instructions, over the direct
+  pipeline's 37.11 G, to 34.65 G.
+- The fallback call of a core function with an inline fixnum path, such as
+  `bit-and`, is a cold block on both pipelines (#1468), as the checked
+  arithmetic fallbacks became in #1516. Cranelift emits it after the hot code,
+  so a loop's fixnum path no longer jumps over the call every iteration.
+  Backend tests check that such a loop holds no call between its header and
+  its back edge, and that its back edge is its only unconditional jump. The lisp-bench `loop` program, which #1468 measured at
+  452 ms and 3.9 instructions per cycle on the integral pipeline, already ran
+  in 162 ms at 6.5 after #1516, and stays there.
+- The integral pipeline no longer emits a quadratic number of root clears
+  when many rooted values die one by one before a run of cold slow paths
+  (#1467). A slow-path clear leaves the slot as the fast path sees it, so
+  every later slow path repeated it. Once a slow path would repeat four or
+  more, they become one full clear there. With 600 escaping vectors summed by
+  `(+ (count x0) … (count x599))`, the function went from 538,502 clears and
+  12.0 s / 2.8 GB of compilation to 2,100 clears and 0.70 s / 153 MB (the
+  direct pipeline takes 0.45 s); 1,200 vectors compile in 2.3 s.
+- Generated loops start at a 32-byte boundary (#1516). The workspace builds
+  `cranelift-codegen` 0.138.1 from `vendor/cranelift-codegen`, trimmed to
+  x86-64, with a patch that pads each loop header with NOPs to 32 bytes and
+  aligns its function to match; `vendor/cranelift-codegen/PATCHES.md` records
+  the change, and the compiler image's build context includes the crate. The
+  runtime call of each checked numeric operation (arithmetic,
+  comparison, division and a comparison fused into a branch, unless a boxed
+  double takes it) is a cold block emitted after the function's hot code, so
+  the fixnum path of a loop falls through instead of jumping over each call.
+  The speed of a hot loop no longer depends on where earlier code happens to
+  place it: the same fibonacci loop took 21 to 28 ms depending on its offset,
+  and 24 to 25 ms aligned; square-root went from 67–89 ms to 56–67 ms.
+- A finite `range` of fixnum bounds and step is realized by the runtime 32
+  items at a time, without a compiled closure per chunk (#1515). Reducing a
+  range of a million items 20 times runs about 36% fewer instructions; other
+  numbers keep the compiled core's chunks.
+- The integral IR pipeline no longer builds a vector or a record that is only
+  read in the function that builds it (#1176).
+  - Destructuring a vector literal, `nth`, `get`, the vector called as a
+    function at a constant index, and `count` read the items directly.
+  - So does reading the fields of a record built by `->R` or `(R. …)` with
+    their keywords.
+  - An object that escapes, such as one stored in a collection, an atom or a
+    closure, returned, thrown, or passed to another function, is still built.
+    When it escapes on one path only, it is built only on that path.
+- The integral IR pipeline keeps doubles unboxed inside a function (#1488).
+  - The values proven doubles are double constants, `+`, `-`, `*`, `/`, `inc` and
+    `dec` with a double operand, and loop parameters fed only by doubles. They
+    stay in registers, and their arithmetic and ordered comparisons are emitted
+    as floating-point instructions.
+  - A double is boxed once, and only where it leaves the function: in a call, a
+    collection, a closure, a return, or a tagged loop parameter.
+  - Another operand is converted where the checked operation converted it. A
+    fixnum or boxed double is converted inline; other numbers are converted, and
+    non-numbers throw, through the new runtime function
+    `cljn_number_double_bits`.
+  - A loop over doubles, such as the escape loop of the `float` benchmark,
+    allocates nothing per iteration.
+  - The optimization statistics count these operations as
+    `unboxed_double_operations`.
+- The integral IR pipeline propagates value facts through each function before
+  planning its roots (#1163): a sparse conditional analysis of type classes and
+  fixnum intervals, refined on the edges of comparisons, type tests and
+  conditions. A branch the facts decide becomes a jump, and a copy, checked
+  operation or loop parameter proven a fixnum gets the `FixnumTagged`
+  representation, so the operations that use it drop their tag guards and it
+  needs no root slot. A counter bounded by a constant, such as that of
+  `(dotimes [i 1000] …)`, is proven a fixnum; checked arithmetic keeps its
+  overflow check. `clojure_ir::verify_facts` rejects a fixnum representation
+  without a justifying fact.
+- A record keeps one slot per declared field and an extension map for the
+  other keys (ADR-0036, #1177). `(->P a b)` is one allocation instead of a
+  record and a field map, and a keyword read of a field compares the field
+  keywords by identity instead of searching a map. The runtime ABI replaces
+  `cljn_make_record` with `cljn_record_alloc` and `cljn_record_set_field`.
+  A vector literal of fixnums, booleans, nil and keywords, such as the
+  record's field keys, is built once per site.
+- Heap slabs that stay idle, with no object allocated in them, for two
+  consecutive collections return to the system once the idle slabs outnumber
+  those in use by more than four, so a heap that shrank by more than half
+  gives the surplus back (#1170). The newest slab of a size class stays, and
+  the slots of a returned slab leave the class's free list first. A slab whose
+  objects all die young is in use, so short-lived garbage keeps its slabs and
+  maps none at each collection; the slab sweep is out of line, so its loop
+  keeps the dead-object mask in a register. The runtime module manifest names
+  the collector's fragments as its own item, `GC_FRAGMENTS`, inside `core`;
+  the link plan does not change.
+- Objects of up to 544 bytes, instead of 512, live in the GC's slab size
+  classes (#1175). A full HAMT node (536 bytes) is now a slab slot, so
+  building and dropping maps and sets no longer calls `malloc` and `free` per
+  node. Text inside a string object stays limited to 480 bytes, so a growing
+  string does not open a slab in every size class.
+- A `catch` no longer rebuilds and rehashes its class set at each throw
+  (#1477).
+  - A set literal of distinct constants, as the class set of a `catch`
+    clause, is built on its first evaluation and kept in the constant cache.
+  - A symbol without metadata caches its hasheq in its header on the first
+    hash.
+  - Creating a host object, such as an `ex-info`, reads its field vector
+    without a `nth` call per field.
+- `subvec` of a persistent vector copies its range in the runtime
+  (`cljn_subvec`, #1478) instead of a Clojure loop of `nth` and `conj!`. A range
+  of at most 32 items is one wrapper, root and tail. The copy keeps no
+  reference to the source vector, where the JVM returns a view that retains
+  it. Measured against the change below (`--ir-pipeline integral`, median of
+  3): browse −25.7% instructions (174 → 129 ms), fannkuch −19.0%
+  (1002 → 803 ms). No case of the lisp-bench executes more instructions.
+- A call of a function value and `reduced?` decide inline (#1180), in the
+  direct path and the IR backend.
+  - The callee of a call of a value or `apply` is used as is when it is a
+    function object, and its entry is read at `Fn.code`. `cljn_as_fn` runs
+    only for a keyword, collection, var, reified `IFn` or a value that is not
+    callable. `cljn_fn_code` is no longer called.
+  - `reduced?` is false without a call for any value that is not a host
+    object, such as the list, vector or map accumulator of a fold.
+  - Measured against `next` below (`--ir-pipeline integral`, median of 5,
+    interleaved): destructive −16.7% instructions (184 → 150 ms), fannkuch
+    −10.1% (1061 → 982 ms), spectral-norm −8.0%, hof −6.2% (368 → 344 ms).
+    No case of the lisp-bench executes more instructions.
+- `next` of a cons cell steps down the list inline (#1476), in the direct path
+  and the IR backend (`CoreFast` `next`).
+  - A cell whose tail is a cons cell, `nil` or `()` returns the tail or `nil`
+    without a call.
+  - A cell with any other tail, such as the lazy rest of a realized lazy seq,
+    calls `cljn_seq` on the tail. That skips the compiled-core `next` and its
+    `cljn_rest`.
+  - Any other receiver keeps the core call, so lazy seqs, vectors, strings,
+    maps and errors are unchanged.
+  - Measured against the double fast paths below (`--ir-pipeline integral`,
+    median of 5, interleaved): takl 91 → 38 ms (−52.6% instructions);
+    string-build −0.8% instructions.
+- The collector is generational (#1173, #1174; ADR-0035). It keeps the non-moving
+  slab heap and adds a young generation with sticky mark bits, a 512-byte card
+  barrier (`GC_WRITE`) and promotion at the first minor collection.
+  - Majors and minors: a major collection runs once the old generation has grown
+    by a third of the budget its live heap scales, at once after the minor
+    collection that makes it due. A minor collection's young budget is half the
+    room under the heap limit, so promoted garbage does not grow the resident set.
+  - Full collections: they stay in use while the live heap is below one base
+    budget, and for a doubling streak after a minor collection that promoted
+    more than half of what was allocated.
+  - New ABI: generated map literals fill through `cljn_map_init`, which needs no
+    barrier.
+  - Measured against the current candidate (`--ir-pipeline integral`, median of
+    3), per case:
+    - lisp: binary-trees 1,728 → 1,010 ms CPU (18,116 → 9,351 M instructions),
+      browse 218 → 190 ms, hmap 218 → 196 ms.
+    - rewrite-clj wall time: wide-vector-100k 9,002 → 5,638 ms, huge-map-20k
+      3,106 → 2,471 ms, big-walk-60k 2,257 → 1,732 ms, long-line-positions
+      2,245 → 1,842 ms.
+    - rewrite-clj RSS: long-string-1m 114.0 → 89.8 MB, big-walk-60k 188.5 →
+      152.4 MB.
+  - Every benchmark output is unchanged, and no case exceeds the gate on
+    instructions or RSS. ctak, hof and spectral-norm take 5.8% to 8.2% more CPU
+    with equal instructions. The cause is code layout: the difference persists
+    with `CLJN_GC_OFF=1` and vanishes when both sides are rebuilt or their
+    functions are aligned to 64 bytes.
+- Doubles have fast paths in generated code and in the runtime (#1181).
+  - Where an operand may be a boxed number (a heap constant, a result computed
+    from one, or a loop parameter that receives one, in the IR; a double literal
+    on the direct path), a failed fixnum guard of `+`, `-`, `*`, `/`, `<`, `<=`,
+    `>` or `>=` reads the fixnum or `Float` operands as doubles, computes on the
+    FPU and boxes the result inline. Other sites keep their code: an inline path
+    in fixnum code cost up to 6% more instructions there, through register
+    allocation alone.
+  - `cljn_add`, `cljn_sub`, `cljn_mul`, `cljn_div`, `cljn_lt`, `cljn_le`,
+    `cljn_gt` and `cljn_ge` compute a pair of fixnums or doubles, not two
+    fixnums, before their exact dispatch.
+  - Two fixnums, other numbers, non-numbers and a double divisor of zero keep
+    the general path, so results, `-0.0`, NaN, infinities and errors are
+    unchanged; `=` keeps its category rule.
+  - The optimization stats count these sites as `inline_double_operations`.
+  - Measured against the inline allocation above (`--ir-pipeline integral`,
+    median of 3), per case: float 409 → 259 ms (−37.3% instructions), fibfp 139
+    → 104 ms (−28.6%), nbody 485 → 422 ms (−12.8%), spectral-norm 257 → 245 ms
+    (−7.8%). No case of any suite executes more than 0.02% more instructions
+    than that candidate, or more than 0.5% more than the one before #1173
+    (the largest is rewrite-clj extreme-long-tokens, +0.47%), and every
+    output is unchanged. ctak
+    takes 5.3% more CPU with equal instructions; both sides rebuilt, the gap
+    is 0.0%, and with functions aligned to 64 bytes, −1.3%.
+- Generated code allocates cons cells and the boxed doubles of float literals
+  inline (#1172): `cons` onto nil, the empty list or a cons, and every float
+  literal, check the budgets, pop the size class's free list and write the
+  object without a runtime call. `cljn_cons` and `cljn_float_from_bits` stay as
+  the cold slow path for a spent budget, an empty free list or a tail that must
+  become a seq. The runtime exports its allocator state as the ABI data
+  `cljn_alloc_state`, whose layout `runtime/00_types.c` asserts. The
+  optimization stats count these sites as `inline_allocations`.
+  - Measured against the generational collector above (`--ir-pipeline
+    integral`, median of 3), per case, lisp CPU and instructions: cons 115 → 94
+    ms (−21.4% instructions), hof 438 → 361 ms (−6.8%), spectral-norm 312 → 257
+    ms (−5.5%), destructive 219 → 184 ms (−11.1%), fibfp 158 → 139 ms (−7.5%),
+    browse 190 → 176 ms (−5.0%), float 429 → 409 ms (−4.4%), ctak 308 → 288 ms.
+  - Against the candidate before #1173, ctak (+1.1%), hof (−8.1%) and
+    spectral-norm (−6.5%) no longer exceed the CPU gate. Every benchmark output
+    is unchanged; no case exceeds the gate on instructions or RSS. nbody takes
+    2.4% more CPU with 1.5% fewer instructions (five interleaved pairs).
+    exercism knapsack (+3.2%) and rewrite-clj extreme-long-tokens (+4.4%)
+    take more CPU than that candidate with equal instructions, as they did
+    before this change. Both sides rebuilt, the gap is 2.1% and 1.0%; with
+    functions aligned to 64 bytes, 0.5% and −2.0%.
+- A direct call to the fixed arities of `bit-and`, `bit-or`, `bit-xor`,
+  `bit-and-not`, `bit-not`, `bit-shift-left`, `bit-shift-right`,
+  `unsigned-bit-shift-right`, `pos?`, `neg?` and `==` computes the result inline
+  when every operand is a fixnum (#1160). The compiled-core call stays only as the
+  slow path, made with the evaluated operands. Boxed Longs, Bytes, BigInts,
+  doubles and non-numbers keep the core's exact results and exceptions, and so
+  does a shift result outside the fixnum range. The lisp-bench `loop` case drops
+  from 335 to 85 instructions per iteration (0.254× instructions, 0.228× time
+  against master `426e9f9e`; 16.3× to 3.7× the generic SBCL). The 9-program
+  baseline mean goes from 5.38× to 4.62× SBCL in instructions; no other
+  lisp-bench, Cormen or rewrite-clj case regresses. `--ir-stats` gains the
+  `inline_core_calls` counter. The fixture
+  `c.clojure_core.fixnum_bit_fast_paths` covers the fixnum-range edges.
+- The test of an `if`, and so of `when` and `cond`, branches on the flag of its
+  comparison instead of materializing `true` or `false` and testing that value
+  for `nil` and `false` again (#1161). This covers `<`, `<=`, `>`, `>=` with
+  their fixnum fast path and the comparisons the IR proved fixnum, `not` (which
+  swaps the branches), `nil?`, `identical?`, the compiled-core `pos?`, `neg?`,
+  `==`, `some?`, `true?` and `false?`, and an `if` or `let` used as a test, which
+  includes the expansion of `and` and `or` over such tests. The runtime or
+  compiled-core call stays the slow path for non-fixnum operands. `--ir-stats`
+  gains the `flag_branches` counter. The fixture `c.clojure_core.if_flag_branches`
+  covers the slow paths and the truthiness of non-boolean values.
+- The fixnum fast paths of `+`, `-`, `*`, `inc`, `dec` and `unchecked-inc` check
+  overflow with the flag of one Cranelift `sadd_overflow`, `ssub_overflow` or
+  `smul_overflow` on the tagged operands, instead of untagging, computing and
+  comparing the result with both fixnum bounds (#1162). A constant fixnum
+  operand is folded into the tag guard and the operation. The promoting `+'`,
+  `-'`, `*'`, `inc'` and `dec'` gain the same fixnum fast path in front of their
+  runtime call. The fixture `c.clojure_core.fixnum_overflow_flags` covers the
+  edges of the fixnum and Long ranges with and without promotion. With the
+  #1160 fast paths, against master `426e9f9e` (7 alternating pairs): lisp-bench
+  `loop` runs 63 instead of 335 instructions per iteration (0.188×, time
+  0.197×), `fib` 90.5 instead of 115 per call (0.787×), `tak` 0.791×; no
+  lisp-bench or rewrite-clj case regresses in instructions; the Cormen
+  aggregate wall time is 0.923×. The 9-program baseline mean falls from 5.38× to
+  4.14× SBCL in instructions.
+- A generated function declares each runtime function and data object it uses
+  once, instead of once per call or per `gc_sp` access (#509). A shadow-stack
+  slot address shifts its index instead of multiplying it, so x86-64 folds it
+  into a scaled addressing mode, and the constant part of the index, such as a
+  frame root's slot or a push depth, becomes the offset of the store. Vector
+  `nth` indexes its nodes the same way. lisp-bench `loop` drops from 63 to 54
+  instructions per iteration and `fib` from 90.5 to 80.5 per call.
+- Generated code calls the C runtime with a direct `call rel32`
+  (`R_X86_64_PLT32`) instead of loading the function address and calling
+  through a register (#482). The runtime is linked into the executable, with
+  or without PIE; closure and protocol calls stay indirect. ADR-0018 records
+  the decision.
+- A call no longer stores `gc_sp` when the global already holds its value in
+  the same block, for example after the reload of a previous call with no net
+  push between them, and a root store of the value its shadow-stack slot
+  already holds since the block's last call is elided (#483). A push followed
+  by its pop folds back into the same value. With #509, lisp-bench `loop` runs
+  52 instead of 63 instructions per iteration and `fib` 79 instead of 90.5 per
+  call. With #482 and #1117 and the group 2 fast paths, against master
+  `426e9f9e` (7 alternating pairs): lisp-bench instructions 0.155× (`loop`) to
+  0.975× (`hmap`), `fib` 0.687×, `tak` 0.650×, `vec` 0.785×, none slower in
+  time; the 9-program baseline mean falls to 3.72× SBCL; Cormen aggregate wall
+  time 0.816× (95% CI 0.813–0.817), no case slower; rewrite-clj instructions
+  0.869× to 0.973×. The structural baseline grows one callee-saved register in
+  eight small loop functions (frame 32 to 48 bytes), a register-allocation
+  shift of the scaled addressing whose programs still run fewer instructions.
+- A function entry whose calls all go to the runtime's numeric operations,
+  comparisons and throws no longer checks the stack limit in its prologue
+  (#1117): it cannot take part in a recursion, so every unbounded recursion
+  still reaches a checked entry and throws the catchable `StackOverflowError`.
+- `zero?`, `even?`, `odd?`, `integer?` and `reduced?` test a fixnum operand
+  inline, as a value and as the test of an `if`, and keep the compiled-core
+  call for any other operand; `some?`, `true?` and `false?` as a value compare
+  their operand with one word and call nothing (#1380). A local that shadows
+  one of them is still called. lisp-bench instructions against group 3:
+  `takl` 0.788×, `vec` 0.819×, `deriv` 0.965×, `hof` 0.981×, none higher;
+  `tak` tests only `not` and `<`, already branch flags. New fixture
+  `core-predicate-intrinsics`.
+- On x86-64 the C runtime is compiled with `-mpopcnt`, so the HAMT, collector
+  and printer bitmaps count bits with the POPCNT instruction instead of
+  libgcc's `__popcountdi2` (#1381). lisp-bench `hmap` runs 0.905× the
+  instructions; the minimal executable is 40 bytes smaller and the build time
+  is unchanged. The flag joins the runtime object cache key.
+- `set!` of a `^long` mutable deftype field stores without the
+  `__cljn-deftype-long` coercion a value that is a Long by construction: an
+  integer literal, another `^long` field, a core `inc`, `dec`, `+`, `-` or `*`
+  of those, or a core `(long x)` (#1385). Any other value, or a local that
+  shadows one of those functions, keeps the coercion and its errors. New
+  fixture `deftype-long-field-stores`.
+- `nth` and `.charAt` of an ASCII string with an in-range fixnum index read
+  the byte inline, with no call: `nth` besides its vector path, `.charAt`
+  before its compiled-core call (#1386). Text that is not ASCII, a first read
+  before the unit cache is set, an index out of range and other receivers keep
+  the general call. A loop summing `nth` and `.charAt` over a 1 000 000-character
+  string runs 0.610× the instructions. New fixture `string-index-intrinsics`.
+  With #1380, #1381 and #1385, against master `426e9f9e` (7 alternating
+  pairs): lisp-bench instructions 0.155× (`loop`) to 0.969× (`float`), `takl`
+  0.667×, `vec` 0.643×, `hmap` 0.883×, none slower in time; the 9-program
+  baseline mean falls to 3.59× SBCL; Cormen aggregate wall time 0.813× (95%
+  CI 0.810–0.821), no case slower; rewrite-clj instructions 0.773×
+  (`extreme-long-string-1m`) to 0.961×, and 0.890× to 0.988× of group 3.
+
+## [0.0.5] - 2026-12-25
+
 ### Fixed
 - CI selects GCC 14 as `cc`/`gcc` on pinned `ubuntu-24.04` runners, the compiler
   that development machines use. The minimal-executable size budget (#1277) is
@@ -4736,7 +5603,8 @@ tags.
 - Add bilingual project documentation, architecture specifications, and the initial
   architectural decision records.
 
-[Unreleased]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.4...HEAD
+[Unreleased]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.5...HEAD
+[0.0.5]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.1...v0.0.2

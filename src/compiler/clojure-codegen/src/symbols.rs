@@ -17,7 +17,7 @@ use clojure_analyzer::{Ast, Prim};
 use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder, MemFlagsData as M};
-use cranelift_module::{FuncId, Module};
+use cranelift_module::FuncId;
 
 impl FnGen<'_> {
     /// Builds the string `text`, one of the texts [`crate::constants::program_strings`]
@@ -33,7 +33,7 @@ impl FnGen<'_> {
     pub(crate) fn str_bytes(&mut self, text: &str) -> (CValue, CValue) {
         // INVARIANT: program_strings collected every text a method lowers.
         let (data_id, len) = self.str_data[text];
-        let gv = self.module.declare_data_in_func(data_id, self.builder.func);
+        let gv = self.data_ref(data_id);
         let bytes = self.builder.ins().symbol_value(self.ptr, gv);
         let len_v = self.builder.ins().iconst(types::I64, len as i64);
         (bytes, len_v)
@@ -70,9 +70,7 @@ impl FnGen<'_> {
         id: u32,
         build: impl FnOnce(&mut Self) -> CValue,
     ) -> CValue {
-        let cache = self
-            .module
-            .declare_data_in_func(self.rt.const_cache_data, self.builder.func);
+        let cache = self.data_ref(self.rt.const_cache_data);
         let base = self.builder.ins().symbol_value(self.ptr, cache);
         let slot = self.builder.ins().iadd_imm_s(base, i64::from(id) * 8);
         let cached = self.builder.ins().load(types::I64, M::trusted(), slot, 0);
@@ -101,7 +99,7 @@ impl FnGen<'_> {
             NamedKind::Symbol => self.rt.sym,
         };
         let (data_id, len) = self.str_data[name];
-        let global = self.module.declare_data_in_func(data_id, self.builder.func);
+        let global = self.data_ref(data_id);
         let bytes = self.builder.ins().symbol_value(self.ptr, global);
         let len = self.builder.ins().iconst(types::I64, len as i64);
         self.call2(constructor, bytes, len)

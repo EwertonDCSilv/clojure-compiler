@@ -49,6 +49,28 @@ fn core_comes_first_and_requires_nothing() {
     assert!(MODULES.iter().all(|m| m.abi_version == RUNTIME_ABI_VERSION));
 }
 
+/// The collector's fragments are their own manifest item inside `core`
+/// (#1170): each is a `core` fragment, in include order, and a program that
+/// imports nothing still links `core` alone.
+#[test]
+fn the_gc_fragments_are_an_item_of_core() {
+    assert_eq!(
+        GC_FRAGMENTS,
+        ["10_gc.c", "11_gc_heap.c", "12_gc_generations.c"]
+    );
+    let core = MODULES[0].fragments;
+    let positions: Vec<usize> = GC_FRAGMENTS
+        .iter()
+        .map(|file| {
+            core.iter()
+                .position(|f| f == file)
+                .expect("a core fragment")
+        })
+        .collect();
+    assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+    assert_eq!(link_plan(&[]).expect("plan").modules, ["core"]);
+}
+
 #[test]
 fn only_math_links_libm() {
     let with_libm: Vec<&str> = MODULES

@@ -1,0 +1,11 @@
+id = "c.clojure_core.fixnum_overflow_flags"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The fixnum fast paths of +, -, *, inc, dec, unchecked-inc and of the promoting +', -', *', inc' and dec', which check overflow by the flag of one tagged operation, agree with the JVM at the edges of the 63-bit fixnum range, which give a boxed Long, at the edges of the Long range, where the promoting operations give a BigInt, and for doubles, BigInts, Bytes and non-numbers on the slow path (#1162)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1162"

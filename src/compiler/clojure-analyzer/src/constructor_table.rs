@@ -49,7 +49,7 @@ fn table_entries(forms: &[SForm], deftypes: &HashMap<String, String>) -> BTreeMa
             let Some(name) = deftype_of(&factory, &ns, deftypes) else {
                 continue;
             };
-            let arity = methods.first().map_or(0, |(params, _, _)| params.len());
+            let arity = methods.first().map_or(0, |(params, ..)| params.len());
             let class = format!("(quote {})", deftypes[name]);
             entries.insert(class, entry(&ns, name, arity, false));
         }

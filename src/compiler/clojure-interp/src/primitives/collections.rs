@@ -1,7 +1,7 @@
 //! Collection natives that build-time macros call while they expand (#1070,
 //! #1071).
 //!
-//! `empty`, `sequential?`, `identical?`, `peek` and `namespace` of
+//! `empty`, `disj`, `sequential?`, `identical?`, `peek` and `namespace` of
 //! `clojure.core`. `clojure.set` comes from the compiler's embedded source,
 //! which the loader reads on first use (#1236).
 
@@ -13,6 +13,9 @@ use std::rc::Rc;
 /// Installs the collection natives into `it`.
 pub(super) fn install(it: &mut Interp) {
     install_fn(it, "empty", |a| Ok(empty(single("empty", a)?)));
+    // `disj` keeps the set's form, sorted or hashed, and its metadata
+    // (#1392); `(disj nil k)` is nil.
+    install_fn(it, "disj", disj);
     install_fn(it, "sequential?", |a| {
         let value = single("sequential?", a)?;
         let eduction = matches!(value, Value::Host(o) if o.class == "clojure.core.Eduction");
@@ -64,13 +67,35 @@ fn single<'a>(name: &str, a: &'a [Value]) -> Result<&'a Value, String> {
     }
 }
 
-/// `(empty coll)`: an empty collection of the same kind, or nil for any value
-/// that is not a collection, as on the JVM.
+/// `disj`: the set `a[0]` without the members `a[1..]`, nil for nil.
+///
+/// # Errors
+///
+/// Fails without arguments and for a value other than a set or nil.
+fn disj(a: &[Value]) -> Result<Value, String> {
+    match a {
+        [] => Err("disj requer ao menos o conjunto".into()),
+        [Value::Nil, ..] => Ok(Value::Nil),
+        [Value::Set(set), keys @ ..] => Ok(Value::Set(
+            keys.iter().fold(set.clone(), |set, key| set.remove(key)),
+        )),
+        [other, ..] => Err(format!(
+            "disj: esperava conjunto, recebeu {}",
+            other.type_name()
+        )),
+    }
+}
+
+/// `(empty coll)`: an empty collection of the same kind, a sorted one in the
+/// same order (#1392), or nil for any value that is not a collection, as on
+/// the JVM.
 fn empty(value: &Value) -> Value {
     match value {
         Value::List(_) => Value::List(List::empty()),
         Value::Vector(_) => Value::Vector(clojure_value::PVec::new()),
+        Value::Map(map) if map.sorted_pairs().is_some() => Value::Map(map.empty_like()),
         Value::Map(_) => Value::Map(clojure_value::PMap::new()),
+        Value::Set(set) if set.sorted_items().is_some() => Value::Set(set.empty_like()),
         Value::Set(_) => Value::Set(clojure_value::PSet::new()),
         other => super::queue_items(other)
             .map_or(Value::Nil, |_| super::queue_of(clojure_value::PVec::new())),

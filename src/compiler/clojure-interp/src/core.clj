@@ -9,15 +9,16 @@
 ;; below call. The declaration names them for clj-kondo; it defines nothing,
 ;; so each name keeps the native or form (protocol helpers #1224 and #1267,
 ;; references #1237, lazy seqs #1198, queues #1247, transients #1360, EDN
-;; tags and writers #1357 and #1358). `throw-cast-error` is the compiled
-;; core's cast hook, loaded on first use.
+;; tags and writers #1357 and #1358, reify hash identities #1367).
+;; `throw-cast-error` is the compiled core's cast hook, loaded on first use.
 (declare __class-depth __class-name __instance-of? __implements? __compare-and-set!
          __cljn-multi-isa-key
          __delay-thunk __deref __future __realize! __reset! __watches
          __cljn-lazy-non-empty __cljn-host-object-class __cljn-queue-pop
          __cljn-host-object __cljn-host-object-slot __cljn-host-object-set!
          throw-cast-error __cljn-read-edn-tagged string-writer writer->string
-         __cljn-read-form-from __cljn-read-edn-from __failed-future host-throwable)
+         __cljn-read-form-from __cljn-read-edn-from __failed-future host-throwable
+         __reify-identity)
 
 (defn identity "Returns its argument." [x] x)
 
@@ -427,12 +428,15 @@
 
 (defn subvec
   "The elements of vector `v` from `start` up to `end`, the end of `v` by
-  default, as a vector. Unlike the JVM, the result copies the elements."
+  default, as a vector. Each index is truncated to an integer, as the JVM's
+  int cast does (#1521). Unlike the JVM, the result copies the elements."
   ([v start] (subvec v start (count v)))
   ([v start end]
-   (if (and (<= 0 start) (<= start end) (<= end (count v)))
-     (vec (take (- end start) (drop start v)))
-     (throw (IndexOutOfBoundsException.)))))
+   (let [start (long start)
+         end (long end)]
+     (if (and (<= 0 start) (<= start end) (<= end (count v)))
+       (vec (take (- end start) (drop start v)))
+       (throw (IndexOutOfBoundsException.))))))
 
 ;; Protocols (#1224). The protocol macros expand to these helpers (see
 ;; protocols.rs).
@@ -502,13 +506,16 @@
 (defn __reify
   "A value implementing each `[protocol methods]` section, keyed by the
   protocol's name or, for a core interface or `Object` (#1366), by the class
-  name string the section holds. Bootstrap helper of `reify`."
+  name string the section holds. A value with a `hasheq` or `hashCode`
+  method also gets the hash identity that native collections hash and
+  compare it by (#1367). Bootstrap helper of `reify`."
   [& sections]
-  {:clojure.core/reify
-   (into {} (map (fn [section]
-                   (let [head (first section)]
-                     [(if (string? head) head (:name head)) (__method-names (second section))]))
-                 sections))})
+  (__reify-identity
+   {:clojure.core/reify
+    (into {} (map (fn [section]
+                    (let [head (first section)]
+                      [(if (string? head) head (:name head)) (__method-names (second section))]))
+                  sections))}))
 
 (defn __protocol-impls
   "The method maps of protocol state `state` that apply to `x`, most specific
@@ -676,14 +683,6 @@
   multifn)
 
 ;; Set, partition and tree helpers that macros call while they expand (#1221).
-
-(defn disj
-  "The set `s` without the keys `ks`; `(disj nil k)` is nil. Interpreter sets
-  keep the JVM hash order (#1201)."
-  ([s] s)
-  ([s & ks]
-   (when s
-     (let [gone (set ks)] (set (remove #(contains? gone %) s))))))
 
 (defn partition-by
   "A list of lists, one per run of consecutive items of `coll` for which `f`

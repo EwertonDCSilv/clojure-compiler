@@ -218,3 +218,24 @@ fn a_minimal_program_stays_within_the_size_budget() {
         "{bytes} bytes > {MINIMAL_PROGRAM_BYTES}"
     );
 }
+
+/// ADR-0032 (#1381): the HAMT paths of a hash-map program count the bits of
+/// a node bitmap with the `popcnt` instruction, not a libgcc routine.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn hash_map_nodes_count_bits_with_popcnt() {
+    let built = Built::new("(prn (count (reduce #(assoc %1 %2 %2) {} (range 100))))");
+    assert_eq!(built.run(), b"100\n");
+    let listing = Command::new("objdump")
+        .args(["-d", "--no-show-raw-insn"])
+        .arg(built.executable())
+        .output()
+        .unwrap();
+    assert!(listing.status.success(), "{listing:?}");
+    let text = String::from_utf8_lossy(&listing.stdout);
+    assert!(text.contains("popcnt"), "no popcnt instruction");
+    assert!(!built
+        .symbols()
+        .iter()
+        .any(|symbol| symbol == "__popcountdi2"));
+}

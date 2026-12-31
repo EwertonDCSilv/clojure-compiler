@@ -1,0 +1,12 @@
+id = "c.clojure_core.local_tuple_and_record_reads"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Vectors and records built and read in the same function (#1176): destructuring, nth, get, count and the vector as a function at constant indices, nth past the end with a default and without one, record fields read by keyword through ->R and (R. ...), a keyword that is no field, assoc, and the uses that let the object escape (an atom, a closure, a collection, an exception, a return, equality, a branch that passes it on) keep the JVM 1.12.8 results, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1176"
+namespace = "clojure.core"

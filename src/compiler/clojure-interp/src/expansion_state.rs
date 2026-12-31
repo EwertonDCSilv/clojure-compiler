@@ -36,7 +36,25 @@ pub(crate) fn call_native(native: &NativeFn, args: &[Value]) -> Result<Value, St
         None => (native.f)(args),
     }?;
     match args.first() {
-        Some(Value::Meta(annotated)) if KEEPS_COLLECTION_META.contains(&native.name.as_str()) => {
+        Some(first) => keep_collection_meta(&native.name, first, result),
+        None => Ok(result),
+    }
+}
+
+/// `result` of native `name` with the metadata of `first`, its collection
+/// argument, when `name` is one of [`KEEPS_COLLECTION_META`]; unchanged
+/// otherwise.
+///
+/// # Errors
+///
+/// Returns the failure to annotate `result`.
+pub(crate) fn keep_collection_meta(
+    name: &str,
+    first: &Value,
+    result: Value,
+) -> Result<Value, String> {
+    match first {
+        Value::Meta(annotated) if KEEPS_COLLECTION_META.contains(&name) => {
             annotated.annotate(result)
         }
         _ => Ok(result),

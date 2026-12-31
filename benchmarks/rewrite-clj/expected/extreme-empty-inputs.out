@@ -1,0 +1,17 @@
+case empty-inputs
+"" ["" [] ()]
+  of-string :forms
+" " [" " [:whitespace] ()]
+  of-string :forms
+"\n\n\n" ["\n\n\n" [:newline] ()]
+  of-string :forms
+",,,," [",,,," [:comma] ()]
+  of-string :forms
+";" [";" [:comment] ()]
+  of-string :forms
+"#_ x" ["#_ x" [:uneval] ()]
+  of-string :uneval
+"\t\r\n" ["\t\n" [:whitespace :newline] ()]
+  of-string :forms
+"; only a comment" ["; only a comment" [:comment] ()]
+  of-string :forms

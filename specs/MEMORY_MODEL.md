@@ -22,7 +22,7 @@ lazy-seq/closure e sofre churn no sharing). É necessário um **coletor tracing*
 | --- | --- | --- | --- |
 | Refcount (`Rc`/`Arc`) | simples, determinístico, casa com Rust | vaza ciclos; churn no sharing; contenção `Arc` | só no **interp de bootstrap** |
 | Mark-sweep tracing precisa | correto p/ ciclos; sem barreiras (não-móvel) | pausas stop-the-world; fragmentação | **MVP (não-móvel)** |
-| Generational | ótimo p/ garbage jovem (seqs) | write barriers, mais complexo | **[FUTURO]** |
+| Generational | ótimo p/ garbage jovem (seqs) | write barriers, mais complexo | **implementado sem mover** (ADR-0035, #1173, #1174) |
 | Incremental/concurrent | pausas menores | muito complexo | **[FUTURO]** |
 | Boehm (conservativo) | fácil, sem rooting | impreciso, vaza, dep C | rejeitado (impreciso) |
 | MMTk | produção, geracional, pluggável | integração pesada (object model + roots) | **alvo [FUTURO]** |
@@ -119,8 +119,11 @@ descrito acima:
   direct loads/stores in `gc_stack`/`gc_sp`; generated objects do not import
   `cljn_gc_push`, `cljn_gc_popn`, or `cljn_gc_set` on the common path. The collector
   scans `[0, gc_sp)` and **never** scans the native stack.
-- **Objetos** de até 512 bytes vivem em slabs de 1 MiB segregados por classe de
+- **Objetos** de até 544 bytes vivem em slabs de 1 MiB segregados por classe de
   tamanho de 16 bytes, com um bitmap de alocação e um de marca por slab (#1316);
+  o limite cobre um nó cheio da HAMT, de 536 bytes (#1175). Um slab ocioso, sem
+  nenhuma alocação, por duas coletas seguidas volta ao sistema quando os ociosos
+  passam dos em uso mais quatro, salvo o mais novo da classe (#1170);
   objetos maiores são alocações diretas numa lista própria, com a marca no header.
   `mark` itera a cauda de listas (não recursa) para não estourar a pilha em listas
   longas. After marking, the collection frees every allocated, unmarked object by

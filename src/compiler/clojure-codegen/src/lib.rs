@@ -41,7 +41,9 @@ use clojure_diagnostics::{Diagnostic, Diagnostics};
 use collection_literals::{DuplicateKeys, MapLayout};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::MemFlagsData as M;
-use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, Value as CValue};
+use cranelift_codegen::ir::{
+    types, AbiParam, Block, InstBuilder, InstructionData, Opcode, Value as CValue, ValueDef,
+};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_codegen::{isa, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
@@ -52,13 +54,18 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use target_lexicon::Triple;
 
 mod arity_error;
+mod callables;
 mod collection_literals;
 mod constants;
 mod diagnostics;
 mod function_constants;
 mod gc_frame;
+mod inline_alloc;
+mod inline_double;
 mod ir_adapter;
+mod ir_backend;
 mod jvm_bridge;
+mod locals_clearing;
 mod options;
 mod runtime_abi;
 mod runtime_calls;
@@ -66,23 +73,27 @@ mod runtime_imports;
 pub mod runtime_modules;
 mod shadow_stack;
 mod stack_guard;
+mod static_argv;
+mod static_double;
 mod stats;
 mod strings;
+mod symbol_refs;
 mod symbols;
 mod value;
 mod vector_literal;
 
+pub use ir_backend::{compile_ir_module, compile_ir_program, IrObject};
 pub use jvm_bridge::{JVM_BRIDGE_C, JVM_BRIDGE_JAVA};
 pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, OptimizationLevel};
 pub use stats::OptimizationStats;
 
-use constants::{
-    char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
-    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
-};
+use constants::{char_literal, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, TRUEV};
 use diagnostics::{single, single_d};
+use inline_double::{is_double_literal, Division, DoubleArith, NumericGuard};
 use runtime_abi::{declare_runtime, Runtime};
+use runtime_calls::Targets;
 use runtime_imports::RuntimeImports;
+use shadow_stack::SlotKind;
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
 /// Embeds the C runtime fragments, in the listed order, as the single
@@ -118,6 +129,7 @@ embed_runtime_modules!(
     ("internal", "../runtime/02_internal.c"),
     ("gc", "../runtime/10_gc.c"),
     ("gc-heap", "../runtime/11_gc_heap.c"),
+    ("gc-generations", "../runtime/12_gc_generations.c"),
     (
         "values-and-functions",
         "../runtime/20_values_and_functions.c"
@@ -132,6 +144,7 @@ embed_runtime_modules!(
     ("hash-sets", "../runtime/41_hash_sets.c"),
     ("hash-maps", "../runtime/42_hash_maps.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
+    ("collection-metadata", "../runtime/59_collection_metadata.c"),
     (
         "records-and-dispatch",
         "../runtime/60_records_and_dispatch.c"
@@ -140,6 +153,7 @@ embed_runtime_modules!(
     ("core-operations", "../runtime/80_core_operations.c"),
     ("long-bits", "../runtime/81_long_bits.c"),
     ("math", "../runtime/82_math.c"),
+    ("sequence-operations", "../runtime/83_sequence_operations.c"),
     ("writers", "../runtime/85_writers.c"),
     ("hasheq", "../runtime/86_hasheq.c"),
     ("double-text", "../runtime/89_double_text.c"),
@@ -215,6 +229,8 @@ pub struct CompiledObject {
     /// The sorted runtime symbols the object imports, the input of
     /// [`runtime_modules::link_plan`].
     pub runtime_symbols: Vec<String>,
+    /// The optimization-IR dump, only from [`compile_program_with_ir_dump`].
+    pub ir_dump: Option<String>,
 }
 
 /// Compiles `program` into an object, its metrics and its runtime imports.
@@ -226,25 +242,38 @@ pub fn compile_program(
     program: &Program,
     options: CodegenOptions,
 ) -> Result<CompiledObject, Diagnostics> {
-    if options.ir_experiment != IrExperiment::None
-        && options.ir_optimization != IrOptimizationMode::Safe
-    {
-        return Err(single(
-            "experimentos de IR requerem `--ir-opt safe`".to_owned(),
-        ));
-    }
-    let optimized_program;
-    let program = match options.ir_optimization {
-        IrOptimizationMode::None => program,
-        IrOptimizationMode::Safe => {
-            optimized_program = ir_adapter::optimize_program(program).map_err(|diagnostic| {
-                let mut diagnostics = Diagnostics::new();
-                diagnostics.push(diagnostic);
-                diagnostics
-            })?;
-            &optimized_program
-        }
-    };
+    compile_with_dump(program, options, None)
+}
+
+/// [`compile_program`], also returning in [`CompiledObject::ir_dump`] a text
+/// dump of the optimization IR: each scalar island lowered from a primitive
+/// call, before the safe pipeline and after each pass (format v1, starting
+/// with `;; clojure-native ir-dump v1`). `function` keeps only the islands of
+/// one function, named by linkage (`user__f`) or as `ns/name` (`user/f`).
+///
+/// The object is the same as [`compile_program`] produces for the same
+/// inputs, and the dump is the same on every run.
+///
+/// # Errors
+///
+/// As [`compile_program`], and when `options` does not select
+/// [`IrOptimizationMode::Safe`].
+pub fn compile_program_with_ir_dump(
+    program: &Program,
+    options: CodegenOptions,
+    function: Option<&str>,
+) -> Result<CompiledObject, Diagnostics> {
+    compile_with_dump(program, options, Some(ir_adapter::IrDump::new(function)))
+}
+
+/// Compiles `program`, recording the optimization IR in `ir_dump` when given.
+fn compile_with_dump(
+    program: &Program,
+    options: CodegenOptions,
+    mut ir_dump: Option<ir_adapter::IrDump>,
+) -> Result<CompiledObject, Diagnostics> {
+    let optimized = ir_adapter::optimize_for(program, options, ir_dump.as_mut())?;
+    let program = optimized.as_ref().unwrap_or(program);
     let mut flags = settings::builder();
     for (name, value) in options.cranelift_settings() {
         flags
@@ -462,6 +491,7 @@ pub fn compile_program(
         object,
         stats: stats.into_inner(),
         runtime_symbols: imports.into_sorted(),
+        ir_dump: ir_dump.map(ir_adapter::IrDump::finish),
     })
 }
 
@@ -511,8 +541,23 @@ struct FnGen<'a> {
     /// before every call that may trigger GC; reloaded after calls that modify
     /// the global (e.g. `cljn_spread_args`).
     gc_sp_var: Option<Variable>,
+    /// The block and value of `gc_sp_var` that the global `gc_sp` is known
+    /// to hold, after a load or flush in that block (#483).
+    sp_global: Option<(Block, CValue)>,
+    /// The root slot stores of the current block since its last call (#483).
+    slot_stores: shadow_stack::SlotStores,
+    /// Whether the code emitted so far pushes a root, so that a call may
+    /// leave the global `gc_sp` above the function's entry value (#1513).
+    pushes_roots: bool,
+    /// Root stores that the next checked operation emits on its slow path
+    /// only (IR backend, D60 of #510); always empty on the direct path.
+    slow_path_roots: Vec<(u32, CValue)>,
     /// Compact source-local to shadow-stack slot mapping.
     root_slots: HashMap<u32, u32>,
+    /// Tail positions of the method body being lowered (#1511).
+    tail_positions: locals_clearing::TailPositions,
+    /// The double `let` and `loop` locals of the body being lowered (#1508).
+    static_doubles: static_double::StaticDoubles,
     /// Current closure `self`, used to read capture slots.
     self_var: Option<Variable>,
     /// Program-wide constant-vector site counter.
@@ -521,6 +566,10 @@ struct FnGen<'a> {
     enable_adr15: bool,
     /// Shared aggregate metrics for every generated entry.
     stats: &'a RefCell<OptimizationStats>,
+    /// This function's declarations of module symbols (#509).
+    refs: symbol_refs::SymbolRefs,
+    /// The stack check of a generated entry, until `finalize_entry` (#1117).
+    stack_check: Option<stack_guard::StackCheck>,
 }
 
 impl<'a> FnGen<'a> {
@@ -554,11 +603,19 @@ impl<'a> FnGen<'a> {
             recur_targets: Vec::new(),
             frame_base: None,
             gc_sp_var: None,
+            sp_global: None,
+            slot_stores: shadow_stack::SlotStores::default(),
+            pushes_roots: false,
+            slow_path_roots: Vec::new(),
             root_slots: HashMap::new(),
+            tail_positions: locals_clearing::TailPositions::default(),
+            static_doubles: static_double::StaticDoubles::default(),
             self_var: None,
             next_const,
             enable_adr15,
             stats,
+            refs: symbol_refs::SymbolRefs::default(),
+            stack_check: None,
         }
     }
 
@@ -803,13 +860,13 @@ impl<'a> FnGen<'a> {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::CallValue { f, args } => {
+            Ast::CallValue { f, args, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in args {
                     self.collect_bound_roots(argument, environment, rooted);
                 }
             }
-            Ast::Apply { f, fixed, coll } => {
+            Ast::Apply { f, fixed, coll, .. } => {
                 self.collect_bound_roots(f, environment, rooted);
                 for argument in fixed {
                     self.collect_bound_roots(argument, environment, rooted);
@@ -896,6 +953,7 @@ impl<'a> FnGen<'a> {
             Ast::Call {
                 callee: Callee::ProvenFixnumPrim(Prim::Mod),
                 args,
+                ..
             } => self.gen_raw_fixnum_prim(Prim::Mod, args),
             _ => {
                 let (tagged, pushed) = self.operand(ast)?;
@@ -931,6 +989,7 @@ impl<'a> FnGen<'a> {
             .load(types::I64, M::trusted(), sp_addr, 0);
         self.builder.def_var(v, sp);
         self.gc_sp_var = Some(v);
+        self.record_global_sp(sp);
         v
     }
     /// Reads the cached shadow-stack pointer, loading it from `gc_sp` on first use.
@@ -944,56 +1003,13 @@ impl<'a> FnGen<'a> {
         let v = self.ensure_sp_var();
         self.builder.def_var(v, val);
     }
-    /// Stores the cached `gc_sp` to the global so that GC or callee functions
-    /// see the current root depth.  Called before every runtime call.
-    fn flush_sp(&mut self) {
-        if let Some(v) = self.gc_sp_var {
-            let sp_addr = self.addr_gc_sp();
-            let sp = self.builder.use_var(v);
-            self.builder.ins().store(M::trusted(), sp, sp_addr, 0);
-            self.stats.borrow_mut().gc_sp_global_stores += 1;
-        }
-    }
-    /// Reloads `gc_sp` from the global into the cache.  Called after calls
-    /// that may modify the global (e.g. `cljn_spread_args`).
-    fn sync_sp(&mut self) {
-        if let Some(v) = self.gc_sp_var {
-            let sp_addr = self.addr_gc_sp();
-            let sp = self
-                .builder
-                .ins()
-                .load(types::I64, M::trusted(), sp_addr, 0);
-            self.builder.def_var(v, sp);
-        }
-    }
-    // -- Direct shadow-stack root stores (ADR-0006 phase 3) ---------------
-    /// Address of the runtime global `gc_sp`. ABI: `gc_sp` in runtime/10_gc.c.
-    fn addr_gc_sp(&mut self) -> CValue {
-        let gv = self
-            .module
-            .declare_data_in_func(self.rt.gc_sp_data, self.builder.func);
-        self.builder.ins().symbol_value(self.ptr, gv)
-    }
-    /// Address of the runtime array `gc_stack`. ABI: `gc_stack` in runtime/10_gc.c.
-    fn addr_gc_stack(&mut self) -> CValue {
-        let gv = self
-            .module
-            .declare_data_in_func(self.rt.gc_stack_data, self.builder.func);
-        self.builder.ins().symbol_value(self.ptr, gv)
-    }
-    /// Computes the address of `gc_stack[idx]`.
-    fn slot_addr(&mut self, idx: CValue) -> CValue {
-        let stack = self.addr_gc_stack();
-        let off = self.builder.ins().imul_imm_s(idx, 8);
-        self.builder.ins().iadd(stack, off)
-    }
     /// Pushes one root: stores `v` at `gc_stack[gc_sp]` and increments the
     /// cached sp.  The global is not written until the next `flush_sp`.
     fn gc_push_val(&mut self, v: CValue) {
+        self.pushes_roots = true;
         let sp = self.read_sp();
-        let elem = self.slot_addr(sp);
-        self.builder.ins().store(M::trusted(), v, elem, 0);
-        let sp1 = self.builder.ins().iadd_imm_s(sp, 1);
+        self.store_slot(SlotKind::Push, (sp, 0), v);
+        let sp1 = self.offset_sp(sp, 1);
         self.write_sp(sp1);
     }
     /// Pops `n` roots pushed by this function by lowering the cached pointer; no
@@ -1001,7 +1017,7 @@ impl<'a> FnGen<'a> {
     fn gc_popn(&mut self, n: usize) {
         if n > 0 {
             let sp = self.read_sp();
-            let sp2 = self.builder.ins().iadd_imm_s(sp, -(n as i64));
+            let sp2 = self.offset_sp(sp, -(n as i64));
             self.write_sp(sp2);
         }
     }
@@ -1013,16 +1029,21 @@ impl<'a> FnGen<'a> {
     }
     /// Writes a local root slot as `gc_stack[base + slot] = v`.
     fn gc_set_local(&mut self, slot: u32, v: CValue) {
-        let base_var = self.frame_base.expect("frame_base definido");
-        let base = self.builder.use_var(base_var);
         let root_slot = *self
             .root_slots
             .get(&slot)
             .expect("slot heap-capable precisa de root planejado");
-        let idx = self.builder.ins().iadd_imm_s(base, root_slot as i64);
-        let elem = self.slot_addr(idx);
-        self.builder.ins().store(M::trusted(), v, elem, 0);
-        self.stats.borrow_mut().root_stores += 1;
+        self.set_frame_slot(root_slot, v);
+    }
+    /// Writes frame slot `root_slot` as `gc_stack[base + root_slot] = v`.
+    ///
+    /// INVARIANT: the function entered its frame ([`FnGen::enter_frame`]).
+    fn set_frame_slot(&mut self, root_slot: u32, v: CValue) {
+        let base_var = self.frame_base.expect("frame_base definido");
+        let base = self.builder.use_var(base_var);
+        if self.store_slot(SlotKind::Frame, (base, i64::from(root_slot)), v) {
+            self.stats.borrow_mut().root_stores += 1;
+        }
     }
     /// Binds a heap-capable local and mirrors it into its root slot.
     fn bind_local(&mut self, slot: u32, v: CValue) {
@@ -1070,21 +1091,44 @@ impl<'a> FnGen<'a> {
     /// with `CLJN_GC_STRESS=1`, which collects on a live stack whose reported
     /// depth is wrong, freeing depended-upon roots and corrupting the heap).
     fn enter_planned_frame(&mut self, result_rooted: bool) {
+        self.enter_frame(self.root_slots.len(), result_rooted);
+    }
+    /// Initializes the cached `gc_sp` and, when [`gc_frame::needs_gc_frame`]
+    /// requires it, enters a frame of `slots` cleared root slots whose base
+    /// [`FnGen::leave_frame`] restores. The IR backend opens its planned frame
+    /// through it too (#507).
+    ///
+    /// GC: call it in the entry block, before any branch (D1 of ADR-0018).
+    fn enter_frame(&mut self, slots: usize, result_rooted: bool) {
         self.ensure_sp_var();
-        if !gc_frame::needs_gc_frame(self.root_slots.len(), result_rooted) {
+        if !gc_frame::needs_gc_frame(slots, result_rooted) {
             return;
         }
-        self.stats.borrow_mut().root_slots += self.root_slots.len() as u64;
+        self.stats.borrow_mut().root_slots += slots as u64;
         self.stats.borrow_mut().root_frame_entries += 1;
-        let base = self.inline_gc_enter(self.root_slots.len());
+        let base = self.inline_gc_enter(slots);
         let base_var = self.builder.declare_var(types::I64);
         self.builder.def_var(base_var, base);
         self.frame_base = Some(base_var);
     }
     /// Restores `gc_sp` to the frame base on exit, releasing every root of the
-    /// frame. Does nothing when the function opened no frame.
+    /// frame, or, in a function without one that pushes roots, publishes the
+    /// cached `gc_sp`.
+    ///
+    /// GC: a call flushes `gc_sp` with its pushes and pops them only in the
+    /// cached copy, so without a frame, whose exit stores its base, the global
+    /// would keep the pushes of the last call, and the caller, which reloads it
+    /// after the call, would push over its own items (#1513). Every push is
+    /// popped before a return, so the cached value is the one the function
+    /// found. A function that never pushes flushes only that value, so it
+    /// needs no store. INVARIANT: the direct path emits its returns after the
+    /// whole method body, so `pushes_roots` covers every path to them; the IR
+    /// backend, which emits returns block by block, publishes unconditionally.
     fn leave_frame(&mut self) {
         let Some(base_var) = self.frame_base else {
+            if self.pushes_roots {
+                self.flush_sp();
+            }
             return;
         };
         let base = self.builder.use_var(base_var);
@@ -1122,14 +1166,14 @@ impl<'a> FnGen<'a> {
         match dispatch {
             Dispatch::Protocol { mid, missing } => {
                 self.gen_dispatch(*mid, missing, argc_v, argv_v);
-                self.builder.finalize(self.module.target_config());
+                self.finalize_entry();
                 return Ok(());
             }
             Dispatch::Multi(mid) => {
                 let mid_v = self.builder.ins().iconst(types::I64, *mid);
                 let r = self.call3(self.rt.multi_call, mid_v, argc_v, argv_v);
                 self.builder.ins().return_(&[r]);
-                self.builder.finalize(self.module.target_config());
+                self.finalize_entry();
                 return Ok(());
             }
             Dispatch::None => {}
@@ -1172,7 +1216,7 @@ impl<'a> FnGen<'a> {
         let z = self.konst(NIL);
         self.builder.ins().return_(&[z]);
 
-        self.builder.finalize(self.module.target_config());
+        self.finalize_entry();
         Ok(())
     }
 
@@ -1203,6 +1247,7 @@ impl<'a> FnGen<'a> {
             .collect();
         let rooted = self.expr_pushes(&method.body, &environment);
         self.enter_planned_frame(rooted);
+        self.static_doubles = static_double::StaticDoubles::of(&method.body);
 
         let mut parameter_slots = Vec::with_capacity(parameters.len());
         for (slot, raw) in parameters.into_iter().enumerate() {
@@ -1229,7 +1274,7 @@ impl<'a> FnGen<'a> {
             }
             Flow::Diverged => {}
         }
-        self.builder.finalize(self.module.target_config());
+        self.finalize_entry();
         Ok(())
     }
 
@@ -1299,6 +1344,10 @@ impl<'a> FnGen<'a> {
             self.bind_local(rest_slot, rest_list);
             param_slots.push(rest_slot);
         }
+        // #1510: every argument is now in this frame's slots.
+        if static_argv::may_outlive_arguments(&m.body) {
+            self.release_argv((argc_v, argv_v), m.params.len(), m.rest.is_some());
+        }
 
         let header = self.builder.create_block();
         self.builder.ins().jump(header, &[]);
@@ -1308,6 +1357,8 @@ impl<'a> FnGen<'a> {
             slots: param_slots,
         });
 
+        self.tail_positions = locals_clearing::TailPositions::of(&m.body);
+        self.static_doubles = static_double::StaticDoubles::of(&m.body);
         let flow = self.expr(&m.body);
         self.recur_targets.pop();
         self.builder.seal_block(header);
@@ -1339,6 +1390,7 @@ impl<'a> FnGen<'a> {
         let argc64 = self.builder.ins().uextend(types::I64, argc);
         self.call_void(self.rt.set_args, &[argc64, argv]);
         self.root_slots = (0..local_count).map(|slot| (slot, slot)).collect();
+        self.static_doubles = static_double::StaticDoubles::of_forms(body);
         self.enter_planned_frame(true);
         for a in body {
             let (_, pushed) = self.operand(a)?;
@@ -1364,7 +1416,7 @@ impl<'a> FnGen<'a> {
     fn call1(&mut self, id: FuncId, a: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let c = self.builder.ins().call(r, &[a]);
         self.sync_sp();
         self.builder.inst_results(c)[0]
@@ -1373,7 +1425,7 @@ impl<'a> FnGen<'a> {
     fn call2(&mut self, id: FuncId, a: CValue, b: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let c = self.builder.ins().call(r, &[a, b]);
         self.sync_sp();
         self.builder.inst_results(c)[0]
@@ -1382,7 +1434,7 @@ impl<'a> FnGen<'a> {
     pub(crate) fn call0(&mut self, id: FuncId) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let c = self.builder.ins().call(r, &[]);
         self.sync_sp();
         self.builder.inst_results(c)[0]
@@ -1391,7 +1443,7 @@ impl<'a> FnGen<'a> {
     fn call3(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         let call = self.builder.ins().call(r, &[a, b, c]);
         self.sync_sp();
         self.builder.inst_results(call)[0]
@@ -1400,7 +1452,7 @@ impl<'a> FnGen<'a> {
     fn call_void3(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().call(r, &[a, b, c]);
         self.sync_sp();
     }
@@ -1408,20 +1460,20 @@ impl<'a> FnGen<'a> {
     fn call_void4(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue, d: CValue) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().call(r, &[a, b, c, d]);
         self.sync_sp();
     }
     /// Materializes the code address of a declared function.
     fn func_addr(&mut self, id: FuncId) -> CValue {
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().func_addr(self.ptr, r)
     }
     /// Calls a runtime function with any number of arguments for its effect.
     fn call_void(&mut self, id: FuncId, args: &[CValue]) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
-        let r = self.module.declare_func_in_func(id, self.builder.func);
+        let r = self.func_ref(id);
         self.builder.ins().call(r, args);
         self.sync_sp();
     }
@@ -1437,6 +1489,27 @@ impl<'a> FnGen<'a> {
                 "recur em posição não-cauda (bug do compilador)",
             )),
         }
+    }
+
+    /// Binds the slots of a `let` in order, each to its initializer: a proven
+    /// fixnum as a raw payload under ADR-0015, any other value rooted in its
+    /// frame slot only when heap-capable. Net-zero temporary roots.
+    fn bind_let_slots(&mut self, slots: &[(u32, Ast)]) -> Result<(), Diagnostic> {
+        for (slot, init) in slots {
+            let kind = self.kind_of(init, &HashMap::new());
+            if self.enable_adr15 && kind == VKind::Fixnum {
+                let (raw, pushed) = self.raw_fixnum_operand(init)?;
+                self.bind_raw_fixnum(*slot, raw);
+                self.gc_popn(pushed);
+            } else {
+                let (val, pushed) = self.operand(init)?;
+                self.bind_local_kind(*slot, val, kind); // Root only heap values.
+                if pushed {
+                    self.gc_popn(1); // The frame slot now owns the heap root.
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Lowers an expression while preserving the root-stack invariant.
@@ -1457,7 +1530,7 @@ impl<'a> FnGen<'a> {
             // It is heap-capable and must satisfy the `expr_pushes` root invariant.
             Ast::Float(x) => {
                 let bits = self.builder.ins().iconst(types::I64, x.to_bits() as i64);
-                let v = self.call1(self.rt.float_from_bits, bits);
+                let v = self.float_box_values(bits);
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -1469,7 +1542,7 @@ impl<'a> FnGen<'a> {
                 Flow::Val(v)
             }
             // Initialize a top-level def global once, in source order; yields nil.
-            Ast::DefGlobal { index, value } => {
+            Ast::DefGlobal { index, value, .. } => {
                 let (v, pushed) = self.operand(value)?;
                 let i = self.builder.ins().iconst(types::I64, *index as i64);
                 self.call2(self.rt.global_set, i, v); // store; now a permanent root
@@ -1513,40 +1586,27 @@ impl<'a> FnGen<'a> {
                 self.expr(&stmts[last])?
             }
             Ast::Let { slots, body } => {
-                for (slot, init) in slots {
-                    let kind = self.kind_of(init, &HashMap::new());
-                    if self.enable_adr15 && kind == VKind::Fixnum {
-                        let (raw, pushed) = self.raw_fixnum_operand(init)?;
-                        self.bind_raw_fixnum(*slot, raw);
-                        self.gc_popn(pushed);
-                    } else {
-                        let (val, pushed) = self.operand(init)?;
-                        self.bind_local_kind(*slot, val, kind); // Root only heap values.
-                        if pushed {
-                            self.gc_popn(1); // The frame slot now owns the heap root.
-                        }
-                    }
-                }
+                self.bind_let_slots(slots)?;
                 self.expr(body)?
             }
             Ast::If(test, then, els) => self.gen_if(test, then, els)?,
             Ast::Loop { slots, body } => self.gen_loop(slots, body)?,
             Ast::Recur(args) => self.gen_recur(args)?,
-            Ast::Call { callee, args } => {
-                let v = self.gen_call(callee, args)?; // Net-zero; result is not pushed.
-                                                      // Immediate results need no root.
+            Ast::Call { callee, args, .. } => {
+                let v = self.gen_call(callee, args, self.tail_positions.contains(ast))?;
+                // Immediate results need no root.
                 if self.kind_of(ast, &HashMap::new()) == VKind::Heap {
                     self.gc_push_val(v);
                 }
                 Flow::Val(v)
             }
-            Ast::CallValue { f, args } => {
-                let v = self.gen_call_value(f, args)?; // net-0
+            Ast::CallValue { f, args, .. } => {
+                let v = self.gen_call_value(f, args, self.tail_positions.contains(ast))?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
-            Ast::Apply { f, fixed, coll } => {
-                let v = self.gen_apply(f, fixed, coll)?; // net-0
+            Ast::Apply { f, fixed, coll, .. } => {
+                let v = self.gen_apply(f, fixed, coll, self.tail_positions.contains(ast))?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -1589,6 +1649,7 @@ impl<'a> FnGen<'a> {
                 lambda,
                 arity,
                 captures,
+                ..
             } => self.gen_make_fn(lambda, *arity, captures)?,
             Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Keyword)),
             Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Symbol)),
@@ -1614,12 +1675,12 @@ impl<'a> FnGen<'a> {
     ///
     /// GC: the accumulator remains rooted during trie allocation.
     fn gen_vec(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
-        // ADR-0009: an all-immediate immutable literal is constructed once and
-        // cached by site.
+        // ADR-0009: an immutable literal of immediates and keywords is
+        // constructed once and cached by site (ADR-0036).
         let all_const = !items.is_empty()
             && items
                 .iter()
-                .all(|it| matches!(it, Ast::Int(_) | Ast::Bool(_) | Ast::Nil));
+                .all(|it| matches!(it, Ast::Int(_) | Ast::Bool(_) | Ast::Nil | Ast::Keyword(_)));
         if all_const {
             if let Some(id) = self.next_const.fresh() {
                 return self.gen_const_vec(id, items);
@@ -1627,14 +1688,26 @@ impl<'a> FnGen<'a> {
         }
         self.gen_vec_build(items)
     }
-    /// Loads or initializes an immediate-only vector literal cache site.
+    /// Loads or initializes the cache site of a vector literal of immediates
+    /// and keywords.
     ///
     /// A newly constructed vector becomes a permanent GC root. The function
     /// does not push its result, matching `gen_vec`.
     fn gen_const_vec(&mut self, id: u32, items: &[Ast]) -> Result<CValue, Diagnostic> {
-        let gv = self
-            .module
-            .declare_data_in_func(self.rt.const_cache_data, self.builder.func);
+        self.cached_site(id, |generator| generator.gen_vec_build(items))
+    }
+
+    /// The value of constant-cache slot `id`, built by `build` and registered
+    /// on the first evaluation, loaded from the slot afterwards (ADR-0009).
+    ///
+    /// GC: a registered value is a permanent root of `cljn_const_cache`. The
+    /// result is not pushed; `build` must leave the shadow stack as it found it.
+    pub(crate) fn cached_site(
+        &mut self,
+        id: u32,
+        build: impl FnOnce(&mut Self) -> Result<CValue, Diagnostic>,
+    ) -> Result<CValue, Diagnostic> {
+        let gv = self.data_ref(self.rt.const_cache_data);
         let base = self.builder.ins().symbol_value(self.ptr, gv);
         let slot = self.builder.ins().iadd_imm_s(base, (id as i64) * 8);
         let cached = self.builder.ins().load(types::I64, M::trusted(), slot, 0);
@@ -1647,7 +1720,7 @@ impl<'a> FnGen<'a> {
             .brif(nz, merge, &[cached.into()], build_b, &[]);
         self.builder.switch_to_block(build_b);
         self.builder.seal_block(build_b);
-        let built = self.gen_vec_build(items)?;
+        let built = build(self)?;
         let id_v = self.builder.ins().iconst(types::I64, id as i64);
         self.call_void(self.rt.const_register, &[id_v, built]);
         self.builder.ins().jump(merge, &[built.into()]);
@@ -1693,158 +1766,6 @@ impl<'a> FnGen<'a> {
         Ok(acc)
     }
 
-    /// Emits the inline fast path for two-argument `(nth vector index)`.
-    ///
-    /// A persistent or transient vector with an in-range fixnum index reads its
-    /// shared tail/trie layout directly. Other cases call `cljn_nth` for nil,
-    /// capabilities, sequences and errors; the fallback can allocate.
-    fn gen_nth_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
-        let (coll, coll_pushed) = self.operand(&args[0])?;
-        let (idx, idx_pushed) = self.operand(&args[1])?;
-        let type_b = self.builder.create_block();
-        let vec_b = self.builder.create_block();
-        let inb_b = self.builder.create_block();
-        let tail_b = self.builder.create_block();
-        let trie_b = self.builder.create_block();
-        let loop_b = self.builder.create_block();
-        self.builder.append_block_param(loop_b, types::I64); // node
-        self.builder.append_block_param(loop_b, types::I64); // level
-        let descend_b = self.builder.create_block();
-        let leaf_b = self.builder.create_block();
-        let slow_b = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64); // resultado
-
-        // Guard that coll is an aligned non-null pointer and index is a fixnum.
-        let low3 = self.builder.ins().band_imm_s(coll, 7);
-        let aligned = self.builder.ins().icmp_imm_s(IntCC::Equal, low3, 0);
-        let nonzero = self.builder.ins().icmp_imm_s(IntCC::NotEqual, coll, 0);
-        let ptr_ok = self.builder.ins().band(aligned, nonzero);
-        let idxlow = self.builder.ins().band_imm_s(idx, 1);
-        let idx_fix = self.builder.ins().icmp_imm_s(IntCC::NotEqual, idxlow, 0);
-        let pre = self.builder.ins().band(ptr_ok, idx_fix);
-        self.builder.ins().brif(pre, type_b, &[], slow_b, &[]);
-
-        // Reading the type byte is safe only after the pointer guard.
-        self.builder.switch_to_block(type_b);
-        self.builder.seal_block(type_b);
-        let ty = self.builder.ins().load(types::I8, M::trusted(), coll, 0);
-        let is_vec = self.vector_layout_guard(ty);
-        self.builder.ins().brif(is_vec, vec_b, &[], slow_b, &[]);
-
-        // Unbox and bounds-check; the slow arity-2 path throws out of bounds.
-        self.builder.switch_to_block(vec_b);
-        self.builder.seal_block(vec_b);
-        let i = self.builder.ins().sshr_imm_s(idx, 1);
-        let count = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_COUNT);
-        // A negative index is also out of bounds in unsigned ordering.
-        let oob = self
-            .builder
-            .ins()
-            .icmp(IntCC::UnsignedGreaterThanOrEqual, i, count);
-        self.builder.ins().brif(oob, slow_b, &[], inb_b, &[]);
-
-        // In-bounds path selects tail or trie storage.
-        self.builder.switch_to_block(inb_b);
-        self.builder.seal_block(inb_b);
-        let tail_len = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_TAILLEN);
-        let tailoff = self.builder.ins().isub(count, tail_len);
-        let in_tail = self
-            .builder
-            .ins()
-            .icmp(IntCC::SignedGreaterThanOrEqual, i, tailoff);
-        self.builder.ins().brif(in_tail, tail_b, &[], trie_b, &[]);
-
-        // Tail fast path: tail->slots[i - tailoff].
-        self.builder.switch_to_block(tail_b);
-        self.builder.seal_block(tail_b);
-        let tail = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_TAIL);
-        let ti = self.builder.ins().isub(i, tailoff);
-        let toff = self.builder.ins().imul_imm_s(ti, 8);
-        let taddr = self.builder.ins().iadd(tail, toff);
-        let tres = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), taddr, VNODE_SLOTS);
-        self.builder.ins().jump(merge, &[tres.into()]);
-
-        // Trie path begins at root and shift.
-        self.builder.switch_to_block(trie_b);
-        self.builder.seal_block(trie_b);
-        let root = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_ROOT);
-        let shift = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), coll, PV_SHIFT);
-        self.builder
-            .ins()
-            .jump(loop_b, &[root.into(), shift.into()]);
-
-        // Walk internal nodes until the leaf level.
-        self.builder.switch_to_block(loop_b);
-        let node = self.builder.block_params(loop_b)[0];
-        let level = self.builder.block_params(loop_b)[1];
-        let more = self
-            .builder
-            .ins()
-            .icmp_imm_s(IntCC::SignedGreaterThan, level, 0);
-        self.builder.ins().brif(more, descend_b, &[], leaf_b, &[]);
-
-        // Select five index bits per trie level.
-        self.builder.switch_to_block(descend_b);
-        self.builder.seal_block(descend_b);
-        let sh = self.builder.ins().sshr(i, level);
-        let sub = self.builder.ins().band_imm_s(sh, 31);
-        let soff = self.builder.ins().imul_imm_s(sub, 8);
-        let saddr = self.builder.ins().iadd(node, soff);
-        let child = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), saddr, VNODE_SLOTS);
-        let level2 = self.builder.ins().iadd_imm_s(level, -5);
-        self.builder
-            .ins()
-            .jump(loop_b, &[child.into(), level2.into()]);
-        self.builder.seal_block(loop_b); // preds: trie_b, descend_b
-
-        // Read the leaf slot.
-        self.builder.switch_to_block(leaf_b);
-        self.builder.seal_block(leaf_b);
-        let slot = self.builder.ins().band_imm_s(i, 31);
-        let loff = self.builder.ins().imul_imm_s(slot, 8);
-        let laddr = self.builder.ins().iadd(node, loff);
-        let lres = self
-            .builder
-            .ins()
-            .load(types::I64, M::trusted(), laddr, VNODE_SLOTS);
-        self.builder.ins().jump(merge, &[lres.into()]);
-
-        // Slow path owns complete type/bounds semantics and diagnostics.
-        self.builder.switch_to_block(slow_b);
-        self.builder.seal_block(slow_b);
-        let sres = self.call2(self.rt.p_nth, coll, idx);
-        self.builder.ins().jump(merge, &[sres.into()]);
-
-        // Merge the fast and slow Values.
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        let res = self.builder.block_params(merge)[0];
-        self.gc_popn(coll_pushed as usize + idx_pushed as usize);
-        Ok(res)
-    }
-
     /// Lowers variadic assoc by evaluating all operands before a left fold.
     ///
     /// GC: heap operands and the current accumulator stay rooted across every
@@ -1877,22 +1798,36 @@ impl<'a> FnGen<'a> {
         self.named_value(name, NamedKind::Keyword)
     }
 
-    /// Builds a record with net-zero shadow-stack depth.
+    /// Builds a record with net-zero shadow-stack depth (ADR-0036): the field
+    /// values in order, then `cljn_record_alloc` with the site's constant
+    /// vector of field keywords, then one `cljn_record_set_field` per field.
+    ///
+    /// GC: the values, the keys and the type name stay rooted across the
+    /// allocation; `cljn_record_set_field` does not allocate, so the fields
+    /// are filled after the roots are popped, as `gen_make_fn` fills `freev`.
     fn gen_make_record(
         &mut self,
         type_name: &str,
         fields: &[(String, Ast)],
     ) -> Result<CValue, Diagnostic> {
-        let pairs: Vec<(Ast, Ast)> = fields
+        let mut values = Vec::with_capacity(fields.len());
+        for (_, value) in fields {
+            values.push(self.spill_arg(value)?);
+        }
+        let names: Vec<Ast> = fields
             .iter()
-            .map(|(fname, val)| (Ast::Keyword(fname.clone()), val.clone()))
+            .map(|(name, _)| Ast::Keyword(name.clone()))
             .collect();
-        let map_val = self.gen_map(&pairs, DuplicateKeys::LastWins, MapLayout::Fields)?;
-        self.gc_push_val(map_val);
+        let keys = self.gen_vec(&names)?;
+        self.gc_push_val(keys);
         let tn = self.make_kw_value(type_name);
         self.gc_push_val(tn);
-        let rec = self.call2(self.rt.make_record, tn, map_val);
-        self.gc_popn(2);
+        let rec = self.call2(self.rt.record_alloc, tn, keys);
+        self.gc_popn(values.len() + 2);
+        for (index, value) in values.into_iter().enumerate() {
+            let index = self.builder.ins().iconst(types::I64, index as i64);
+            self.call_void(self.rt.record_set_field, &[rec, index, value]);
+        }
         Ok(rec)
     }
 
@@ -1923,16 +1858,16 @@ impl<'a> FnGen<'a> {
     }
 
     /// Emits an indirect callable invocation with net-zero shadow-stack depth.
-    fn gen_call_value(&mut self, f: &Ast, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    fn gen_call_value(&mut self, f: &Ast, args: &[Ast], tail: bool) -> Result<CValue, Diagnostic> {
         self.stats.borrow_mut().generic_argv_spills += args.len() as u64;
         let f_val = self.spill_arg(f)?;
         for a in args {
             self.spill_arg(a)?;
         }
-        let f_val = self.call1(self.rt.as_fn, f_val);
+        let f_val = self.callable_function(f_val);
         let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
         let argv_ptr = self.inline_argv(argc_v);
-        let code = self.call1(self.rt.fn_code, f_val);
+        let code = self.function_code(f_val);
         // ABI: every entry uses (self, argc, argv) -> Value.
         let mut sig = self.module.make_signature();
         sig.params.push(AbiParam::new(types::I64)); // self
@@ -1940,7 +1875,7 @@ impl<'a> FnGen<'a> {
         sig.params.push(AbiParam::new(self.ptr)); // argv
         sig.returns.push(AbiParam::new(types::I64));
         let sig_ref = self.builder.import_signature(sig);
-        self.flush_sp();
+        self.flush_sp_for_call(tail);
         let call = self
             .builder
             .ins()
@@ -1952,7 +1887,13 @@ impl<'a> FnGen<'a> {
     }
 
     /// Lowers apply by rooting callable/fixed args and spreading the collection.
-    fn gen_apply(&mut self, f: &Ast, fixed: &[Ast], coll: &Ast) -> Result<CValue, Diagnostic> {
+    fn gen_apply(
+        &mut self,
+        f: &Ast,
+        fixed: &[Ast],
+        coll: &Ast,
+        tail: bool,
+    ) -> Result<CValue, Diagnostic> {
         self.stats.borrow_mut().generic_argv_spills += fixed.len() as u64;
         let f_val = self.spill_arg(f)?; // shadow: [f]
         for a in fixed {
@@ -1963,16 +1904,16 @@ impl<'a> FnGen<'a> {
         let n_fixed = self.builder.ins().iconst(types::I64, fixed.len() as i64);
         // Spread collection elements on top and compute fixed plus extra argc.
         let total = self.call2(self.rt.spread_args, n_fixed, coll_val);
-        let f_val = self.call1(self.rt.as_fn, f_val);
+        let f_val = self.callable_function(f_val);
         let argv_ptr = self.inline_argv(total); // topo `total` = fixos + elementos
-        let code = self.call1(self.rt.fn_code, f_val);
+        let code = self.function_code(f_val);
         let mut sig = self.module.make_signature();
         sig.params.push(AbiParam::new(types::I64));
         sig.params.push(AbiParam::new(types::I64));
         sig.params.push(AbiParam::new(self.ptr));
         sig.returns.push(AbiParam::new(types::I64));
         let sig_ref = self.builder.import_signature(sig);
-        self.flush_sp();
+        self.flush_sp_for_call(tail);
         let call = self
             .builder
             .ins()
@@ -2014,7 +1955,8 @@ impl<'a> FnGen<'a> {
     }
 
     /// Lowers `if`: branches on the truthiness of `test` (everything except `nil`
-    /// and `false`) and merges the values of the branches that fall through.
+    /// and `false`), on a comparison flag when [`FnGen::branch_on`] covers the
+    /// test (#1161), and merges the values of the branches that fall through.
     ///
     /// When the merged value may be a heap pointer, both branches leave the same
     /// number of pushed roots, so the merge block sees a consistent shadow stack. The
@@ -2025,11 +1967,13 @@ impl<'a> FnGen<'a> {
         let then_pushes = self.expr_pushes(then, &empty);
         let els_pushes = self.expr_pushes(els, &empty);
 
-        let cond = self.if_condition(test)?;
-
         let then_b = self.builder.create_block();
         let else_b = self.builder.create_block();
-        self.builder.ins().brif(cond, then_b, &[], else_b, &[]);
+        let targets = Targets {
+            then: then_b,
+            otherwise: else_b,
+        };
+        self.branch_on(test, targets)?;
 
         // Create the merge lazily only when a branch reaches fall-through.
         let mut merge: Option<Block> = None;
@@ -2098,6 +2042,7 @@ impl<'a> FnGen<'a> {
             }
             slot_ids.push(*slot);
         }
+        self.clear_locals_dead_in_loop(&slot_ids, body);
         let header = self.builder.create_block();
         self.builder.ins().jump(header, &[]);
         self.builder.switch_to_block(header);
@@ -2158,7 +2103,12 @@ impl<'a> FnGen<'a> {
     /// Arguments are evaluated and temporarily rooted before the call. This
     /// function removes those roots and returns an unpushed result; `expr`
     /// decides whether the result itself needs a root.
-    fn gen_call(&mut self, callee: &Callee, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    fn gen_call(
+        &mut self,
+        callee: &Callee,
+        args: &[Ast],
+        tail: bool,
+    ) -> Result<CValue, Diagnostic> {
         match callee {
             Callee::Prim(p) => self.gen_prim(*p, args),
             Callee::ProvenFixnumPrim(p) => self.gen_proven_fixnum_prim(*p, args),
@@ -2179,15 +2129,16 @@ impl<'a> FnGen<'a> {
                         pushed += roots;
                         raw_arguments.push(raw);
                     }
-                    let function = self
-                        .module
-                        .declare_func_in_func(specialized, self.builder.func);
+                    let function = self.func_ref(specialized);
                     self.flush_sp();
                     let call = self.builder.ins().call(function, &raw_arguments);
                     self.sync_sp();
                     let raw_result = self.builder.inst_results(call)[0];
                     self.gc_popn(pushed);
                     return Ok(self.fix_retag(raw_result));
+                }
+                if let Some(result) = self.gen_core_fast_call(name, args)? {
+                    return Ok(result);
                 }
                 let (id, _) = self.fn_ids[name];
                 {
@@ -2202,8 +2153,8 @@ impl<'a> FnGen<'a> {
                 let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
                 let argv_ptr = self.inline_argv(argc_v);
                 let nil = self.konst(NIL); // Top-level functions have no captures.
-                let fref = self.module.declare_func_in_func(id, self.builder.func);
-                self.flush_sp();
+                let fref = self.func_ref(id);
+                self.flush_sp_for_call(tail);
                 let call = self.builder.ins().call(fref, &[nil, argc_v, argv_ptr]);
                 self.sync_sp();
                 let r = self.builder.inst_results(call)[0];
@@ -2214,8 +2165,30 @@ impl<'a> FnGen<'a> {
     }
 
     // -- Fixnum fast paths (ADR-0006) ------------------------------------
-    /// Tests whether both operands are fixnums with `(a & b & 1) != 0`.
+    /// The immediate of `value` when an `iconst` of this function defines it,
+    /// so a fast path can fold a constant operand (#1162).
+    fn constant_of(&self, value: CValue) -> Option<i64> {
+        let dfg = &self.builder.func.dfg;
+        let ValueDef::Result(inst, _) = dfg.value_def(value) else {
+            return None;
+        };
+        match dfg.insts[inst] {
+            InstructionData::UnaryImm {
+                opcode: Opcode::Iconst,
+                imm,
+            } => Some(imm.bits()),
+            _ => None,
+        }
+    }
+
+    /// Tests whether both operands are fixnums with `(a & b & 1) != 0`, or
+    /// only the other operand when one is a constant fixnum.
     fn fix_both_guard(&mut self, a: CValue, b: CValue) -> CValue {
+        match (self.constant_of(a), self.constant_of(b)) {
+            (Some(constant), _) if constant & 1 == 1 => return self.fix_guard(b),
+            (_, Some(constant)) if constant & 1 == 1 => return self.fix_guard(a),
+            _ => {}
+        }
         let ab = self.builder.ins().band(a, b);
         let m = self.builder.ins().band_imm_s(ab, 1);
         self.builder.ins().icmp_imm_s(IntCC::NotEqual, m, 0)
@@ -2230,6 +2203,16 @@ impl<'a> FnGen<'a> {
         let sh = self.builder.ins().ishl_imm_s(raw, 1);
         self.builder.ins().bor_imm_s(sh, 1)
     }
+    /// A new block for the runtime fallback of a checked numeric operation,
+    /// marked cold: Cranelift emits it after the function's hot code, so the
+    /// fixnum path of a loop falls through instead of jumping over each call
+    /// (#1516).
+    fn slow_path_block(&mut self) -> Block {
+        let block = self.builder.create_block();
+        self.builder.set_cold_block(block);
+        block
+    }
+
     /// Tests whether `raw` is in the representable fixnum range.
     fn fix_in_range(&mut self, raw: CValue) -> CValue {
         let lo = self
@@ -2250,35 +2233,29 @@ impl<'a> FnGen<'a> {
         b: CValue,
         add: bool,
         slow: FuncId,
-        guard_types: bool,
+        guard: NumericGuard,
     ) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
-        if guard_types {
-            let both = self.fix_both_guard(a, b);
-            let fast_b = self.builder.create_block();
-            self.builder.ins().brif(both, fast_b, &[], slow_b, &[]);
-            self.builder.switch_to_block(fast_b);
-            self.builder.seal_block(fast_b);
-        }
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let br = self.builder.ins().sshr_imm_s(b, 1);
-        let rr = if add {
-            self.builder.ins().iadd(ar, br)
-        } else {
-            self.builder.ins().isub(ar, br)
-        };
-        let inr = self.fix_in_range(rr);
-        let ok_b = self.builder.create_block();
-        self.builder.ins().brif(inr, ok_b, &[], slow_b, &[]);
-        self.builder.switch_to_block(ok_b);
-        self.builder.seal_block(ok_b);
-        let tagged = self.fix_retag(rr);
-        self.builder.ins().jump(merge, &[tagged.into()]);
+        let doubles = self.guard_fixnums(guard, (a, b), slow_b);
+        let (tagged, overflow) = self.fix_add_overflow(a, b, add);
+        self.builder
+            .ins()
+            .brif(overflow, slow_b, &[], merge, &[tagged.into()]);
 
+        if let Some(doubles) = doubles {
+            let op = if add {
+                DoubleArith::Add
+            } else {
+                DoubleArith::Sub
+            };
+            self.enter_doubles(doubles);
+            self.double_arith_into(op, (a, b), (merge, slow_b));
+        }
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2287,38 +2264,89 @@ impl<'a> FnGen<'a> {
         self.builder.block_params(merge)[0]
     }
 
+    /// The tagged sum (`add`) or difference of tagged fixnums `a` and `b`,
+    /// with the overflow flag of the one tagged operation (#1162).
+    ///
+    /// INVARIANT: `((x << 1) | 1) ± (y << 1)` is `((x ± y) << 1) | 1`, which
+    /// overflows 64 bits exactly when `x ± y` leaves the 63-bit fixnum range.
+    fn fix_add_overflow(&mut self, a: CValue, b: CValue, add: bool) -> (CValue, CValue) {
+        // Addition commutes: untag the constant operand, which folds.
+        let (a, b) = if add && self.constant_of(a).is_some() {
+            (b, a)
+        } else {
+            (a, b)
+        };
+        let shifted = self.untagged(b);
+        if add {
+            self.builder.ins().sadd_overflow(a, shifted)
+        } else {
+            self.builder.ins().ssub_overflow(a, shifted)
+        }
+    }
+
+    /// Tagged fixnum `value` with its tag bit cleared, `x << 1` for `x`;
+    /// folded when `value` is a constant.
+    fn untagged(&mut self, value: CValue) -> CValue {
+        match self.constant_of(value) {
+            Some(constant) => self.builder.ins().iconst(types::I64, constant & !1),
+            None => self.builder.ins().band_imm_s(value, -2),
+        }
+    }
+
+    /// The product `(x * y) << 1` of tagged fixnums `a` and `b`, still
+    /// without its tag bit, with the overflow flag of the one multiplication
+    /// (#1162); [`FnGen::branch_on_mul_overflow`] tags it.
+    ///
+    /// INVARIANT: `(x << 1) * y` is `(x * y) << 1`, which overflows 64 bits
+    /// exactly when `x * y` leaves the 63-bit fixnum range; setting the tag
+    /// bit then tags the product.
+    fn fix_mul_overflow(&mut self, a: CValue, b: CValue) -> (CValue, CValue) {
+        let doubled = self.untagged(a);
+        let factor = match self.constant_of(b) {
+            Some(constant) => self.builder.ins().iconst(types::I64, constant >> 1),
+            None => self.builder.ins().sshr_imm_s(b, 1),
+        };
+        self.builder.ins().smul_overflow(doubled, factor)
+    }
+
+    /// Branches to `slow` on the `overflow` of the untagged `product` of
+    /// [`FnGen::fix_mul_overflow`], otherwise tags it and jumps to `merge`.
+    /// The tag is set after the branch: an `or` between the multiplication
+    /// and the branch clobbers the flags, and Cranelift then multiplies twice.
+    fn branch_on_mul_overflow(
+        &mut self,
+        product: CValue,
+        overflow: CValue,
+        slow: Block,
+        merge: Block,
+    ) {
+        let tag = self.builder.create_block();
+        self.builder.ins().brif(overflow, slow, &[], tag, &[]);
+        self.builder.switch_to_block(tag);
+        self.builder.seal_block(tag);
+        let tagged = self.builder.ins().bor_imm_s(product, 1);
+        self.builder.ins().jump(merge, &[tagged.into()]);
+    }
+
     /// Emits guarded inline multiplication with runtime fallback.
     ///
-    /// The fast path uses low/high signed products to detect i64 overflow,
-    /// checks the narrower fixnum range, and retags the result.
-    fn gen_fix_mul(&mut self, a: CValue, b: CValue, slow: FuncId, guard_types: bool) -> CValue {
-        let slow_b = self.builder.create_block();
+    /// The fast path multiplies the tagged operands once and takes the slow
+    /// path on the overflow flag ([`FnGen::fix_mul_overflow`]).
+    fn gen_fix_mul(&mut self, a: CValue, b: CValue, slow: FuncId, guard: NumericGuard) -> CValue {
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
-        if guard_types {
-            let both = self.fix_both_guard(a, b);
-            let fast_b = self.builder.create_block();
-            self.builder.ins().brif(both, fast_b, &[], slow_b, &[]);
-            self.builder.switch_to_block(fast_b);
-            self.builder.seal_block(fast_b);
-        }
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let br = self.builder.ins().sshr_imm_s(b, 1);
-        let lo = self.builder.ins().imul(ar, br);
-        let hi = self.builder.ins().smulhi(ar, br);
-        let exp = self.builder.ins().sshr_imm_s(lo, 63); // extensão de sinal de lo
-        let no_ovf = self.builder.ins().icmp(IntCC::Equal, hi, exp);
-        let inr = self.fix_in_range(lo);
-        let ok = self.builder.ins().band(no_ovf, inr);
-        let ok_b = self.builder.create_block();
-        self.builder.ins().brif(ok, ok_b, &[], slow_b, &[]);
-        self.builder.switch_to_block(ok_b);
-        self.builder.seal_block(ok_b);
-        let tagged = self.fix_retag(lo);
-        self.builder.ins().jump(merge, &[tagged.into()]);
+        let doubles = self.guard_fixnums(guard, (a, b), slow_b);
+        let (product, overflow) = self.fix_mul_overflow(a, b);
+        self.branch_on_mul_overflow(product, overflow, slow_b, merge);
 
+        if let Some(doubles) = doubles {
+            self.enter_doubles(doubles);
+            self.double_arith_into(DoubleArith::Mul, (a, b), (merge, slow_b));
+        }
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2329,7 +2357,7 @@ impl<'a> FnGen<'a> {
 
     /// Emits guarded inline increment/decrement with runtime fallback.
     fn gen_fix_unop(&mut self, a: CValue, delta: i64, slow: FuncId, guard_type: bool) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         if guard_type {
@@ -2339,18 +2367,21 @@ impl<'a> FnGen<'a> {
             self.builder.switch_to_block(fast_b);
             self.builder.seal_block(fast_b);
         }
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let rr = self.builder.ins().iadd_imm_s(ar, delta);
-        let inr = self.fix_in_range(rr);
-        let ok_b = self.builder.create_block();
-        self.builder.ins().brif(inr, ok_b, &[], slow_b, &[]);
-        self.builder.switch_to_block(ok_b);
-        self.builder.seal_block(ok_b);
-        let tagged = self.fix_retag(rr);
-        self.builder.ins().jump(merge, &[tagged.into()]);
+        // The tagged step `2 * |delta|` overflows exactly when the result
+        // leaves the fixnum range, as in [`FnGen::fix_add_overflow`].
+        let step = self.builder.ins().iconst(types::I64, 2 * delta.abs());
+        let (tagged, overflow) = if delta > 0 {
+            self.builder.ins().sadd_overflow(a, step)
+        } else {
+            self.builder.ins().ssub_overflow(a, step)
+        };
+        self.builder
+            .ins()
+            .brif(overflow, slow_b, &[], merge, &[tagged.into()]);
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call1(slow, a);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2372,7 +2403,7 @@ impl<'a> FnGen<'a> {
         slow: FuncId,
         guard_types: bool,
     ) -> CValue {
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         if guard_types {
@@ -2413,6 +2444,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2428,32 +2460,32 @@ impl<'a> FnGen<'a> {
         b: CValue,
         cc: IntCC,
         slow: FuncId,
-        guard_types: bool,
+        guard: NumericGuard,
     ) -> CValue {
         // INVARIANT: tagging preserves signed fixnum ordering and equality.
-        if !guard_types {
+        if guard == NumericGuard::Proven {
             let comparison = self.builder.ins().icmp(cc, a, b);
             let truth = self.builder.ins().iconst(types::I64, TRUEV);
             let falsehood = self.builder.ins().iconst(types::I64, FALSEV);
             return self.builder.ins().select(comparison, truth, falsehood);
         }
-        let both = self.fix_both_guard(a, b);
-        let fast_b = self.builder.create_block();
-        let slow_b = self.builder.create_block();
+        let slow_b = self.slow_path_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
-        self.builder.ins().brif(both, fast_b, &[], slow_b, &[]);
-
-        self.builder.switch_to_block(fast_b);
-        self.builder.seal_block(fast_b);
+        let doubles = self.guard_fixnums(guard, (a, b), slow_b);
         let c = self.builder.ins().icmp(cc, a, b);
         let t = self.builder.ins().iconst(types::I64, TRUEV);
         let f = self.builder.ins().iconst(types::I64, FALSEV);
         let r = self.builder.ins().select(c, t, f);
         self.builder.ins().jump(merge, &[r.into()]);
 
+        if let Some(doubles) = doubles {
+            self.enter_doubles(doubles);
+            self.double_order_into(cc, (a, b), (merge, slow_b));
+        }
         self.builder.switch_to_block(slow_b);
         self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
         let sr = self.call2(slow, a, b);
         self.builder.ins().jump(merge, &[sr.into()]);
 
@@ -2477,16 +2509,18 @@ impl<'a> FnGen<'a> {
             pushed += p as usize;
             vals.push(v);
         }
+        let guard = NumericGuard::new(!guard_types, args.iter().any(is_double_literal));
         let mut acc = vals[0];
         for v in &vals[1..] {
-            acc = self.gen_fix_arith(acc, *v, add, slow, guard_types);
+            acc = self.gen_fix_arith(acc, *v, add, slow, guard);
         }
         self.gc_popn(pushed);
         Ok(acc)
     }
     /// Lowers a two-argument comparison with an inline fixnum fast path and the
     /// runtime function `slow` for other numbers. `guard_types` is false when the
-    /// arguments are proven fixnums.
+    /// arguments are proven fixnums; a double literal operand adds the double
+    /// path (#1181).
     fn fix_cmp2(
         &mut self,
         args: &[Ast],
@@ -2496,7 +2530,8 @@ impl<'a> FnGen<'a> {
     ) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let (b, pb) = self.operand(&args[1])?;
-        let r = self.gen_fix_cmp(a, b, cc, slow, guard_types);
+        let guard = NumericGuard::new(!guard_types, args.iter().any(is_double_literal));
+        let r = self.gen_fix_cmp(a, b, cc, slow, guard);
         self.gc_popn(pa as usize + pb as usize);
         Ok(r)
     }
@@ -2527,7 +2562,7 @@ impl<'a> FnGen<'a> {
         slow: FuncId,
     ) -> CValue {
         let zero = self.builder.ins().icmp_imm_s(IntCC::Equal, right, 0);
-        let slow_block = self.builder.create_block();
+        let slow_block = self.slow_path_block();
         let divide = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
@@ -2673,7 +2708,8 @@ impl<'a> FnGen<'a> {
                 if args.len() == 1 {
                     let (value, pushed) = self.operand(&args[0])?;
                     let zero = self.konst(1);
-                    let result = self.gen_fix_arith(zero, value, false, self.rt.sub, false);
+                    let proven = NumericGuard::Proven;
+                    let result = self.gen_fix_arith(zero, value, false, self.rt.sub, proven);
                     self.gc_popn(pushed as usize);
                     Ok(result)
                 } else {
@@ -2690,7 +2726,7 @@ impl<'a> FnGen<'a> {
                 }
                 let mut result = values[0];
                 for value in &values[1..] {
-                    result = self.gen_fix_mul(result, *value, self.rt.mul, false);
+                    result = self.gen_fix_mul(result, *value, self.rt.mul, NumericGuard::Proven);
                 }
                 self.gc_popn(pushed);
                 Ok(result)
@@ -2774,9 +2810,12 @@ impl<'a> FnGen<'a> {
             Prim::Add => self.fold_fix(args, true, self.rt.add, true),
             Prim::Sub => {
                 if args.len() == 1 {
+                    // `(- x)` is `(* -1 x)`, the negation of every number, where
+                    // `0 - x` gives 0.0 for `(- 0.0)` (#1506). MK_FIX(-1) is
+                    // immediate and unrooted.
                     let (v, pv) = self.operand(&args[0])?;
-                    let zero = self.konst(1); // MK_FIX(0) is immediate and unrooted.
-                    let r = self.call2(self.rt.sub, zero, v);
+                    let minus_one = self.konst(-1);
+                    let r = self.call2(self.rt.mul, minus_one, v);
                     self.gc_popn(pv as usize);
                     Ok(r)
                 } else {
@@ -2791,9 +2830,10 @@ impl<'a> FnGen<'a> {
                     pushed += p as usize;
                     vals.push(v);
                 }
+                let guard = NumericGuard::new(false, args.iter().any(is_double_literal));
                 let mut acc = vals[0];
                 for v in &vals[1..] {
-                    acc = self.gen_fix_mul(acc, *v, self.rt.mul, true);
+                    acc = self.gen_fix_mul(acc, *v, self.rt.mul, guard);
                 }
                 self.gc_popn(pushed);
                 Ok(acc)
@@ -2806,7 +2846,13 @@ impl<'a> FnGen<'a> {
             // Integer division with fixnum fast paths.
             Prim::Quot | Prim::Mod => self.gen_division(prim, args),
             Prim::Eq => self.gen_equality(args),
-            Prim::Cons => self.bin(self.rt.cons, args),
+            Prim::Cons => {
+                let (head, pushed_head) = self.operand(&args[0])?;
+                let (tail, pushed_tail) = self.operand(&args[1])?;
+                let cell = self.cons_values(head, tail);
+                self.gc_popn(usize::from(pushed_head) + usize::from(pushed_tail));
+                Ok(cell)
+            }
             // Unary operations.
             Prim::Inc => self.fix_una(args, 1, self.rt.inc, true),
             Prim::UncheckedInc => self.fix_una(args, 1, self.rt.unchecked_inc, true),
@@ -2927,7 +2973,18 @@ impl<'a> FnGen<'a> {
             Prim::FileP => self.una(self.rt.filep, args),
             Prim::FileSize => self.una(self.rt.file_size, args),
             Prim::FileModified => self.una(self.rt.file_modified, args),
-            Prim::Div => self.bin(self.rt.div, args),
+            Prim::Div => {
+                let (a, pushed_a) = self.operand(&args[0])?;
+                let (b, pushed_b) = self.operand(&args[1])?;
+                let division = if args.iter().any(|arg| self.static_doubles.contains(arg)) {
+                    Division::StaticDouble
+                } else {
+                    Division::Generic
+                };
+                let quotient = self.div_values((a, b), division);
+                self.gc_popn(usize::from(pushed_a) + usize::from(pushed_b));
+                Ok(quotient)
+            }
             Prim::FloatP => self.una(self.rt.floatp, args),
             Prim::DoubleOf => self.una(self.rt.double_of, args),
             Prim::UncheckedByte => self.una(self.rt.unchecked_byte, args),
@@ -3055,7 +3112,7 @@ impl<'a> FnGen<'a> {
         let mut acc = self.call0(self.rt.empty);
         self.gc_push_val(acc); // Root the accumulator.
         for v in vals.iter().rev() {
-            acc = self.call2(self.rt.cons, *v, acc); // Both inputs are rooted.
+            acc = self.cons_values(*v, acc); // Both inputs are rooted.
             self.gc_popn(1); // Remove the previous accumulator.
             self.gc_push_val(acc); // Root the new accumulator.
         }

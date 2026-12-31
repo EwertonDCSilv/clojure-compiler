@@ -66,7 +66,8 @@ the step of `areduce`, coerces its argument with `int` first (#1251).
 | `quot`, `rem`, `mod` of a Double | Double result | `ClassCastException` (#940) | error `operação requer inteiros` (#1254) |
 | `quot`, `rem`, `mod` of a Ratio | BigInt or Ratio result | `ClassCastException` (#940) | absent (#1253) |
 | `(/ 1 0)` | `ArithmeticException` "Divide by zero" | as the JVM | error, not catchable as `ArithmeticException` (#1252) |
-| `(/ 1.0 0)` | `ArithmeticException` "Divide by zero" | fatal error (#958) | `##Inf` (#1252) |
+| `(/ 1.0 0)`, `(/ (* x 1.0) 0)`: an operand statically a double | `##Inf`, `##-Inf` or `##NaN` (`divide(double, …)`, IEEE 754) | as the JVM (#1473); a `let` or `loop` local bound to a double is not static on the direct pipeline and throws as below (#1508) | `##Inf` (#1252) |
+| `(/ x y)` of a double and a zero, both of unknown type (fn parameters, `apply`, `reduce`) | `ArithmeticException` "Divide by zero" (`divide(Object, Object)`); a NaN operand gives NaN first | as the JVM (#1473) | `##Inf` or `##NaN` (#1252) |
 | `quot`, `rem`, `mod` by zero | `ArithmeticException` "Divide by zero" | fatal error (#939) | error `divisão por zero` (#1252) |
 | `(quot Long/MIN_VALUE -1)` | `Long/MIN_VALUE` | as the JVM | as the JVM |
 

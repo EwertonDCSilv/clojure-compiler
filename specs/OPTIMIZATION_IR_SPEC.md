@@ -49,7 +49,8 @@ The current opt-in slice delivers:
 
 - the backend-neutral `clojure-ir` workspace crate;
 - deterministic values, blocks, CFG terminators, effects, representations, printer,
-  verifier, liveness, and conservative root-slot planning;
+  verifier, liveness, and conservative root-slot planning, with root stores that the
+  strict verifier proves on every path (#498);
 - checked folding, CFG cleanup, copy propagation, local CSE, branch simplification,
   and effect-aware DCE, with verifier checks around transformations;
 - `--ir-opt none|safe`, with `none` remaining the default;
@@ -60,13 +61,46 @@ The current opt-in slice delivers:
   direct calls;
 - direct fixnum arithmetic and comparison lowering without redundant type guards,
   while retaining overflow, divide-by-zero, and runtime slow paths;
+- the whole-program model of #496 (functions with arity dispatch, calls, closures,
+  captures, globals, the heap-constant pool) and `verify_module`, which no lowering
+  produces yet;
+- the exception model of #497 (`Invoke` terminators, try regions with saved
+  runtime state, region pruning) and the runtime-effect table that codegen injects
+  from `runtime/abi.tsv`, which no lowering produces yet;
+- the `clojure-ir-lower` crate (#499), which lowers values and control flow of whole
+  programs (literals and the constant pool, locals, `do`, `let`, `if`, `loop`,
+  `recur`, `throw`, method arity dispatch, and `main`) into a verified `Module`; no
+  build uses it yet;
+- in the same crate, the lowering of calls (#501): direct calls through the generic
+  entry, calls of function values, `apply`, function references, closures, and
+  capture reads;
+- the lowering of primitive calls through the catalog (#1435): runtime calls of each
+  operation's row, without fast paths, and computed collection literals; checked
+  fixnum arithmetic and comparison lower as `Unary`/`Binary` instead (#1452);
+- the lowering of `try`, `catch`, and `finally` (#503) as the runtime call
+  `cljn_try` over closures of the analyzer's thunks;
+- the lowering of `def` globals, records, method registrations, and protocol and
+  multimethod stubs (#504);
+- `compile_ir_module` in `clojure-codegen` (#505), the backend from a verified
+  `Module` to an object for the subset of §7.2, with the conservative root frame of
+  `plan_roots` (#507), the calls and closures of #1444, the runtime calls, heap
+  constants, and globals of #1445, and the entries, dispatch stubs, and process
+  entry of #1446 (`compile_ir_program`), which only the integral pipeline uses;
+- the diagnostic integral pipeline (#508, §4.1): `build --ir-pipeline integral`
+  lowers the whole program to the IR and compiles it with that backend, with no pass
+  and no fallback;
+- the `TypeTest` instruction (#1441), to which the three inline type tests lower, so
+  every analyzer construct now lowers;
+- the primitive catalog of #500 in `clojure-ir-lower`: one descriptor for each of
+  the 242 concrete primitive operations (§6.4.1);
 - active conformance execution in either mode; and
 - `benchmarks/cormen/compare-ir.sh`, which records paired alternating samples and
   calculates median, MAD, and deterministic bootstrap intervals.
 
 This is not the complete pipeline drawn above. Unsupported and effectful AST regions
-still use the direct lowering, and optimized IR does not yet lower whole functions to
-Cranelift. The `safe` profile remains explicit and `none` remains the default.
+still use the direct lowering, and no build lowers whole functions from IR to
+Cranelift: the backend of #505 runs only in its tests. The `safe` profile
+remains explicit and `none` remains the default.
 
 The current full A/B execution preserved all 30 checksums and passed the blocking
 performance gate. Across seven paired alternating scale-25 repetitions, aggregate
@@ -146,6 +180,25 @@ clojure-native build app.clj -o app-adr15 \
 `adr15` requires `--ir-opt safe` and is not part of the admitted `safe` manifest. Its
 first blocking Cormen run did not satisfy the promotion gate.
 
+**Implemented, diagnostic (#508):** `build --ir-pipeline direct|integral` selects the
+pipeline that lowers the analyzed program. It is the IR baseline of ADR-0034 D2, a
+harness configuration, so the help does not list it and no default changes:
+
+- `direct`, the default, is the analyzer-AST emitter, which every public mode uses,
+  `--ir-opt safe` included;
+- `integral` lowers the whole program, compiled core included, with
+  `clojure-ir-lower` and compiles the module with `compile_ir_program`. The backend
+  runs three passes on each function before its root plan, in this order:
+  - the scalar replacement of §9.3.2 (#1176);
+  - the unboxed doubles of §9.3.1 (#1488);
+  - the SCCP fact propagation of §9.3 (#1163). A lowering failure is the build error `E0120`
+  (`modo IR integral: …`), and no object is written; there is no fallback to the
+  direct emitter. Because it runs neither the safe profile nor an experiment, it
+  rejects `--ir-opt safe`, `--ir-experiment`, and `--ir-dump`.
+
+The conformance runner forwards the same flag to every native build
+(`make compatibility CONFORMANCE_ARGS='--ir-pipeline integral'`).
+
 The existing Cranelift option remains independent:
 
 ```text
@@ -164,18 +217,50 @@ are informative and cannot replace the primary gate.
 - An unknown IR mode is a CLI error.
 - This specification does not permit `safe` to become the default. That change requires
   a superseding ADR and a new benchmark decision.
+  [ADR-0034](adr/0034-ir-migration-promotion-and-direct-path-retirement.md)
+  (**Proposed**) defines that decision, its compile budgets, its HTTP rule, and the
+  retirement of the direct path; no default has changed.
 
 ### 4.3 Diagnostic output
 
-**Planned:** a developer-only dump option writes deterministic textual IR before and
-after each selected pass. Dumps contain source identifiers and byte spans, stable block
-and value numbering, pass names, and no pointer addresses or temporary paths.
+**Partially implemented (#494):** `clojure-native build --ir-opt safe --ir-dump FILE`
+writes deterministic textual IR before and after each pass of the safe pipeline, root
+planning included. It covers the code the adapter lowers today: each scalar island
+lowered from a primitive call. Literal-only islands, which no pass can change, are
+omitted. `--ir-dump-fn NAME` keeps only the islands of one function, named as `ns/name`
+or by linkage symbol. The top-level code appears only in an unfiltered dump. Without
+`--ir-opt safe`, the CLI rejects the dump option before compiling.
 
-IR dumping must not change optimization decisions or generated code.
+Format version 1:
+
+```text
+;; clojure-native ir-dump v1
+;; function user__f method 0
+== input
+fn scalar @0:12..23 {
+  ...
+}
+== simplify-cfg (unchanged)
+== checked-constant-folding
+fn scalar @0:12..23 {
+  ...
+}
+```
+
+A pass that changed the function is followed by the IR it left; an unchanged pass shows
+its header only. The `fn` header carries the source identifier and byte span of the
+island's call. Dumps contain stable block and value numbering, pass names, and no
+pointer addresses or temporary paths.
+
+IR dumping must not change optimization decisions or generated code: the executable is
+byte-identical with and without `--ir-dump`.
+
+**Planned:** dumps of whole-function CFGs, once the adapter lowers them (ADR-0014).
 
 ## 5. Ownership and crate boundary
 
-**Partially implemented:** the workspace contains a `clojure-ir` crate.
+**Partially implemented:** the workspace contains the `clojure-ir` and `clojure-ir-lower`
+crates.
 
 ```text
 src/compiler/clojure-ir/
@@ -206,6 +291,9 @@ Responsibilities:
   validation.
 - `clojure-ir` owns canonical control flow, facts, effects, verification, liveness, and
   backend-neutral transformations.
+- `clojure-ir-lower` (D42 of #499) owns the whole-program lowering of the analyzer AST
+  into `clojure-ir`. It depends only on those two crates, so it is tested without
+  Cranelift, and `clojure-codegen` and the CLI only consume its `Module`.
 - `clojure-codegen` owns final lowering to Cranelift, ABI calls, object emission, and
   runtime linkage.
 - `clojure-native-cli` owns option parsing and pipeline selection.
@@ -217,21 +305,25 @@ public `clojure-ir` model.
 
 ### 6.1 Program and functions
 
-The IR is a control-flow graph with block parameters rather than implicit AST nesting
-or mutable local slots:
+**Implemented model (#496); lowering implemented (#499, #501, #1435, #503, #504, #1441).** The IR is a
+control-flow graph with block parameters rather than implicit AST nesting or mutable
+local slots:
 
 ```text
-Module
-  functions: Function[]
-  globals: Global[]
+Module                          (self-contained: verified and printed as a whole)
+  functions: Function[]         FunctionId = index, analyzer order, unique names
+  constants: HeapConstant[]     ConstId = index; a collection references earlier entries
+  global_count                  GlobalId < global_count
+  main: FunctionId?             tagged, no parameters, no captures
 
 Function
-  name
-  source span
-  parameters: ValueId[]
+  name, source span
+  abi: Tagged | Private { of: FunctionId }
+  captures                      values a closure of the function holds
   entry: BlockId
   blocks: Block[]
-  ABI visibility
+  root_slots                    value -> shadow-stack slot, from plan_roots (§10)
+  argv_callees                  direct callees with a tagged entry (#1464)
 
 Block
   parameters: ValueId[]
@@ -243,6 +335,28 @@ Block parameters represent values merged from predecessor edges. The verifier re
 missing, extra, or representation-incompatible branch arguments. There are no implicit
 fallthrough edges.
 
+A Clojure function with any number of methods is one tagged `Function`, matching its
+single native `(self, argc, argv)` entry. Its entry block takes the callable `self` and
+ends in `ArityDispatch`, which enters one block per method. Those blocks receive the
+positional arguments, then the rest sequence, as tagged parameters. The verifier
+applies the JVM arity rules:
+
+- fixed arities are distinct;
+- at most one method is variadic;
+- no fixed arity has more parameters than the variadic method's positional ones.
+
+A protocol-method or multimethod stub ends its entry in `ForwardDispatch`.
+
+A private entry (`abi: Private { of }`, the ADR-0015 raw-fixnum entry) is an extra
+function. Its entry parameters and result may be unboxed. It is reachable only by a
+direct `Call` with exactly its parameters, never as a function value. No unboxed value
+crosses a tagged entry, return, or throw. The same holds for the arguments of a call to
+a tagged function, `CallValue`, `Apply`, `MakeClosure`, and `GlobalDefine`.
+
+`verify_module` checks the pool order, unique names, `main`, each function, and every
+`FunctionId`, `ConstId`, `GlobalId`, and capture count a function uses, and that each
+entry of `argv_callees` is a tagged function.
+
 ### 6.2 Values and representation facts
 
 Every produced value has one `ValueId` and a conservative representation fact:
@@ -251,10 +365,12 @@ Every produced value has one `ValueId` and a conservative representation fact:
 UnknownTagged
 FixnumTagged
 FixnumUnboxed
+DoubleUnboxed
 BooleanImmediate
 NilImmediate
 HeapReference
 CallableTagged
+State
 ```
 
 Facts are optimization evidence, not new language types. `UnknownTagged` is the
@@ -264,6 +380,20 @@ operation prevents a stronger proof.
 The public Clojure ABI continues to receive and return tagged `Value`s. An unboxed
 fixnum is legal only inside a function and must be checked and retagged before an ABI
 boundary or a merge that requires `UnknownTagged`.
+
+`DoubleUnboxed` (#1488) is an IEEE-754 double in a register, also legal only inside a
+function. Only `DoubleArith`, `DoubleCompare`, `DoubleBox`, and `Copy` read one, and
+only an edge to a `DoubleUnboxed` parameter carries one: no tagged operand, return,
+branch condition, call argument, or root slot may hold it (`verify_double`).
+
+`State` is the runtime state that `SaveState(region)` captures when a try region is
+entered (#497): today's `Handler` record holds the previous handler, the shadow-stack
+depth, and the GC-disable flag. It is not a Clojure value: no tagged operand, edge
+argument, or `Return` may carry it, and only the region's `RestoreState` reads it.
+Dynamic bindings and `with-open` resources are not part of it. `with-open` expands
+to a `finally` region, so its exceptional path runs the same `close` as the normal
+path. `binding` calls a runtime thunk that restores the Var before the exception
+leaves the call, so in the IR it is an ordinary throwing call.
 
 ### 6.3 Effects
 
@@ -282,6 +412,37 @@ An instruction with no flags is pure. Unknown or indirect calls receive every ef
 that cannot be disproved. Runtime imports use one centralized effect table shared with
 the final lowering.
 
+The table is injected (D39 of #497): `clojure-ir` defines `RuntimeDescriptor`
+(C parameter count and minimum effects) and the `RuntimeTable` trait, and
+`verify_runtime_calls` rejects an unknown symbol, a wrong argument count, or a call
+that declares fewer effects than the minimum. Codegen implements the trait as
+`AbiRuntimeTable`, built once from `runtime/abi.tsv`. Its `gc` column gives the
+allocation minimum: an `alloc` row requires `MayAllocate | MaySafepoint`, and a
+`noalloc` row requires nothing. Its `effects` column (#502, D51) adds `MayThrow` for
+`throw`, `MayPerformIO` for `io`, and `ReadsState | WritesState` for `state`; the
+derivation does not tell a read from a write. Codegen verifies every lowered scalar
+island against it, and a `clojure-codegen` test checks that every catalog row and
+every lowered primitive call declares at least these minimums.
+
+`make runtime-abi-gc` derives both columns from the runtime's call graph
+(`scripts/runtime_inventory/call_effects.py`), and `make runtime-abi` fails when the
+table disagrees with the graph. A function has an effect when it reaches one of its
+seeds:
+
+- `throw`: `cljn_throw`, a `throw_*` helper, or `longjmp`;
+- `io`: a C library function outside the pure memory, string, number, and `malloc`
+  functions;
+- `state`: a writable global that programs observe, outside the collector, the stack
+  guard, scratch buffers, interning and constant caches, and the handler chain;
+- every effect: an indirect call, which can run any function value or hook.
+
+The walk stops at the collector's entry points and at the raising functions, and it
+ignores a fatal diagnostic, whose only I/O writes `stderr` before `exit`. Both columns
+are lower bounds. The graph counts paths it cannot rule out, such as `conj` reaching
+the hash of a user value, and it does not derive the mutation of a heap object that a
+function receives, such as `conj!` on a transient; the catalog row declares that
+effect.
+
 Effect rules:
 
 - `MayThrow` preserves observable exception and evaluation order.
@@ -290,8 +451,9 @@ Effect rules:
 - `MayPerformIO` is never removed or duplicated.
 - Removing an unused result is legal only when the instruction has no observable
   effect.
-- A runtime function changing from non-allocating to allocating must update its effect
-  declaration in the same change.
+- A runtime function whose allocation, throw, I/O, or state effect changes must update
+  `runtime/abi.tsv` (`make runtime-abi-gc`) and the catalog rows that call it in the same
+  change.
 
 ### 6.4 Instructions
 
@@ -299,7 +461,9 @@ The first model must represent:
 
 - tagged and unboxed constants;
 - numeric, boolean, comparison, and tag operations;
-- checked fixnum arithmetic with explicit overflow edges;
+- checked fixnum arithmetic whose overflow and type slow paths the final lowering
+  emits (D53 of #505): a checked `Unary` or `Binary` stays one instruction, and its
+  declared effects cover the runtime call of its slow path;
 - collection construction and access;
 - direct, indirect, primitive, and runtime calls;
 - global reads and initialization;
@@ -312,6 +476,210 @@ The first model must represent:
 The model may grow only when the verifier, printer, final lowering, effects, and tests
 are updated together.
 
+Analyzer AST to IR map (#496). Every model row is implemented. A lowering marked
+**Implemented** is done by the `clojure-ir-lower` crate (#499), which only the
+integral pipeline (#508, §4.1) uses. Every construct lowers since #1441. A future construct without a lowering must
+name its owner issue: `lower_program` returns an error naming that issue (D43), and
+`lowering_owner` exposes the map. No construct is silently left in the AST.
+
+| Analyzer construct | IR representation | Lowering |
+| --- | --- | --- |
+| `Program.functions`, `Function` | tagged `Function`, `FunctionId` by order | **Implemented** (#499, lambdas #501) |
+| `FnMethod` (`params`, `rest`) | method block of `ArityDispatch`, then a header that method `recur` re-enters | **Implemented** (#499) |
+| `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | **Implemented** (#501) |
+| `FnRef` | `FunctionRef` | **Implemented** (#501) |
+| `Dispatch::Protocol`, `Dispatch::Multi` | an entry that ends in `ForwardDispatch` | **Implemented** (#504) |
+| `MethodOptimization.specialized_fixnum_abi` | private `Function` | **Planned**: an optimization; #501 chooses no private entry |
+| `Program.main_body`, `main_local_count` | `Module.main` | **Implemented** (#499) |
+| `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | **Implemented** (#504) |
+| `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
+| `Float`, `Str`, `Keyword`, `Symbol` | `LoadConstant` of a pool entry | **Implemented** (#499) |
+| `VecLit`, `SetLit`, `MapLit` of constants | `LoadConstant` of a pool collection | **Implemented** (#499) |
+| the same with a non-constant item | the call sequence of `vector`, `hash-set`, or `hash-map` | **Implemented** (#1435) |
+| `Local`, `Let`, `If`, `Do`, `Loop`, `Recur` | SSA values, blocks, and block parameters | **Implemented** (#499) |
+| `Call` of `Callee::Fn` | `Call` of the generic entry; `CoreFast` for a compiled-core arity with an inline fast path | **Implemented** (#501, `CoreFast` #1455) |
+| `Call` of `Callee::Prim`, `ProvenFixnumPrim` | `RuntimeCall`s of the catalog row (#500); `TypeTest` for the three inline type tests; `InlineCall` for a primitive with an inline fast path | **Implemented** (#1435, type tests #1441, `InlineCall` #1456) |
+| `CallValue`, `Apply` | `CallValue`, `Apply` | **Implemented** (#501) |
+| `Prim::Throw` | `Throw` terminator | **Implemented** (#499) |
+| `Prim::Try` | `RuntimeCall cljn_try` over closures | **Implemented** (#503, D52) |
+| `MakeRecord`, `RegisterMethod`, `RegisterMulti` | runtime calls | **Implemented** (#504) |
+
+`LoadConstant` declares the effects of the backend's constant cache: the evaluation
+that builds the constant reads state, allocates, and may reach a safepoint.
+
+Calls (#501). The callee is evaluated first, then the arguments from left to right, as
+in the direct path:
+
+- **Direct calls:** a `Call` of `Callee::Fn` targets the generic tagged entry. This
+  includes a function calling itself (D47).
+- **Run-time checks:** arity and callability are checked at run time, so a call with a
+  wrong argument count or a non-callable value still lowers.
+- **Rest sequence:** the caller passes only tagged values. The callee's entry builds
+  the rest sequence (D48).
+- **Core fast paths (#1455, D65):** a direct call to a compiled-core arity that has
+  the direct path's inline fast path becomes `CoreFast { op, callee, arguments }`
+  instead. The arities are `bit-and`, `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`,
+  the three shifts, `pos?`, `neg?`, `==`, `zero?`, `even?`, `odd?`, `integer?`,
+  `reduced?`, `some?`, `true?`, `false?`, `.charAt`, and `next` (#1476). The table
+  is `CoreFastOp`, which the direct path shares. Another arity of the same function
+  stays a `Call`.
+  - Its slow path calls the generic entry of `callee`, so it declares every effect,
+    like `Call`.
+  - `some?`, `true?`, and `false?` never call. They are pure, with a boolean result.
+  - `next` reads the tail of a cons cell inline when the tail is a cons cell, `nil`
+    or `()`. A cons cell with any other tail calls `cljn_seq` on the tail, which is
+    `(seq (rest c))`. Any other receiver calls `callee`.
+  - The module verifier checks that `callee` is the tagged compiled-core function
+    whose linkage name and arity are those of `op`.
+- **Inline primitives (#1456, D66):** a call of `unchecked-inc`, `quot`, `mod`,
+  `max`, `min`, `count`, two-argument `nth`, or `zero?` becomes
+  `InlineCall { op, arguments }`, with the representation and effects of its
+  catalog row. A `quot` or `mod` whose divisor is a positive power-of-two literal
+  selects the shift or mask of the direct path (`quot.pow2(8)`). The slow path is
+  the runtime call of `InlineOp::slow_symbol`, so the instruction stores no symbol;
+  the verifier checks the argument count of `op` and the runtime table checks the
+  symbol's signature.
+- **Call effects:** `Call`, `CallValue`, and `Apply` declare every effect.
+- **Closure effects:** `MakeClosure` allocates (`MayAllocate | MaySafepoint`).
+- **Function references:** `FunctionRef` has the effects of the constant cache, like
+  `LoadConstant`.
+- **Captures:** `Capture` reads the `self` parameter of a lambda and is pure. A capture
+  outside a lambda is an error.
+- **Capture count:** a lambda declares the capture count that its `MakeFn` passes. A
+  lambda that is never constructed declares one more than the highest index it reads.
+  The verifier rejects a construction and a body that disagree.
+
+Primitive calls (#1435, D50). Every argument is evaluated from left to right. The
+operation then becomes `RuntimeCall`s of the symbols of its catalog row (§6.4.1), each
+declaring the row's effects:
+
+- **`Runtime` and `ByArity`:** one call of the row's symbol, chosen by argument count
+  for `ByArity`.
+- **`Inline`:** the slow-path symbol, with no fast path, except checked fixnum
+  arithmetic (#1452, D62): `+`, `-`, `*`, `inc`, `dec`, `<`, `<=`, `>`, `>=`, and `=`
+  become a checked `Unary` or `Binary` instead, with the row's effects. The backend
+  emits its fixnum fast path inline, and its slow path calls the row's symbol, so
+  the root plan stores values live across it on the slow path only (§7.2).
+  `unchecked-inc`, `quot`, `mod`, `max`, `min`, `count`, two-argument `nth`, and
+  `zero?` become an `InlineCall` the same way (#1456, see Calls). `get` and
+  three-argument `nth` stay runtime calls, as on the direct path.
+  - Variadic `+`, `-`, and `*` fold from the left, as the direct path's slow path does,
+    one checked `Binary` per step.
+  - `(- x)` subtracts `x` from zero.
+  - `get` and `nth` choose their symbol by arity, and `get` also by whether the key is
+    a keyword literal.
+- **`Sequence`:** the direct path's call order.
+  - Printing evaluates every argument before the first byte.
+  - A vector of one to `VECTOR_OF_MAX` (32) items is one `VectorOf { items }`
+    (#1458), whose final lowering spills the items into consecutive shadow-stack
+    slots and calls `cljn_vec_of`, as the direct path does. The verifier rejects an
+    empty or wider `VectorOf`. A longer vector builds through one transient, which
+    also matches the direct path.
+  - Hash sets and maps pass untagged counts, indexes, and the uniqueness flags of
+    `runtime/40_hash_collections.c` as `FixnumUnboxed` constants.
+- **Computed collection literals:** a vector, set, or map literal with a computed item
+  builds like `vector`, `hash-set`, or `hash-map`, except that a repeated key throws.
+- **Type tests (#1441):** the three inline type tests without a runtime symbol
+  (`map?`, the persistent-vector test, and the host-object test) become
+  `TypeTest { kind, value }`, with kind `Map`, `PersistentVector`, or `HostObject`.
+  It is pure and its result is `BooleanImmediate`; the verifier rejects any other
+  result and an operand that is not a tagged value. Every immediate answers `false`.
+  The backend owns the type bytes, the same as the direct path's (`cljn_mapp`
+  accepts array, hash, and sorted maps and records).
+- **Fast paths:** they belong to later optimizing passes and the backend.
+
+`try` (#503, D52). The analyzer turns `(try body (catch …) (finally …))` into
+`Prim::Try` over three thunks: a body closure, a one-argument handler that selects by
+class and rethrows when no class matches, and a cleanup closure. A missing handler or
+cleanup is nil. The lowering keeps the direct path's call: each thunk is a
+`MakeClosure` of its own IR function, or a nil constant, and the operation is
+`RuntimeCall cljn_try(body, catch, finally)` with every effect. The caller sees
+neither the handler nor the unwind edge, so the lowering emits no region (§6.5).
+Optimizations inside the body run on the thunk's function.
+
+The runtime (`runtime/100_exceptions.c`) owns the frame base and the thrown value in
+every transition:
+
+| Transition | Frame base | Thrown value |
+| --- | --- | --- |
+| entry | a `Handler` saves the shadow-stack depth, the no-GC nesting, and the previous handler | — |
+| body returns | the handler is popped; `finally` runs with the result pushed on the shadow stack | — |
+| body throws | the `longjmp` restores the saved depth and nesting, pops the handler, and re-arms the stack guard | `exception_value`, a permanent root |
+| catch runs | when a `finally` exists, under a second handler saved the same way | passed to the handler |
+| catch throws, or no class matches | the second handler restores the depth | pushed on the shadow stack while `finally` runs, then rethrown |
+| no catch | — | pushed on the shadow stack while `finally` runs, then rethrown |
+| `finally` throws | the exception propagates to the enclosing handler | the new exception replaces it |
+
+On the caller's side, the call is a safepoint, so the root plan roots its three
+closure operands, along with every heap value live after it. An exception that leaves
+`cljn_try` unwinds the caller's frame too, through an enclosing handler that restores
+its own saved depth.
+
+Globals, records, and dispatch (#504):
+
+- **Globals:** `main` initializes the globals in source order. A `DefGlobal` evaluates
+  its value, then `GlobalDefine` writes state and the form yields nil. The global's
+  slot is a permanent root. Every `GlobalRef` is a `GlobalRead` that reads state, so
+  no pass may treat it as a constant: a later `def` can run between two reads.
+- **Records:** `MakeRecord` evaluates its fields in declaration order, as the direct
+  path does ([ADR-0036](adr/0036-record-fixed-field-layout.md)). The vector of the field
+  keywords is a `LoadConstant`, built once per site, and the record type's keyword
+  constant follows. `cljn_record_alloc(type, keys)` allocates the record, and one
+  `cljn_record_set_field(record, i, value)` per field, with `i` a `FixnumUnboxed`
+  constant, fills it. Each store writes state, so it keeps its order, and it is not a
+  safepoint: it neither allocates nor throws.
+- **Registrations:** `RegisterMethod` calls `cljn_register_method(method, key,
+  implementation)`, and `RegisterMulti` calls `cljn_multi_register(method, dispatch)`.
+  Each passes the identifier as a `FixnumUnboxed` constant and yields nil. Both calls
+  declare every effect, so they keep their order relative to the calls whose dispatch
+  they change.
+- **Stubs:** a protocol-method or multimethod stub is a function whose only block
+  takes `self` and ends in `ForwardDispatch`. It forwards the received arguments to
+  the protocol lookup, with the missing-implementation message, or to the multimethod
+  dispatcher with its `:default` fallback.
+
+#### 6.4.1 Primitive catalog
+
+`clojure-ir-lower` owns the primitive taxonomy (D44 of #500). `descriptor(prim)`
+returns a `PrimDescriptor` for each concrete operation: a top-level `Prim` variant
+or one operation of a parameterized family (`StringOp`, `QueryOp`, `RefOp`,
+`BuilderOp`, `HostObjectOp`, `RegexOp`, `PrintOp`). `PRIMITIVES` lists the 242
+operations. The catalog is a match with no wildcard arm, so a new operation without
+a row does not compile. A test also parses the analyzer sources and fails on an
+operation that `PRIMITIVES` omits.
+
+A descriptor is declarative (D45) and names no Cranelift item:
+
+| Field | Contents |
+| --- | --- |
+| `arity` | accepted argument counts: exact, either of two, at least *n*, even, odd and at least 3, or any |
+| `result` | `Value`, `Fixnum`, `Immediate` (boolean or nil), or `NoReturn` |
+| `effects` | the minimum `Effects` of §6.3 that a lowering must declare |
+| `errors` | `None`, `Catchable` (a Clojure exception that `try` can catch), or `Fatal` (process exit) |
+| `path` | how the direct backend lowers the operation today |
+
+The path matrix:
+
+| Path | Operations | Meaning |
+| --- | ---: | --- |
+| `Runtime(symbol)` | 201 | one call of a runtime symbol |
+| `ByArity` | 3 | a runtime symbol chosen by argument count |
+| `Inline { fast, slow }` | 24 | an inline fast path (fixnum arithmetic with an overflow edge, comparison, division, equality, bounds-checked `nth`, keyword lookup, count, type test) that keeps every `slow` runtime symbol for its guard failures |
+| `Sequence` | 12 | an ordered sequence of runtime calls |
+| `Control` | 2 | `Throw`, which becomes the `Throw` terminator (§6.5), and `Try`, which becomes the call `cljn_try` (§6.4) |
+
+Only `ProcessControl` is `Fatal`. Operations that may run Clojure code declare every
+effect: forcing a lazy sequence (`first`, `rest`, `seq`), protocol and multimethod
+dispatch, and the thunks of `try`, `with-out-str`, and `binding`.
+
+The direct path does not read the catalog (D6). Codegen tests keep the two in step:
+every symbol of a row exists in `runtime/abi.tsv`, the row's effects include the
+symbol's minimum effects, the C parameter count of a `Runtime` or `ByArity` symbol
+matches, the result fact equals the direct path's fixnum and immediate
+classifications, and compiling each operation at each sample arity imports a symbol
+of its row. Another codegen test checks every runtime call that the IR lowering of each
+operation emits against the same table.
+
 ### 6.5 Terminators
 
 Every block ends with exactly one:
@@ -322,12 +690,33 @@ CondBranch(condition, then_target, then_arguments, else_target, else_arguments)
 Return(value)
 Throw(value)
 Unreachable
+ArityDispatch(methods)          generic entry only; no match raises the arity error
+ForwardDispatch(target)         protocol or multimethod stub entry only
+Invoke(call, normal, unwind)    a throwing call inside a try region
 ```
 
-Calls that can throw retain their normal result edge and exception behavior. The
-initial implementation may model the current runtime exception transfer as an effect
-rather than an explicit exceptional CFG edge, but passes must then treat `MayThrow` as
-an ordering barrier.
+Exceptions use explicit CFG edges (D38 of #497). A try body is a region:
+`Region { parent, landing, state }`, where `parent` is the enclosing region and
+`state` is the result of `SaveState(region)` executed before the body. Each block
+names its innermost region, or none.
+
+- Inside a region, no instruction may declare `MayThrow` and `Throw` is rejected:
+  every operation that can throw is an `Invoke`, whose `normal` edge receives the
+  call result first and whose `unwind` edge receives the thrown value first.
+- An `Invoke` lives in a region, has a result, declares `MayThrow`, and unwinds to its
+  region's landing block.
+- A landing block belongs to the parent region, takes the thrown value as an
+  `UnknownTagged` first parameter, and starts with `RestoreState(region, state)`.
+  A `finally` rethrow inside a nested region therefore unwinds to the outer landing.
+- An edge may stay in its region, exit to an enclosing region, or enter a direct
+  child region; it may not enter a region at any other block.
+- An `Invoke` is a safepoint when its effects say so: the values live out of the
+  block and its operands need root slots.
+
+When unreachable-block removal deletes a landing, region pruning deletes that region
+and its `SaveState`/`RestoreState`, moves its blocks to the nearest kept ancestor, and
+renumbers the remaining regions. Lowering `Prim::Try` to regions is **Planned** in
+#503, which keeps `cljn_try` until #1384 lowers `Invoke` to Cranelift.
 
 ## 7. Lowering contracts
 
@@ -345,6 +734,8 @@ Lowering preserves:
 - the current persistent/transient collection boundary.
 
 The lowering itself performs canonicalization but no profitability transform.
+`(not x)` of one argument lowers to the `Unary` `not`, whose result is the boolean
+the runtime's `cljn_not` returns, so that a branch can fuse it (#1463, §7.2).
 
 ### 7.2 IR to Cranelift
 
@@ -357,6 +748,126 @@ Final lowering receives verified IR and:
 - lowers planned root slots to the existing shadow-stack frame ABI;
 - preserves source-related diagnostics where Cranelift supports them; and
 - emits portable Cranelift operations rather than target-specific assembly text.
+
+`compile_ir_module` (#505) implements this lowering for the following subset:
+- blocks, block parameters, constants, and copies, with unboxed payloads retagged at
+  a tagged use;
+- checked fixnum `inc`, `dec`, `+`, `-`, `*`, comparisons, `=`, and `not`, each with
+  the direct path's fast path and the catalog's runtime slow path (`cljn_add`, …);
+- `TypeTest` (#1441), through the direct path's pointer guard and type-byte test;
+- calls and closures (#1444), in the direct path's sequence of runtime calls:
+  - `Call` calls the callee's generic entry directly, with `nil` as `self`;
+  - `CoreFast` (#1455) emits the direct path's fast path through the same `FnGen`
+    helpers (`core_fast_values`, `char_at_values`, and the constant tests), with the
+    generic call of its callee as the slow path;
+  - `VectorOf` (#1458) pushes its items on the shadow stack, which roots them
+    while `cljn_vec_of` allocates, and pops them after the call;
+  - `InlineCall` (#1456) emits the direct path's fast path through the shared
+    helpers (`division_values`, `extremum_values`, `count_values`, `nth_values`,
+    `zero_values`, and `gen_fix_unop`), with the runtime call of its slow symbol as
+    the slow path;
+  - `CallValue` and `Apply` call the entry at `Fn.code` of a callee that is a
+    function object, and pass any other callee through `cljn_as_fn` first (#1180);
+    `Apply` spreads its sequence with `cljn_spread_args`;
+  - `FunctionRef` is the direct path's cached function constant;
+  - `MakeClosure` is `cljn_make_fn` followed by `cljn_fn_set_free` for each
+    capture, and `Capture` is `cljn_fn_free`;
+- runtime calls, heap constants, and globals (#1445):
+  - `RuntimeCall` calls the import of its symbol, declared from `runtime/abi.tsv`,
+    with an unboxed fixnum argument as the machine word the parameter expects; the
+    value of a `void` function is nil, as on the direct path;
+  - `LoadConstant` rebuilds the pool entry as its analyzer literal and emits the
+    direct path's literal code, so it keeps that path's constant cache and
+    construction;
+  - `GlobalRead` and `GlobalDefine` are `cljn_global_get` and `cljn_global_set` on
+    the global's raw index;
+- `Branch`, `CondBranch` on Clojure truth, `Return`, `Throw` through `cljn_throw`,
+  and `Unreachable` as a trap;
+- a checked fixnum comparison that only the `CondBranch` of its block uses, also
+  through a `not` used only there, is fused into it (#1463): the fast path is one
+  `icmp` and a branch to the targets, swapped under `not`, and the slow path calls
+  the comparison's runtime function and branches on the truth of its result, so no
+  boolean is materialized;
+- the generic entry with its stack check and the arity dispatch, which loads the
+  arguments from `argv` and raises the arity error otherwise; a variadic method
+  accepts at least its fixed count and receives the others as the list
+  `cljn_collect_rest` builds (#1446);
+- protocol and multimethod dispatch stubs (#1446), through the direct path's
+  protocol lookup and missing-implementation error, and `cljn_multi_call`;
+- private entries (#1446), local, with one word per parameter and a word result,
+  each in its IR representation; a direct call passes each argument in its
+  parameter's representation, without `argv`.
+
+Before any emission, every runtime call must name a function of `runtime/abi.tsv`
+with its argument count and at least its effects (`verify_runtime_calls`). Every
+function is exported under its name with the generic `(self, argc, argv)`
+signature, and `main` as `__cljn_ir_main` with none. `compile_ir_program` also
+defines the process entry `main(argc, argv)`, which stores the arguments with
+`cljn_set_args`, runs `__cljn_ir_main`, and returns 0, as the direct path's `main`
+does. A whole `.clj` program compiled this way, without the AST emitter, matches
+the direct path's stdout, stderr, and status in the backend's tests (#1446), and
+`build --ir-pipeline integral` selects it (#508, §4.1). A call pushes its callee and
+arguments on the shadow stack, so `argv` points into roots for the whole call, and
+pops them after it returns.
+
+Roots (#507). The backend runs `plan_roots` on each function, and the strict verifier
+(`require_root_plan`) must prove the plan. A function with planned slots:
+- enters one frame of them in its entry block, after the stack check and before the
+  arity dispatch, through the direct path's `enter_frame`, which initializes the
+  cached `gc_sp` there and clears every slot to nil;
+- emits each `RootStore` where the plan places it (§10), and each
+  `SlowPathRootStore` at the start of the slow path of the checked operation or
+  `CoreFast` or `InlineCall` after it, before the call (#510, #1455, #1456);
+- leaves the frame at every return; a `throw` leaves it to the runtime's unwinding.
+
+A function without planned slots opens no frame. It stores its cached `gc_sp` in the
+global at every return: a call flushes `gc_sp` with its pushes and pops them only in
+the cached copy, so without that store the global kept the pushes of the last call
+and a loop of such calls overflowed the shadow stack.
+
+An argument loaded from `argv` gets no slot, because the caller roots `argv` for the
+whole call (D61 of #510). Before planning, the backend records in each function's
+`argv_callees` the callees of its direct calls with a tagged entry (#1464). An
+argument of such a call, the callee and arguments of `CallValue` and the fixed
+arguments of `Apply`, and the items of `VectorOf` are on the shadow stack while the
+call runs, so they are not live across it and need no slot there. Neither does the
+sequence of `Apply` that dies there (#1469): `cljn_spread_args` roots what it forces
+and pushes the items as the arguments, as on the direct path, and a slot would keep
+the whole realized sequence alive while the callee runs. The frame size is
+`Function::root_frame_len`, one more than the highest slot (#1465).
+
+`plan_roots` also sets `Function::releases_argv` when no heap-capable argument that
+the caller roots is live at a safepoint, operands of the safepoint included, and
+some safepoint is more than the slow path of checked arithmetic or of a double box,
+which allocate a bounded box and run no user code. The generic entry of such a
+function then stores nil in the `argv` words of the selected method after the arity
+dispatch, as the direct path does (#1510, a generic entry consumes its `argv`);
+otherwise `argv` stays the root of those arguments. In that case `plan_roots` ends
+with an `ArgvClear` of each word whose arguments, and every block parameter or copy
+that may hold them, are dead at one of two points (#1514):
+- at the end of a block with an edge into a loop from outside it. An argument of
+  that edge counts as live only when its parameter is also rooted by `argv`; any
+  other parameter, such as one that `recur` also sets, has a root slot of its own;
+- right before a call whose result the block returns, through copies or through
+  empty join blocks that return their parameter, as the join of a `cond` in tail
+  position does. The call must invoke a Clojure function (`Call`, `CallValue` or
+  `Apply`) other than the function itself (`Function::own_id`). A runtime operation
+  in tail position, such as `cons`, gets no clear, nor does a tail call of the
+  function itself, whose frames the native stack keeps alive anyway.
+
+These are the points after which the call may run unboundedly, as the direct path's
+clears at a tail call and at a `loop` entry (#1511). A call that is neither in tail
+position nor in a loop gets no clear, nor does a tail call of the function itself,
+so a recursive function such as `fib` or `tak` keeps its instructions. A
+forward dataflow clears each word at most once on a path, and only below the fixed
+arity of every method that reaches the clear. The strict verifier proves that no
+safepoint sees a live argument whose word some path has cleared.
+
+Every other construct is a diagnostic naming its owner, emitted before any code. They
+are **Planned** as follows:
+- exception regions and `Invoke` in #1384;
+- guards in #513;
+- unboxed results of checked operations in #516.
 
 The first equivalence milestone must support every construct accepted by the current
 direct codegen path. An unsupported IR operation is a build error in opt-in mode and
@@ -427,6 +938,117 @@ A guard may be removed only when a dominating fact proves the same condition on 
 incoming path and no intervening state change invalidates it. Unknown calls invalidate
 facts conservatively.
 
+**Implemented (#1163), integral pipeline:** `clojure_ir::analyze` is a sparse
+conditional propagation (*Engineering a Compiler*, 2nd ed., §9.3 and §10.7.1) of value
+facts over the SSA of a function. A fact is a set of value classes (`nil`, `false`,
+`true`, fixnum, double, character, persistent vector, map or record, host object,
+other) and a fixnum interval; its desired representation is `FixnumRaw`, `DoubleRaw`,
+`CondFlag` or `TaggedValue`.
+
+- A block is evaluated only from an executable edge, and a conditional branch whose
+  condition has a known truth makes one edge executable.
+- Edges refine facts: a numeric comparison makes both operands numbers and bounds a
+  fixnum operand by a fixnum on the other side; a type test gives the tested value its
+  classes or removes them; any condition is truthy or falsy. The refinement reaches the
+  parameters the edge binds and, through a per-block overlay, the blocks that the edge
+  alone enters.
+- Copies, checked arithmetic and comparisons, `not` and type tests compute their facts
+  from their operands. Checked arithmetic on fixnums is a fixnum only when the interval
+  of its result stays in the fixnum range: past it, the slow path returns a boxed long.
+  Every other instruction's fact comes from its declared representation.
+- A block parameter widens its interval to the fixnum range after three changes, so
+  the analysis terminates.
+
+`clojure_ir::propagate_facts` then turns each branch with one executable edge into a
+jump and removes the blocks no edge reaches, removes each `IsFixnum` guard on a proven
+fixnum, and gives `FixnumTagged` to each copy, checked operation and block parameter
+proven a fixnum. A parameter is narrowed only when every edge into its block passes
+arguments that are all `FixnumTagged`. The backend then drops the tag guards of the
+checked operations that use a narrowed value and plans no root slot for it; checked
+arithmetic keeps its overflow check. `clojure_ir::verify_facts` recomputes the facts
+and rejects a `FixnumTagged` copy, checked operation or parameter that no fact
+justifies.
+
+#### 9.3.1 Unboxed doubles
+
+**Implemented (#1488), integral pipeline:** `clojure_ir::unbox_doubles` runs before the
+SCCP propagation. A value is a *proven double* when every value it can hold is one:
+
+- a double constant of the module pool;
+- the result of `+`, `-`, `*`, `/` (`cljn_div`), `inc`, or `dec` with a proven double
+  operand, since the runtime converts both operands with `num_to_double` when one is a
+  double;
+- a copy of a proven double;
+- a parameter of a block that only branch edges enter, all with proven doubles.
+
+The set is a greatest fixed point, so a loop parameter fed by its own update stays a
+double; the entry block and blocks entered by other edges keep tagged parameters. A
+function with exception regions is left unchanged.
+
+The pass gives each proven double `DoubleUnboxed` and rewrites the operations:
+
+- arithmetic with a proven double result becomes `DoubleArith` (`fadd`, `fsub`,
+  `fmul`, `fdiv`; `inc` and `dec` add or subtract `1.0`);
+- an ordering comparison with a proven double operand becomes `DoubleCompare`, false
+  on NaN;
+- each other operand is converted by a `DoubleUnbox` right before the operation. It
+  converts a fixnum inline and reads a boxed double inline. On the cold path,
+  `cljn_number_double_bits` converts any other number and throws for a non-number as
+  the operator does.
+- a double constant gets a `Constant::Double` for its double uses. Its load, which
+  boxes a new double each time it runs, stays only when it also has an escaping use.
+
+A use *escapes* unless it is an operand of a rewritten operation or an argument of an
+edge to a `DoubleUnboxed` parameter. A value with escaping uses gets one `DoubleBox`.
+The box goes in the only block of those uses when that block lies in no loop that
+excludes the definition, and right after the definition otherwise. So no path boxes a
+value more often than its definition runs. `=` keeps its category rule and is not
+rewritten.
+
+`DoubleArith` and `DoubleCompare` are pure. A proven double is statically a double as
+the JVM's compiler infers a primitive `double`, so a `DoubleArith` division follows
+IEEE 754 for a zero divisor, as `divide(double, double)` does (#1473). A function with
+exception regions keeps its tagged values; its divisions with a proven double operand
+call `cljn_div_double`, also IEEE 754, while `cljn_div` of two values of unknown type
+throws "Divide by zero" as `divide(Object, Object)`. `DoubleUnbox` and `DoubleBox` are
+safepoints only on their slow paths, so their roots are slow-path stores (§10).
+
+#### 9.3.2 Scalar replacement of fresh tuples and records
+
+**Implemented (#1176), integral pipeline:** `clojure_ir::replace_scalars` runs first.
+Two instructions build a fresh, immutable object of known contents:
+
+- `VectorOf`, a vector of its items;
+- a direct call of a *record factory*, a record whose field `i` is argument `i`.
+
+`clojure_ir::record_factories` names the factories of a module. A factory is a
+function whose single fixed-arity method only allocates the record with
+`cljn_record_alloc`, fills each field in order from the parameter of the same
+position, and returns it. This is the `->R` that `defrecord` defines and that
+`(R. …)` calls.
+
+A use *reads* the object when the object is only its first operand and the use is
+one of these:
+
+- `nth` (inline, `cljn_nth`, or the vector called as a function) at a constant
+  index within the vector;
+- `cljn_nth_or` at a constant index, which yields the default past the end;
+- `count`;
+- `cljn_get_keyword` of a record with the keyword of one of its fields.
+
+Every other use *escapes*: an argument of any other call, an item of a collection,
+a closure capture, a `def`, a returned or thrown value, or an edge argument.
+
+Since the object is immutable, every read becomes its value, whether the object
+escapes or not. An object without escaping uses is not built. An object whose
+escaping uses all lie in one later block is built there instead, before the first
+of them. That block must lie outside any loop that excludes the definition. An
+`nth` outside the vector escapes, so its exception is kept. A function with
+exception regions is left unchanged.
+
+**Planned:** a record built by a call that inlining (#515) exposes, such as the
+`step` of the `record` benchmark, which returns it.
+
 ### 9.4 Loop-invariant code motion
 
 LICM initially moves only pure, non-throwing, non-allocating operations whose operands
@@ -454,8 +1076,78 @@ The optimization IR adopts the ADR-0006 invariant:
 > is stored in a root slot visible to the collector.
 
 The IR keeps `MaySafepoint` explicit. Liveness runs after transformations and assigns
-fixed, reusable root slots. Final lowering flushes dirty live roots immediately before
-a safepoint and may clear dead roots before a later safepoint.
+root slots by interference coloring (#1465): two values that are never live at the
+same program point may share a slot, so the store of the second overwrites the first
+after its last use. The coloring is greedy in value order and prefers the slot of a
+value linked by a branch argument, so a loop parameter and the value of the next
+iteration share one slot when their lives allow it. Final lowering may clear dead
+roots before a later safepoint.
+
+Root stores are explicit (D40 of #498). `plan_roots` replaces any earlier stores.
+Since #510 (D60 and D61) it places them as late as it can:
+
+- A value that the caller roots gets no slot: in a tagged function, a fixed argument
+  that the arity dispatch loads from `argv` into a method block reached only from
+  that dispatch, and a block parameter or copy that only ever holds such arguments.
+  Every caller passes `argv` in the shadow stack for the whole call. The rest list
+  of a variadic method and every value of a private entry are not exempt.
+- A value with a safepoint in a natural loop that does not contain its definition is
+  *hoisted*: stored once, right after its definition (after the instruction that
+  produces it, at the start of its block for a parameter, after the leading
+  `RestoreState` of a landing block for the thrown value), so the loop does not
+  repeat the store.
+- Every other value is *sunk*: a `RootStore` right before each safepoint that needs
+  it, unless a forward walk in reverse postorder proves that its slot already holds
+  it. A path without a safepoint stores nothing.
+- At a checked `Unary` or `Binary`, or at a `CoreFast` or `InlineCall` that may call
+  (#1455, #1456), whose
+  only safepoint is its slow path, a sunk value gets a `SlowPathRootStore` instead,
+  which the final lowering emits on that cold path only. After the operation, the
+  slot is not known to hold the value. When a later *hot* safepoint of the same
+  block also needs the value, it gets one full store instead (#1465). A safepoint is
+  hot unless it is a checked operation whose operands are not known to be boxed
+  numbers; a value may be a boxed number when it is a heap reference, such as a
+  loaded double constant, or flows from one through scalar operations, copies, and
+  block parameters. A loop over doubles, whose operations always take their slow
+  path, then stores each value once instead of at every operation, and a fixnum
+  loop keeps its fast path free of stores.
+- **Clears (#1457):** after the stores, a forward *may* dataflow finds the values
+  that each slot may hold. Before a safepoint where one of them is dead, a
+  `RootClear` stores nil. At a checked operation, a `SlowPathRootClear` stores nil on
+  its slow path only, and the slot may still hold the value after the operation; it
+  is a full clear when a later hot safepoint of the block follows (#1465). It is
+  also a full clear when at least four slots that an earlier slow path of the
+  block already cleared are dead there, since every later slow path would repeat
+  their clears: the clears of a block grow with its slots plus its slow paths,
+  not with their product (#1467). A store
+  that the slow-path run writes into a slot replaces its content at that safepoint,
+  so a value stored into a shared slot needs no clear of the dead one. A cleared
+  slot is known empty until a value is stored in it again, so a loop clears at most
+  once per iteration and slot. Without clears, a slot kept a dead object
+  reachable until the next store or the return. On the lisp-bench `binary-trees`
+  program, the integral pipeline peaked at 372 MB against 169 MB on the direct
+  path.
+
+The collector does not move objects. The frame clears
+every slot to nil on entry, so a slot that no path has stored yet holds nil, never
+garbage. The strict
+verifier (`require_root_plan`) checks the placement instead of trusting it:
+
+| Invariant | Holds where | Checked by |
+| --- | --- | --- |
+| Root assigned | every heap-capable value in the live set of a safepoint has a slot, unless the caller roots it through `argv`; no two values of one slot are in the live set of one safepoint, and no slot holds an immediate | `verify_roots` |
+| Store emitted | each `RootStore` and `SlowPathRootStore` writes its value's own slot, and a run of `SlowPathRootStore` and `SlowPathRootClear` is followed by a checked `Unary`, `Binary`, `CoreFast`, or `InlineCall` | `prove_root_stores` |
+| Slot initialized | just before each reachable safepoint, the slot of every heap-capable live value certainly holds that value on every incoming path, unwind edges included | forward *must* dataflow in `prove_root_stores` |
+| No retention | no reachable safepoint sees a slot that may hold a value dead there (#1457); the slow-path run before an operation counts only at that operation | forward *may* dataflow in `prove_no_retained_roots` |
+| Lifetime | a value is live across a safepoint when it is live after it or is its operand; an instruction's own result exists only after it and is excluded, and an invoke's result reaches only its normal successor | `analysis::safepoints` |
+
+A `SlowPathRootStore` counts only at the safepoint of the operation right after it.
+The dataflow starts with no slot known at the entry, applies each `RootStore`, forgets
+a slot at each clear and at a slow-path store of another value, and keeps at a join
+only the slots that hold the same value on every predecessor. The
+iteration terminates because a block's contents only shrink after its first visit.
+Unreachable blocks have no safepoint to prove. After the dataflow, checking the
+safepoints costs O(instructions + total live-set size).
 
 `GC:` a pass may not remove, duplicate, or move a safepoint until it proves that
 allocation, exception, and root visibility remain equivalent.
@@ -571,7 +1263,9 @@ outside `safe` until changed and remeasured.
 ### 13.4 Permanent optional status
 
 Passing this gate permits explicit use of `--ir-opt safe`; it does not permit changing
-the default. This ADR intentionally keeps `none` as the default.
+the default. This ADR intentionally keeps `none` as the default. The conditions for a
+later default change are those of
+[ADR-0034](adr/0034-ir-migration-promotion-and-direct-path-retirement.md) D7.
 
 ## 14. Test matrix
 

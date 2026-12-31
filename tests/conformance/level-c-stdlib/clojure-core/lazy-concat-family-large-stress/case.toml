@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_concat_family_large_stress"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 60000
+gc_stress = true
+reason = "concat, interleave, interpose, partition, partition-by, distinct, flatten and drop-last over 2 000 items, or 500 for apply concat and flatten, under GC stress: the lazy-concat-family-large paths at a size a collection at every safepoint finishes (ADR-0028 G5, #1479)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1479"
+namespace = "clojure.core"

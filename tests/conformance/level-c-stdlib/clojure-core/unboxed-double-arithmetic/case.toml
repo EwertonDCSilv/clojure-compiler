@@ -1,0 +1,12 @@
+id = "c.clojure_core.unboxed_double_arithmetic"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Doubles that stay unboxed inside a function (#1488): +, -, *, /, inc, dec and the ordered comparisons on doubles, loops over them, operands that are fixnums, ratios, BigInts, BigDecimals and bytes, -0.0, NaN and infinities, non-number operands that throw ClassCastException, and doubles that leave the function through a closure, a string, a map, a hash, a vector or a return keep the JVM 1.12.8 results, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1488"
+namespace = "clojure.core"

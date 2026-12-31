@@ -42,9 +42,10 @@ impl Analyzer<'_> {
             ));
         };
         let value = self.analyze(value, false)?;
-        Ok(Ast::Call {
-            callee: Callee::Prim(Prim::Query(QueryOp::Satisfies)),
-            args: vec![Ast::Int(method_id), value],
-        })
+        Ok(Ast::call(
+            Callee::Prim(Prim::Query(QueryOp::Satisfies)),
+            vec![Ast::Int(method_id), value],
+            Some(span),
+        ))
     }
 }

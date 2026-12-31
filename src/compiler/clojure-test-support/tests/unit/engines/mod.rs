@@ -212,6 +212,7 @@ fn verify_reports_each_engine_and_context_with_its_phase() {
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify");
     let runs = report
@@ -259,6 +260,7 @@ fn a_bootstrap_xfail_does_not_change_the_aot_status() {
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify");
     let results = report

@@ -15,6 +15,7 @@
 //! GC: the filled collection holds every item before the check runs, and the
 //! check roots it, so equality may realize lazy keys.
 
+use crate::runtime_abi::{gc_effect, GcEffect};
 use crate::{CValue, FnGen};
 use clojure_analyzer::Ast;
 use clojure_diagnostics::Diagnostic;
@@ -49,8 +50,6 @@ pub(crate) enum MapLayout {
     Literal,
     /// `hash-map`: a hash map whatever its size (#1112).
     Hash,
-    /// Record fields: an array map in field order whatever its size.
-    Fields,
 }
 
 /// The raw flags of the `cljn_map_unique` call that finishes a map of `len`
@@ -65,7 +64,6 @@ pub(crate) fn map_unique_flags(
     let hash = match layout {
         MapLayout::Literal => len > MAP_ARRAY_MAX,
         MapLayout::Hash => true,
-        MapLayout::Fields => false,
     };
     if distinct && !hash {
         return None;
@@ -109,10 +107,36 @@ pub(crate) fn keys_statically_distinct<'a>(keys: impl IntoIterator<Item = &'a As
     })
 }
 
+/// Whether a set literal of `items` can be built once per site (#1477): a
+/// non-empty literal of pairwise distinct constants, as `keys_statically_distinct`
+/// counts them, such as the quoted class set of a `catch`. The JVM also keeps
+/// such a literal as one constant object.
+fn cacheable_set(items: &[Ast]) -> bool {
+    !items.is_empty() && keys_statically_distinct(items)
+}
+
 impl FnGen<'_> {
     /// Builds a set of `items` with net-zero shadow-stack depth, handling
-    /// repeated items by `duplicates`.
+    /// repeated items by `duplicates`. A literal that [`cacheable_set`]
+    /// accepts is built on its first evaluation and loaded from its
+    /// constant-cache slot afterwards; others are built each time.
     pub(crate) fn gen_set(
+        &mut self,
+        items: &[Ast],
+        duplicates: DuplicateKeys,
+    ) -> Result<CValue, Diagnostic> {
+        if duplicates == DuplicateKeys::Throw && cacheable_set(items) {
+            if let Some(id) = self.next_const.fresh() {
+                return self
+                    .cached_site(id, |generator| generator.gen_set_build(items, duplicates));
+            }
+        }
+        self.gen_set_build(items, duplicates)
+    }
+
+    /// Builds a set of `items` at each evaluation, as [`Self::gen_set`]
+    /// describes.
+    fn gen_set_build(
         &mut self,
         items: &[Ast],
         duplicates: DuplicateKeys,
@@ -124,7 +148,9 @@ impl FnGen<'_> {
         let n = self.builder.ins().iconst(types::I64, items.len() as i64);
         let s = self.call1(self.rt.set_alloc, n);
         self.gc_popn(items.len());
-        // GC: cljn_set_push does not allocate, so the popped items stay valid.
+        // GC: cljn_set_push does not allocate (its `noalloc` in abi.tsv, #1263),
+        // so the popped items stay valid.
+        debug_assert_eq!(gc_effect("cljn_set_push"), Some(GcEffect::NoAlloc));
         for iv in &vals {
             self.call_void(self.rt.set_push, &[s, *iv]);
         }
@@ -151,10 +177,13 @@ impl FnGen<'_> {
         let n = self.builder.ins().iconst(types::I64, pairs.len() as i64);
         let m = self.call1(self.rt.map_alloc, n);
         self.gc_popn(pairs.len() * 2);
-        // GC: cljn_map_set does not allocate, so the popped pairs stay valid.
+        // GC: cljn_map_init does not allocate (its `noalloc` in abi.tsv, #1263),
+        // so the popped pairs stay valid, and no safepoint separates it from
+        // cljn_map_alloc, so the map is young and needs no write barrier.
+        debug_assert_eq!(gc_effect("cljn_map_init"), Some(GcEffect::NoAlloc));
         for (i, (kv, vv)) in kvs.iter().enumerate() {
             let idx = self.builder.ins().iconst(types::I64, i as i64);
-            self.call_void4(self.rt.map_set, m, idx, *kv, *vv);
+            self.call_void4(self.rt.map_init, m, idx, *kv, *vv);
         }
         let distinct = keys_statically_distinct(pairs.iter().map(|(k, _)| k));
         let Some(raw) = map_unique_flags(layout, duplicates, distinct, pairs.len()) else {

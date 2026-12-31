@@ -1,0 +1,126 @@
+seed 3 count 25 max-depth 40 budget 4000
+0 "^{:t #_ :ns/k 0x1F} 1e3"
+  roundtrip true
+  tags [:map [:map 1] [:meta 1] [:token 4] [:uneval 1]]
+  sexprs [:threw]
+  edit "^{:t #_ :ns/k X} 1e3"
+1 "[]"
+  roundtrip true
+  tags [:map [:vector 1]]
+  sexprs [[]]
+  edit "[]"
+2 "-7"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [-7]
+  edit "-7"
+3 "#?(:clj {2.5 '#:ns{:a #{^:m 1N\n  }}, 3/4 ^{:t 1.5M} false,} :cljs [#(f % (^:m 2.5\n\\u0041 'true ))  ])"
+  roundtrip true
+  tags [:map [:fn 1] [:list 2] [:map 3] [:map-qualifier 1] [:meta 3] [:namespaced-map 1] [:quote 2] [:reader-macro 1] [:set 1] [:token 17] [:vector 1]]
+  sexprs [(read-string "#?(:clj {2.5 '#:ns{:a #{^:m 1N\n  }}, 3/4 ^{:t 1.5M} false,} :cljs [#(f % (^:m 2.5\n\\u0041 'true ))  ])")]
+  edit "#?(:clj {2.5 X, 3/4 ^{:t 1.5M} false,} :cljs [#(f % (^:m 2.5\n\\u0041 'true ))  ])"
+4 "#:ns{:a ; c3\n0}"
+  roundtrip true
+  tags [:map [:map 1] [:map-qualifier 1] [:namespaced-map 1] [:token 2]]
+  sexprs [[:map [:ns/a 0]]]
+  edit "#:ns{:a ; c3\nX}"
+5 "'@0"
+  roundtrip true
+  tags [:map [:deref 1] [:quote 1] [:token 1]]
+  sexprs [(quote (clojure.core/deref 0))]
+  edit "'@X"
+6 "#_ [[true\n  ] #_ #_ ; c7\n[\"s\"\t2.5  ^{:t ; c7\n#{#_ ->x ^{:t @2.5} [], #{}, \"s\"\n  }} [((#:ns{:a true}, \"s\", #(f % {sym @#\"..."
+  roundtrip true
+  tags [:map [:deref 23] [:fn 22] [:list 66] [:map 60] [:map-qualifier 24] [:meta 52] [:namespaced-map 24] [:quote 26] [:reader-macro 22] [:regex 3] [:set 23] [:syntax-quote 31] [:token 397] [:uneval 24] [:unquote 30] [:unquote-splicing 32] [:vector 24]]
+  sexprs [42]
+  edit "#_ [[X\n  ] #_ #_ ; c7\n[\"s\"\t2.5  ^{:t ; c7\n#{#_ ->x ^{:t @2.5} [], #{}, \"s\"\n  }} [((#:ns{:a true}, \"s\", #(f % {sym @#\"r+\",}) `(\\newline ~#(f % `(:k ~[] ~@#_ '#_ 0 `(\"s\" ~\\newline ~@*d*) `('^:m 1N ~`(\\newline ~#(f % (2.5, )) ~@#?(:clj `(^:m #{`(#?(:clj `(sym ~::auto ~@'[]) :cljs #(f % ; c1\n{#:ns{:a \\newline} :ns/k,})) ~#(f % ^{:t ns/sym} #?(:clj #_ ^:m #_ #_ :k . #_ 1e3 #?(:clj #?(:clj `(; c4\n#{} ~#:ns{:a ^{:t \"a\\\"b\"} '#{42\n:ns/k\n%\n2.5  }} ~@#{-7, ; c7\nns/sym, }) :cljs (##Inf\t1N ns/sym  )) :cljs #{[#(f % sym)\n  ^:m #\"r+\" #:ns{:a ; c8\n'#_ #:ns{:a #?(:clj `(#?(:clj #_ a.b 42 :cljs #_ nil ns/sym) ~#?(:clj #{1e3, % 0\n  -7 } :cljs #{:k :k }) ~@`(#:ns{:a 3/4} ~->x ~@\"a\\\"b\")) :cljs #_ ##Inf {@:ns/k ^:m a.b,})} ^{:t \"\"} \"s\"}\n]\n  #_ [^:m {}\tfalse, ] true  ; c7\na.b #{; c4\n#:ns{:a ^:m 42}, `(\"\" ~#?(:clj #{0x1F\n  #(f % ^:m 1.5M)  ^:m [#?(:clj {} :cljs #?(:clj ns/sym :cljs #{; c5\n0 sym, 'nil\t})) ::auto\n  \\u0041\n[#:ns{:a \"s\"}\n  #_ [] #:ns{:a ^:m 1e3}  ] ] } :cljs ^:m #:ns{:a ^{:t true} #:ns{:a \\u0041}}) ~@2.5) }\t}) 1.5M :cljs 1.5M)) ~@[\"\" {\"\" {false \\newline, #(f % 3/4) `(\"s\" ~#_ ^{:t #:ns{:a '[]}} ^{:t \"\"} @`(^:m ; c6\n3/4 ~#(f % ; c3\nnil) ~@^:m ^:m #:ns{:a #{sym, ^:m #:ns{:a \"a\\\"b\"}  }}) {} ~@()),}, :k ns/sym,} '`(() ~\"\" ~@true)  '#:ns{:a \\a}\n])\t} ~; c4\n1N ~@@; c4\n-7) :cljs ns/sym)) ~@nil))) ~@#(f % ; c8\n#{#(f % ::auto)\n  }))\t) )\t@^:m [`(`(^:m '-7 ~@false ~@#:ns{:a #{%, 1N, }}) ~[#(f % \"\")\t] ~@%) @^:m 3/4, {(-7 '3/4, ) '#:ns{:a '\"\"}, 0 :ns/k,}, ] ^{:t #?(:clj nil :cljs #{\"s\" {#{\"\"\n  ^{:t *d*} (#(f % {@0 #:ns{:a ; c2\n'\\a},})  ), } 0, #_ 2.5 ^:m #?(:clj `(^:m . ~'^{:t [\\a\n#{a.b  `(; c6\n^{:t @#_ `(1e3 ~\"\" ~@@`(\"a\\\"b\" ~false ~@^{:t \"s\"} @0x1F)) @-7} '#?(:clj #?(:clj #(f % 1N) :cljs '(sym\t##Inf, #?(:clj (#:ns{:a 0x1F}  nil\n  ^{:t -7} sym ) :cljs #{}), )) :cljs ^{:t [false  nil  #(f % ->x), false\n]} #?(:clj -7 :cljs ; c0\nnil)) ~42 ~@(#(f % #{0\n  #{#?(:clj [] :cljs #_ `(::auto ~`(#:ns{:a `(#:ns{:a \"a\\\"b\"} ~^{:t '42} `(a.b ~^:m a.b ~@#_ :ns/k \"s\") ~@sym)} ~; c6\n^:m \"s\" ~@#:ns{:a '1e3}) ~@[]) @0x1F)  ; c8\n{; c2\n->x \"\",}  `(1e3 ~ns/sym ~@`(-7 ~{#(f % 42) #_ \\u0041 \\u0041,} ~@@#?(:clj -7 :cljs \"a\\\"b\"))) ->x  }  `(^:m '{1N 0, ^:m \"a\\\"b\" 0x1F,} ~. ~@\"s\") })\n  )), }  '#?(:clj 0 :cljs \"s\")\n  0x1F  ]} 1.5M ~@#?(:clj ^{:t @#_ #(f % :k) @\\u0041} @#\"r+\" :cljs 2.5)) :cljs \"a\\\"b\") 'ns/sym,}  })} (\"\"\n#{[^:m (:ns/k `(1N ~^{:t #(f % [])} 42 ~@\"s\")  )  #(f % 3/4) ^:m ; c6\n\\u0041  ^{:t #:ns{:a #_ ^{:t @\"s\"} #:ns{:a ^:m `(\\a ~^:m :k ~@nil)} @@:ns/k}} '#(f % ; c3\n[., \\u0041 *d* ])\n]\n  {\\u0041 ^{:t ^:m @; c2\n'\"s\"} -7, #?(:clj @0 :cljs #(f % 1N)) @->x,}\t}\n  0x1F ^:m `(. ~42 ~@; c4\n.)  ), 'false ]\n\\newline ] 1N ['nil\n]\n  ^:m 42\n  #{sym\n  42 }, ] 42"
+7 "#_ 2.5 ns/sym"
+  roundtrip true
+  tags [:map [:token 2] [:uneval 1]]
+  sexprs [ns/sym]
+  edit "#_ 2.5 ns/sym"
+8 "true"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [true]
+  edit "true"
+9 "ns/sym"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [ns/sym]
+  edit "ns/sym"
+10 "`(^:m \"\" ~(ns/sym  [:k, \\newline\t42\n  ] ['[#(f % 1N) {true ^:m \"a\\\"b\",}\t]\n  ]\n  #{1.5M  ; c6\n3/4\n  0x1F  \\a\t}\n  ) ~@*d*)"
+  roundtrip true
+  tags [:map [:fn 1] [:list 2] [:map 1] [:meta 2] [:quote 1] [:set 1] [:syntax-quote 1] [:token 17] [:unquote 1] [:unquote-splicing 1] [:vector 3]]
+  sexprs [:threw]
+  edit "`(^:m \"\" ~X ~@*d*)"
+11 "[{a.b \\a, 3/4 ##Inf,}\n  ]"
+  roundtrip true
+  tags [:map [:map 1] [:token 4] [:vector 1]]
+  sexprs [[[:map [3/4 ##Inf] [a.b \a]]]]
+  edit "[X\n  ]"
+12 "; c7\n3/4"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [3/4]
+  edit "; c7\n3/4"
+13 "#\"r+\""
+  roundtrip true
+  tags [:map [:regex 1]]
+  sexprs [(re-pattern "r+")]
+  edit "#\"r+\""
+14 "@@#_ 3/4 'ns/sym"
+  roundtrip true
+  tags [:map [:deref 2] [:quote 1] [:token 2] [:uneval 1]]
+  sexprs [(clojure.core/deref (clojure.core/deref (quote ns/sym)))]
+  edit "@@#_ 3/4 'ns/sym"
+15 "*d*"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [*d*]
+  edit "*d*"
+16 "->x"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [->x]
+  edit "X"
+17 "(#(f % #(f % 3/4)), ::auto\n`(true ~@#?(:clj (0\n.  false ) :cljs \"a\\\"b\") ~@'->x)\t)"
+  roundtrip true
+  tags [:map [:fn 2] [:list 4] [:quote 1] [:reader-macro 1] [:syntax-quote 1] [:token 15] [:unquote-splicing 2]]
+  sexprs [((fn* [p1__N#] (f p1__N# (fn* [p1__N#] (f p1__N# 3/4)))) :?_current-ns_?/auto (quote (true (clojure.core/unquote-splicing (read-string "#?(:clj (0\n.  false ) :cljs \"a\\\"b\")")) (clojure.core/unquote-splicing (quote ->x)))))]
+  edit "X"
+18 "true"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [true]
+  edit "X"
+19 "#?(:clj true :cljs :ns/k)"
+  roundtrip true
+  tags [:map [:list 1] [:reader-macro 1] [:token 5]]
+  sexprs [(read-string "#?(:clj true :cljs :ns/k)")]
+  edit "#?(:clj true :cljs :ns/k)"
+20 "nil"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [nil]
+  edit "nil"
+21 "#{1e3\n  @#(f % \"s\") ; c3\n`(#?(:clj '\"\" :cljs (:k\n#:ns{:a \"\"}  )) ~0 ~@(`(->x ~#(f % #_ ; c8\n^:m '2.5 @\"a\\\"b\") ~@{})\n  (^..."
+  roundtrip true
+  tags [:map [:deref 3] [:fn 3] [:list 11] [:map 11] [:map-qualifier 5] [:meta 9] [:namespaced-map 5] [:quote 5] [:reader-macro 4] [:set 6] [:syntax-quote 2] [:token 67] [:uneval 2] [:unquote 2] [:unquote-splicing 2] [:vector 1]]
+  sexprs [:threw]
+  edit "#{1e3\n  X ; c3\n`(#?(:clj '\"\" :cljs (:k\n#:ns{:a \"\"}  )) ~0 ~@(`(->x ~#(f % #_ ; c8\n^:m '2.5 @\"a\\\"b\") ~@{})\n  (^:m '[false #:ns{:a (^:m ^:m a.b  \\a\n)}, ]\t; c3\n#:ns{:a #?(:clj #:ns{:a 1e3} :cljs ^{:t -7} ->x)}  \"s\", ns/sym\n  ), ^{:t :k} \"\"  ->x, )), #?(:clj 0x1F :cljs #?(:clj #{@.\t{. #(f % :k), ::auto #{},}, 42\n  ::auto  } :cljs ^:m ^{:t #{3/4 . }} #{(#{}, -7 ^{:t #:ns{:a ':ns/k}} 1N \\u0041 )  #_ '\"s\" \"s\" }))\n}"
+22 "^:m \"a\\\"b\""
+  roundtrip true
+  tags [:map [:meta 1] [:token 2]]
+  sexprs [:threw]
+  edit "^:m X"
+23 "#_ :ns/k #?(:clj \"\" :cljs #?(:clj . :cljs {`(1N ~[%\n^:m 1.5M  ] ~@@a.b) (\\u0041\n^:m [#?(:clj 1e3 :cljs #_ #:ns{:a ->x} [..."
+  roundtrip true
+  tags [:map [:deref 3] [:fn 6] [:list 24] [:map 25] [:map-qualifier 10] [:meta 18] [:namespaced-map 10] [:quote 7] [:reader-macro 10] [:regex 2] [:set 8] [:syntax-quote 9] [:token 146] [:uneval 8] [:unquote 8] [:unquote-splicing 10] [:vector 7]]
+  sexprs [(read-string "#?(:clj \"\" :cljs #?(:clj . :cljs {`(1N ~[%\n^:m 1.5M  ] ~@@a.b) (\\u0041\n^:m [#?(:clj 1e3 :cljs #_ #:ns{:a ->x} [])\n:ns/k  ]\tns/sym '#?(:clj #_ *d* :k :cljs 3/4)\t), [] #?(:clj \"\" :cljs ^:m '`([#(f % {\\newline false, 1N #?(:clj \"s\" :cljs #_ \"\" `(#:ns{:a ^{:t (-7  #{^{:t #_ `(#(f % #_ :ns/k ^:m `(-7 ~0 ~@0x1F)) ~`(-7 ~`('1.5M ~; c8\n0 ~@:ns/k) ~@[->x\n1.5M ^{:t nil} #_ ; c4\nnil #\"r+\", \\newline ]) ~@\\a) #{\"s\" }} ##Inf\n  #?(:clj #{; c6\n^:m `(3/4 ~'2.5 ~@a.b) ; c2\n'*d* {sym 1N, {#{a.b\n0x1F  true\n  } ##Inf, #\"r+\" ->x,} ^{:t ^{:t -7} #:ns{:a #?(:clj ->x :cljs ^:m [^{:t %} `(\"a\\\"b\" ~@#{(#(f % #{}) ->x\t#:ns{:a #(f % 1N)}\t), true () } ~@#?(:clj :k :cljs 42))\n])}} #(f % \\a),} } :cljs sym)  #_ {^{:t #:ns{:a ^:m ^{:t 3/4} -7}} '#:ns{:a #{::auto }} ^:m @a.b,} :ns/k }\n  {}\n  )} #?(:clj *d* :cljs \\u0041)} ~^:m #{} ~@^{:t sym} @(*d*, '#:ns{:a \"s\"} \"a\\\"b\" %\n  ))),}) #:ns{:a #(f % #:ns{:a 1.5M})}, 42\t] ~0 ~@#:ns{:a ##Inf})),}))")]
+  edit "#_ X #?(:clj \"\" :cljs #?(:clj . :cljs {`(1N ~[%\n^:m 1.5M  ] ~@@a.b) (\\u0041\n^:m [#?(:clj 1e3 :cljs #_ #:ns{:a ->x} [])\n:ns/k  ]\tns/sym '#?(:clj #_ *d* :k :cljs 3/4)\t), [] #?(:clj \"\" :cljs ^:m '`([#(f % {\\newline false, 1N #?(:clj \"s\" :cljs #_ \"\" `(#:ns{:a ^{:t (-7  #{^{:t #_ `(#(f % #_ :ns/k ^:m `(-7 ~0 ~@0x1F)) ~`(-7 ~`('1.5M ~; c8\n0 ~@:ns/k) ~@[->x\n1.5M ^{:t nil} #_ ; c4\nnil #\"r+\", \\newline ]) ~@\\a) #{\"s\" }} ##Inf\n  #?(:clj #{; c6\n^:m `(3/4 ~'2.5 ~@a.b) ; c2\n'*d* {sym 1N, {#{a.b\n0x1F  true\n  } ##Inf, #\"r+\" ->x,} ^{:t ^{:t -7} #:ns{:a #?(:clj ->x :cljs ^:m [^{:t %} `(\"a\\\"b\" ~@#{(#(f % #{}) ->x\t#:ns{:a #(f % 1N)}\t), true () } ~@#?(:clj :k :cljs 42))\n])}} #(f % \\a),} } :cljs sym)  #_ {^{:t #:ns{:a ^:m ^{:t 3/4} -7}} '#:ns{:a #{::auto }} ^:m @a.b,} :ns/k }\n  {}\n  )} #?(:clj *d* :cljs \\u0041)} ~^:m #{} ~@^{:t sym} @(*d*, '#:ns{:a \"s\"} \"a\\\"b\" %\n  ))),}) #:ns{:a #(f % #:ns{:a 1.5M})}, 42\t] ~0 ~@#:ns{:a ##Inf})),}))"
+24 "a.b"
+  roundtrip true
+  tags [:map [:token 1]]
+  sexprs [a.b]
+  edit "a.b"

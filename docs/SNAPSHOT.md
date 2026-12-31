@@ -3,13 +3,13 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Pre-release validation — 2026-12-25 (UTC)
+## Pre-release validation — 2026-12-31 (UTC)
 
-Commit `12dc1826` passes `make pre-release-check`, including `make quality`,
+Commit `68ba56e6` passes `make pre-release-check`, including `make quality`,
 `make test-runtime-sanitize`, `make compatibility`, ten benchmark rounds and
 the HTTP equivalence and performance checks. The verdict is APROVADO with
-zero failures or regressions. The native conformance matrix contains 1682 cases:
-1634 active passes, 30 expected failures and 18 pending, with no unexpected
+zero failures or regressions. The native conformance matrix contains 1706 cases:
+1660 active passes, 28 expected failures and 18 pending, with no unexpected
 results. Reader coverage is 124/129 (96.12%) native active scenarios and
 113/129 (87.60%) with strict equal-oracle evidence. The 46 capabilities are
 44 complete and two missing.
@@ -304,19 +304,19 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-The fresh Native × JVM reference uses compiler **`12dc182`**, measured on
-**2026-12-25**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+The fresh Native × JVM reference uses compiler **`68ba56e`**, measured on
+**2026-12-30**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 2.74 / 22.39 s | 2.61 / 47.79 s | 2.0 / 120.1 MiB |
-| Cormen/CLRS | 6.75 / 16.20 s | 6.67 / 30.45 s | 5.0 / 273.0 MiB |
-| Exercism | 7.24 / 8.16 s | 7.22 / 11.88 s | 5.0 / 428.9 MiB |
+| Cracking | 1.77 / 22.39 s | 1.72 / 47.79 s | 2.0 / 120.1 MiB |
+| Cormen/CLRS | 5.40 / 16.20 s | 5.36 / 30.45 s | 5.0 / 273.0 MiB |
+| Exercism | 5.77 / 8.16 s | 5.75 / 11.88 s | 5.0 / 428.9 MiB |
 
 All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
-`make pre-release-check` remeasured both runtimes and regenerated all three
-CSVs, the Pages dataset and 18 SVGs. The earlier native-only A/B above remains a
+`make pre-release-check` remeasured the native runtime, reused the production JVM
+medians, and regenerated all three CSVs, the Pages dataset and 18 SVGs. The earlier native-only A/B above remains a
 separate experiment. [Publication provenance](../benchmarks/results/native-jvm-metadata.json)
 records source/compiler/input hashes and all 30 raw CSV hashes.
 See [Cracking](../benchmarks/cracking/results/README.md),

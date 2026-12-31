@@ -1,0 +1,6 @@
+case big-walk-60k
+walk 51001
+tags [:map [:deref 3000] [:list 3001] [:map 3000] [:meta 3000] [:quote 3000] [:set 3000] [:token 30000] [:vector 3000]]
+tree roundtrip true
+tree length 111001
+tree digest [111001 702143412 "([a {:b (c #{d}) :e " "e \"f\"} 'g @h ^:i j])"]

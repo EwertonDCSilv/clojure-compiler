@@ -56,7 +56,9 @@ Value cljn_host_object_new(Value cls, Value fields) {
     if (!cljn_truthy(cljn_vectorp(fields))) {
         die("objeto do host: campos devem ser um vetor");
     }
-    int64_t n = FIX(cljn_count(fields));
+    /* A transient vector shares the PVec element layout (00_types.c). */
+    PVec *items = (PVec *)fields;
+    int64_t n = items->count;
     if (n > HOST_SLOTS) {
         die("objeto do host: campos demais");
     }
@@ -64,17 +66,21 @@ Value cljn_host_object_new(Value cls, Value fields) {
     gc_stack[gc_sp++] = fields;
     HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
     gc_sp -= 2;
-    o->cls = cls;
+    GC_INIT(o->cls, cls);
     for (int64_t i = 0; i < HOST_SLOTS; i++) {
-        o->slots[i] = i < n ? cljn_nth(fields, MK_FIX(i)) : NIL;
+        GC_INIT(o->slots[i], i < n ? pv_nth(items, i) : NIL); /* pv_nth allocates nothing (#1477) */
     }
     return (Value)o;
 }
 
 /* Slot 2: pending filter (pred in slot 0, collection in slot 1). */
 #define LAZY_FILTER_PENDING MK_FIX(1)
+/* Slot 2: pending fixnum range (next item in slot 0, end in slot 1, step in
+ * slot 3), all immediates (#1515). */
+#define LAZY_RANGE_PENDING MK_FIX(2)
 static Value host_lazy_allocate(Value first, Value second, Value state);
 static Value lazy_filter_step(Value pred, Value coll);
+static __attribute__((noinline)) Value lazy_range_step(Value next, Value end, Value step);
 
 /* Allocate a LazySeq around a compiler-generated zero-arity thunk without
  * an intermediate vector. The constructor roots body across allocation.
@@ -108,7 +114,7 @@ Value cljn_host_object_set(Value v, Value index, Value value) {
     if (!IS_FIX(index) || FIX(index) < 0 || FIX(index) >= HOST_SLOTS) {
         die("objeto do host: índice de campo inválido");
     }
-    o->slots[FIX(index)] = value;
+    GC_WRITE(o, o->slots[FIX(index)], value);
     return value;
 }
 
@@ -575,42 +581,67 @@ static Value host_var_value(Value v) {
     return call_fn0(((HostObject *)v)->slots[1]);
 }
 
-/* Realize and cache one thunk or filter cursor; normalize raw bodies before
- * caching. GC: the caller roots its owner, and a fresh non-seq is rooted
- * during conversion. */
+/* Realize the pending value of `seq` by its state marker: a filter cursor, a
+ * fixnum range chunk or a thunk call. GC: the caller roots `seq`. */
+static Value host_seq_pending(HostObject *seq, Value state) {
+    if (state == LAZY_FILTER_PENDING) return lazy_filter_step(seq->slots[0], seq->slots[1]);
+    if (state == LAZY_RANGE_PENDING) return lazy_range_step(seq->slots[0], seq->slots[1], seq->slots[3]);
+    return call_fn0(seq->slots[0]);
+}
+
+/* Realize and cache one thunk, filter cursor or range chunk; normalize raw
+ * bodies before caching. GC: the caller roots its owner, and a fresh non-seq
+ * is rooted during conversion. */
 static Value host_seq_value(HostObject *seq) {
     Value state = seq->slots[2];
     if (seq->slots[0] == NIL && state != LAZY_FILTER_PENDING) return seq->slots[1];
-    Value result = state == LAZY_FILTER_PENDING
-        ? lazy_filter_step(seq->slots[0], seq->slots[1])
-        : call_fn0(seq->slots[0]);
+    Value result = host_seq_pending(seq, state);
     if (state == TRUEV && cljn_seqp(result) != TRUEV) {
         cljn_gc_push(result);
         result = cljn_seq(result);
         cljn_gc_popn(1);
     }
-    seq->slots[1] = result;
+    GC_WRITE(seq, seq->slots[1], result);
     seq->slots[0] = NIL;
-    seq->slots[2] = NIL;
+    seq->slots[2] = NIL; /* A range's immediate step may stay in slot 3. */
     return result;
 }
 
-/* Force a lazy seq up to the first concrete seq and memoize each successful
- * thunk call. Nil in slot 0 marks a completed thunk, including empty results.
+/* Force `v`, the lazy seq that lazy seq `root` realized to, and cache the
+ * concrete seq it yields in `root` too. Out of line, so the common single
+ * level of host_lazy_force keeps no extra registers. GC: the caller roots
+ * `root`, which links to `v`. */
+static __attribute__((noinline)) Value host_lazy_force_nested(Value root, Value v) {
+    do {
+        v = host_seq_value((HostObject *)v);
+    } while (host_lazy_p(v));
+    GC_WRITE(((HostObject *)root), ((HostObject *)root)->slots[1], v);
+    return v;
+}
+
+/* host_lazy_force for lazy seq `v`. Out of line, so each caller inlines only
+ * the lazy test, as the compiler did before the write barrier grew this body.
+ * One level needs no store here, as host_seq_value cached its value already.
  * GC: the root links to every nested lazy object and its thunk during calls.
  * A thrown value bypasses the current store; cljn_try restores the roots. */
-static Value host_lazy_force(Value v) {
-    if (!host_lazy_p(v)) return v;
+static __attribute__((noinline)) Value host_lazy_force_lazy(Value v) {
     HostObject *seq = (HostObject *)v;
     if (seq->slots[0] == NIL && seq->slots[2] == NIL && !host_lazy_p(seq->slots[1])) return seq->slots[1];
     Value root = v;
     cljn_gc_push(root);
-    do {
-        v = host_seq_value((HostObject *)v);
-    } while (host_lazy_p(v));
-    ((HostObject *)root)->slots[1] = v;
+    v = host_seq_value(seq);
+    if (host_lazy_p(v)) {
+        v = host_lazy_force_nested(root, v);
+    }
     cljn_gc_popn(1);
     return v;
+}
+
+/* Force a lazy seq up to the first concrete seq and memoize each successful
+ * thunk call. Nil in slot 0 marks a completed thunk, including empty results.
+ * Any other value is returned as is. GC: as host_lazy_force_lazy. */
+static inline Value host_lazy_force(Value v) {
+    return host_lazy_p(v) ? host_lazy_force_lazy(v) : v;
 }
 
 /* Realize the cell needed for first or rest. Looking up an Iterate as a
@@ -710,8 +741,8 @@ static Value host_queue_conj(Value q, Value x) {
     Value items = cljn_vec_conj(host_queue_items(q), x);
     gc_stack[gc_sp - 1] = items;
     HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
-    o->cls = ((HostObject *)gc_stack[gc_sp - 2])->cls;
-    o->slots[0] = gc_stack[gc_sp - 1];
+    GC_INIT(o->cls, ((HostObject *)gc_stack[gc_sp - 2])->cls);
+    GC_INIT(o->slots[0], gc_stack[gc_sp - 1]);
     for (int i = 1; i < HOST_SLOTS; i++) {
         o->slots[i] = NIL;
     }

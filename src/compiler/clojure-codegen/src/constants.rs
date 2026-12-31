@@ -19,6 +19,18 @@ pub(crate) const NIL: i64 = 2;
 pub(crate) const FALSEV: i64 = 6;
 /// Tagged `true` immediate. ABI: `TRUEV` in runtime/00_types.c.
 pub(crate) const TRUEV: i64 = 10;
+/// The empty list `()`, an immediate. ABI: `EMPTY` in runtime/00_types.c.
+pub(crate) const EMPTY: i64 = 18;
+/// Object type tag of a cons cell (`Cons`). ABI: `T_CONS` in runtime/00_types.c.
+pub(crate) const T_CONS: i64 = 2;
+/// Byte offset of `Cons.tail`. ABI: the `Cons` layout in runtime/00_types.c,
+/// checked there by `_Static_assert` (#1172).
+pub(crate) const CONS_TAIL: i32 = 24;
+/// Object type tag of a function (`Fn`). ABI: `T_FN` in runtime/00_types.c.
+pub(crate) const T_FN: i64 = 3;
+/// Byte offset of `Fn.code`, the generic entry address. ABI: the `Fn` layout
+/// in runtime/00_types.c, checked there by `_Static_assert` (#1180).
+pub(crate) const FN_CODE: i32 = 16;
 /// Object type tag of a persistent vector (`PVec`), read from the object header by
 /// inline `vector?` tests and vector fast paths. ABI: `T_VEC` in runtime/00_types.c.
 pub(crate) const T_VEC: i64 = 5;
@@ -29,6 +41,19 @@ pub(crate) const VECTOR_LAYOUT_TYPES: [i64; 2] = [T_VEC, T_TVEC];
 /// ABI: map type tags `T_MAP`, `T_HMAP`, `T_SMAP` and `T_RECORD` in
 /// runtime/00_types.c, the types `cljn_mapp` accepts: records are maps (#1231).
 pub(crate) const MAP_TYPES: [i64; 4] = [6, 10, 15, 8];
+/// Object type tag of a string (`Str`). ABI: `T_STR` in runtime/00_types.c.
+pub(crate) const T_STR: i64 = 1;
+/// Byte offset of `Obj.hash`, the 32-bit header word that a `T_STR` uses as its
+/// UTF-16 unit cache (#1099). ABI: the `Obj` and `Str` layouts in
+/// runtime/00_types.c, checked there by `_Static_assert`.
+pub(crate) const OBJ_HASH: i32 = 4;
+/// Byte offset of `Str.len`, the WTF-8 byte length of the text.
+pub(crate) const STR_LEN: i32 = 16;
+/// Byte offset of `Str.data`, the pointer to the text bytes.
+pub(crate) const STR_DATA: i32 = 24;
+/// Unit cache bit of a `T_STR` whose bytes are all ASCII, so byte `i` is UTF-16
+/// unit `i`. ABI: `STR_UNITS_ASCII` in runtime/95_strings.c.
+pub(crate) const STR_UNITS_ASCII: i64 = 0x4000_0000;
 /// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
 pub(crate) const T_HOST: i64 = 28;
 
@@ -41,6 +66,15 @@ pub(crate) fn type_test_tags(prim: Prim) -> Option<&'static [i64]> {
         Prim::HostObject(HostObjectOp::IsHost) => Some(&[T_HOST]),
         Prim::MapP => Some(&MAP_TYPES),
         _ => None,
+    }
+}
+/// The object type tags of the IR's inline type test `kind` (#1441), the
+/// same as those of its primitive in [`type_test_tags`].
+pub(crate) fn ir_type_test_tags(kind: clojure_ir::TypeTestKind) -> &'static [i64] {
+    match kind {
+        clojure_ir::TypeTestKind::PersistentVector => &[T_VEC],
+        clojure_ir::TypeTestKind::HostObject => &[T_HOST],
+        clojure_ir::TypeTestKind::Map => &MAP_TYPES,
     }
 }
 /// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
@@ -225,8 +259,22 @@ pub(crate) fn define_string_data(
     module: &mut ObjectModule,
     program: &Program,
 ) -> Result<HashMap<String, (DataId, usize)>, Diagnostics> {
+    define_strings(module, program_strings(program))
+}
+
+/// Defines one local data object per distinct text of `texts`, in order, and
+/// returns each text's data id and byte length; an empty text gets one NUL
+/// byte so its object is not empty.
+///
+/// # Errors
+///
+/// A declaration or definition the object module rejects.
+pub(crate) fn define_strings(
+    module: &mut ObjectModule,
+    texts: Vec<String>,
+) -> Result<HashMap<String, (DataId, usize)>, Diagnostics> {
     let mut data = HashMap::new();
-    for (i, text) in program_strings(program).into_iter().enumerate() {
+    for (i, text) in texts.into_iter().enumerate() {
         if data.contains_key(&text) {
             continue;
         }
@@ -296,11 +344,11 @@ pub(crate) fn collect_strings(ast: &Ast, out: &mut Vec<String>) {
         Ast::Do(v) => v.iter().for_each(|a| collect_strings(a, out)),
         Ast::Recur(v) => v.iter().for_each(|a| collect_strings(a, out)),
         Ast::MakeFn { captures, .. } => captures.iter().for_each(|a| collect_strings(a, out)),
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             collect_strings(f, out);
             args.iter().for_each(|a| collect_strings(a, out));
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             collect_strings(f, out);
             fixed.iter().for_each(|a| collect_strings(a, out));
             collect_strings(coll, out);

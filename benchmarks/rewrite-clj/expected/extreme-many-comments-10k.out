@@ -1,0 +1,6 @@
+case many-comments-10k
+comments roundtrip true
+comments length 137794
+comments digest [137794 632851178 ";; comment 0\n;; comm" "ail 4998\n; tail 4999"]
+top-level [:map [:comment 10000] [:list 2] [:newline 3] [:uneval 1]]
+sexprs ((a) (c))

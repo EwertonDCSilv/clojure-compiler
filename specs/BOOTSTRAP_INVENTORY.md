@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 230 | 370 | 212 | 18 | 158 | 163 |
+| `fn` | 551 | 233 | 370 | 215 | 18 | 155 | 163 |
 | `macro` | 79 | 55 | 48 | 43 | 12 | 5 | 19 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 9 | 11 | 4 | 5 | 7 | 33 |
-| **all** | 702 | 308 | 451 | 273 | 35 | 178 | 216 |
+| **all** | 702 | 311 | 451 | 276 | 35 | 175 | 216 |
 
 ## Names
 
@@ -618,11 +618,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `some?` | fn | value | core |
 | `sort` | fn | value | core |
 | `sort-by` | fn | value | core |
-| `sorted-map` | fn | - | primitive |
+| `sorted-map` | fn | value | primitive |
 | `sorted-map-by` | fn | - | core |
-| `sorted-set` | fn | - | primitive |
+| `sorted-set` | fn | value | primitive |
 | `sorted-set-by` | fn | - | core |
-| `sorted?` | fn | - | primitive |
+| `sorted?` | fn | value | primitive |
 | `special-symbol?` | fn | - | core |
 | `spit` | fn | - | primitive |
 | `split-at` | fn | - | core |

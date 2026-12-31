@@ -1,0 +1,12 @@
+[[\C \C] [\l \l] [\o \o] [\j \j] [\u \u] [\r \r] [\e \e] [\! \!]] [[\a \a]] []
+\C \! \C \!
+[[\a \a] [\ç \ç] [\ã \ã] [\o \o]] [[\x \x] [\? \?] [\? \?] [\y \y]]
+(55357 56832) (55357 56832)
+[java.lang.StringIndexOutOfBoundsException "Index -1 out of bounds for length 8"] [java.lang.StringIndexOutOfBoundsException "Index 8 out of bounds for length 8"] [java.lang.StringIndexOutOfBoundsException "Index 0 out of bounds for length 0"]
+[java.lang.StringIndexOutOfBoundsException "Index -1 out of bounds for length 8"] [java.lang.StringIndexOutOfBoundsException "Index 8 out of bounds for length 8"] [java.lang.StringIndexOutOfBoundsException "Index 0 out of bounds for length 0"]
+:none :none \j :none
+\ã \? :none
+2 2 1 [java.lang.UnsupportedOperationException "nth not supported on this type: PersistentArrayMap"]
+nil :none
+\d \c true
+36300 233

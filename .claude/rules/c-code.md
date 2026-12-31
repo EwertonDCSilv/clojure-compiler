@@ -101,7 +101,9 @@ references to optional modules (`make runtime-modules-check`).
 - An entry point or data object that generated code imports is a row of
   `runtime/abi.tsv`, in declaration order. Change its C signature there and run
   `make runtime-abi`, which regenerates the prototypes of `runtime/01_abi.c`;
-  the Rust declarations read the same table.
+  the Rust declarations read the same table. After a change that can alter what
+  a function allocates, throws, writes, or reads, run `make runtime-abi-gc` to
+  rewrite its `gc` and `effects` columns.
 - Runtime diagnostics passed to `die()` or thrown to users stay in Portuguese;
   comments are in English.
 

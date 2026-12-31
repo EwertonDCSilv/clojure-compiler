@@ -111,8 +111,10 @@ static int freelist_count(unsigned c, const Obj *o) {
 }
 
 /* #1316, #1372: a collection marks in the slab's bitmap, frees exactly the
- * unmarked objects, puts each freed slot on its class's free list once and
- * leaves no mark set. */
+ * unmarked objects and puts each freed slot on its class's free list once. A
+ * heap this small makes the next collection major, so the sweep leaves no
+ * mark set (ADR-0035, #1173); when a minor collection follows, as under
+ * CLJN_GC_STRESS, the survivors stay marked (runtime_gc_generations.c). */
 static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
     cljn_gc_force();
     long baseline = cljn_gc_live_objects();
@@ -125,7 +127,9 @@ static int test_heap_bitmaps_mark_and_free_the_right_objects(void) {
     cljn_gc_set(base + 1, other);
     gc_disabled--;
     gc_collect();
-    CHECK(!heap_is_marked((Obj *)kept) && !heap_is_marked((Obj *)other));
+    CHECK(heap_is_marked((Obj *)kept) == !heap_marks_clear);
+    CHECK(heap_is_marked((Obj *)other) == !heap_marks_clear);
+    CHECK(gc_stress > 0 || heap_marks_clear); /* under stress, minors follow */
     HeapSlab *slab = heap_slab_of((Obj *)dead);
     CHECK(!heap_alloc_bit(slab, heap_granule_of((Obj *)dead)));
     CHECK(heap_alloc_bit(slab, heap_granule_of((Obj *)kept)));
@@ -342,13 +346,57 @@ static int test_gc_marked_bytes_scale_the_byte_budget(void) {
     }
     cljn_gc_force();
     CHECK(gc_marked_granules == 0);
-    CHECK(gc_budget.objects == GC_OBJECT_BUDGET);
-    CHECK(gc_budget.bytes >= 4 * GC_BYTE_BUDGET);
+    /* The room under the heap limit: a minor collection's young budget is a
+     * share of it (gc_gen_young_budget). */
+    CHECK(gc_gen.limit.objects - gc_gen.old.objects == GC_OBJECT_BUDGET);
+    CHECK(gc_gen.limit.bytes - gc_gen.old.bytes >= 4 * GC_BYTE_BUDGET);
     cljn_gc_set(base, NIL);
     cljn_gc_force();
     CHECK(gc_budget.bytes < 2 * GC_BYTE_BUDGET);
     cljn_gc_leave(base);
     gc_stress = saved_stress;
+    return 0;
+}
+
+/* The double-first fast path of the runtime arithmetic (#1181) computes what the
+ * general path does: a fixnum operand converts, two fixnums stay exact, an
+ * ordered comparison is false on NaN, and -0.0 keeps its sign. */
+static int test_runtime_double_fast_path(void) {
+    /* GC: the frame roots the three doubles across the allocations of the results. */
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, mk_float(0.5));
+    cljn_gc_set(base + 1, mk_float(0.0 / 0.0));
+    cljn_gc_set(base + 2, mk_float(-0.0));
+    Value half = gc_stack[base], nan = gc_stack[base + 1];
+    CHECK(((Float *)cljn_add(MK_FIX(1), half))->d == 1.5);
+    CHECK(((Float *)cljn_sub(half, MK_FIX(2)))->d == -1.5);
+    CHECK(((Float *)cljn_mul(MK_FIX(3), half))->d == 1.5);
+    CHECK(((Float *)cljn_div(MK_FIX(1), half))->d == 2.0);
+    CHECK(cljn_add(MK_FIX(1), MK_FIX(2)) == MK_FIX(3));
+    CHECK(cljn_lt(MK_FIX(1), half) == FALSEV && cljn_gt(MK_FIX(1), half) == TRUEV);
+    CHECK(cljn_le(nan, half) == FALSEV && cljn_ge(nan, nan) == FALSEV);
+    double product = ((Float *)cljn_mul(gc_stack[base + 2], MK_FIX(1)))->d;
+    CHECK(product == 0.0 && 1.0 / product < 0.0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The budget generated code checks before an inline allocation (#1172): the
+ * policy's under normal collection, zero under CLJN_GC_STRESS so every
+ * allocation calls the runtime and collects, and unbounded under CLJN_GC_OFF. */
+static int test_gc_mode_budget_routes_inline_allocation(void) {
+    int saved_stress = gc_stress, saved_off = gc_off;
+    GcBudget policy = {7, 9};
+    gc_stress = 0;
+    gc_off = 0;
+    CHECK(gc_mode_budget(policy).objects == 7 && gc_mode_budget(policy).bytes == 9);
+    gc_stress = 1;
+    CHECK(gc_mode_budget(policy).objects == 0 && gc_mode_budget(policy).bytes == 0);
+    gc_off = 1;
+    CHECK(gc_mode_budget(policy).objects == SIZE_MAX && gc_mode_budget(policy).bytes == SIZE_MAX);
+    gc_stress = saved_stress;
+    gc_off = saved_off;
+    CHECK(offsetof(CljnAllocState, budget) == 16 && &cljn_alloc_state.budget == &gc_budget);
     return 0;
 }
 
@@ -395,7 +443,7 @@ static int test_gc_marks_cycles_and_reclaims_them(void) {
     Value first = cljn_cons(MK_FIX(1), EMPTY);
     cljn_gc_set(base, first);
     Value second = cljn_cons(MK_FIX(2), first);
-    ((Cons *)first)->tail = second;
+    GC_WRITE(first, ((Cons *)first)->tail, second);
 
     cljn_gc_force();
     CHECK(cljn_gc_live_objects() == baseline + 2);
@@ -450,6 +498,232 @@ static int test_vector_trie_boundaries_and_persistence(void) {
     CHECK(FIX(pv_nth((PVec *)changed, 32)) == 9001);
     cljn_gc_leave(base);
     cljn_gc_force();
+    return 0;
+}
+
+/* The slabs of class `c`. Test helper. */
+static size_t heap_class_slabs(unsigned c) {
+    size_t n = 0;
+    for (HeapSlab *s = heap_slabs[c]; s; s = s->next) n++;
+    return n;
+}
+/* Whether every free slot of class `c` lies in one of its slabs. Test helper. */
+static int heap_freelist_in_slabs(unsigned c) {
+    for (Obj *o = freelist[c]; o; o = o->next_all) {
+        HeapSlab *s = heap_slabs[c];
+        while (s && s != heap_slab_of(o)) s = s->next;
+        if (!s) return 0;
+    }
+    return 1;
+}
+
+/* The idle slabs of every class, and every slab in `*all`. Test helper. */
+static size_t heap_idle_total(size_t *all) {
+    size_t idle = 0;
+    *all = 0;
+    for (unsigned c = 1; c < NSZC; c++) idle += heap_idle_slabs(c, all);
+    return idle;
+}
+
+/* When the idle slabs outnumber those in use by more than HEAP_IDLE_SPARE,
+ * the surplus goes back to the system (#1170); the slab of a live object and
+ * the class's newest slab stay, and the free list keeps only slots of the
+ * remaining slabs. */
+static int test_empty_slabs_return_to_the_system(void) {
+    static char text[400];
+    memset(text, 'x', sizeof text);
+    unsigned c = (unsigned)((sizeof(Str) + sizeof text + SZC_GRAN - 1) / SZC_GRAN);
+    cljn_gc_force();
+    size_t released = heap_released_slabs;
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, cljn_str_from(text, (long)sizeof text));
+    gc_disabled++; /* fill 47 slabs before any collection recycles them */
+    for (int i = 0; i < 112000; i++) cljn_str_from(text, (long)sizeof text);
+    gc_disabled--;
+    CHECK(heap_class_slabs(c) >= 45);
+    size_t all = 0;
+    for (int i = 0; i < HEAP_RELEASE_AFTER + 1; i++) cljn_gc_force();
+    size_t idle = heap_idle_total(&all);
+    CHECK(heap_released_slabs > released && idle <= all - idle + HEAP_IDLE_SPARE);
+    CHECK(heap_class_slabs(c) >= 2 && heap_freelist_in_slabs(c));
+    CHECK(memcmp(((Str *)gc_stack[(size_t)base])->data, text, sizeof text) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A program that fills slabs and drops them at every phase reuses the slabs
+ * that went empty instead of mapping new ones (#1170): after the first
+ * phase, the later phases map no slab. */
+static int test_recycled_slabs_are_not_remapped(void) {
+    static char text[400];
+    memset(text, 'y', sizeof text);
+    size_t mapped = 0;
+    for (int round = 0; round < 5; round++) {
+        if (round == 1) mapped = heap_mapped_slabs;
+        gc_disabled++; /* four slabs of garbage per phase */
+        for (int i = 0; i < 9600; i++) cljn_str_from(text, (long)sizeof text);
+        gc_disabled--;
+        for (int i = 0; i < HEAP_RELEASE_AFTER + 1; i++) cljn_gc_force();
+    }
+    CHECK(heap_mapped_slabs - mapped <= 1);
+    return 0;
+}
+
+/* A slab whose objects all die before the next collection is in use, not
+ * idle (#1170): phases that refill the same slabs between collections keep
+ * them, with their slots on the class's free list. */
+static int test_slabs_of_young_garbage_stay_in_their_class(void) {
+    static char text[400];
+    memset(text, 'z', sizeof text);
+    unsigned c = (unsigned)((sizeof(Str) + sizeof text + SZC_GRAN - 1) / SZC_GRAN);
+    for (int round = 0; round < 6; round++) {
+        gc_disabled++; /* four slabs of garbage per phase */
+        for (int i = 0; i < 9600; i++) cljn_str_from(text, (long)sizeof text);
+        gc_disabled--;
+        cljn_gc_force();
+    }
+    size_t all = 0;
+    size_t idle = heap_idle_slabs(c, &all); /* earlier tests may leave spares */
+    CHECK(all - idle >= 4);
+    return 0;
+}
+
+/* A full HAMT node, 32 pairs in a bitmap node, lives in a slab size class
+ * rather than a malloc'd direct allocation (#1175), so filling and dropping
+ * maps reuses slab slots without malloc and free. */
+static int test_full_hamt_nodes_live_in_slabs(void) {
+    Value base = cljn_gc_enter(1);
+    Obj *full = obj_alloc(sizeof(MNode) + 64 * sizeof(Value), T_MNODE);
+    ((MNode *)full)->bitmap = 0; /* no slots for a collector to trace */
+    CHECK(full->szc != 0);
+    Value m = cljn_map_alloc(0);
+    for (int64_t i = 0; i < 2000; i++) {
+        cljn_gc_set(base, m);
+        m = cljn_assoc(m, MK_FIX(i), MK_FIX(2 * i));
+    }
+    cljn_gc_set(base, m);
+    MNode *root = (MNode *)((HMap *)m)->root;
+    CHECK(__builtin_popcount(root->bitmap) == 32 && root->h.szc != 0);
+    CHECK(FIX(cljn_get(m, MK_FIX(1999))) == 3998);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A plain symbol caches its hasheq in `h.hash` on the first hash (#1477), so a
+ * catch's class set is not rehashed per throw; a symbol with metadata keeps its
+ * flag and hashes as the plain one. */
+static int test_symbol_hash_is_cached(void) {
+    Value base = cljn_gc_enter(3);
+    Value sym = cljn_sym("clojure.lang.ExceptionInfo", 26);
+    cljn_gc_set(base, sym);
+    uint32_t first = cljn_hash(sym);
+    CHECK(((Obj *)sym)->hash == first && first > SYM_META_FLAG);
+    CHECK(cljn_hash(sym) == first);
+    Value meta = cljn_map_alloc(0);
+    cljn_gc_set(base + 1, meta);
+    Value decorated = sym_with_meta(sym, meta);
+    cljn_gc_set(base + 2, decorated);
+    CHECK(cljn_hash(decorated) == first && sym_meta_p((Obj *)decorated));
+    CHECK(cljn_hash(cljn_sym("clojure.lang.ExceptionInfo", 26)) == first);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Slots of test_records_keep_their_fields_in_slots: the record type and
+ * field keywords, rooted for the whole test. */
+enum { REC_P = 6, REC_X, REC_Y, REC_Z, REC_SLOTS };
+
+/* A fresh record `#P{:x x, :y y}` built as generated code builds it
+ * (ADR-0036), with the keys vector at gc_stack[keys], built on first use.
+ * GC: the caller roots the keywords at base + REC_P.. and the slot `keys`. */
+static Value record_xy(Value base, Value keys, Value x, Value y) {
+    if (gc_stack[keys] == NIL) {
+        cljn_gc_set(keys, cljn_vec_conj(cljn_vec_empty(), gc_stack[base + REC_X]));
+        cljn_gc_set(keys, cljn_vec_conj(gc_stack[keys], gc_stack[base + REC_Y]));
+    }
+    Value record = cljn_record_alloc(gc_stack[base + REC_P], gc_stack[keys]);
+    cljn_record_set_field(record, 0, x);
+    cljn_record_set_field(record, 1, y);
+    return record;
+}
+
+/* Whether `v` prints as `text`. GC: the caller roots `v`. */
+static int prints_as(Value v, const char *text) {
+    const Str *s = (const Str *)cljn_to_str(v);
+    return strlen(text) == s->len && memcmp(s->data, text, s->len) == 0;
+}
+
+/* A record keeps one slot per declared field (ADR-0036, #1177): keyword reads
+ * and counts read the slots; assoc of a field copies the record, assoc of
+ * another key extends it; dissoc of a field gives a plain map; entries list
+ * the fields first; and records of two key vectors compare equal. */
+static int test_records_keep_their_fields_in_slots(void) {
+    Value base = cljn_gc_enter(REC_SLOTS);
+    const char *names[] = {"P", "x", "y", "z"};
+    for (int i = 0; i < 4; i++) cljn_gc_set(base + REC_P + i, cljn_kw(names[i], 1));
+    cljn_gc_set(base + 1, record_xy(base, base, MK_FIX(1), MK_FIX(2)));
+    cljn_gc_force();
+    Value p = gc_stack[base + 1], x = gc_stack[base + REC_X], z = gc_stack[base + REC_Z];
+    CHECK(FIX(cljn_get_keyword(p, x)) == 1 && FIX(cljn_count(p)) == 2);
+    CHECK(((Record *)p)->map == NIL && cljn_get_keyword_or(p, z, MK_FIX(9)) == MK_FIX(9));
+    cljn_gc_set(base + 2, cljn_assoc(p, x, MK_FIX(5)));
+    CHECK(FIX(cljn_get(gc_stack[base + 2], x)) == 5 && FIX(cljn_get(p, x)) == 1);
+    cljn_gc_set(base + 3, cljn_assoc(p, z, MK_FIX(3)));
+    cljn_gc_force();
+    Value extended = gc_stack[base + 3];
+    CHECK(FIX(cljn_count(extended)) == 3 && cljn_contains(extended, z) == TRUEV);
+    CHECK(prints_as(extended, "#P{:x 1, :y 2, :z 3}"));
+    CHECK(obj_type(cljn_map_dissoc(extended, z)) == T_RECORD);
+    CHECK(cljn_map_dissoc(p, z) == p);
+    Value without_x = cljn_map_dissoc(extended, x);
+    cljn_gc_set(base + 4, without_x);
+    CHECK(obj_type(without_x) == T_MAP && FIX(cljn_count(without_x)) == 2);
+    CHECK(cljn_first(cljn_map_keys(extended)) == x);
+    cljn_gc_set(base + 5, NIL);
+    cljn_gc_set(base + 4, record_xy(base, base + 5, MK_FIX(1), MK_FIX(2)));
+    CHECK(gc_stack[base + 5] != gc_stack[base]);
+    CHECK(cljn_equal_raw(gc_stack[base + 4], p) && !cljn_equal_raw(gc_stack[base + 2], p));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Whether `got` holds the fixnums start..end-1 of the source `0, 1, ...`. */
+static int subvec_holds(Value got, int64_t start, int64_t end) {
+    if (obj_type(got) != T_VEC || ((PVec *)got)->count != end - start) return 0;
+    for (int64_t i = start; i < end; i++) {
+        if (FIX(pv_nth((PVec *)got, i - start)) != i) return 0;
+    }
+    return cljn_vec_meta(got) == NIL;
+}
+
+/* subvec copies the range (#1478): an empty, a one-tail and a multi-level
+ * range, across the tail and trie boundaries, survive a collection, and the
+ * source keeps its elements. A range of at most 32 items allocates only the
+ * wrapper, root and tail of cljn_vec_of. */
+static int test_subvec_copies_the_range(void) {
+    Value base = cljn_gc_enter(5);
+    Value source = cljn_vec_empty();
+    for (int64_t i = 0; i < 1100; i++) {
+        cljn_gc_set(base, source);
+        source = cljn_vec_conj(source, MK_FIX(i));
+    }
+    cljn_gc_set(base, source);
+    gc_disabled++;
+    size_t before = alloc_since_gc;
+    Value small = cljn_subvec(source, MK_FIX(1020), MK_FIX(1052));
+    CHECK(alloc_since_gc - before == 3);
+    gc_disabled--;
+    cljn_gc_set(base + 1, small);
+    cljn_gc_set(base + 2, cljn_subvec(source, MK_FIX(7), MK_FIX(7)));
+    cljn_gc_set(base + 3, cljn_subvec(source, MK_FIX(5), MK_FIX(1090)));
+    cljn_gc_set(base + 4, cljn_subvec(source, MK_FIX(0), MK_FIX(1100)));
+    cljn_gc_force();
+    CHECK(subvec_holds(small, 1020, 1052));
+    CHECK(subvec_holds(gc_stack[(size_t)base + 2], 7, 7));
+    CHECK(subvec_holds(gc_stack[(size_t)base + 3], 5, 1090));
+    CHECK(subvec_holds(gc_stack[(size_t)base + 4], 0, 1100));
+    CHECK(subvec_holds(source, 0, 1100));
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -1425,7 +1699,7 @@ static int test_keyword_table_reuses_collected_slots(void) {
 static int test_short_text_is_stored_inline(void) {
     static char text[STR_INLINE_MAX + 1];
     memset(text, 'x', sizeof text);
-    CHECK(STR_INLINE_MAX == SZC_MAX - sizeof(Str));
+    CHECK(STR_INLINE_MAX + sizeof(Str) == 512 && 512 <= SZC_MAX);
     Value base = cljn_gc_enter(5);
     Value fit = cljn_str_from(text, STR_INLINE_MAX);
     cljn_gc_set(base, fit);
@@ -2229,8 +2503,8 @@ static int test_flat_set_iterates_in_jvm_order(void) {
     for (int64_t i = 0; i < 8; i++) {
         CHECK(flat->items[i] == MK_FIX(order[i]));
     }
+    cljn_gc_set(base + 1, cljn_str_from("", 0)); /* before the set: cljn_set_push fills a young set */
     cljn_gc_set(base, cljn_set_alloc((Value)2));
-    cljn_gc_set(base + 1, cljn_str_from("", 0));
     cljn_set_push(gc_stack[base], gc_stack[base + 1]);
     cljn_set_push(gc_stack[base], NIL);
     cljn_gc_set(base, cljn_set_unique(gc_stack[base], (Value)0));
@@ -3007,6 +3281,41 @@ static int test_lazy_filter_cursor(void) {
     return 0;
 }
 
+/* Sum and count the items of seq `v`, walking it to the end. */
+static int64_t range_test_walk(Value v, int64_t *count) {
+    int64_t sum = 0;
+    *count = 0;
+    for (v = cljn_seq(v); v != NIL; v = cljn_seq(cljn_rest(v))) {
+        sum += FIX(cljn_first(v));
+        (*count)++;
+    }
+    return sum;
+}
+
+/* A native fixnum range (#1515) stays pending until read, realizes 32 cells a
+ * chunk, honors negative steps and the fixnum limit, and leaves other numbers
+ * to the compiled core. */
+static int test_lazy_range_chunks(void) {
+    Value base = cljn_gc_enter(2);
+    int64_t n = 0;
+    Value lazy = cljn_lazy_range(MK_FIX(0), MK_FIX(100), MK_FIX(1));
+    cljn_gc_set(base, lazy);
+    CHECK(((HostObject *)lazy)->slots[0] == MK_FIX(0)); /* nothing realized yet */
+    CHECK(cljn_first(lazy) == MK_FIX(0));
+    Value chunk = cljn_seq(lazy);
+    for (int i = 0; i < 31; i++) chunk = ((Cons *)chunk)->tail;
+    CHECK(obj_type(chunk) == T_CONS && host_lazy_p(((Cons *)chunk)->tail));
+    CHECK(range_test_walk(lazy, &n) == 4950 && n == 100);
+    cljn_gc_set(base + 1, cljn_lazy_range(MK_FIX(10), MK_FIX(-55), MK_FIX(-3)));
+    CHECK(range_test_walk(gc_stack[base + 1], &n) == 10 * 22 - 3 * 231 && n == 22);
+    intptr_t top = FIX(MK_FIX(INTPTR_MAX >> 1));
+    cljn_gc_set(base + 1, cljn_lazy_range(MK_FIX(top - 2), MK_FIX(top), MK_FIX(5)));
+    CHECK(range_test_walk(gc_stack[base + 1], &n) == top - 2 && n == 1);
+    CHECK(cljn_lazy_range(MK_FIX(0), cljn_double(MK_FIX(2)), MK_FIX(1)) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Native seq conversion retains concrete lists and roots materialized cells. */
 static int test_seq_conversion(void) {
     Value base = cljn_gc_enter(2);
@@ -3116,7 +3425,7 @@ static int test_host_objects_keep_slots_and_print(void) {
     cljn_gc_set(base + 3, inner);
     const char *outer_fields[] = {"outer"};
     Value outer = host_object_from(base, "java.lang.RuntimeException", outer_fields, 1);
-    ((HostObject *)outer)->slots[1] = inner;
+    GC_WRITE(outer, ((HostObject *)outer)->slots[1], inner);
     cljn_gc_set(base + 4, outer);
     const char *frame_fields[] = {"io.Foo", "run", NULL};
     Value frame = host_object_from(base, "java.lang.StackTraceElement", frame_fields, 3);
@@ -3453,7 +3762,7 @@ static int test_persistent_queue_conj_and_seq(void) {
     Value base = cljn_gc_enter(6);
     Value empty = host_object_from(base, "clojure.lang.PersistentQueue", NULL, 0);
     cljn_gc_set(base + 3, empty);
-    ((HostObject *)empty)->slots[0] = cljn_vec_empty();
+    GC_WRITE(empty, ((HostObject *)empty)->slots[0], cljn_vec_empty());
     CHECK(cljn_emptyp(empty) == TRUEV && cljn_count(empty) == MK_FIX(0));
     CHECK(cljn_first(empty) == NIL);
     Value one = cljn_conj(empty, MK_FIX(1));
@@ -3477,7 +3786,7 @@ static int test_var_prints_its_qualified_name(void) {
     Value base = cljn_gc_enter(4);
     Value var = host_object_from(base, "clojure.lang.Var", NULL, 0);
     cljn_gc_set(base + 3, var);
-    ((HostObject *)var)->slots[0] = cljn_sym("a.b/x", 5);
+    GC_WRITE(var, ((HostObject *)var)->slots[0], cljn_sym("a.b/x", 5));
     CHECK(printed_as(var, 1, "#'a.b/x"));
     CHECK(printed_as(var, 0, "#'a.b/x"));
     cljn_gc_leave(base);
@@ -4384,6 +4693,24 @@ static int test_process_sleep_waits_the_requested_time(void) {
     return 0;
 }
 
+/* ADR-0032 (#1381): a binary that requires POPCNT refuses a CPU whose CPUID
+ * leaf 1 ECX lacks it, naming the extension, and starts without it otherwise. */
+static int test_isa_check_refuses_a_cpu_without_popcnt(void) {
+    FILE *out = tmpfile();
+    CHECK(out != NULL);
+    CHECK(isa_check(out, CPUID1_ECX_POPCNT | 1u, CPUID1_ECX_POPCNT) == 0);
+    CHECK(isa_check(out, 0, 0) == 0);
+    CHECK(ftell(out) == 0);
+    CHECK(isa_check(out, 1u, CPUID1_ECX_POPCNT) != 0);
+    char message[256] = {0};
+    rewind(out);
+    CHECK(fread(message, 1, sizeof message - 1, out) > 0);
+    fclose(out);
+    CHECK(strstr(message, "erro: ") == message);
+    CHECK(strstr(message, "POPCNT") != NULL);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_runtime_starts_without_module_registrations() == 0);
     CHECK(test_tagged_values_and_truthiness() == 0);
@@ -4409,6 +4736,8 @@ int main(void) {
     CHECK(test_gc_budget_scales_with_the_live_heap() == 0);
     CHECK(test_gc_budgets_scale_with_live_objects_and_bytes() == 0);
     CHECK(test_gc_marked_bytes_scale_the_byte_budget() == 0);
+    CHECK(test_gc_mode_budget_routes_inline_allocation() == 0);
+    CHECK(test_runtime_double_fast_path() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_gc_root_markers_register_once_and_run_each_collection() == 0);
@@ -4416,6 +4745,13 @@ int main(void) {
     CHECK(test_multimethods_without_an_exact_method_ask_the_isa_hook() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
+    CHECK(test_subvec_copies_the_range() == 0);
+    CHECK(test_symbol_hash_is_cached() == 0);
+    CHECK(test_records_keep_their_fields_in_slots() == 0);
+    CHECK(test_full_hamt_nodes_live_in_slabs() == 0);
+    CHECK(test_empty_slabs_return_to_the_system() == 0);
+    CHECK(test_recycled_slabs_are_not_remapped() == 0);
+    CHECK(test_slabs_of_young_garbage_stay_in_their_class() == 0);
     CHECK(test_persistent_vector_metadata() == 0);
     CHECK(test_hamt_promotion_update_and_removal() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
@@ -4528,6 +4864,8 @@ int main(void) {
     CHECK(test_seq_conversion() == 0);
     CHECK(test_lazy_constructor() == 0);
     CHECK(test_lazy_filter_cursor() == 0);
+    CHECK(test_lazy_range_chunks() == 0);
+    CHECK(test_isa_check_refuses_a_cpu_without_popcnt() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

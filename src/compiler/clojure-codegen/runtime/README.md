@@ -20,6 +20,10 @@ against `make runtime-inventory`, and `tests/runtime_c.rs` compiles every module
 executable-size contracts of `clojure-native-cli/tests/link_report.rs`; it is the
 promotion gate of the module model and a stage of `make pre-release-check` (#1215).
 
+On x86-64 every runtime object is compiled with `-mpopcnt`, and `cljn_set_args`, the
+first runtime entry of a generated `main`, refuses a CPU without POPCNT with a
+diagnostic and status 1 ([ADR-0032](../../../../specs/adr/0032-runtime-minimum-isa-popcnt.md), #1381).
+
 The order is dependency-sensitive:
 
 | Module | Responsibility |
@@ -28,7 +32,8 @@ The order is dependency-sensitive:
 | `02_internal.c` | prototypes of the internal entry points one module uses from another, `static` in the single translation unit and hidden globals in the per-module build (#1210) |
 | `01_abi.c` | prototypes of the entry points and data objects generated code imports, generated from `abi.tsv` by `make runtime-abi` (#1209) |
 | `10_gc.c` | shadow stack, allocation entry point, collection budgets, tracing and finalization |
-| `11_gc_heap.c` | heap of size-class slabs with mark and allocation bitmaps, lazy per-slab sweeping and the large-object list (#1316) |
+| `11_gc_heap.c` | heap of size-class slabs with sticky mark and allocation bitmaps, per-slab bitmap sweeping, card bytes and the large-object list (#1316, ADR-0035) |
+| `12_gc_generations.c` | young and old generations (ADR-0035): dirty-card re-tracing, minor and major collections, their policy and the `CLJN_GC_VERIFY` write-barrier check (#1173, #1174) |
 | `20_values_and_functions.c` | strings, boxed 64-bit Longs (ADR-0026), cons cells, functions, calls and the weak keyword intern table |
 | `25_bigint.c` | arbitrary-precision integers shared by `clojure.lang.BigInt` and `java.math.BigInteger` (ADR-0027): limb arithmetic, comparison, hashing, parsing and decimal text |
 | `26_bigint_division.c` | `quot` and `mod` over BigInts with Knuth's algorithm D, and the Long division contract of ADR-0026 |
@@ -40,11 +45,13 @@ The order is dependency-sensitive:
 | `41_hash_sets.c` | flat and hash sets |
 | `42_hash_maps.c` | array and hash maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |
+| `59_collection_metadata.c` | metadata wrappers sharing collection, symbol and list storage |
 | `60_records_and_dispatch.c` | records, protocols and generic collection dispatch |
 | `70_transients.c` | transient vectors and boxed transient maps/sets |
-| `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
+| `80_core_operations.c` | arithmetic, equality, predicates, names and mutable references |
 | `81_long_bits.c` | 64-bit Long bit operations and the `long`, `int`, `unchecked-long` and `unchecked-int` coercions of clojure.lang.RT (`cljn_bits`, #890) |
 | `82_math.c` | `java.lang.Math` statics over libm doubles with Java's NaN, infinity and -0.0 results (`cljn_math`, #996) |
+| `83_sequence_operations.c` | sequence emptiness, first/rest, seq/count and byte/object-array views |
 | `86_hasheq.c` | the JVM's `hash` (Clojure's hasheq with Murmur3) of scalars, the integer steps of collection hashes and `System/identityHashCode` (`cljn_hasheq`, #1074, #1078) |
 | `89_double_text.c` | the `Double.toString` text of doubles that printing uses: shortest round-trip digits, at least two, and the JVM's plain or `E` layout (#619) |
 | `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |

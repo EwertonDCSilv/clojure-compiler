@@ -1,0 +1,25 @@
+# The lisp-bench programs (#1158): one row per program, in report order.
+# name	c	baseline	description
+# `c` is yes when c/benches.c has a version; `baseline` marks the nine
+# programs of the 2026-12-23 baseline, whose geometric mean the report
+# checks.
+fib	yes	yes	doubly recursive Fibonacci over longs
+tak	yes	yes	Takeuchi's TAK
+loop	yes	yes	counted loop over longs
+float	yes	yes	Mandelbrot escape counts over doubles
+cons	yes	yes	list built with cons and summed
+vec	yes	yes	vector built with conj and summed
+hof	no	yes	reduce over map and filter of a range
+hmap	no	yes	hash map filled with assoc and read back
+record	no	yes	two-field record rebuilt per step
+takl	yes	no	TAK over list lengths (Gabriel)
+ctak	yes	no	TAK returning through non-local exits (Gabriel)
+deriv	no	no	symbolic derivative of a polynomial (Gabriel)
+destructive	yes	no	vector rewritten in place, slot by slot
+browse	yes	no	pattern search over a database of units
+fibfp	yes	no	doubly recursive Fibonacci over doubles
+nbody	yes	no	n-body simulation (Benchmarks Game)
+spectral-norm	yes	no	spectral norm of an infinite matrix (Benchmarks Game)
+binary-trees	yes	no	allocation of complete binary trees (Benchmarks Game)
+fannkuch	yes	no	fannkuch-redux flips over permutations of 9 (Benchmarks Game)
+string-build	yes	no	strings built from 50 000 numbers

@@ -4,6 +4,8 @@ set -u
 suite_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$suite_dir/../.." && pwd)"
 runner="$suite_dir/run.sh"
+# shellcheck source=benchmarks/build-config.sh
+source "$suite_dir/../build-config.sh"
 compiler="$repo_root/target/release/clojure-native"
 control_compiler=""
 candidate_compiler=""
@@ -133,12 +135,7 @@ metadata_path="${raw_path%.csv}.metadata.txt"
 
 {
   printf 'schema=clojure-compiler-ir-ab-v1\n'
-  printf 'git_head=%s\n' "$(git -C "$repo_root" rev-parse HEAD)"
-  if [[ -n "$(git -C "$repo_root" status --short)" ]]; then
-    printf 'git_worktree=dirty\n'
-  else
-    printf 'git_worktree=clean\n'
-  fi
+  git_state_lines "$repo_root"
   printf 'recorded_at_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   printf 'kernel=%s\n' "$(uname -srmo)"
   printf 'cpu=%s\n' "$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1)"
@@ -156,10 +153,13 @@ metadata_path="${raw_path%.csv}.metadata.txt"
     awk '/name = "cranelift-codegen"/{found=1; next}
          found && /version = /{gsub(/"/, "", $3); print $3; exit}' "$repo_root/Cargo.lock"
   )"
-  printf 'control_compiler=%s\n' "$control_compiler"
-  printf 'control_compiler_sha256=%s\n' "$(sha256sum "$control_compiler" | awk '{print $1}')"
-  printf 'candidate_compiler=%s\n' "$candidate_compiler"
-  printf 'candidate_compiler_sha256=%s\n' "$(sha256sum "$candidate_compiler" | awk '{print $1}')"
+  # The compiler, its SHA-256 and its effective build configuration (#1474).
+  build_config_lines control "$control_compiler" --ir-opt "$control_ir_opt"
+  candidate_flags=(--ir-opt "$candidate_ir_opt")
+  if [[ "$candidate_experiment" != "none" ]]; then
+    candidate_flags+=(--ir-experiment "$candidate_experiment")
+  fi
+  build_config_lines candidate "$candidate_compiler" "${candidate_flags[@]}"
   printf 'repetitions=%s\n' "$repetitions"
   printf 'scale=%s\n' "$scale"
   printf 'chapter=%s\n' "${chapter:-all}"

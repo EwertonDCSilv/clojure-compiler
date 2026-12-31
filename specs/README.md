@@ -260,6 +260,29 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   - adoption would need an unsafe boundary, non-LIFO roots, trampolines for
     `longjmp` and `die()`, and a C compiler for `cargo build`, so persistent
     collections in safe Rust (#1279) are adopted instead.
+- [0032](adr/0032-runtime-minimum-isa-popcnt.md) — **Proposed**: on x86-64 the C
+  runtime is compiled with `-mpopcnt`, so a native executable requires POPCNT
+  and refuses a CPU without it at start with a diagnostic and status 1 (#1381).
+- [0034](adr/0034-ir-migration-promotion-and-direct-path-retirement.md) —
+  **Proposed**: the whole-function IR is completed behind `--ir-opt safe`,
+  promoted to the default only after a versioned gate and maintainer approval,
+  and the direct path is retired after one release with no open IR-only
+  critical defect (#491):
+  - compile budgets against `--ir-opt none`: compiler instructions ≤ 1.10× in
+    total and ≤ 1.15× per program, RSS ≤ 1.10×, executable and `.text` size
+    ≤ 1.00×;
+  - an HTTP no-regression rule on instructions per response, throughput, P99,
+    and RSS;
+  - after the retirement, `--ir-opt none` selects the IR without optional passes.
+- [0035](adr/0035-non-moving-young-generation.md) — **Proposed**: a non-moving
+  young generation refines ADR-0002 (#1169):
+  - sticky mark bits; a young object is promoted where it lies at its first
+    survival;
+  - a 512-byte card-marking write barrier, `GC_WRITE`, at every mutation point;
+  - a minor collection on the young budget, a major collection after the old
+    generation grows by about one live heap;
+  - `CLJN_GC_VERIFY=1` checks every minor collection against a full mark;
+  - implemented by #1173 and #1174, inline allocation in #1172.
 
 ## Resumo das decisões
 
@@ -268,7 +291,7 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 | Backend | Cranelift AOT + link pelo `cc` do sistema | backend C opcional |
 | Macros | expansão de macros de core conhecidas | macros de usuário no bootstrap |
 | Valor nativo | fixnums tagueados + ponteiros para objetos GC | especialização/unboxing medidos |
-| Memória | mark-sweep preciso, não móvel, single-thread, shadow stack | rooting por liveness; GC geracional futuro |
+| Memória | mark-sweep preciso, não móvel, single-thread, shadow stack, gerações jovem e velha com barreira por cartões (ADR-0035) | rooting por liveness |
 | Bootstrap | primitivas no runtime + core compilado em Clojure | self-hosting parcial |
 | Otimização | fast paths inteiros, stores diretos, auto-transient, hoisting e IR escalar `safe` opt-in | whole-function IR, roots virtuais e ABI interna especializada admitidos somente pelos gates Cormen |
 | Coleções | lista, trie vetorial, HAMT, sorted map/set por LLRB e transients iniciais | CHAMP e transients com edit tokens |

@@ -1,102 +1,102 @@
 case	role	status	error_code	category	line	first_error	source	upstream_commit	compiler_commit
-accumulate	reference	PASS					exercises/practice/accumulate/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-acronym	reference	FAIL	E0150	compiler-other	4	construção regex fora do dialeto suportado: lookaround, grupo nomeado ou atômico perto do índice 2	exercises/practice/acronym/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-allergies	reference	PASS					exercises/practice/allergies/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-all-your-base	reference	PASS					exercises/practice/all-your-base/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-anagram	reference	PASS					exercises/practice/anagram/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-armstrong-numbers	reference	PASS					exercises/practice/armstrong-numbers/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-atbash-cipher	reference	PASS					exercises/practice/atbash-cipher/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-bank-account	reference	PASS					exercises/practice/bank-account/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-beer-song	reference	PASS					exercises/practice/beer-song/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-binary	reference	PASS					exercises/practice/binary/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-binary-search	reference	PASS					exercises/practice/binary-search/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-binary-search-tree	reference	PASS					exercises/practice/binary-search-tree/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-bob	reference	FAIL	E0141	compiler-other	8	membro do host não suportado: Character/isLetter com 1 argumento(s)	exercises/practice/bob/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-change	reference	PASS					exercises/practice/change/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-clock	reference	PASS					exercises/practice/clock/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-collatz-conjecture	reference	PASS					exercises/practice/collatz-conjecture/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-complex-numbers	reference	PASS					exercises/practice/complex-numbers/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-connect	reference	PASS					exercises/practice/connect/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-crypto-square	reference	PASS					exercises/practice/crypto-square/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-darts	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/darts/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-diamond	reference	PASS					exercises/practice/diamond/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-difference-of-squares	reference	PASS					exercises/practice/difference-of-squares/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-dnd-character	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/dnd-character/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-dominoes	reference	PASS					exercises/practice/dominoes/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-eliuds-eggs	reference	PASS					exercises/practice/eliuds-eggs/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-etl	reference	PASS					exercises/practice/etl/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-flatten-array	reference	PASS					exercises/practice/flatten-array/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-flower-field	reference	FAIL	E0101	missing-core-function	23	função não resolvida: cl-format (referido de clojure.pprint, que não o define)	exercises/practice/flower-field/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-food-chain	reference	PASS					exercises/practice/food-chain/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-game-of-life	reference	PASS					exercises/practice/game-of-life/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-gigasecond	reference	PASS					exercises/practice/gigasecond/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-go-counting	reference	PASS					exercises/practice/go-counting/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-grade-school	reference	PASS					exercises/practice/grade-school/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-grains	reference	PASS					exercises/practice/grains/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-hamming	reference	PASS					exercises/practice/hamming/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-hello-world	reference	PASS					exercises/practice/hello-world/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-hexadecimal	reference	PASS					exercises/practice/hexadecimal/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-high-scores	reference	PASS					exercises/practice/high-scores/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-isbn-verifier	reference	PASS					exercises/practice/isbn-verifier/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-isogram	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: Character/isAlphabetic com 1 argumento(s)	exercises/practice/isogram/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-killer-sudoku-helper	reference	PASS					exercises/practice/killer-sudoku-helper/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-kindergarten-garden	reference	PASS					exercises/practice/kindergarten-garden/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-knapsack	reference	PASS					exercises/practice/knapsack/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-largest-series-product	reference	PASS					exercises/practice/largest-series-product/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-leap	reference	PASS					exercises/practice/leap/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-list-ops	reference	PASS					exercises/practice/list-ops/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-luhn	reference	PASS					exercises/practice/luhn/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-matching-brackets	reference	PASS					exercises/practice/matching-brackets/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-matrix	reference	PASS					exercises/practice/matrix/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-meetup	reference	PASS					exercises/practice/meetup/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-minesweeper	reference	FAIL	E0101	missing-core-function	23	função não resolvida: cl-format (referido de clojure.pprint, que não o define)	exercises/practice/minesweeper/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-nth-prime	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/nth-prime/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-nucleotide-count	reference	PASS					exercises/practice/nucleotide-count/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-octal	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: .compareTo com 1 argumento(s)	exercises/practice/octal/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-pangram	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: Character/toLowerCase com 1 argumento(s)	exercises/practice/pangram/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-pascals-triangle	reference	PASS					exercises/practice/pascals-triangle/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-perfect-numbers	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/perfect-numbers/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-phone-number	reference	PASS					exercises/practice/phone-number/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-pig-latin	reference	PASS					exercises/practice/pig-latin/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-poker	reference	PASS					exercises/practice/poker/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-pov	reference	PASS					exercises/practice/pov/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-prime-factors	reference	PASS					exercises/practice/prime-factors/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-protein-translation	reference	PASS					exercises/practice/protein-translation/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-proverb	reference	PASS					exercises/practice/proverb/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-pythagorean-triplet	reference	PASS					exercises/practice/pythagorean-triplet/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-queen-attack	reference	PASS					exercises/practice/queen-attack/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-raindrops	reference	PASS					exercises/practice/raindrops/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-resistor-color-duo	reference	PASS					exercises/practice/resistor-color-duo/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-resistor-color	reference	PASS					exercises/practice/resistor-color/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-resistor-color-trio	reference	PASS					exercises/practice/resistor-color-trio/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-reverse-string	reference	PASS					exercises/practice/reverse-string/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-rna-transcription	reference	PASS					exercises/practice/rna-transcription/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-robot-name	reference	FAIL	E0101	missing-core-function	4	função não resolvida: rand-nth	exercises/practice/robot-name/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-robot-simulator	reference	PASS					exercises/practice/robot-simulator/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-roman-numerals	reference	PASS					exercises/practice/roman-numerals/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-rotational-cipher	reference	FAIL	E0141	compiler-other	21	membro do host não suportado: Character/isUpperCase com 1 argumento(s)	exercises/practice/rotational-cipher/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-run-length-encoding	reference	FAIL	E0103	missing-arity	13	aridade errada ao chamar partition-by: recebeu 1	exercises/practice/run-length-encoding/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-saddle-points	reference	PASS					exercises/practice/saddle-points/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-say	reference	FAIL	E0101	missing-core-function	9	função não resolvida: cl-format	exercises/practice/say/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-scrabble-score	reference	PASS					exercises/practice/scrabble-score/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-secret-handshake	reference	PASS					exercises/practice/secret-handshake/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-series	reference	PASS					exercises/practice/series/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-sieve	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/sieve/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-simple-cipher	reference	FAIL	E0101	missing-core-function	4	função não resolvida: rand-int	exercises/practice/simple-cipher/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-space-age	reference	FAIL	E0101	missing-core-function	16	função não resolvida: intern	exercises/practice/space-age/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-spiral-matrix	reference	PASS					exercises/practice/spiral-matrix/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-square-root	reference	PASS					exercises/practice/square-root/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-state-of-tic-tac-toe	reference	FAIL	E0100	compiler-other	27	referência qualificada não resolvida: isSpace	exercises/practice/state-of-tic-tac-toe/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-strain	reference	PASS					exercises/practice/strain/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-sublist	reference	PASS					exercises/practice/sublist/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-sum-of-multiples	reference	PASS					exercises/practice/sum-of-multiples/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-transpose	reference	PASS					exercises/practice/transpose/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-triangle	reference	PASS					exercises/practice/triangle/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-trinary	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: .compareTo com 1 argumento(s)	exercises/practice/trinary/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-twelve-days	reference	PASS					exercises/practice/twelve-days/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-two-fer	reference	PASS					exercises/practice/two-fer/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-word-count	reference	PASS					exercises/practice/word-count/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-wordy	reference	FAIL	E0100	compiler-other	14	referência qualificada não resolvida: isDigit	exercises/practice/wordy/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-yacht	reference	PASS					exercises/practice/yacht/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-zebra-puzzle	reference	PASS					exercises/practice/zebra-puzzle/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
-zipper	reference	FAIL	E0101	missing-core-function	31	função não resolvida: fnext	exercises/practice/zipper/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	12dc18260369f6bf1682c1173e9e51a7c0d862b7
+accumulate	reference	PASS					exercises/practice/accumulate/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+acronym	reference	FAIL	E0150	compiler-other	4	construção regex fora do dialeto suportado: lookaround, grupo nomeado ou atômico perto do índice 2	exercises/practice/acronym/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+allergies	reference	PASS					exercises/practice/allergies/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+all-your-base	reference	PASS					exercises/practice/all-your-base/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+anagram	reference	PASS					exercises/practice/anagram/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+armstrong-numbers	reference	PASS					exercises/practice/armstrong-numbers/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+atbash-cipher	reference	PASS					exercises/practice/atbash-cipher/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+bank-account	reference	PASS					exercises/practice/bank-account/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+beer-song	reference	PASS					exercises/practice/beer-song/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+binary	reference	PASS					exercises/practice/binary/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+binary-search	reference	PASS					exercises/practice/binary-search/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+binary-search-tree	reference	PASS					exercises/practice/binary-search-tree/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+bob	reference	FAIL	E0141	compiler-other	8	membro do host não suportado: Character/isLetter com 1 argumento(s)	exercises/practice/bob/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+change	reference	PASS					exercises/practice/change/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+clock	reference	PASS					exercises/practice/clock/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+collatz-conjecture	reference	PASS					exercises/practice/collatz-conjecture/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+complex-numbers	reference	PASS					exercises/practice/complex-numbers/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+connect	reference	PASS					exercises/practice/connect/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+crypto-square	reference	PASS					exercises/practice/crypto-square/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+darts	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/darts/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+diamond	reference	PASS					exercises/practice/diamond/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+difference-of-squares	reference	PASS					exercises/practice/difference-of-squares/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+dnd-character	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/dnd-character/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+dominoes	reference	PASS					exercises/practice/dominoes/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+eliuds-eggs	reference	PASS					exercises/practice/eliuds-eggs/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+etl	reference	PASS					exercises/practice/etl/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+flatten-array	reference	PASS					exercises/practice/flatten-array/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+flower-field	reference	FAIL	E0101	missing-core-function	23	função não resolvida: cl-format (referido de clojure.pprint, que não o define)	exercises/practice/flower-field/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+food-chain	reference	PASS					exercises/practice/food-chain/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+game-of-life	reference	PASS					exercises/practice/game-of-life/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+gigasecond	reference	PASS					exercises/practice/gigasecond/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+go-counting	reference	PASS					exercises/practice/go-counting/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+grade-school	reference	PASS					exercises/practice/grade-school/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+grains	reference	PASS					exercises/practice/grains/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+hamming	reference	PASS					exercises/practice/hamming/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+hello-world	reference	PASS					exercises/practice/hello-world/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+hexadecimal	reference	PASS					exercises/practice/hexadecimal/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+high-scores	reference	PASS					exercises/practice/high-scores/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+isbn-verifier	reference	PASS					exercises/practice/isbn-verifier/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+isogram	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: Character/isAlphabetic com 1 argumento(s)	exercises/practice/isogram/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+killer-sudoku-helper	reference	PASS					exercises/practice/killer-sudoku-helper/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+kindergarten-garden	reference	PASS					exercises/practice/kindergarten-garden/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+knapsack	reference	PASS					exercises/practice/knapsack/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+largest-series-product	reference	PASS					exercises/practice/largest-series-product/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+leap	reference	PASS					exercises/practice/leap/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+list-ops	reference	PASS					exercises/practice/list-ops/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+luhn	reference	PASS					exercises/practice/luhn/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+matching-brackets	reference	PASS					exercises/practice/matching-brackets/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+matrix	reference	PASS					exercises/practice/matrix/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+meetup	reference	PASS					exercises/practice/meetup/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+minesweeper	reference	FAIL	E0101	missing-core-function	23	função não resolvida: cl-format (referido de clojure.pprint, que não o define)	exercises/practice/minesweeper/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+nth-prime	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/nth-prime/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+nucleotide-count	reference	PASS					exercises/practice/nucleotide-count/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+octal	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: .compareTo com 1 argumento(s)	exercises/practice/octal/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+pangram	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: Character/toLowerCase com 1 argumento(s)	exercises/practice/pangram/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+pascals-triangle	reference	PASS					exercises/practice/pascals-triangle/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+perfect-numbers	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/perfect-numbers/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+phone-number	reference	PASS					exercises/practice/phone-number/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+pig-latin	reference	PASS					exercises/practice/pig-latin/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+poker	reference	PASS					exercises/practice/poker/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+pov	reference	PASS					exercises/practice/pov/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+prime-factors	reference	PASS					exercises/practice/prime-factors/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+protein-translation	reference	PASS					exercises/practice/protein-translation/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+proverb	reference	PASS					exercises/practice/proverb/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+pythagorean-triplet	reference	PASS					exercises/practice/pythagorean-triplet/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+queen-attack	reference	PASS					exercises/practice/queen-attack/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+raindrops	reference	PASS					exercises/practice/raindrops/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+resistor-color-duo	reference	PASS					exercises/practice/resistor-color-duo/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+resistor-color	reference	PASS					exercises/practice/resistor-color/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+resistor-color-trio	reference	PASS					exercises/practice/resistor-color-trio/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+reverse-string	reference	PASS					exercises/practice/reverse-string/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+rna-transcription	reference	PASS					exercises/practice/rna-transcription/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+robot-name	reference	FAIL	E0101	missing-core-function	4	função não resolvida: rand-nth	exercises/practice/robot-name/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+robot-simulator	reference	PASS					exercises/practice/robot-simulator/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+roman-numerals	reference	PASS					exercises/practice/roman-numerals/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+rotational-cipher	reference	FAIL	E0141	compiler-other	21	membro do host não suportado: Character/isUpperCase com 1 argumento(s)	exercises/practice/rotational-cipher/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+run-length-encoding	reference	FAIL	E0103	missing-arity	13	aridade errada ao chamar partition-by: recebeu 1	exercises/practice/run-length-encoding/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+saddle-points	reference	PASS					exercises/practice/saddle-points/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+say	reference	FAIL	E0101	missing-core-function	9	função não resolvida: cl-format	exercises/practice/say/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+scrabble-score	reference	PASS					exercises/practice/scrabble-score/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+secret-handshake	reference	PASS					exercises/practice/secret-handshake/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+series	reference	PASS					exercises/practice/series/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+sieve	reference	FAIL		compiler-other		namespace não encontrado no source-path: clojure.math	exercises/practice/sieve/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+simple-cipher	reference	FAIL	E0101	missing-core-function	4	função não resolvida: rand-int	exercises/practice/simple-cipher/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+space-age	reference	FAIL	E0101	missing-core-function	16	função não resolvida: intern	exercises/practice/space-age/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+spiral-matrix	reference	PASS					exercises/practice/spiral-matrix/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+square-root	reference	PASS					exercises/practice/square-root/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+state-of-tic-tac-toe	reference	FAIL	E0100	compiler-other	27	referência qualificada não resolvida: isSpace	exercises/practice/state-of-tic-tac-toe/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+strain	reference	PASS					exercises/practice/strain/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+sublist	reference	PASS					exercises/practice/sublist/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+sum-of-multiples	reference	PASS					exercises/practice/sum-of-multiples/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+transpose	reference	PASS					exercises/practice/transpose/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+triangle	reference	PASS					exercises/practice/triangle/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+trinary	reference	FAIL	E0141	compiler-other	7	membro do host não suportado: .compareTo com 1 argumento(s)	exercises/practice/trinary/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+twelve-days	reference	PASS					exercises/practice/twelve-days/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+two-fer	reference	PASS					exercises/practice/two-fer/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+word-count	reference	PASS					exercises/practice/word-count/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+wordy	reference	FAIL	E0100	compiler-other	14	referência qualificada não resolvida: isDigit	exercises/practice/wordy/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+yacht	reference	PASS					exercises/practice/yacht/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+zebra-puzzle	reference	PASS					exercises/practice/zebra-puzzle/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e
+zipper	reference	FAIL	E0101	missing-core-function	31	função não resolvida: fnext	exercises/practice/zipper/.meta/example.clj	4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190	68ba56e6566937a3af68aa32eee8220288410f3e

@@ -7,8 +7,9 @@ use std::fs;
 use std::path::Path;
 
 /// Revision of the [`VerifyReport`] schema. Version 3 reports one entry per
-/// engine and context, with `engine`, `context` and `phase` (#1188).
-pub const REPORT_SCHEMA_VERSION: u32 = 3;
+/// engine and context, with `engine`, `context` and `phase` (#1188); version
+/// 4 adds `gc_stress_exempted` to each entry (#1479).
+pub const REPORT_SCHEMA_VERSION: u32 = 4;
 
 /// The engine name of oracle reports.
 pub(crate) const JVM_ENGINE: &str = "jvm";
@@ -129,6 +130,23 @@ pub fn blocking_case_lines(cases: &[CaseReport]) -> Vec<String> {
                 ResultKind::UnexpectedPass => Some(format!("UNEXPECTED PASS {} [{run}]", case.id)),
                 _ => None,
             }
+        })
+        .collect()
+}
+
+/// One line per run that dropped an inherited `CLJN_GC_STRESS`, in report
+/// order: `GC-STRESS EXEMPT <id> [<engine>/<context>]` (#1479). Printed with
+/// the blocking lines, so a log under a global GC stress names the runs it did
+/// not stress.
+pub fn gc_stress_exemption_lines(cases: &[CaseReport]) -> Vec<String> {
+    cases
+        .iter()
+        .filter(|case| case.gc_stress_exempted)
+        .map(|case| {
+            format!(
+                "GC-STRESS EXEMPT {} [{}/{}]",
+                case.id, case.engine, case.context
+            )
         })
         .collect()
 }

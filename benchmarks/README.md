@@ -4,7 +4,9 @@
 [Documentação](../docs/README.md) ·
 [Suíte Cracking](cracking/README.md) ·
 [Suíte Cormen/CLRS](cormen/README.md) ·
-[Corpus externo Exercism](exercism/README.md)
+[Corpus externo Exercism](exercism/README.md) ·
+[lisp-bench Native × SBCL](lisp/README.md) ·
+[rewrite-clj extremo](rewrite-clj/README.md)
 
 Catálogo central das cargas de desempenho do `clojure-compiler`.
 
@@ -39,6 +41,18 @@ padrão pertence à [suíte de conformidade](../specs/conformance/README.md).
 
 O servidor HTTP do exemplo Protobuf tem resultados parciais próprios, fora desse
 catálogo: [`http/protobuf-ui`](http/protobuf-ui/README.md) (epic #333).
+
+A suíte [`lisp`](lisp/README.md) também fica fora desse catálogo: 20 programas Lisp
+clássicos (Gabriel, Benchmarks Game e a linha de base de 2026-12-23) comparam Native
+com SBCL 2.2.9 genérico e tipado e com C `-O2`. Ela é a referência externa do roteiro
+de IR (#1157): `make lisp-bench` grava [`lisp/results/report.md`](lisp/results/report.md), e
+`make lisp-bench-ab` é o gate A/B de controle × candidato, que bloqueia regressão de
+instruções por caso (#1159).
+
+A suíte [`rewrite-clj`](rewrite-clj/README.md), também fora do catálogo, roda 24 casos
+extremos de uma biblioteca real, fixada no upstream: aninhamento profundo, coleções
+enormes, tokens longos e entrada malformada. Ela compara Native, JVM e babashka contra
+saídas de referência versionadas (#1389): `make rewrite-clj-bench`.
 
 As implementações Cracking e Cormen são originais. A suíte Exercism preserva oito
 soluções públicas MIT do snapshot documentado e adiciona cargas e checksums. A
@@ -236,6 +250,26 @@ make benchmarks-cormen CORMEN_ARGS="--opt-level speed"
 
 `--extreme` e `--scale N` criam fontes temporárias; os arquivos `.clj` versionados não
 são alterados.
+
+Every runner records how each measured compiler builds (#1474):
+`cracking/run.sh` with `--csv` (and so the Cormen and Exercism suites),
+`cormen/compare-ir.sh`, `lisp/compare.sh` and `rewrite-clj/run.sh`.
+- **Metadata file:** it is written next to the raw samples, as
+  `<raw>.metadata.txt`, in `key=value` lines from `benchmarks/build-config.sh`:
+  - `git_head`;
+  - `git_worktree`, which is `dirty` when the tree has changes;
+  - for each side, the compiler path and SHA-256 and the output of
+    `<compiler> build --print-build-config <flags>`. That output gives the IR
+    pipeline, the IR mode, the experiment, the Cranelift level, the JVM bridge,
+    the JDK emulation and the arguments, and the command builds nothing.
+- **Report:** the same configuration is summarized per side, and the revision
+  carries `-dirty` when the tree has changes.
+- **Wrappers:** a wrapper that injects flags into `build`, such as
+  `--ir-pipeline integral`, passes them on to `--print-build-config`, so they
+  show up. The SHA-256 is that of the wrapper file, so a wrapper should name the
+  binary it runs.
+- **Older compilers:** a compiler older than the flag records
+  `build_config=unavailable`.
 
 ### Execute um caso isolado
 
@@ -481,19 +515,19 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-12-25 no compilador `12dc182`, com medianas por caso de dez
+Snapshot medido em 2026-12-30 no compilador `68ba56e`, com medianas por caso de dez
 rodadas completas:
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 2,74 / 22,39 s | 2,61 / 47,79 s | 2,0 / 120,1 MiB |
-| Cormen/CLRS | 6,75 / 16,20 s | 6,67 / 30,45 s | 5,0 / 273,0 MiB |
-| Exercism | 7,24 / 8,16 s | 7,22 / 11,88 s | 5,0 / 428,9 MiB |
+| Cracking | 1,77 / 22,39 s | 1,72 / 47,79 s | 2,0 / 120,1 MiB |
+| Cormen/CLRS | 5,40 / 16,20 s | 5,36 / 30,45 s | 5,0 / 273,0 MiB |
+| Exercism | 5,77 / 8,16 s | 5,75 / 11,88 s | 5,0 / 428,9 MiB |
 
 All 98 cases have matching Native/JVM checksums across ten complete rounds
 (980 comparisons). The official `make pre-release-check` publication rebuilt
-the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
-`target/pre-release-1376c/`; source/compiler/input hashes and
+the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain in the
+check's local work directory (not versioned); source/compiler/input hashes and
 all 30 raw CSV hashes are recorded in
 [measurement provenance](results/native-jvm-metadata.json). The [individual production
 comparison](results/pre-release-comparison.md) records the four native metrics

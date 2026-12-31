@@ -168,7 +168,7 @@ static Value dec_value(DecTemp t) {
     Value u = big_from_scratch(t.unscaled.sign, t.unscaled.mag, t.unscaled.len, BIG_JAVA);
     gc_disabled++;
     BigDec *d = (BigDec *)obj_alloc(sizeof(BigDec), T_BIGDEC);
-    d->unscaled = u;
+    GC_INIT(d->unscaled, u);
     d->scale = (int32_t)t.scale;
     gc_disabled--;
     return (Value)d;

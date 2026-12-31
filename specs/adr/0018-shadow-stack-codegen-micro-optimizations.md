@@ -355,3 +355,46 @@ Any future decision that caches runtime-visible state (`gc_sp` or otherwise) in 
 lazily on first use. See
 [CODEGEN_GC_SAFETY_GATES.md](../CODEGEN_GC_SAFETY_GATES.md) for the full gate
 proposal this incident produced.
+
+## 12. Implementation status (IR plan, group 3)
+
+- **D4 (#509).** A slot address is `gc_stack + (index << 3)`, which x86-64
+  folds into a scaled addressing mode; a constant part of the index, such as a
+  frame root's slot or a push depth, becomes the store's immediate offset
+  ([`shadow_stack.rs`](../../src/compiler/clojure-codegen/src/shadow_stack.rs)).
+  Each function declares every symbol it uses once
+  ([`symbol_refs.rs`](../../src/compiler/clojure-codegen/src/symbol_refs.rs)).
+- **D5, runtime calls (#482).** Calls between generated functions were already
+  direct. Calls into the C runtime are now direct too: the runtime functions
+  stay declared `Linkage::Import`, and each function's reference to them is
+  marked `colocated`, so Cranelift emits `call rel32` with an
+  `R_X86_64_PLT32` relocation instead of loading the address from the GOT.
+  This relies on the runtime being linked into the executable, which both
+  link strategies of `runtime_cache` do; executables link with and without
+  PIE. Closure and protocol calls stay indirect.
+- **Redundant `gc_sp` flushes and root stores (#483).** `FnGen` records the
+  value the global `gc_sp` holds after a load or flush, valid only in that
+  block, and elides a flush of the same value there; a push and its pop fold
+  back into the same SSA value, so two calls with no net push between them
+  store `gc_sp` once. A root store of the value its slot already holds since
+  the block's last call is elided too; a call forgets the recorded stores,
+  since a callee writes the slots above `gc_sp`. The reload after each call
+  is kept: skipping it for callees that leave `gc_sp` unchanged kept the
+  pre-call value live across the call in a callee-saved register and
+  measured more instructions on lisp-bench `fib` (+1 per call) and `loop`.
+  A join of control flow starts with no record; the conservative CFG merge
+  of these states belongs to the IR (#511).
+- **Stack check of leaf entries (#1117).** The prologue check of #1100 is
+  dropped from an entry whose calls all go to runtime functions that cannot
+  call generated code back: the numeric operations and comparisons, the
+  promoting arithmetic, the arity and stack-overflow throws and
+  `cljn_gc_enter` (`Runtime::cannot_recurse`). Such an entry is in no cycle
+  of unchecked frames, so every unbounded recursion still passes a checked
+  entry in each round. `count`, `nth`, `=` and the other operations that may
+  call a protocol implementation or a callable are excluded: an
+  implementation that is itself a leaf could recurse through them on a
+  cyclic value without a check, turning the catchable `StackOverflowError`
+  into the fatal guard-zone fault. The leaves are few in practice (2 of 87
+  checked entries of the lisp-bench `loop` binary, 2 of 89 in Cormen
+  `naive-string-matching`); loading the limit into the comparison would need
+  load sinking, which Cranelift does not do for this compare.

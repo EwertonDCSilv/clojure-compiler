@@ -169,6 +169,8 @@ only the conformance cases marked `active` are implemented today.
   reports use Java 21; `curl` and network access are needed only to populate the
   first-run artifact cache.
 - A host platform supported by the current Cranelift and native linker setup.
+- On x86-64, native executables require a CPU with POPCNT (any x86-64-v2 CPU) and
+  refuse to start without it ([ADR-0032](specs/adr/0032-runtime-minimum-isa-popcnt.md)).
 
 ## Build the compiler
 
@@ -326,15 +328,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `12dc182`, measured on
-2026-12-25 at scale 25× with per-case medians from ten complete rounds. Exercism
+The published Native × JVM reference uses compiler `68ba56e`, measured on
+2026-12-30 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 2.74 / 22.39 s | 2.61 / 47.79 s | 2.0 / 120.1 MiB |
-| Cormen/CLRS | 6.75 / 16.20 s | 6.67 / 30.45 s | 5.0 / 273.0 MiB |
-| Exercism | 7.24 / 8.16 s | 7.22 / 11.88 s | 5.0 / 428.9 MiB |
+| Cracking | 1.77 / 22.39 s | 1.72 / 47.79 s | 2.0 / 120.1 MiB |
+| Cormen/CLRS | 5.40 / 16.20 s | 5.36 / 30.45 s | 5.0 / 273.0 MiB |
+| Exercism | 5.77 / 8.16 s | 5.75 / 11.88 s | 5.0 / 428.9 MiB |
 
 All 98 Native/JVM checksums match. These results were freshly measured with
 `make pre-release-check`: ten complete
@@ -394,7 +396,8 @@ Listed in pipeline order. Component contracts are indexed by
 | `clojure-interp` | Bootstrap interpreter used by `eval`, `run`, and macro infrastructure |
 | `clojure-analyzer` | Macro expansion, lexical resolution, closures, `recur`, records, protocols, and transient analysis |
 | `clojure-ir` | Optional verified scalar optimization IR (`--ir-opt safe`) |
-| `clojure-codegen` | Cranelift lowering, GC frames, and object emission; the embedded C runtime lives in `runtime/` |
+| `clojure-ir-lower` | Whole-program AST → IR lowering of every analyzer construct (values, control flow, calls, closures, primitive calls and type tests, `try`, globals, records, and dispatch), plus the primitive catalog; not used by builds yet |
+| `clojure-codegen` | Cranelift lowering, GC frames, and object emission, plus the IR backend, not used by builds yet; the embedded C runtime lives in `runtime/` |
 | `clojure-native-cli` | `read`, `eval`, `run`, and `build` commands; embeds the compiled `clojure.core` subset (`src/core_compiled.clj`) |
 | `clojure-test-support` | Conformance runner, fixture schema, oracle, checksums, and reports |
 

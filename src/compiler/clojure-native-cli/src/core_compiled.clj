@@ -188,7 +188,7 @@
   (reduce-kv (fn [acc k v] (conj acc (__cljn-map-entry k v))) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
-         __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref
+         __cljn-persistent-vector? __cljn-subvec __cljn-host-object volatile! vreset! deref
          host-throwable host-unsupported)
 
 (defn- reduce-vector
@@ -526,24 +526,48 @@
      (if (seq? coll) coll (or (seq coll) ()))
      (recur (dec n) (rest coll)))))
 
+(defn- range-in-bounds?
+  "Whether `i` comes before `end` in the direction of `step`."
+  [i end step]
+  (if (pos? step) (< i end) (> i end)))
+
+(declare range-chunk __cljn-lazy-range)
+
+(defn- range-items
+  "The items of a finite range from `i` toward `end` by `step`: up to 32 of
+  them as realized cells, then the lazy rest (`range-chunk`). Each item adds
+  `step` to the previous one. Iterative, so realizing a chunk takes constant
+  stack depth also in the interpreter."
+  [i end step]
+  (loop [x i acc []]
+    (if (and (< (count acc) 32) (range-in-bounds? x end step))
+      (recur (+ x step) (conj acc x))
+      (loop [k (dec (count acc))
+             items (when (range-in-bounds? x end step) (range-chunk x end step))]
+        (if (neg? k) items (recur (dec k) (cons (nth acc k) items)))))))
+
+(defn- range-chunk
+  "A lazy seq of the finite range from `i` toward `end` by `step`, realized 32
+  items at a time, as the JVM's chunked ranges. Fixnum bounds and steps take
+  the runtime's native range, without a closure per chunk (#1515)."
+  [i end step]
+  (or (__cljn-lazy-range i end step)
+      (lazy-seq (range-items i end step))))
+
 (defn range
   "Without arguments, returns the non-negative integers incrementally from 0.
-  The finite arities eagerly return items from start (inclusive, default 0)
-  to end (exclusive) by step (default 1). A zero step throws :invalid-input."
+  The finite arities return the items from start (inclusive, default 0) to end
+  (exclusive) by step (default 1) as a lazy seq realized 32 items at a time, as
+  the JVM's chunked ranges, so a walk holds only the current chunk (#1509). An
+  empty range is `()`. Each item adds step to the previous one. A zero step
+  throws :invalid-input, where the JVM returns an infinite seq of start."
   ([] (iterate inc 0))
-  ([n]
-   (loop [i 0 acc (list)]
-     (if (< i n)
-       (recur (inc i) (cons i acc))
-       (reverse acc))))
+  ([n] (range 0 n 1))
   ([start end] (range start end 1))
   ([start end step]
    (when (zero? step)
      (throw (ex-info "range: passo zero gera sequência infinita" {:kind :invalid-input})))
-   (loop [i start acc (list)]
-     (if (if (pos? step) (< i end) (> i end))
-       (recur (+ i step) (cons i acc))
-       (reverse acc)))))
+   (if (range-in-bounds? start end step) (range-chunk start end step) ())))
 
 (defn- keep-meta
   "Returns `coll` with the metadata of `source`, or `coll` itself when
@@ -603,18 +627,21 @@
   "Returns the items of vector `v` from `start` (inclusive) to `end` (exclusive,
   default `(count v)`) as a new vector.
 
-  Eager: the range is copied, where the JVM shares structure with `v`. Throws an
-  `ex-info` with `:kind :index-out-of-bounds` unless 0 <= start <= end <= count,
-  where the JVM throws IndexOutOfBoundsException."
+  Eager: the range is copied, natively for a persistent vector (#1478), where
+  the JVM returns an O(1) view that keeps `v` alive. `start` and `end` are
+  truncated to longs, as the JVM's int cast does. Throws
+  IndexOutOfBoundsException unless 0 <= start <= end <= count, as the JVM."
   ([v start] (subvec v start (count v)))
   ([v start end]
-   (when (or (< start 0) (< end start) (< (count v) end))
-     (throw (ex-info "subvec: índices fora dos limites"
-                     {:kind :index-out-of-bounds :start start :end end})))
-   (loop [i start acc (transient [])]
-     (if (< i end)
-       (recur (inc i) (conj! acc (nth v i)))
-       (persistent! acc)))))
+   (let [start (long start) end (long end)]
+     (when (or (< start 0) (< end start) (< (count v) end))
+       (throw (host-throwable 'java.lang.IndexOutOfBoundsException nil nil nil)))
+     (if (__cljn-persistent-vector? v)
+       (__cljn-subvec v start end)
+       (loop [i start acc (transient [])]
+         (if (< i end)
+           (recur (inc i) (conj! acc (nth v i)))
+           (persistent! acc)))))))
 
 (defn- map-indexed-from
   "Returns a lazy seq of `(f i item)` for the items of `coll`, counting from `i`."
@@ -2196,13 +2223,13 @@
 
 (defn __cljn-host-charAt-1
   "`(.charAt s i)`: UTF-16 unit `i` of string `s` as a char, a surrogate half for a
-  character outside the BMP. An index out of range throws `:index-out-of-bounds`;
-  other receivers throw `:unsupported-host-call`."
+  character outside the BMP, as `(nth s i)`. An index out of range throws
+  StringIndexOutOfBoundsException with the JVM's message (#1386); other
+  receivers throw `:unsupported-host-call`."
   [s i]
-  (cond
-    (not (string? s)) (host-unsupported "charAt" s)
-    (and (>= i 0) (< i (count s))) (nth s i)
-    :else (host-out-of-bounds (str "Index " i " out of bounds") (count s))))
+  (if (string? s)
+    (nth s i)
+    (host-unsupported "charAt" s)))
 
 (defn- host-substring
   "Returns UTF-16 units `begin` to `end` of string `s` for `.substring`, or throws

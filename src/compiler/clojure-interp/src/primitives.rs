@@ -61,6 +61,7 @@ mod uuids;
 pub(crate) use clojure_value::in_hash_order;
 pub(crate) use collections::identical;
 use numbers::{as_num, to_f, Num};
+pub(crate) use ordering::compare_values;
 use queues::{queue_items, queue_of};
 
 /// Defines the native `name` in `it`.
@@ -309,15 +310,20 @@ pub(crate) fn install(it: &mut Interp) {
     // -- Collection access ------------------------------------------------
     install_fn(it, "first", |a| Ok(first(one(a)?)));
     install_fn(it, "rest", |a| Ok(rest(one(a)?)));
+    // `next` and `cons` reject a value that is not seqable, which the JVM's
+    // `RT.seq` rejects with an IllegalArgumentException (#1521).
     install_fn(it, "next", |a| {
-        let r = rest(one(a)?);
+        let r = rest(crate::native_errors::seqable(one(a)?, "next")?);
         Ok(if is_empty(&r) { Value::Nil } else { r })
     });
     // `cons` and `conj` keep the metadata of the items they add, as a
     // macro's annotated symbol inside a syntax-quoted list needs (#1199).
     install_element_fn(it, "cons", |a| {
         two(a)?;
-        Ok(cons(a[0].clone(), a[1].unmeta()))
+        Ok(cons(
+            a[0].clone(),
+            crate::native_errors::seqable(a[1].unmeta(), "cons")?,
+        ))
     });
     // `(conj)` is `[]`, the init a transducing `conj` step needs (#1350).
     install_element_fn(it, "conj", |a| {

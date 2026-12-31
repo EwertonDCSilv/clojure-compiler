@@ -51,7 +51,8 @@ de topo; ausência de prova mantém o caminho persistente.
 | `clojure-interp` | interpretador tree-walking de bootstrap |
 | `clojure-analyzer` | resolução léxica, AST, macros conhecidas e validações |
 | `clojure-ir` | optional verified scalar IR, opt-in through `--ir-opt safe` |
-| `clojure-codegen` | codegen Cranelift e runtime C embutido |
+| `clojure-ir-lower` | whole-program AST → IR lowering of every analyzer construct (values, control flow, calls, closures, primitive calls and type tests, `try`, globals, records, and dispatch), plus the primitive catalog; not used by builds yet |
+| `clojure-codegen` | codegen Cranelift, backend do IR (ainda sem uso nos builds) e runtime C embutido |
 | `clojure-native-cli` | comandos `read`, `eval`, `run` e `build` |
 | `clojure-test-support` | conformidade, schema, checksums, oracle e relatórios |
 
@@ -101,7 +102,10 @@ fragmentos, dependências, versão de ABI e bibliotecas de plataforma.
 
 - **Fonte única da ABI.** `runtime/abi.tsv` declara as funções e os dados que o código
   gerado importa (#1209). `make runtime-abi` gera `runtime/01_abi.c` a partir dela, e o
-  codegen declara as importações pela mesma tabela.
+  codegen declara as importações pela mesma tabela. A quinta coluna registra o efeito de
+  GC de cada função (`alloc`/`noalloc`, #1263), e a sexta, os efeitos de chamada
+  (`throw`, `io`, `state` ou `none`, #502). Ambas são derivadas e verificadas pelo grafo
+  de chamadas do runtime (`make runtime-abi-gc`).
 - **Seleção.** O codegen registra os símbolos do runtime que o objeto importa. O
   `link_plan` os mapeia, pelo inventário `config/runtime-inventory.tsv`, para módulos e
   bibliotecas (#1207). `core` entra sempre. Os demais entram por símbolo ou por
@@ -134,7 +138,9 @@ executa depois de `make compatibility` (#1215). Ele verifica:
   - o limite de tamanho de `(println (+ 20 22))`.
 
 Um módulo novo precisa de entrada em `MODULES`, fragmentos listados no inventário e
-nenhuma referência a partir do `core`. Um ponto de entrada interno usado por outro
+nenhuma referência a partir do `core`. Os fragmentos do coletor (`10_gc.c`,
+`11_gc_heap.c`, `12_gc_generations.c`) são um item próprio do manifesto,
+`GC_FRAGMENTS`, mas continuam no `core`, então o plano de link não muda (#1170). Um ponto de entrada interno usado por outro
 módulo precisa estar declarado em `02_internal.c`.
 
 O gate proposto em [IO_SPEC](IO_SPEC.md) preserva essa fronteira: handles, buffers e

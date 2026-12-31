@@ -2,16 +2,28 @@
 //! runtime-query, mutable-reference, string-builder, host-object, regex and
 //! print-hook primitives, binary `=` and `max`/`min` (inline fixnum paths in
 //! [`equality`] and [`extremum`]) and inline type tests ([`type_tests`]).
+//! It also holds the inline fixnum paths of direct calls to compiled-core
+//! functions ([`core_fast_calls`]) and of the promoting arithmetic
+//! ([`promoting_arith`]), and the flag branches of `if` tests
+//! ([`branch_conditions`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
 //! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
 
+mod branch_conditions;
+mod core_fast_calls;
 mod division;
 mod equality;
 mod extremum;
+mod promoting_arith;
+mod seq_steps;
+mod string_index;
 mod type_tests;
+mod vector_nth;
+
+pub(crate) use branch_conditions::{constant_test, Targets};
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
@@ -58,6 +70,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::Seq) => self.una(self.rt.seq, args),
             Prim::Query(QueryOp::LazySeq) => self.una(self.rt.lazy_seq, args),
             Prim::Query(QueryOp::LazyFilter) => self.bin(self.rt.lazy_filter, args),
+            Prim::Query(QueryOp::LazyRange) => self.tern(self.rt.lazy_range, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::MapEntry) => self.bin(self.rt.map_entry, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
@@ -71,7 +84,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::LongFromHalves) => self.bin(self.rt.long_from_halves, args),
             Prim::Query(QueryOp::BigIntParse) => self.tern(self.rt.bigint_parse, args),
             Prim::Query(QueryOp::IntegerToString) => self.bin(self.rt.integer_to_string, args),
-            Prim::Query(QueryOp::PromotingArith) => self.tern(self.rt.promoting_arith, args),
+            Prim::Query(QueryOp::PromotingArith) => self.gen_promoting_arith(args),
             Prim::Query(QueryOp::Math) => self.tern(self.rt.math, args),
             Prim::Query(QueryOp::HashEq) => self.tern(self.rt.hasheq, args),
             Prim::Query(QueryOp::ProcessControl) => self.tern(self.rt.process_control, args),
@@ -95,6 +108,7 @@ impl FnGen<'_> {
             }
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
+            Prim::Query(QueryOp::Subvec) => self.tern(self.rt.subvec, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {
                 self.gen_type_test(prim, args)
             }

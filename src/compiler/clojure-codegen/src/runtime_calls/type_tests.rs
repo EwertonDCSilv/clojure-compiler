@@ -18,6 +18,7 @@
 //! by [`FnGen::operand`] until the condition is computed.
 
 use crate::constants::{type_test_tags, FALSEV, PV_COUNT, TRUEV, VECTOR_LAYOUT_TYPES};
+use crate::runtime_abi::{gc_effect, GcEffect};
 use crate::{CValue, FnGen};
 use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_diagnostics::Diagnostic;
@@ -37,6 +38,18 @@ impl FnGen<'_> {
     /// Propagates argument lowering failures.
     pub(crate) fn gen_count_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(&args[0])?;
+        let count = self.count_values(value);
+        self.gc_popn(pushed as usize);
+        Ok(count)
+    }
+
+    /// The count of the evaluated `value`: the count field of either vector
+    /// layout, else `cljn_count`. Shared by the direct path and the IR
+    /// backend (#1456).
+    ///
+    /// GC: the caller keeps `value` rooted; the slow path stores the pending
+    /// slow-path roots of the IR backend first.
+    pub(crate) fn count_values(&mut self, value: CValue) -> CValue {
         let header = self.builder.create_block();
         let vector = self.builder.create_block();
         let slow = self.builder.create_block();
@@ -61,12 +74,12 @@ impl FnGen<'_> {
 
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
+        self.store_slow_path_roots();
         let result = self.call1(self.rt.count, value);
         self.builder.ins().jump(merge, &[result.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(pushed as usize);
-        Ok(self.builder.block_params(merge)[0])
+        self.builder.block_params(merge)[0]
     }
 
     /// Lowers a call of the inline type-test primitive `prim` to `true` or
@@ -94,6 +107,7 @@ impl FnGen<'_> {
         let Ast::Call {
             callee: Callee::Prim(prim),
             args,
+            ..
         } = test
         else {
             return Ok(None);
@@ -110,9 +124,10 @@ impl FnGen<'_> {
     /// Evaluates `arg` and returns an `i8` that is nonzero when it is an
     /// integer of `int?` (#1370): a fixnum answers in line, by its tag bit;
     /// any other value, a boxed Long or a Byte, asks `cljn_intp`.
-    /// GC: `cljn_intp` does not allocate; the operand stays rooted until the
-    /// merge.
+    /// GC: `cljn_intp` does not allocate (its `noalloc` in abi.tsv, #1263);
+    /// the operand stays rooted until the merge.
     fn int_test_operand(&mut self, arg: &Ast) -> Result<CValue, Diagnostic> {
+        debug_assert_eq!(gc_effect("cljn_intp"), Some(GcEffect::NoAlloc));
         let (value, pushed) = self.operand(arg)?;
         let slow = self.builder.create_block();
         let merge = self.builder.create_block();
@@ -140,6 +155,15 @@ impl FnGen<'_> {
     /// object whose type byte is one of `tags`.
     fn type_test_operand(&mut self, arg: &Ast, tags: &[i64]) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(arg)?;
+        let matches = self.type_test_value(value, tags);
+        self.gc_popn(pushed as usize);
+        Ok(matches)
+    }
+
+    /// An `i8` that is nonzero when the tagged `value` is a heap object whose
+    /// type byte is one of `tags` (non-empty). The IR backend emits its
+    /// `TypeTest` through it too (#1441).
+    pub(crate) fn type_test_value(&mut self, value: CValue, tags: &[i64]) -> CValue {
         let header = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I8);
@@ -159,8 +183,7 @@ impl FnGen<'_> {
         self.builder.ins().jump(merge, &[matches.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        self.gc_popn(pushed as usize);
-        Ok(self.builder.block_params(merge)[0])
+        self.builder.block_params(merge)[0]
     }
 
     /// Whether the loaded type byte `ty` equals one of `tags` (non-empty).

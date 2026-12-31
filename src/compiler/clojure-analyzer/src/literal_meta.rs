@@ -42,9 +42,10 @@ impl Analyzer<'_> {
             return Ok(value);
         };
         let callee = Callee::Prim(Prim::Query(QueryOp::VecWithMeta));
-        Ok(Ast::Call {
+        Ok(Ast::call(
             callee,
-            args: vec![value, self.analyze(meta, false)?],
-        })
+            vec![value, self.analyze(meta, false)?],
+            Some(form.span),
+        ))
     }
 }

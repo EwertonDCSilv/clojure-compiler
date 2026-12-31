@@ -197,7 +197,7 @@ fn collect_incoming_facts(
     incoming: &mut HashMap<MethodId, IncomingFacts>,
 ) {
     match ast {
-        Ast::Call { callee, args } => {
+        Ast::Call { callee, args, .. } => {
             for argument in args {
                 collect_incoming_facts(
                     argument,
@@ -339,7 +339,7 @@ fn collect_incoming_facts(
                 );
             }
         }
-        Ast::CallValue { f, args } => {
+        Ast::CallValue { f, args, .. } => {
             collect_incoming_facts(
                 f,
                 environment,
@@ -359,7 +359,7 @@ fn collect_incoming_facts(
                 );
             }
         }
-        Ast::Apply { f, fixed, coll } => {
+        Ast::Apply { f, fixed, coll, .. } => {
             collect_incoming_facts(
                 f,
                 environment,
