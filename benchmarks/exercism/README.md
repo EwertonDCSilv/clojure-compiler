@@ -95,7 +95,7 @@ Current compatibility inventory:
 These counts describe compiler coverage, not benchmark results. A failure category is
 only the first blocker; resolving it may expose another unsupported construct.
 The executable conformance state is 10 active and 3 `xfail`.
-The inventory table above was refreshed on compiler `12dc182` (2026-12-25) by
+The inventory table above was refreshed on compiler `68ba56e` (2026-12-30) by
 `make pre-release-check`.
 
 The checkout defaults to `~/github/exercism-clojure` and can be changed through

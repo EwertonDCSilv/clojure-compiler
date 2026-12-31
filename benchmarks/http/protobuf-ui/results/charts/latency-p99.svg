@@ -26,28 +26,28 @@
   <text x="80" y="236.5" class="axis" text-anchor="end">7.50</text>
   <line x1="90" y1="150" x2="1160" y2="150" stroke="#334155" opacity="0.6"/>
   <text x="80" y="154" class="axis" text-anchor="end">10.0</text>
-  <rect x="165.75" y="479.241" width="52" height="0.759" rx="4" fill="#38bdf8"/>
-  <text x="191.75" y="471.241" class="value" text-anchor="middle">0.02</text>
+  <rect x="165.75" y="479.274" width="52" height="0.726" rx="4" fill="#38bdf8"/>
+  <text x="191.75" y="471.274" class="value" text-anchor="middle">0.02</text>
   <rect x="229.75" y="471.717" width="52" height="8.283" rx="4" fill="#c084fc"/>
   <text x="255.75" y="463.717" class="value" text-anchor="middle">0.25</text>
   <text x="223.75" y="510" class="label" text-anchor="middle">1 conn</text>
-  <text x="223.75" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 10.91×</text>
-  <rect x="433.25" y="476.931" width="52" height="3.069" rx="4" fill="#38bdf8"/>
-  <text x="459.25" y="468.931" class="value" text-anchor="middle">0.09</text>
+  <text x="223.75" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 11.41×</text>
+  <rect x="433.25" y="476.964" width="52" height="3.036" rx="4" fill="#38bdf8"/>
+  <text x="459.25" y="468.964" class="value" text-anchor="middle">0.09</text>
   <rect x="497.25" y="452.379" width="52" height="27.621" rx="4" fill="#c084fc"/>
   <text x="523.25" y="444.379" class="value" text-anchor="middle">0.84</text>
   <text x="491.25" y="510" class="label" text-anchor="middle">8 conn</text>
-  <text x="491.25" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 9.00×</text>
-  <rect x="700.75" y="466.536" width="52" height="13.463999999999999" rx="4" fill="#38bdf8"/>
-  <text x="726.75" y="458.536" class="value" text-anchor="middle">0.41</text>
+  <text x="491.25" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 9.10×</text>
+  <rect x="700.75" y="467.13" width="52" height="12.870000000000001" rx="4" fill="#38bdf8"/>
+  <text x="726.75" y="459.13" class="value" text-anchor="middle">0.39</text>
   <rect x="764.75" y="407.73" width="52" height="72.27" rx="4" fill="#c084fc"/>
   <text x="790.75" y="399.73" class="value" text-anchor="middle">2.19</text>
   <text x="758.75" y="510" class="label" text-anchor="middle">32 conn</text>
-  <text x="758.75" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 5.37×</text>
-  <rect x="968.25" y="447.99" width="52" height="32.01" rx="4" fill="#38bdf8"/>
-  <text x="994.25" y="439.99" class="value" text-anchor="middle">0.97</text>
+  <text x="758.75" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 5.62×</text>
+  <rect x="968.25" y="448.32" width="52" height="31.68" rx="4" fill="#38bdf8"/>
+  <text x="994.25" y="440.32" class="value" text-anchor="middle">0.96</text>
   <rect x="1032.25" y="257.25" width="52" height="222.75" rx="4" fill="#c084fc"/>
   <text x="1058.25" y="249.25" class="value" text-anchor="middle">6.75</text>
   <text x="1026.25" y="510" class="label" text-anchor="middle">128 conn</text>
-  <text x="1026.25" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 6.96×</text>
+  <text x="1026.25" y="534" class="value" text-anchor="middle" fill="#65d27a" style="fill: #65d27a">JVM/CLJN 7.03×</text>
 </svg>

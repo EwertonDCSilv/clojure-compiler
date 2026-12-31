@@ -544,6 +544,15 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `68ba56e` (2026-12-30, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, charts, the individual production
+  comparison and documentation. Against production (`12dc182`), 83 per-case
+  native metrics improve beyond tolerance (Cormen/CLRS 45, Cracking 28,
+  Exercism 10) and none regresses; native HTTP throughput at 32 connections
+  rises from 150,581 to 157,660 req/s. The JVM medians are reused from
+  production, and the Exercism inventory is unchanged (79 of 101 reference
+  solutions compile).
 - The integral pipeline tests `nil?` inline, comparing the word with nil as
   the direct path does, instead of calling `cljn_nilp` (#1471). The Cormen
   `binary-search-tree` case went from +2.0% instructions over the direct
