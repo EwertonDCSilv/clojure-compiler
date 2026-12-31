@@ -3,9 +3,11 @@
 //!
 //! The check runs on a verified function before any emission and returns it
 //! rewritten with its fresh tuples and records replaced by their values
-//! (#1176), with its unboxed doubles (#1488), with its SCCP facts (#1163),
-//! and with its root plan
-//! ([`roots::plan`]), so the emitter may rely on it: every
+//! (#1176), with its short-circuit joins threaded (#1529), with its unboxed
+//! doubles (#1488), with its loops versioned on a type test of the
+//! invariants they unbox or count (#1529, #514), with its regions (#513) and counted loops
+//! (#1164) versioned on a fixnum test, with its SCCP facts (#1163), and with
+//! its root plan ([`roots::plan`]), so the emitter may rely on it: every
 //! instruction and terminator it meets is in the subset, every runtime call
 //! names an ABI function with its argument count and minimum effects, and
 //! every heap value live across a safepoint has a proven root slot.
@@ -37,7 +39,11 @@ pub(super) fn check(
     verify_runtime_calls(function, AbiRuntimeTable::shared()).map_err(|error| error.to_string())?;
     let mut function = function.clone();
     clojure_ir::replace_scalars(&mut function, pool, factories);
+    clojure_ir::thread_jumps(&mut function);
     clojure_ir::unbox_doubles(&mut function, pool);
+    clojure_ir::version_invariant_reads(&mut function);
+    clojure_ir::version_fixnum_regions(&mut function);
+    clojure_ir::version_counted_loops(&mut function);
     apply_facts(&mut function)?;
     roots::plan(&function)
 }

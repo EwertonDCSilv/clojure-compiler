@@ -14,6 +14,10 @@ mod double_op;
 mod exceptions;
 mod facts;
 mod inline_op;
+mod invariant_version;
+mod jump_thread;
+mod loop_shape;
+mod loop_version;
 mod model;
 mod passes;
 mod print;
@@ -31,6 +35,8 @@ mod sccp_apply;
 mod sccp_transfer;
 mod slot_coloring;
 mod slow_paths;
+mod ssa_copy;
+mod tag_version;
 mod unbox_doubles;
 mod verify;
 mod verify_dispatch;
@@ -46,6 +52,9 @@ pub use double_op::{DoubleCmp, DoubleOp, NumberOperator};
 pub use exceptions::{Invoke, Region, RegionId};
 pub use facts::{DesiredRepresentation, Fact, Interval, TypeSet, FIXNUM_MAX, FIXNUM_MIN};
 pub use inline_op::InlineOp;
+pub use invariant_version::version_invariant_reads;
+pub use jump_thread::thread_jumps;
+pub use loop_version::version_counted_loops;
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
     InstructionKind, Representation, Terminator, TypeTestKind, UnaryOp, ValueId, VECTOR_OF_MAX,
@@ -62,6 +71,7 @@ pub use scalar_replace::replace_scalars;
 pub use sccp::{analyze, Facts};
 pub use sccp_apply::{propagate_facts, verify_facts, FactReport};
 pub use slow_paths::may_be_boxed_numbers;
+pub use tag_version::version_fixnum_regions;
 pub use unbox_doubles::unbox_doubles;
 pub use verify::{verify_function, VerifyError, VerifyOptions};
 pub use verify_module::verify_module;

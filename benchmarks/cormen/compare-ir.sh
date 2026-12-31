@@ -19,6 +19,7 @@ chapter=""
 control_ir_opt="none"
 candidate_ir_opt="safe"
 candidate_experiment="none"
+opt_level="none"
 
 # Prints the Portuguese usage text.
 usage() {
@@ -37,6 +38,8 @@ usage() {
     "  --control-ir-opt M IR do controle: none ou safe (padrão: none)" \
     "  --candidate-ir-opt M IR candidata: none ou safe (padrão: safe)" \
     "  --candidate-experiment ID  Experimento candidato: none ou adr15" \
+    "  --opt-level LEVEL  Cranelift dos dois lados: none, speed ou speed-and-size" \
+    "                     (padrão: none, o gate primário)" \
     "  --raw PATH         CSV de amostras brutas" \
     "  --report PATH      Relatório Markdown agregado" \
     "  -h, --help         Mostra esta ajuda"
@@ -80,6 +83,10 @@ while (($# > 0)); do
       candidate_experiment="${2:-}"
       shift 2
       ;;
+    --opt-level)
+      opt_level="${2:-}"
+      shift 2
+      ;;
     --raw)
       raw_path="${2:-}"
       shift 2
@@ -108,6 +115,13 @@ if [[ ! "$scale" =~ ^[1-9][0-9]*$ ]]; then
   printf 'Escala inválida: %s\n' "$scale" >&2
   exit 2
 fi
+case "$opt_level" in
+  none|speed|speed-and-size) ;;
+  *)
+    printf 'Nível de otimização inválido: %s\n' "$opt_level" >&2
+    exit 2
+    ;;
+esac
 case "$control_ir_opt:$candidate_ir_opt:$candidate_experiment" in
   none:none:none|none:safe:none|safe:none:none|safe:safe:none|safe:safe:adr15) ;;
   *)
@@ -132,6 +146,8 @@ done
 mkdir -p "$(dirname "$analyzer")" "$(dirname "$raw_path")" "$(dirname "$report_path")"
 rustc --edition=2021 -D warnings -O "$analyzer_source" -o "$analyzer" || exit 1
 metadata_path="${raw_path%.csv}.metadata.txt"
+control_label="--ir-opt $control_ir_opt --opt-level $opt_level"
+candidate_label="--ir-opt $candidate_ir_opt --ir-experiment $candidate_experiment --opt-level $opt_level"
 
 {
   printf 'schema=clojure-compiler-ir-ab-v1\n'
@@ -154,8 +170,9 @@ metadata_path="${raw_path%.csv}.metadata.txt"
          found && /version = /{gsub(/"/, "", $3); print $3; exit}' "$repo_root/Cargo.lock"
   )"
   # The compiler, its SHA-256 and its effective build configuration (#1474).
-  build_config_lines control "$control_compiler" --ir-opt "$control_ir_opt"
-  candidate_flags=(--ir-opt "$candidate_ir_opt")
+  build_config_lines control "$control_compiler" --ir-opt "$control_ir_opt" \
+    --opt-level "$opt_level"
+  candidate_flags=(--ir-opt "$candidate_ir_opt" --opt-level "$opt_level")
   if [[ "$candidate_experiment" != "none" ]]; then
     candidate_flags+=(--ir-experiment "$candidate_experiment")
   fi
@@ -163,10 +180,16 @@ metadata_path="${raw_path%.csv}.metadata.txt"
   printf 'repetitions=%s\n' "$repetitions"
   printf 'scale=%s\n' "$scale"
   printf 'chapter=%s\n' "${chapter:-all}"
-  printf 'control=--ir-opt %s --opt-level none\n' "$control_ir_opt"
-  printf 'candidate=--ir-opt %s --ir-experiment %s --opt-level none\n' \
-    "$candidate_ir_opt" "$candidate_experiment"
+  printf 'control=%s\n' "$control_label"
+  printf 'candidate=%s\n' "$candidate_label"
+  # The request the analyzer checks against each side's effective build
+  # configuration before anything is measured (#495).
+  printf 'requested_opt_level=%s\n' "$opt_level"
+  printf 'requested_control_ir_opt=%s\n' "$control_ir_opt"
+  printf 'requested_candidate_ir_opt=%s\n' "$candidate_ir_opt"
+  printf 'requested_candidate_ir_experiment=%s\n' "$candidate_experiment"
 } > "$metadata_path"
+"$analyzer" --check-metadata "$metadata_path" || exit 2
 
 temporary="$(mktemp -d)"
 # Removes the temporary directory on exit, only when it is under /tmp.
@@ -209,15 +232,16 @@ run_profile() {
   local experiment="$5"
   local selected_compiler="$6"
   local csv="$temporary/$repetition-$order-$profile.csv"
-  local -a arguments=(--compiler "$selected_compiler" --scale "$scale" --ir-opt "$ir_opt" --csv "$csv")
+  local -a arguments=(--compiler "$selected_compiler" --scale "$scale" --ir-opt "$ir_opt"
+    --opt-level "$opt_level" --csv "$csv")
   if [[ "$experiment" != "none" ]]; then
     arguments+=(--ir-experiment "$experiment")
   fi
   if [[ -n "$chapter" ]]; then
     arguments+=(--chapter "$chapter")
   fi
-  printf 'Repetição %s/%s, ordem %s: %s (IR %s, experimento %s)\n' \
-    "$repetition" "$repetitions" "$order" "$profile" "$ir_opt" "$experiment" >&2
+  printf 'Repetição %s/%s, ordem %s: %s (IR %s, experimento %s, Cranelift %s)\n' \
+    "$repetition" "$repetitions" "$order" "$profile" "$ir_opt" "$experiment" "$opt_level" >&2
   "$runner" "${arguments[@]}" >"$temporary/$repetition-$order-$profile.log" || return 1
   append_samples "$csv" "$repetition" "$order" "$profile"
 }
@@ -246,9 +270,9 @@ declare -a analyzer_args=(
   "--candidate-profile"
   "candidate"
   "--control-label"
-  "--ir-opt $control_ir_opt --opt-level none"
+  "$control_label"
   "--candidate-label"
-  "--ir-opt $candidate_ir_opt --ir-experiment $candidate_experiment --opt-level none"
+  "$candidate_label"
 )
 if [[ -n "$chapter" ]]; then
   analyzer_args+=("--partial")
