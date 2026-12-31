@@ -41,6 +41,8 @@
 //!   read once by the analyzer, the interpreter and the CLI (#1193);
 //! - [`prefix_lists`]: `ns` prefix lists flattened into libspecs right after
 //!   reading (#872);
+//! - [`prim_hints`]: the `^long`/`^double` hints of `fn` and `defn` methods,
+//!   rewritten into explicit argument and result coercions (#1530);
 //! - [`subset`]: the E0100 diagnostic shared with the analyzer;
 //! - [`with_open`]: `with-open` as nested `let*` bindings with `try`/`finally`
 //!   cleanups (#1358).
@@ -61,6 +63,7 @@ pub mod interop_call;
 pub mod macros;
 pub mod namespace_decl;
 pub mod prefix_lists;
+pub mod prim_hints;
 pub mod scope;
 pub mod subset;
 pub mod with_open;

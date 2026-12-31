@@ -994,6 +994,7 @@ SCCP propagation. A value is a *proven double* when every value it can hold is o
 - the result of `+`, `-`, `*`, `/` (`cljn_div`), `inc`, or `dec` with a proven double
   operand, since the runtime converts both operands with `num_to_double` when one is a
   double;
+- the result of `(double x)` (`cljn_double`), the coercion of a `^double` hint (#1530);
 - a copy of a proven double;
 - a parameter of a block that only branch edges enter, all with proven doubles.
 
@@ -1013,6 +1014,12 @@ The pass gives each proven double `DoubleUnboxed` and rewrites the operations:
   the operator does.
 - a double constant gets a `Constant::Double` for its double uses. Its load, which
   boxes a new double each time it runs, stays only when it also has an escaping use.
+- a `(double x)` gets a `DoubleUnbox` for `double` right after it for its double uses,
+  whose cold path throws as `cljn_double` does (#1530). The call stays only when its
+  result also has an escaping use, since it returns a double argument itself, and the
+  conversion then reads that result; the argument of a kept call escapes. A
+  `^double` parameter is therefore converted once at the method entry, and the
+  arithmetic on it runs unboxed.
 
 A use *escapes* unless it is an operand of a rewritten operation or an argument of an
 edge to a `DoubleUnboxed` parameter. A value with escaping uses gets one `DoubleBox`.

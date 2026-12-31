@@ -1,0 +1,13 @@
+id = "b.functions.primitive_hints"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A ^long or ^double parameter, vector tag or defn name tag coerces the arguments and the result on every call path, as Clojure 1.12.5 does, with the JVM's NullPointerException, ClassCastException and IllegalArgumentException (#1530)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1530"

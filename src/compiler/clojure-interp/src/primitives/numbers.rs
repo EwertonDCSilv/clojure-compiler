@@ -324,10 +324,14 @@ fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
     Ok(Value::Bool(true))
 }
 
-/// Installs `long`, `int`, `char` (#1313), `double`, `num`, the BigInt literal
-/// constructor, and the `Long` (#995) and `Byte` (#1359) range constants.
+/// Installs `long`, `unchecked-long` (#1530), `int`, `char` (#1313),
+/// `double`, `num`, the BigInt literal constructor, and the `Long` (#995) and
+/// `Byte` (#1359) range constants.
 fn install_conversions(it: &mut Interp) {
     install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
+    install_fn(it, "unchecked-long", |a| {
+        unchecked_long_of(one(a)?).map(Value::Int)
+    });
     install_fn(it, "int", |a| int_of(one(a)?).map(Value::Int));
     install_fn(it, "char", |a| char_of(one(a)?).map(Value::Char));
     install_fn(it, "double", |a| Ok(Value::Float(to_f(as_num(one(a)?)?))));
@@ -366,6 +370,25 @@ pub(super) fn boxed_byte(n: i8) -> Value {
 /// Whether `value` is a boxed `java.lang.Byte`.
 pub(super) fn is_byte(value: &Value) -> bool {
     matches!(value.unmeta(), Value::Host(object) if object.class == BYTE_CLASS)
+}
+
+/// `(unchecked-long v)`, Java's `Number.longValue()` (#1530): a double
+/// truncated toward zero and saturated at the long bounds, NaN giving 0, and
+/// the low 64 bits of a BigInt.
+///
+/// # Errors
+///
+/// Fails when `v` is not a number; the caller throws the JVM's cast.
+fn unchecked_long_of(v: &Value) -> Result<i64, String> {
+    let n = as_num(v)
+        .map_err(|_| format!("unchecked-long: esperava número, recebeu {}", v.type_name()))?;
+    // Rust's `as` truncates, saturates and maps NaN to 0, as Java's
+    // narrowing does, and keeps an integer's low 64 bits.
+    Ok(match n {
+        Num::I(i) => i,
+        Num::B(b) => b as i64,
+        Num::F(f) => f as i64,
+    })
 }
 
 /// `(long v)`: a long unchanged, a BigInt in the long range, a double

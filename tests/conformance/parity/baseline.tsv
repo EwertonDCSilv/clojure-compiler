@@ -112,6 +112,8 @@ b.functions.letfn_star	agree	pass	pass	pass	-	-
 b.functions.letfn_star_boundary	agree	pass	pass	pass	-	-
 b.functions.multi_arity	agree	pass	pass	pass	-	-
 b.functions.named_fn_empty_predicates	agree	pass	pass	pass	-	-
+b.functions.primitive_hints	agree	pass	pass	pass	-	-
+b.functions.primitive_hints_numeric_tower	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 b.functions.tail_recur	agree	pass	pass	pass	-	-
 b.functions.variadic	agree	pass	pass	pass	-	-
 b.gc.collection_rooting	agree	pass	pass	pass	-	-

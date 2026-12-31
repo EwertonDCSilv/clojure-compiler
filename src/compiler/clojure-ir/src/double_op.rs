@@ -92,6 +92,8 @@ pub enum NumberOperator {
     GreaterThan,
     /// `>=`.
     GreaterThanOrEqual,
+    /// `double`, the coercion of a `^double` hint (#1530).
+    Double,
 }
 
 impl NumberOperator {
@@ -108,6 +110,7 @@ impl NumberOperator {
             Self::LessThanOrEqual => "<=",
             Self::GreaterThan => ">",
             Self::GreaterThanOrEqual => ">=",
+            Self::Double => "double",
         }
     }
 
@@ -127,6 +130,7 @@ impl NumberOperator {
             Self::LessThanOrEqual => 7,
             Self::GreaterThan => 8,
             Self::GreaterThanOrEqual => 9,
+            Self::Double => 10,
         }
     }
 }

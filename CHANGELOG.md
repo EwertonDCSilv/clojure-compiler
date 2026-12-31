@@ -9,6 +9,16 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `^long` and `^double` hints of `fn`, `defn` and `defn-` methods coerce the
+  arguments and the result as Clojure 1.12.5 does, on the direct and
+  integral pipelines and in the bootstrap interpreter (#1530): a `^double`
+  value is `(double x)`, a `^long` argument is range-checked as
+  `RT.longCast` (a character throws ClassCastException, a value out of range
+  IllegalArgumentException), and a `^long` result narrows as
+  `Number.longValue()`. A `defn` name or attribute-map tag is the result tag
+  of arities without their own. A method with a primitive hint and more than
+  four parameters or a rest parameter is E0118. The interpreter gains
+  `unchecked-long`, and its `long` and `double` throw the JVM's exceptions.
 - `benchmarks/cormen/compare-ir.sh --opt-level none|speed|speed-and-size`
   runs both sides at the same Cranelift level and names it in the metadata
   and the report labels (#495); `none` stays the default primary gate.
@@ -576,6 +586,10 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- A `^double` parameter is converted once at the method entry on the
+  integral pipeline and is then a proven double, so the arithmetic on it
+  runs unboxed; a `(double x)` whose result escapes keeps its call and
+  allocates no box (#1530).
 - On the integral pipeline, `(nth v i)` of a vector defined before an innermost
   loop runs in the loop's vector copy without the pointer and type tests of `v`.
   Where the index is proven a fixnum, the copy also drops its tag test (#1532).

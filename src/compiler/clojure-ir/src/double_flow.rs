@@ -6,6 +6,8 @@
 //! - the result of `+`, `-`, `*`, `/`, `inc` or `dec` with a proven double
 //!   operand: when that operation returns, its result is a double, since
 //!   the runtime converts both operands with `num_to_double`;
+//! - the result of `(double x)`, the coercion of a `^double` hint (#1530):
+//!   when that call returns, its result is a double;
 //! - a copy of a proven double;
 //! - a block parameter that every incoming branch edge fills with a proven
 //!   double.
@@ -23,6 +25,12 @@
 //! a loop that excludes the definition, otherwise right after the definition.
 //! Either way no path boxes it more often than its definition runs, which is
 //! how often the checked operation boxed it before.
+//!
+//! A loaded constant and a `(double x)` stay tagged values with an unboxed
+//! companion for their double uses: they box nothing new, since `double`
+//! returns a double argument itself. Such a value keeps its tagged
+//! definition only when it has an escaping use; the escaping uses of a kept
+//! `(double x)` include `x`.
 
 use crate::{
     BinaryOp, BlockId, Function, HeapConstant, InstructionKind, Representation, Terminator,
@@ -32,6 +40,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The runtime symbol of `/`, the only double operation lowered as a call.
 pub(crate) const DIVIDE: &str = "cljn_div";
+
+/// The runtime symbol of `(double x)`, which returns a double or throws: the
+/// coercion of a `^double` hint (#1530).
+pub(crate) const DOUBLE_OF: &str = "cljn_double";
 
 /// The runtime symbol of `/` with a statically double operand (#1473),
 /// which follows IEEE 754 for a zero divisor.
@@ -45,6 +57,9 @@ pub(crate) struct DoubleFlow {
     /// constant: it stays tagged, and an unboxed constant serves its double
     /// uses.
     pub(crate) constants: BTreeMap<ValueId, u64>,
+    /// The argument of each proven double that is a `(double x)`: it stays
+    /// tagged, and an unboxed conversion serves its double uses.
+    pub(crate) conversions: BTreeMap<ValueId, ValueId>,
     /// The unboxed fixnums, which no rewritten operation reads.
     raw_fixnums: BTreeSet<ValueId>,
 }
@@ -57,6 +72,8 @@ enum Rule {
     Any(Vec<ValueId>),
     /// When every one of the values is.
     All(Vec<ValueId>),
+    /// Always: the `(double x)` of this argument.
+    Converted(ValueId),
 }
 
 /// Where the box of a proven double with escaping uses goes.
@@ -80,6 +97,13 @@ impl DoubleFlow {
                 _ => None,
             })
             .collect();
+        let conversions = rules
+            .iter()
+            .filter_map(|(value, rule)| match rule {
+                Rule::Converted(argument) => Some((*value, *argument)),
+                _ => None,
+            })
+            .collect();
         let raw_fixnums: BTreeSet<ValueId> = function
             .representations
             .iter()
@@ -98,6 +122,7 @@ impl DoubleFlow {
                 return Self {
                     doubles,
                     constants,
+                    conversions,
                     raw_fixnums,
                 };
             }
@@ -112,10 +137,16 @@ impl DoubleFlow {
         self.doubles.contains(&value)
     }
 
-    /// Whether `value` is a proven double that is not a pool constant: its
-    /// own definition becomes unboxed.
+    /// Whether `value` is a proven double that is not a pool constant or a
+    /// `(double x)`: its own definition becomes unboxed.
     pub(crate) fn is_unboxed(&self, value: ValueId) -> bool {
-        self.doubles.contains(&value) && !self.constants.contains_key(&value)
+        self.doubles.contains(&value) && !self.has_companion(value)
+    }
+
+    /// Whether `value` is a proven double that stays tagged with an unboxed
+    /// companion: a pool constant or a `(double x)`.
+    pub(crate) fn has_companion(&self, value: ValueId) -> bool {
+        self.constants.contains_key(&value) || self.conversions.contains_key(&value)
     }
 
     /// Whether `kind` is rewritten to an operation on unboxed doubles when
@@ -155,12 +186,13 @@ impl DoubleFlow {
             .collect()
     }
 
-    /// The loaded double constants of `function` with an escaping use: the
-    /// others lose their load, which boxes a new double each time it runs.
-    pub(crate) fn escaping_constants(&self, function: &Function) -> BTreeSet<ValueId> {
+    /// The proven doubles of `function` with a companion and an escaping
+    /// use, which keep their tagged definition: the others lose it, a load
+    /// that boxes a new double each time it runs or a `double` call.
+    pub(crate) fn escaping_tagged(&self, function: &Function) -> BTreeSet<ValueId> {
         self.escaping_uses(function)
             .into_keys()
-            .filter(|value| self.constants.contains_key(value))
+            .filter(|value| self.has_companion(*value))
             .collect()
     }
 
@@ -182,7 +214,40 @@ impl DoubleFlow {
                 uses.entry(value).or_default().insert(block.id);
             }
         }
+        self.add_kept_conversion_arguments(function, &mut uses);
         uses
+    }
+
+    /// Adds to `uses` the argument of each `(double x)` of `function` that
+    /// has an escaping use, which keeps its call; repeats while a newly kept
+    /// call is itself the argument of another.
+    fn add_kept_conversion_arguments(
+        &self,
+        function: &Function,
+        uses: &mut BTreeMap<ValueId, BTreeSet<BlockId>>,
+    ) {
+        // INVARIANT: every conversion is an instruction result of `function`,
+        // so `definitions` holds it.
+        let definitions = definition_blocks(function);
+        loop {
+            let added: Vec<(ValueId, BlockId)> = self
+                .conversions
+                .iter()
+                .filter(|(value, argument)| {
+                    uses.contains_key(value)
+                        && !uses
+                            .get(argument)
+                            .is_some_and(|blocks| blocks.contains(&definitions[value]))
+                })
+                .map(|(value, argument)| (*argument, definitions[value]))
+                .collect();
+            if added.is_empty() {
+                return;
+            }
+            for (argument, block) in added {
+                uses.entry(argument).or_default().insert(block);
+            }
+        }
     }
 
     /// The operands of `terminator` that escape: its condition or returned
@@ -225,6 +290,7 @@ pub(crate) fn is_ordering(op: BinaryOp) -> bool {
 fn reads_any(rule: &Rule, values: &BTreeSet<ValueId>) -> bool {
     match rule {
         Rule::Always(_) => false,
+        Rule::Converted(argument) => values.contains(argument),
         Rule::Any(read) | Rule::All(read) => read.iter().any(|value| values.contains(value)),
     }
 }
@@ -232,7 +298,7 @@ fn reads_any(rule: &Rule, values: &BTreeSet<ValueId>) -> bool {
 /// Whether `rule` holds when `doubles` are the proven doubles.
 fn holds(rule: &Rule, doubles: &BTreeSet<ValueId>) -> bool {
     match rule {
-        Rule::Always(_) => true,
+        Rule::Always(_) | Rule::Converted(_) => true,
         Rule::Any(values) => values.iter().any(|value| doubles.contains(value)),
         Rule::All(values) => values.iter().all(|value| doubles.contains(value)),
     }
@@ -263,6 +329,11 @@ fn instruction_rules(function: &Function, pool: &[HeapConstant]) -> BTreeMap<Val
                 if symbol == DIVIDE && arguments.len() == 2 =>
             {
                 Rule::Any(arguments.clone())
+            }
+            InstructionKind::RuntimeCall { symbol, arguments }
+                if symbol == DOUBLE_OF && arguments.len() == 1 =>
+            {
+                Rule::Converted(arguments[0])
             }
             InstructionKind::Copy(value) => Rule::All(vec![*value]),
             _ => continue,
