@@ -9,6 +9,15 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `benchmarks/cormen/compare-ir.sh --opt-level none|speed|speed-and-size`
+  runs both sides at the same Cranelift level and names it in the metadata
+  and the report labels (#495); `none` stays the default primary gate.
+  Before measuring, `analyze-ir-ab --check-metadata` compares each
+  compiler's effective `--print-build-config` with the request and refuses
+  the run when the opt level, IR mode or experiment differs from it, or
+  when the sides differ in IR pipeline, Cranelift level, JVM bridge or JDK
+  emulation. Unit tests also pin the refusal of a case missing a side, a
+  case with fewer pairs and a run without all 30 cases or seven pairs.
 - `memory_retention.rs` checks the peak resident set of the three #1472
   programs that the earlier contracts did not cover (#1472): `reduce` over
   `(filter odd? (range n))` in a function and in top-level code, and
