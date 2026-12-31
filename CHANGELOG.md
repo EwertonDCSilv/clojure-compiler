@@ -291,6 +291,10 @@ tags.
 
 ### Changed
 
+- The project site marks release 0.0.6-alpha.1. Its release badge compares
+  versions as SemVer, so a pre-release tag such as `v0.0.6-alpha.1` is valid
+  and orders before its release.
+
 - Split collection metadata and sequence operations into focused core runtime
   fragments without changing their ABI or function bodies (#1431).
 
