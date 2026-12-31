@@ -54,6 +54,7 @@ pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program
     let expanded =
         crate::forward_declarations::resolve(crate::splice_top_level_do(&crate::expand_all(forms)));
     let expanded = crate::go_blocks::rewrite_program(&expanded)?;
+    clojure_expand::prim_hints::check_program(&expanded)?;
     analyze_expanded(&expanded, options)
 }
 

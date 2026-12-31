@@ -40,6 +40,8 @@ const SUBSTRING_RANGE_NPE: &str =
 const CHAR_VALUE_NPE: &str =
     "Cannot invoke \"java.lang.Character.charValue()\" because \"x\" is null";
 const LONG_VALUE_NPE: &str = "Cannot invoke \"java.lang.Number.longValue()\" because \"x\" is null";
+const DOUBLE_VALUE_NPE: &str =
+    "Cannot invoke \"java.lang.Number.doubleValue()\" because \"x\" is null";
 const GET_NAME_NPE: &str = "Cannot invoke \"clojure.lang.Named.getName()\" because \"x\" is null";
 const GET_NAMESPACE_NPE: &str =
     "Cannot invoke \"clojure.lang.Named.getNamespace()\" because \"x\" is null";
@@ -161,6 +163,13 @@ pub(crate) fn native_error(native: &str, args: &[Value]) -> Option<NativeError> 
             cast(NUMBER, Some(LONG_VALUE_NPE), first)
         }),
         "int" => int_error(first),
+        "long" => long_error(first),
+        "unchecked-long" => unless(is_number(first), || {
+            cast(NUMBER, Some(LONG_VALUE_NPE), first)
+        }),
+        "double" => unless(is_number(first), || {
+            cast(NUMBER, Some(DOUBLE_VALUE_NPE), first)
+        }),
         "nth" => nth_error(args),
         "re-pattern" => pattern_error(first),
         "__regex-expand" => match args {
@@ -184,6 +193,26 @@ fn int_error(value: &Value) -> Option<NativeError> {
     unless(i32::try_from(*n).is_ok(), || {
         Some(plain(ARITHMETIC, INT_OVERFLOW))
     })
+}
+
+/// `(long x)` that failed: the cast of a value that is neither a number nor
+/// a character, or the IllegalArgumentException of a number outside the long
+/// range, with the JVM's message (#1530).
+fn long_error(value: &Value) -> Option<NativeError> {
+    if !is_number(value) && !matches!(value, Value::Char(_)) {
+        return cast(NUMBER, Some(LONG_VALUE_NPE), value);
+    }
+    // Java's Double.toString spells an infinity as a word, not `##Inf`.
+    let shown = match value {
+        Value::Float(x) if x.is_infinite() => {
+            format!("{}Infinity", if *x < 0.0 { "-" } else { "" })
+        }
+        other => clojure_value::str_text(other),
+    };
+    Some(plain(
+        ILLEGAL_ARGUMENT,
+        format!("Value out of range for long: {shown}"),
+    ))
 }
 
 /// The exception of `class` with `message`.

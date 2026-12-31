@@ -1,0 +1,13 @@
+id = "b.interop.deftype_field_slots"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+engines = ["aot", "bootstrap"]
+contexts = ["direct", "macro-body"]
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A deftype with more fields than a host object's fixed slots keeps every field in the instance: mutable fields are written in place, loop and try bodies see later writes, a closure keeps the value it saw, instances compare by identity, and a field alone keeps its value alive under GC stress (#1387)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1387"

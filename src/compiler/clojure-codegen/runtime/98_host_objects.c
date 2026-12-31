@@ -16,7 +16,7 @@
  * `UUID/fromString` does (#896).
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
- * Values. The compiled core assigns the slots per class (Throwable: message,
+ * Values, or one per field of a deftype with more fields (#1387). The compiled core assigns the slots per class (Throwable: message,
  * cause, data; StackTraceElement: class, method, file and line; AtomicLong: its
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
@@ -41,13 +41,32 @@ static HostObject *host_object_require(Value v) {
     return (HostObject *)v;
 }
 
+/* The host object of class `cls` for the `n` items of vector `items`, more
+ * than HOST_SLOTS, one slot each, with the count in `h.hash` (#1387). Kept out
+ * of line so the common constructor keeps its constant-size path.
+ * GC: roots `cls` and `items` across the allocation; every slot is initialized
+ * before any later allocation. O(n). */
+static __attribute__((noinline)) Value host_object_new_wide(Value cls, Value items, int64_t n) {
+    gc_stack[gc_sp++] = cls;
+    gc_stack[gc_sp++] = items;
+    HostObject *o = (HostObject *)obj_alloc(HOST_OBJECT_BYTES(n), T_HOST);
+    gc_sp -= 2;
+    o->h.hash = (uint32_t)n;
+    GC_INIT(o->cls, cls);
+    for (int64_t i = 0; i < n; i++) {
+        GC_INIT(o->slots[i], pv_nth((PVec *)items, i)); /* pv_nth allocates nothing (#1477) */
+    }
+    return (Value)o;
+}
+
 /*
  * Allocate an instance of class `cls` (a symbol) whose slots are the items of
- * vector `fields`, in order; missing slots are nil. At most HOST_SLOTS fields.
+ * vector `fields`, in order. It has HOST_SLOTS slots, the missing ones nil, or
+ * one per item when there are more, as a deftype with more fields (#1387).
  *
  * GC: roots `cls` and `fields` across the allocation; every slot is initialized
  * before any later allocation. Fatal for a non-symbol class or a field vector
- * that is not a vector of at most HOST_SLOTS items. O(HOST_SLOTS).
+ * that is not a vector of at most HOST_MAX_SLOTS items. O(slots).
  */
 Value cljn_host_object_new(Value cls, Value fields) {
     if (obj_type(cls) != T_SYM) {
@@ -60,11 +79,14 @@ Value cljn_host_object_new(Value cls, Value fields) {
     PVec *items = (PVec *)fields;
     int64_t n = items->count;
     if (n > HOST_SLOTS) {
-        die("objeto do host: campos demais");
+        if (n > HOST_MAX_SLOTS) {
+            die("objeto do host: campos demais");
+        }
+        return host_object_new_wide(cls, fields, n);
     }
     gc_stack[gc_sp++] = cls;
     gc_stack[gc_sp++] = fields;
-    HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    HostObject *o = (HostObject *)obj_alloc(HOST_OBJECT_BYTES(HOST_SLOTS), T_HOST);
     gc_sp -= 2;
     GC_INIT(o->cls, cls);
     for (int64_t i = 0; i < HOST_SLOTS; i++) {
@@ -96,22 +118,32 @@ Value cljn_host_object_class(Value v) {
     return obj_type(v) == T_HOST ? ((HostObject *)v)->cls : NIL;
 }
 
-/* Slot `index` (a fixnum in [0, HOST_SLOTS)) of host object `v`. Fatal for any
- * other receiver or index. Does not allocate. */
+/* Whether `index` is a fixnum naming a slot of `o`: below HOST_SLOTS, which
+ * every host object has, or below its larger count (#1387). Pure. */
+static inline int host_slot_index_p(const HostObject *o, Value index) {
+    if (!IS_FIX(index) || FIX(index) < 0) {
+        return 0;
+    }
+    return FIX(index) < HOST_SLOTS || FIX(index) < (int64_t)host_slot_count(o);
+}
+
+/* Slot `index` (a fixnum below host_slot_count) of host object `v`. Fatal for
+ * any other receiver or index. Does not allocate. */
 Value cljn_host_object_slot(Value v, Value index) {
     HostObject *o = host_object_require(v);
-    if (!IS_FIX(index) || FIX(index) < 0 || FIX(index) >= HOST_SLOTS) {
+    if (!host_slot_index_p(o, index)) {
         die("objeto do host: índice de campo inválido");
     }
     return o->slots[FIX(index)];
 }
 
-/* Store `value` in slot `index` (a fixnum in [0, HOST_SLOTS)) of host object `v`
- * and return `value`; backs mutable classes such as AtomicLong. Fatal for any
- * other receiver or index. Does not allocate. */
+/* Store `value` in slot `index` (a fixnum below host_slot_count) of host object
+ * `v` and return `value`; backs mutable classes such as AtomicLong and the
+ * mutable fields of a deftype (#1387). GC: writes through the barrier. Fatal
+ * for any other receiver or index. Does not allocate. */
 Value cljn_host_object_set(Value v, Value index, Value value) {
     HostObject *o = host_object_require(v);
-    if (!IS_FIX(index) || FIX(index) < 0 || FIX(index) >= HOST_SLOTS) {
+    if (!host_slot_index_p(o, index)) {
         die("objeto do host: índice de campo inválido");
     }
     GC_WRITE(o, o->slots[FIX(index)], value);
@@ -740,7 +772,7 @@ static Value host_queue_conj(Value q, Value x) {
     gc_stack[gc_sp++] = x;
     Value items = cljn_vec_conj(host_queue_items(q), x);
     gc_stack[gc_sp - 1] = items;
-    HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    HostObject *o = (HostObject *)obj_alloc(HOST_OBJECT_BYTES(HOST_SLOTS), T_HOST);
     GC_INIT(o->cls, ((HostObject *)gc_stack[gc_sp - 2])->cls);
     GC_INIT(o->slots[0], gc_stack[gc_sp - 1]);
     for (int i = 1; i < HOST_SLOTS; i++) {

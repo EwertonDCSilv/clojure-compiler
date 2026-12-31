@@ -9,11 +9,20 @@
 //! - a copy, checked operation or block parameter that is always a fixnum gets
 //!   the `FixnumTagged` representation. The backend then drops the tag checks
 //!   of the operations that use it, and the root planner gives it no slot, as
-//!   for any immediate. Checked arithmetic keeps its overflow check.
+//!   for any immediate;
+//! - checked `inc`, `dec`, `+` or `-` whose result is then `FixnumTagged`
+//!   cannot overflow, since an overflow gives a boxed long: it loses its
+//!   effects, so it is no safepoint, and the backend emits it without the
+//!   overflow check and its slow path (#1164);
+//! - the index read of a proven vector whose index is a fixnum is marked so,
+//!   and the backend drops the index's tag test (#1532).
 //!
 //! [`verify_facts`] recomputes the facts and rejects a fixnum representation of
 //! a copy, checked operation or block parameter that no fact justifies: a
-//! removed guard without a proof.
+//! removed guard without a proof. It also rejects checked arithmetic without
+//! `MAY_SAFEPOINT` unless its result and operands are fixnum-represented, and
+//! an index read of a proven vector whose vector or marked index no fact
+//! justifies.
 //!
 //! INVARIANT: a block parameter is narrowed only when every edge that enters
 //! its block passes arguments, and each argument is a `FixnumTagged` value, as
@@ -22,9 +31,10 @@
 use crate::passes::remove_unreachable_blocks;
 use crate::sccp::{analyze, Facts};
 use crate::sccp_transfer::is_computed;
+use crate::vector_reads::{prove_indices, verify_vector_reads};
 use crate::{
-    Block, BlockId, Function, GuardKind, InstructionKind, Representation, Terminator, ValueId,
-    VerifyError,
+    BinaryOp, Block, BlockId, Effects, Function, GuardKind, Instruction, InstructionKind,
+    Representation, Terminator, UnaryOp, ValueId, VerifyError,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,6 +49,10 @@ pub struct FactReport {
     pub removed_guards: usize,
     /// Values given the `FixnumTagged` representation.
     pub narrowed_values: usize,
+    /// Checked arithmetic proven free of overflow, which lost its effects.
+    pub exact_operations: usize,
+    /// Index reads of proven vectors whose index is proven a fixnum (#1532).
+    pub proven_indices: usize,
 }
 
 /// Applies the facts of `function` as the module documentation describes; a
@@ -53,7 +67,68 @@ pub fn propagate_facts(function: &mut Function) -> FactReport {
     report.removed_blocks = remove_unreachable_blocks(function);
     report.removed_guards = remove_guards(function, &facts);
     report.narrowed_values = narrow(function, &facts);
+    report.exact_operations = make_exact(function);
+    report.proven_indices = prove_indices(function, &facts);
     report
+}
+
+/// Whether `kind` is checked `inc`, `dec`, `+` or `-`, which the backend can
+/// emit without an overflow check.
+fn is_additive(kind: &InstructionKind) -> bool {
+    matches!(
+        kind,
+        InstructionKind::Unary {
+            op: UnaryOp::Inc | UnaryOp::Dec,
+            ..
+        } | InstructionKind::Binary {
+            op: BinaryOp::Add | BinaryOp::Sub,
+            ..
+        }
+    )
+}
+
+/// Whether `instruction` is additive arithmetic with a tagged fixnum result
+/// and fixnum-represented operands, so that it cannot overflow.
+fn is_exact(function: &Function, instruction: &Instruction) -> bool {
+    let fixnum = |representation: Option<Representation>| {
+        matches!(
+            representation,
+            Some(Representation::FixnumTagged | Representation::FixnumUnboxed)
+        )
+    };
+    is_additive(&instruction.kind)
+        && instruction.representation == Some(Representation::FixnumTagged)
+        && instruction
+            .kind
+            .operands()
+            .iter()
+            .all(|operand| fixnum(function.representations.get(operand).copied()))
+}
+
+/// Removes the effects of the additive arithmetic that [`is_exact`] proves
+/// free of overflow; returns how many.
+///
+/// GC: such an instruction has no slow path once emitted, so it must not be a
+/// safepoint for the root planner, which runs afterwards.
+fn make_exact(function: &mut Function) -> usize {
+    let exact: Vec<(usize, usize)> = function
+        .blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(b, block)| {
+            block
+                .instructions
+                .iter()
+                .enumerate()
+                .filter(|(_, instruction)| instruction.effects.may_safepoint())
+                .filter(|(_, instruction)| is_exact(function, instruction))
+                .map(move |(i, _)| (b, i))
+        })
+        .collect();
+    for &(block, index) in &exact {
+        function.blocks[block].instructions[index].effects = Effects::none();
+    }
+    exact.len()
 }
 
 /// Replaces each executable conditional branch with one executable edge by a
@@ -271,6 +346,7 @@ pub fn verify_facts(function: &Function) -> Result<(), VerifyError> {
     for block in &function.blocks {
         if facts.is_executable(block.id) {
             verify_block(function, block, &facts, &entering)?;
+            verify_vector_reads(function, block, &facts)?;
         }
     }
     Ok(())
@@ -297,6 +373,16 @@ fn verify_block(
                 .result
                 .map(|value| (value, instruction.representation))
         });
+    if let Some(instruction) = block.instructions.iter().find(|instruction| {
+        is_additive(&instruction.kind)
+            && !instruction.effects.may_safepoint()
+            && !is_exact(function, instruction)
+    }) {
+        return Err(VerifyError::new(format!(
+            "{}: {:?} sem overflow sem fato que o justifique",
+            function.name, instruction.result
+        )));
+    }
     for (value, representation) in parameters.chain(computed) {
         let fixnum = representation == Some(Representation::FixnumTagged);
         if fixnum && !facts.fact(value).is_some_and(|fact| fact.is_fixnum()) {

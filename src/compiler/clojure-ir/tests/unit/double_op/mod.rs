@@ -2,7 +2,7 @@
 
 use super::{DoubleCmp, DoubleOp, NumberOperator};
 
-const OPERATORS: [NumberOperator; 10] = [
+const OPERATORS: [NumberOperator; 11] = [
     NumberOperator::Add,
     NumberOperator::Sub,
     NumberOperator::Mul,
@@ -13,6 +13,7 @@ const OPERATORS: [NumberOperator; 10] = [
     NumberOperator::LessThanOrEqual,
     NumberOperator::GreaterThan,
     NumberOperator::GreaterThanOrEqual,
+    NumberOperator::Double,
 ];
 
 /// Returns the operator strings of `number_operators` in the runtime source, in order.

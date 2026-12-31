@@ -743,7 +743,7 @@ impl Interp {
                 // As on the JVM, the function reaches itself through its Var.
                 // Core-qualified: a namespace may exclude `fn` (#1296).
                 let mut fn_form = vec![clojure_expand::core_symbol("fn", span)];
-                fn_form.extend(rest);
+                fn_form.extend(self.primitive_defn_methods(args, span)?.unwrap_or(rest));
                 let mut def = vec![sym("def"), nm];
                 def.extend(doc);
                 def.push(list(fn_form));

@@ -188,9 +188,14 @@ harness configuration, so the help does not list it and no default changes:
   `--ir-opt safe` included;
 - `integral` lowers the whole program, compiled core included, with
   `clojure-ir-lower` and compiles the module with `compile_ir_program`. The backend
-  runs three passes on each function before its root plan, in this order:
+  runs eight passes on each function before its root plan, in this order:
   - the scalar replacement of §9.3.2 (#1176);
+  - the short-circuit threading of §9.3.5 (#1529);
   - the unboxed doubles of §9.3.1 (#1488);
+  - the loop versioning on unboxed or counted invariants of §9.3.5 (#1529, #514);
+  - the region versioning of §9.3.4 (#513);
+  - the counted-loop versioning of §9.3.3 (#1164);
+  - the strength reduction of counter products of §9.3.3 (#1528);
   - the SCCP fact propagation of §9.3 (#1163). A lowering failure is the build error `E0120`
   (`modo IR integral: …`), and no object is written; there is no fallback to the
   direct emitter. Because it runs neither the safe profile nor an experiment, it
@@ -207,7 +212,12 @@ The existing Cranelift option remains independent:
 
 The primary IR acceptance comparison uses `--opt-level none` on both sides, isolating
 frontend optimization from Cranelift's own optimizer. Additional `speed` measurements
-are informative and cannot replace the primary gate.
+are informative and cannot replace the primary gate. `compare-ir.sh --opt-level LEVEL`
+runs both sides at the same `LEVEL` (default `none`) and refuses a comparison before
+measuring when a compiler's effective `--print-build-config` differs from the request
+or when the two sides differ in backend pipeline, Cranelift level or host emulation
+(#495). Isolating one pass at a time needs per-pass switches the compiler does not
+expose yet; it remains **Planned** under #495.
 
 ### 4.2 Default invariants
 
@@ -628,6 +638,10 @@ Globals, records, and dispatch (#504):
   `cljn_record_set_field(record, i, value)` per field, with `i` a `FixnumUnboxed`
   constant, fills it. Each store writes state, so it keeps its order, and it is not a
   safepoint: it neither allocates nor throws.
+- **deftype fields:** field `i` of a deftype instance is slot `i` of its host object
+  ([ADR-0037](adr/0037-deftype-field-slots.md)). `cljn_host_object_slot` reads state
+  and `cljn_host_object_set` reads and writes it; neither is a safepoint, so no value
+  is rooted across them, and no pass moves a read across a write (#1387).
 - **Registrations:** `RegisterMethod` calls `cljn_register_method(method, key,
   implementation)`, and `RegisterMulti` calls `cljn_multi_register(method, dispatch)`.
   Each passes the identifier as a `FixnumUnboxed` constant and yields nil. Both calls
@@ -964,10 +978,16 @@ jump and removes the blocks no edge reaches, removes each `IsFixnum` guard on a 
 fixnum, and gives `FixnumTagged` to each copy, checked operation and block parameter
 proven a fixnum. A parameter is narrowed only when every edge into its block passes
 arguments that are all `FixnumTagged`. The backend then drops the tag guards of the
-checked operations that use a narrowed value and plans no root slot for it; checked
-arithmetic keeps its overflow check. `clojure_ir::verify_facts` recomputes the facts
-and rejects a `FixnumTagged` copy, checked operation or parameter that no fact
-justifies.
+checked operations that use a narrowed value and plans no root slot for it, and a
+checked operation with one narrowed operand tests only the other operand's tag.
+Checked `inc`, `dec`, `+` and `-` whose result is narrowed with operands that are
+fixnums cannot overflow, since an overflow would produce a boxed long: the
+propagation clears their effects, and the backend emits them as a plain add or
+subtract, without overflow check or slow path (#1164). Other checked arithmetic keeps
+its overflow check. `clojure_ir::verify_facts` recomputes the facts and rejects a
+`FixnumTagged` copy, checked operation or parameter that no fact justifies, and
+checked additive arithmetic without effects whose result or operands are not
+fixnum-represented.
 
 #### 9.3.1 Unboxed doubles
 
@@ -978,6 +998,7 @@ SCCP propagation. A value is a *proven double* when every value it can hold is o
 - the result of `+`, `-`, `*`, `/` (`cljn_div`), `inc`, or `dec` with a proven double
   operand, since the runtime converts both operands with `num_to_double` when one is a
   double;
+- the result of `(double x)` (`cljn_double`), the coercion of a `^double` hint (#1530);
 - a copy of a proven double;
 - a parameter of a block that only branch edges enter, all with proven doubles.
 
@@ -997,6 +1018,12 @@ The pass gives each proven double `DoubleUnboxed` and rewrites the operations:
   the operator does.
 - a double constant gets a `Constant::Double` for its double uses. Its load, which
   boxes a new double each time it runs, stays only when it also has an escaping use.
+- a `(double x)` gets a `DoubleUnbox` for `double` right after it for its double uses,
+  whose cold path throws as `cljn_double` does (#1530). The call stays only when its
+  result also has an escaping use, since it returns a double argument itself, and the
+  conversion then reads that result; the argument of a kept call escapes. A
+  `^double` parameter is therefore converted once at the method entry, and the
+  arithmetic on it runs unboxed.
 
 A use *escapes* unless it is an operand of a rewritten operation or an argument of an
 edge to a `DoubleUnboxed` parameter. A value with escaping uses gets one `DoubleBox`.
@@ -1049,11 +1076,204 @@ exception regions is left unchanged.
 **Planned:** a record built by a call that inlining (#515) exposes, such as the
 `step` of the `record` benchmark, which returns it.
 
+#### 9.3.3 Counted-loop versioning
+
+**Implemented (#1164), integral pipeline:** `clojure_ir::version_counted_loops` runs
+before the SCCP propagation. A *counted loop* is an innermost natural loop
+(*Engineering a Compiler*, 2nd ed., §8.6.2 and §9.5.1) with one entry, a branch from
+its preheader. Its header ends in a branch on `<`, `<=`, `>` or `>=` between a
+header parameter, the counter, and a bound defined outside the loop. Every back edge
+sets the counter to `(inc i)`, `(dec i)`, `(+ i k)`, `(+ k i)` or `(- i k)` for a
+fixnum constant `k`: a basic induction variable of §10.7.2.
+
+The loop is versioned when its bound or the counter's start may be a fixnum but the
+facts do not prove it. These *tested* values are those of a parameter, for example.
+The preheader then tests each one with the `Fixnum` type test, a tag-bit test. When
+every test holds, a copy of the loop runs. In the copy, the tested values that the loop
+uses are header parameters that every back edge passes on, so their fixnum fact holds
+in every iteration. Otherwise, the original loop runs unchanged. The edge refinement
+of the loop test then bounds the counter of the copy by a fixnum bound, which proves
+its step exact (§9.3).
+
+Versioning applies only when the outcome pays off and the transformation is simple:
+
+- A loop with a tested value that is never a fixnum, such as a `nil` bound, is not
+  versioned.
+- A copy whose counter the facts still do not prove a fixnum is undone. An example is
+  a step of 3 below a parameter bound, which may pass `FIXNUM_MAX`.
+- A loop whose values are used after it outside the blocks that a dedicated exit
+  dominates is not versioned. A dedicated exit is a block with a single predecessor
+  edge from the loop. Each dedicated exit gets one parameter per such value, passed
+  from both copies.
+- A function with `try` regions is left unchanged.
+
+In `(loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc i)) acc))`, the accumulator
+stays checked, but its guard tests only its own tag. The loop runs 18 machine
+instructions per iteration at `--opt-level none` and 11 at `speed`, 12 before the
+fused fixnum test of §9.3.4. At `45addaf2` it ran 34 at both levels. The direct
+pipeline runs it in 44 and 39.
+
+**Implemented (#1528), integral pipeline:** `clojure_ir::reduce_derived_indices` runs
+after the counted-loop versioning. In an innermost loop, a product `(* k i)` or
+`(* i k)` of a fixnum constant `k`, other than 0 and 1, and a counter `i` that every
+back edge steps by the same fixnum constant `s` is a derived index (*Engineering a
+Compiler*, 2nd ed., §10.7.2). The header gets a parameter `j` that the preheader starts
+at `k` times the counter's start, and that every back edge steps by the constant `k·s`.
+Every product of `i` by `k` in the loop becomes a copy of `j`, so the loop no longer
+multiplies.
+
+The SCCP widens the interval of every loop parameter, so on its own it cannot prove the
+step of `j` exact. It therefore keeps `j = k·i` as a *derived induction*
+(`sccp_induction`). The relation is recognized on the edges of any block, so a
+reduction written in the source is recognized too:
+
+- a base edge passes `(* k a)` for `j` where it passes `a` for `i`, or the constants
+  `k·c` and `c`;
+- a step edge passes `(+ i s)` and `(+ j k·s)`;
+- an edge that passes the pair itself keeps the relation.
+
+Checked arithmetic is exact or throws, so the relation holds between the values
+themselves. Where an edge refinement narrows a fixnum `i`, as the loop test does in the
+body, the overlay narrows `j` to `k` times the interval of `i`.
+
+A reduction is kept only when the facts then prove `j` and every replaced product
+fixnums. Otherwise it is undone, as below a parameter bound, where `k·i` may leave the
+fixnum range. A start that is not a constant is multiplied once in the preheader, and
+only when its product is proven in the range. A function with `try` regions is left
+unchanged.
+
+In `(loop [i 0 s 0] (if (< i 50000) (recur (inc i) (+ s (* 2 i))) s))`, the loop runs
+13 machine instructions per iteration at `--opt-level none` instead of 23, the same as
+without the product. `(nth v (+ 1 (* 2 i)))` below the same bound goes from 85.4 to
+78.4.
+
+**Planned:** a scale that is an invariant but not a constant, and a product below a
+parameter bound, which would need the preheader to test the bound's range.
+
+#### 9.3.4 Region versioning on a fixnum test
+
+**Implemented (#513), integral pipeline:** `clojure_ir::version_fixnum_regions` runs
+before the counted-loop versioning. A checked operation tests the tag of each operand
+that may be a fixnum. Its slow path rejoins the code after it, so the next checked use
+of the same value tests the tag again. In `fib`, `(< n 2)`, `(- n 1)` and `(- n 2)` test
+`n` three times. An SSA value never changes, so a call or a state change between two
+uses does not invalidate its tag. The redundancy is the dominator-based kind of
+*Engineering a Compiler*, 2nd ed., §10.5.2, but only a path that no slow path joins
+keeps the fact. The pass therefore duplicates the region the first use dominates.
+
+A checked use of `v` is versioned when all of these hold:
+
+- `v` may be a fixnum and is not proven one;
+- the use dominates at least one other checked use of `v`, counting only uses whose
+  other operands are proven fixnums, such as `(- v 1)`. A use like `(< v w)` would still
+  test `w`, which does not pay for the test;
+- no edge leaves the region for a block that dominates the use: the test would run on
+  every iteration of a loop the region lies in, and §9.3.3 owns counted loops;
+- the use, the rest of its block and the blocks that block dominates hold at most 64
+  instructions, end in branches, returns or throws, and none is already versioned.
+
+The pass splits the block before the use and ends the head in a `Fixnum` type test of
+`v`. When the test holds, the region runs with `v' = v` first and `v'` in place of `v`.
+The SCCP proves `v'` a fixnum, so the region's checked operations on it lose their tag
+guards and may become exact. Otherwise, a copy of the region runs with `v'' = v`, which
+the SCCP proves not a fixnum, so running the pass again changes nothing. A value
+defined in the region is used only in the blocks it contains, by dominance, so no other
+block changes. A function grows by at most one copy of each block, and a function with
+`try` regions is left unchanged.
+
+The backend fuses a `Fixnum` type test used only by its block's branch into that branch
+(§9.3.3 uses it too): one tag-bit test and a conditional jump, without a boolean. For
+`(fib 25)`, the machine instructions go from 18.86 M to 16.67 M at `--opt-level none`
+and from 17.03 M to 15.46 M at `speed`, against `45addaf2`.
+
+#### 9.3.5 Short-circuit threading and loops versioned on unboxed invariants
+
+**Implemented (#1529), integral pipeline:** `clojure_ir::thread_jumps` runs after the
+scalar replacement, and `clojure_ir::version_invariant_reads` right after the
+double unboxing of §9.3.1. §9.4 extends that versioning to `count`.
+
+`or` and `and` lower to a join whose parameter receives either test's value and whose
+only work is a branch on it. The first test's value then has two uses, so the backend
+materializes it as a boolean, and the join tests it again. `thread_jumps` sends each
+edge into such a join to the join's targets:
+
+- a `Branch` that passes `x` becomes a `CondBranch` on `x` to the join's targets, the
+  *hoist a branch* transformation of the `Clean` pass of *Engineering a Compiler*, 2nd
+  ed., §10.2.2, with the join's parameter replaced by the edge's argument;
+- the edge of a `CondBranch` on `c` that passes `c` goes to the join's target for that
+  truth. This jump threading, which uses the truth the edge already knows, goes beyond
+  `Clean`.
+
+A join is a block other than the entry with no instructions, whose parameters only its
+branch uses, ending in a branch to other blocks. A join whose branch tests a value
+defined before it, such as the repeated test that threading an `or` leaves on the true
+edge of its first test, takes only the edges of a `CondBranch` on that same value: an
+unconditional branch into it stays. Threading then removes the blocks no edge reaches.
+The backend fuses a `DoubleCompare` used only by its block's branch into that branch, as
+it fuses checked comparisons: one `fcmp` flag and a conditional jump.
+
+`unbox_doubles` converts each operand of a double operation that is not a proven double
+right before the operation. In a loop, a value defined before it, such as a parameter,
+is then converted in every iteration: its tag, pointer and type tests and its load.
+`version_invariant_reads` versions each innermost loop that converts such an
+invariant, when the invariant's facts on entry admit a double. The loop needs a single
+preheader that enters its header by a branch, copyable terminators, and its values used
+after it only in blocks dominated by exits whose predecessors are all in the loop, as
+for §9.3.3. The loop holds at most 128 instructions.
+
+The preheader tests each invariant with a `Double` type test, the pointer guard and the
+`T_FLOAT` type byte. When every one holds, the block that enters the copy converts each
+invariant once, and the copy's conversions become copies of that double. Otherwise the
+original loop runs unchanged, so a fixnum, a ratio or a bigint invariant takes the
+original conversions, and a non-number throws where and as before. A versioned loop and
+its copy are never versioned again, and a function with `try` regions is left
+unchanged.
+
+For the `float` case of `benchmarks/lisp`, with its `mandel` loop over `^double`
+parameters, the machine instructions go from 485 M to 208 M at `--opt-level none` and
+from 430 M to 141 M at `speed`, against the build of §9.3.4.
+
 ### 9.4 Loop-invariant code motion
 
-LICM initially moves only pure, non-throwing, non-allocating operations whose operands
-dominate the loop header. It cannot move an operation across a `MaySafepoint`,
-`MayThrow`, state, I/O, or global-initialization boundary.
+LICM moves only pure, non-throwing, non-allocating operations whose operands dominate
+the loop header. It cannot move an operation across a `MaySafepoint`, `MayThrow`, state,
+I/O, or global-initialization boundary.
+
+**Measured, not implemented (#514):** on the integral pipeline, the only pure operations
+of an innermost loop with invariant operands, in `benchmarks/lisp` and
+`benchmarks/cormen`, are copies, which Cranelift already treats as aliases. Moving them
+changed no case's machine instructions beyond noise, so no pure-operation LICM pass
+exists. The invariant work that loops do repeat is a read that may throw, call or
+realize a sequence, which only a type test can make safe to move.
+
+**Implemented (#514), integral pipeline:** `clojure_ir::version_invariant_reads` of
+§9.3.5 also versions an innermost loop on `(count v)` of an invariant `v`, an
+`InlineOp::Count` whose facts on entry admit a vector. The preheader tests `v` with a
+`PersistentVector` type test, the `T_VEC` type byte. When it holds, the block that enters
+the copy counts `v` once, and the copy's counts of it become copies of that count: a
+persistent vector's count never changes. Otherwise the original loop runs, so a lazy
+sequence is still realized, and a value that `count` rejects still throws, at the same
+point. A value is tested for one type only: its first read in the loop, a conversion,
+a count or an index read, picks the test, and a later read that needs another type stays.
+For `05-knuth-morris-pratt` of `benchmarks/cormen`, which counts
+its text and pattern in every iteration, the machine instructions go from 46.05 M to
+38.71 M at `--opt-level none` and from 47.26 M to 39.71 M at `speed`, against the build of
+§9.3.5.
+
+**Implemented (#1532), integral pipeline:** the same versioning also takes `(nth v i)`
+of an invariant `v`, an `InlineOp::Nth` whose facts on entry admit a vector. Its index
+varies, so the read stays in the copy. There `v` is a header parameter, as a tested
+bound is in §9.3.3, so its vector fact holds in every iteration, and the read becomes an
+`InlineOp::VectorNth`. The backend then reads the vector without the pointer and type
+tests. After the SCCP, `propagate_facts` marks each such read whose index the facts
+prove a fixnum, and the backend also drops the index's tag test. The read keeps its
+bounds check and `cljn_nth` as its slow path, which throws on an index out of range.
+`verify_facts` rejects a `VectorNth` whose vector, or marked index, no fact justifies.
+`get` has no inline read, so it stays a runtime call.
+
+`(loop [i 0 acc 0] (if (< i (count v)) (recur (inc i) (+ acc (nth v i))) acc))` goes from
+76.4 to 59.4 machine instructions per iteration at `--opt-level none`, and
+`(nth v (+ 1 (* 2 i)))` below a constant bound of §9.3.3 goes from 78.4 to 64.4.
 
 ### 9.5 Inlining and interprocedural passes
 
@@ -1229,7 +1449,8 @@ be rewritten by this A/B gate.
   metrics.
 
 A run with throttling, checksum mismatch, non-zero status, missing case, or different
-scale is invalid rather than a pass.
+scale is invalid rather than a pass. A run whose recorded effective configuration does
+not match the requested profiles is refused before any sample is taken.
 
 ### 13.3 Promotion rules
 

@@ -3448,6 +3448,39 @@ static int test_host_objects_keep_slots_and_print(void) {
     return 0;
 }
 
+/* A deftype instance (#1387) keeps more fields than HOST_SLOTS in its own
+ * slots: each is read and written by index, and a value that only the last
+ * slot holds survives a full collection and, written after the instance aged,
+ * a minor one. */
+static int test_host_objects_hold_every_field_in_a_slot(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"a", "b", "c", "d", "e", "f", "g"};
+    Value wide = host_object_from(base, "user.Wide", fields, 7);
+    cljn_gc_set(base + 3, wide);
+    CHECK(host_slot_count((HostObject *)wide) == 7);
+    gc_disabled++;
+    Value only = cljn_cons(MK_FIX(42), EMPTY);
+    CHECK(cljn_host_object_set(wide, MK_FIX(6), only) == only);
+    gc_disabled--;
+    cljn_gc_force();
+    Value f = cljn_host_object_slot(wide, MK_FIX(5));
+    CHECK(obj_type(f) == T_STR && memcmp(((Str *)f)->data, "f", 1) == 0);
+    CHECK(cljn_host_object_slot(wide, MK_FIX(6)) == only);
+    CHECK(heap_alloc_bit(heap_slab_of((Obj *)only), heap_granule_of((Obj *)only)));
+    gc_disabled++;
+    Value young = cljn_cons(MK_FIX(7), EMPTY);
+    cljn_host_object_set(wide, MK_FIX(6), young);
+    gc_disabled--;
+    gc_collect();
+    CHECK(heap_alloc_bit(heap_slab_of((Obj *)young), heap_granule_of((Obj *)young)));
+    CHECK(FIX(cljn_first(cljn_host_object_slot(wide, MK_FIX(6)))) == 7);
+    const char *small[] = {"x"};
+    CHECK(host_slot_count((HostObject *)host_object_from(base, "user.Small", small, 1)) == HOST_SLOTS);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
 /* Readable printing (#350): strings quoted with JVM escapes and characters by
  * name under PRINT_READABLE; raw under PRINT_RAW; under PRINT_STR raw at the top
  * level and readable for collection elements, nil included. */
@@ -4809,6 +4842,7 @@ int main(void) {
     CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
+    CHECK(test_host_objects_hold_every_field_in_a_slot() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_char_and_short_arrays_are_native_arrays() == 0);
     CHECK(test_refs_have_the_ideref_type_key() == 0);

@@ -260,10 +260,11 @@ a ratio, keeps an `=` chain), `letfn` is `letfn*` over named `fn`s,
   implementation from the method table (#855).
 - accepts InputStream, byte array and Object array hints on deftype fields.
   They are stored as ordinary boxed references, as on the JVM (#820).
-- represents mutable deftype fields as traced reference cells retained by the
-  instance. Method reads load the cell on demand, and `set!` updates it in place.
-  Source closures capture a snapshot of the field value. Compiler-generated
-  exception thunks keep the cell so `finally` can observe a write (#761).
+- stores each deftype field in a slot of the instance, mutable fields included
+  ([ADR-0037](adr/0037-deftype-field-slots.md), #1387). A mutable field's method
+  binding holds the instance: reads load the slot on demand, and `set!` writes it
+  in place. Source closures capture a snapshot of the field value. Compiler-generated
+  exception thunks capture the instance so `finally` can observe a write (#761).
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
 - distinguishes primitives, direct calls, and indirect calls. Local and namespace

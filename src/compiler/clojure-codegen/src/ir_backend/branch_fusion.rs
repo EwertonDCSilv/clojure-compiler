@@ -9,6 +9,10 @@
 //! it, whose only use is the condition, and the fused branch swaps its
 //! targets.
 //!
+//! A fixnum type test of loop or region versioning (#1164, #513) fuses the
+//! same way: the branch tests the tag bit without a boolean; so does a
+//! double comparison, whose branch tests the `fcmp` flag (#1529).
+//!
 //! GC: the slow path stores the pending `SlowPathRootStore`s before the call,
 //! as the unfused comparison does; the fast path never allocates.
 
@@ -16,7 +20,9 @@ use super::scalar::{self, Operand};
 use crate::constants::{FALSEV, NIL};
 use crate::inline_double::double_condition;
 use crate::{CValue, FnGen};
-use clojure_ir::{BinaryOp, Block, Instruction, InstructionKind, Terminator, UnaryOp, ValueId};
+use clojure_ir::{
+    BinaryOp, Block, Instruction, InstructionKind, Terminator, TypeTestKind, UnaryOp, ValueId,
+};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{Block as ClBlock, BlockArg, InstBuilder};
 use std::collections::HashMap;
@@ -85,20 +91,68 @@ pub(super) fn fused_comparison<'b>(
     })
 }
 
-/// Whether `instruction` is a checked comparison.
+/// Whether `instruction` is a checked comparison, a fixnum type test or a
+/// double comparison.
 fn is_comparison(instruction: &Instruction) -> bool {
-    matches!(
-        instruction.kind,
-        InstructionKind::Binary { op, .. }
-            if !matches!(op, BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul)
-    )
+    match instruction.kind {
+        InstructionKind::Binary { op, .. } => {
+            !matches!(op, BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul)
+        }
+        InstructionKind::TypeTest { kind, .. } => kind == TypeTestKind::Fixnum,
+        InstructionKind::DoubleCompare { .. } => true,
+        _ => false,
+    }
+}
+
+/// Branches to `then` when the fused instruction `kind` holds on `operands`,
+/// its operands in order, else to `otherwise`. `None`, with nothing emitted,
+/// when `kind` is not one [`fused_comparison`] fuses.
+pub(super) fn branch_on(
+    generator: &mut FnGen<'_>,
+    kind: &InstructionKind,
+    operands: &[Operand],
+    then: Edge<'_>,
+    otherwise: Edge<'_>,
+) -> Option<()> {
+    match (kind, operands) {
+        (InstructionKind::Binary { op, .. }, [left, right]) => {
+            compare_branch(generator, *op, (*left, *right), then, otherwise)
+        }
+        (
+            InstructionKind::TypeTest {
+                kind: TypeTestKind::Fixnum,
+                ..
+            },
+            [operand],
+        ) => {
+            fixnum_branch(generator, *operand, then, otherwise);
+            Some(())
+        }
+        (InstructionKind::DoubleCompare { op, .. }, [left, right]) => {
+            let holds = super::double::holds(generator, *op, (left.value, right.value));
+            branch(generator, holds, then, otherwise);
+            Some(())
+        }
+        _ => None,
+    }
+}
+
+/// Branches to `then` when `operand` is a fixnum, else to `otherwise`: a jump
+/// for a fixnum-represented operand, a tag-bit test otherwise.
+fn fixnum_branch(generator: &mut FnGen<'_>, operand: Operand, then: Edge<'_>, otherwise: Edge<'_>) {
+    if operand.is_fixnum() {
+        generator.builder.ins().jump(then.0, then.1);
+        return;
+    }
+    let fixnum = generator.fix_guard(operand.value);
+    branch(generator, fixnum, then, otherwise);
 }
 
 /// Branches to `then` when the checked comparison `op` of `left` and `right`
 /// holds, else to `otherwise`. Without a fixnum proof, a non-fixnum operand
 /// takes the slow path, which branches on the truth of the runtime result.
 /// `None`, with nothing emitted, when `op` is not a comparison.
-pub(super) fn compare_branch(
+fn compare_branch(
     generator: &mut FnGen<'_>,
     op: BinaryOp,
     (left, right): (Operand, Operand),

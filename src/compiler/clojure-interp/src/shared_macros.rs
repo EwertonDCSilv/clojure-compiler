@@ -152,14 +152,37 @@ impl Interp {
         let expanded = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),
-            "fn" => destructure::expand_fn(name, args, span, &mut gensym),
+            "fn" => clojure_expand::prim_hints::expand_methods(name, args, span, &mut gensym),
             _ => return Ok(None),
         };
-        expanded.map_err(|diagnostic| {
-            let at = diagnostic.span.unwrap_or(span);
-            Control::Err(EvalError::at(diagnostic.message, at))
-        })
+        expanded.map_err(|diagnostic| expansion_error(diagnostic, span))
     }
+
+    /// The methods of `(defn args...)` with their `^long`/`^double` hints
+    /// coerced, the name tag included (#1530), or `None` when nothing
+    /// coerces.
+    ///
+    /// # Errors
+    ///
+    /// The E0118 diagnostic of a primitive method with more than four
+    /// parameters or a rest parameter.
+    pub(crate) fn primitive_defn_methods(
+        &mut self,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<Option<Vec<SForm>>, Control> {
+        let counter = self.gensym.clone();
+        let mut gensym = |prefix: &str| format!("{prefix}{}", counter.next());
+        clojure_expand::prim_hints::defn_methods(args, span, &mut gensym)
+            .map_err(|diagnostic| expansion_error(diagnostic, span))
+    }
+}
+
+/// The interpreter error of the expansion `diagnostic`, at its span or at
+/// `span`.
+fn expansion_error(diagnostic: clojure_diagnostics::Diagnostic, span: Span) -> Control {
+    let at = diagnostic.span.unwrap_or(span);
+    Control::Err(EvalError::at(diagnostic.message, at))
 }
 
 /// The error of a call to shared macro `name` with operands `args` that its

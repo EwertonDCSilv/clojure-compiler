@@ -1,0 +1,7 @@
+1 2 [1 2 3 4 2 :start [:f] "g"]
+[2 12] [1 2 3 4 12 :start [:f] "g"]
+20 [:in-try 20] [1 2 3 4 40 :in-try [:f] "g"]
+true [1 2 3 4 40 "renamed" [:f] "g"]
+true false true
+true true false
+600 19900 19900 [199 "b199" 199 {:i 199} 3 nil 199 (199)]

@@ -32,7 +32,10 @@
 //!
 //! INVARIANT: the record is per block, so control flow from another block,
 //! a loop header or an exception handler never inherits it, and the next
-//! call there flushes.
+//! call there flushes. The one exception is the IR backend (#511): a block
+//! whose incoming edges were all emitted carrying the same synchronized
+//! value inherits it through [`FnGen::inherit_synchronized_sp`], which seals
+//! the block and checks that the cached `gc_sp` resolves to that value.
 //!
 //! GC: the shadow-stack layout, the zeroed-slot invariant and the rule that the
 //! global `gc_sp` is current before any runtime call or generated callee are
@@ -206,10 +209,46 @@ impl FnGen<'_> {
         self.sp_global = self.builder.current_block().map(|block| (block, sp));
     }
 
+    /// The cached `gc_sp`, when the global is known to hold it in the
+    /// current block (#511): the state an IR edge carries to its target.
+    pub(crate) fn synchronized_sp(&mut self) -> Option<CValue> {
+        let variable = self.gc_sp_var?;
+        let (block, _) = self.sp_global?;
+        if self.builder.current_block() != Some(block) {
+            return None;
+        }
+        let sp = self.builder.use_var(variable);
+        self.global_sp_is(sp).then_some(sp)
+    }
+
+    /// At the entry of the current block, whose incoming edges are all
+    /// emitted and carried `sp`, seals the block and records that the global
+    /// holds `sp` if the cached `gc_sp` resolves to it there (#511).
+    ///
+    /// GC: a reload after a call on the way defines another value, so the
+    /// check rejects it and the next call flushes as before.
+    pub(crate) fn inherit_synchronized_sp(&mut self, sp: CValue) {
+        let (Some(variable), Some(block)) = (self.gc_sp_var, self.builder.current_block()) else {
+            return;
+        };
+        self.builder.seal_block(block);
+        self.record_global_sp(sp);
+        let current = self.builder.use_var(variable);
+        if !self.global_sp_is(current) {
+            self.sp_global = None;
+        }
+    }
+
     /// Whether the global `gc_sp` is known to hold `sp` in the current block.
+    /// Values are compared through their aliases: sealing a join whose
+    /// incoming edges carry one value aliases its block parameter to it.
     fn global_sp_is(&self, sp: CValue) -> bool {
-        let current = self.builder.current_block();
-        current.is_some() && self.sp_global == current.map(|block| (block, sp))
+        let Some((block, held)) = self.sp_global else {
+            return false;
+        };
+        let dfg = &self.builder.func.dfg;
+        self.builder.current_block() == Some(block)
+            && dfg.resolve_aliases(held) == dfg.resolve_aliases(sp)
     }
 
     /// `sp + delta`, folded into the constant of `sp` when an `iadd` of an

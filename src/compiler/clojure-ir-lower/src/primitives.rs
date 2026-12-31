@@ -193,6 +193,11 @@ pub(crate) enum Class {
     Pure,
     /// Inspects its arguments without allocating and may throw.
     Checked,
+    /// Also reads mutable heap state without allocating, such as a slot that
+    /// [`Class::Writes`] stores: it is not moved across a write (#1387).
+    Reads,
+    /// Writes mutable heap state through the barrier without allocating.
+    Writes,
     /// Computes from its arguments: allocates and may throw.
     Compute,
     /// Also reads or writes runtime state (builders, buffers, interning).
@@ -219,6 +224,16 @@ impl Class {
         match self {
             Self::Pure => (Effects::none(), ErrorClass::None),
             Self::Checked => (Effects::MAY_THROW, ErrorClass::Catchable),
+            Self::Reads => (
+                Effects::MAY_THROW.union(Effects::READS_STATE),
+                ErrorClass::Catchable,
+            ),
+            Self::Writes => (
+                Effects::MAY_THROW
+                    .union(Effects::READS_STATE)
+                    .union(Effects::WRITES_STATE),
+                ErrorClass::Catchable,
+            ),
             Self::Compute => (throws, ErrorClass::Catchable),
             Self::State => (state, ErrorClass::Catchable),
             Self::Io | Self::Calls => (every, ErrorClass::Catchable),

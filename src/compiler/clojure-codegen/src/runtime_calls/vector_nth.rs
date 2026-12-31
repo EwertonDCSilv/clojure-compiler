@@ -4,7 +4,8 @@
 //! A persistent or transient vector with an in-range fixnum index reads its
 //! shared tail/trie layout directly, and an ASCII string its byte. Every other
 //! case calls `cljn_nth`, which owns nil, capabilities, sequences, and the
-//! out-of-bounds error; that fallback can allocate.
+//! out-of-bounds error; that fallback can allocate. The IR backend also reads
+//! a proven vector without the pointer and type tests (#1532).
 //!
 //! INVARIANT: the type byte is read only after the pointer guard, and the
 //! count, tail, root, and shift fields only once the type is a vector layout.
@@ -66,6 +67,41 @@ impl FnGen<'_> {
         let sres = self.call2(self.rt.p_nth, coll, idx);
         self.builder.ins().jump(merge, &[sres.into()]);
 
+        self.builder.switch_to_block(merge);
+        self.builder.seal_block(merge);
+        self.builder.block_params(merge)[0]
+    }
+
+    /// `(nth coll idx)` of a `coll` that the IR proves a persistent vector
+    /// (#1532): the vector read inline without the pointer and type tests,
+    /// else `cljn_nth`, which owns the out-of-bounds error. With
+    /// `proven_index`, the IR also proves `idx` a fixnum, and its tag is not
+    /// tested.
+    ///
+    /// GC: the caller keeps both values rooted; the slow path stores the
+    /// pending slow-path roots of the IR backend first.
+    pub(crate) fn proven_vector_nth_values(
+        &mut self,
+        coll: CValue,
+        idx: CValue,
+        proven_index: bool,
+    ) -> CValue {
+        let vec_b = self.builder.create_block();
+        let slow_b = self.builder.create_block();
+        let merge = self.builder.create_block();
+        self.builder.append_block_param(merge, types::I64);
+        if proven_index {
+            self.builder.ins().jump(vec_b, &[]);
+        } else {
+            let tag = self.builder.ins().band_imm_s(idx, 1);
+            self.builder.ins().brif(tag, vec_b, &[], slow_b, &[]);
+        }
+        self.vector_read(vec_b, (coll, idx), slow_b, merge);
+        self.builder.switch_to_block(slow_b);
+        self.builder.seal_block(slow_b);
+        self.store_slow_path_roots();
+        let sres = self.call2(self.rt.p_nth, coll, idx);
+        self.builder.ins().jump(merge, &[sres.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
         self.builder.block_params(merge)[0]

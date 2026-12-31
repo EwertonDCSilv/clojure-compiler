@@ -1,7 +1,7 @@
 //! Catalog rows of the parameterized [`Prim`](clojure_analyzer::Prim)
 //! families: one exhaustive `match` per family operation enum.
 
-use super::Class::{Calls, Checked, Compute, Fatal, Io, Pure, State};
+use super::Class::{Calls, Checked, Compute, Fatal, Io, Pure, Reads, State, Writes};
 use super::{rt, shape, FastPath, PrimArity::*, PrimPath::*, Shape};
 use clojure_analyzer::{BuilderOp, HostObjectOp, PrintOp, QueryOp, RefOp, RegexOp, StringOp};
 
@@ -143,8 +143,10 @@ pub(super) fn host_object(op: HostObjectOp) -> Shape {
                 slow: &[],
             },
         ),
-        HostObjectOp::Slot => rt(Calls, 2, "cljn_host_object_slot"),
-        HostObjectOp::Set => rt(Calls, 3, "cljn_host_object_set"),
+        // Neither allocates (`noalloc` in abi.tsv); a deftype field read and
+        // its `set!` (#1387) keep their order through the state effects.
+        HostObjectOp::Slot => rt(Reads, 2, "cljn_host_object_slot"),
+        HostObjectOp::Set => rt(Writes, 3, "cljn_host_object_set"),
     }
 }
 

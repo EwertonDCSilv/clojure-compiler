@@ -9,6 +9,36 @@ tags.
 ## [Unreleased]
 
 ### Added
+- ADR-0037 (#1387): a compiled `deftype` keeps each field in a slot of its
+  instance, which may now have more than four slots, instead of a vector of
+  the fields in slot 0, and a mutable field is that slot instead of a
+  reference cell. A `reify` copied by `with-meta` follows the same layout.
+- `^long` and `^double` hints of `fn`, `defn` and `defn-` methods coerce the
+  arguments and the result as Clojure 1.12.5 does, on the direct and
+  integral pipelines and in the bootstrap interpreter (#1530): a `^double`
+  value is `(double x)`, a `^long` argument is range-checked as
+  `RT.longCast` (a character throws ClassCastException, a value out of range
+  IllegalArgumentException), and a `^long` result narrows as
+  `Number.longValue()`. A `defn` name or attribute-map tag is the result tag
+  of arities without their own. A method with a primitive hint and more than
+  four parameters or a rest parameter is E0118. The interpreter gains
+  `unchecked-long`, and its `long` and `double` throw the JVM's exceptions.
+- `benchmarks/cormen/compare-ir.sh --opt-level none|speed|speed-and-size`
+  runs both sides at the same Cranelift level and names it in the metadata
+  and the report labels (#495); `none` stays the default primary gate.
+  Before measuring, `analyze-ir-ab --check-metadata` compares each
+  compiler's effective `--print-build-config` with the request and refuses
+  the run when the opt level, IR mode or experiment differs from it, or
+  when the sides differ in IR pipeline, Cranelift level, JVM bridge or JDK
+  emulation. Unit tests also pin the refusal of a case missing a side, a
+  case with fewer pairs and a run without all 30 cases or seven pairs.
+- `memory_retention.rs` checks the peak resident set of the three #1472
+  programs that the earlier contracts did not cover (#1472): `reduce` over
+  `(filter odd? (range n))` in a function and in top-level code, and
+  closures called from a lazy `map` over that `filter`. Each runs with
+  5 M items on the direct and the integral pipeline, and with 1 M items
+  under `CLJN_GC_STRESS=1`, within 32 MiB. v0.0.5 peaked at 505 MB, 505 MB
+  and 579 MB on them; with #1509–#1514 they peak at about 5 MB.
 - `clojure-native build --print-build-config` prints the effective build
   configuration, as `key=value` lines: the IR pipeline, the IR mode, the
   experiment, the Cranelift level, the JVM bridge, the JDK emulation and the
@@ -416,6 +446,22 @@ tags.
   for byte identical (#1411).
 
 ### Fixed
+- In the bootstrap interpreter, a closure made in a `deftype` method keeps
+  the value a mutable field had when it was made, as on the JVM, and a local
+  that rebinds the receiver's name, such as `(catch Exception _ ...)` in a
+  method whose receiver is `_`, no longer changes the instance the fields are
+  read from (#1387).
+- `scripts/gc-write-barrier.py` names a runtime function declared with
+  `__attribute__((...))` after `static`, so `config/gc-write-inventory.tsv`
+  lists its stores under that function instead of `__attribute__` (#1387).
+- `tests/scripts/benchmark_build_config.py` passes inside a Git hook and no
+  longer commits to the repository being pushed (#1525). A hook exports
+  `GIT_DIR`, which `git -C` does not override, so its scratch repository's
+  `git init` and `git commit` went to that repository: under `pre-push`, two
+  of its tests failed and every run added empty `base` commits to the
+  current branch. The test now runs Git and the build-configuration helper
+  without the repository variables that `git rev-parse --local-env-vars`
+  names, and a new case runs the contracts with `GIT_DIR` set.
 - A conformance matrix that exports `CLJN_GC_STRESS=1` for every case no
   longer times out on the six cases too large for a collection at every
   safepoint (#1479). Before, `lazy-for-large`, `lazy-concat-family-large`,
@@ -552,6 +598,80 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- A `deftype` field read is one non-allocating runtime call on its slot, and
+  a mutable field read or `set!` no longer goes through a reference cell
+  (#1387); on the integral pipeline neither is a safepoint. rewrite-clj's
+  24 extreme cases run 3.1% to 17.9% fewer instructions on the default
+  pipeline, and a `read-char` loop over a `StringReader` deftype 17.2% fewer
+  on the direct pipeline and 20.1% fewer on the integral one.
+- A `^double` parameter is converted once at the method entry on the
+  integral pipeline and is then a proven double, so the arithmetic on it
+  runs unboxed; a `(double x)` whose result escapes keeps its call and
+  allocates no box (#1530).
+- On the integral pipeline, `(nth v i)` of a vector defined before an innermost
+  loop runs in the loop's vector copy without the pointer and type tests of `v`.
+  Where the index is proven a fixnum, the copy also drops its tag test (#1532).
+  The read keeps its bounds check, so an index out of range still throws, and
+  any other value takes the original loop.
+  `(loop [i 0 acc 0] (if (< i (count v)) (recur (inc i) (+ acc (nth v i))) acc))`
+  goes from 76.4 to 59.4 machine instructions per iteration at the default
+  `--opt-level none`.
+- On the integral pipeline, a product `(* k i)` of a loop counter by a fixnum
+  constant becomes a loop parameter that grows by `k` times the counter's step,
+  so the loop no longer multiplies (#1528). The SCCP keeps the relation between
+  the two parameters, so the parameter's sum carries no overflow check. This
+  applies only where the loop's bound proves the product a fixnum, such as a
+  constant bound. `(loop [i 0 s 0] (if (< i 50000) (recur (inc i) (+ s (* 2 i))) s))`
+  goes from 23 to 13 machine instructions per iteration at the default
+  `--opt-level none`, and `(nth v (+ 1 (* 2 i)))` below the same bound from
+  85.4 to 78.4.
+- On the integral pipeline, an innermost loop that counts a vector defined
+  before it, such as `(< i (count v))` on a parameter, gets a copy that the
+  preheader enters when the value is a persistent vector: the copy counts it
+  once instead of in every iteration (#514). Any other value takes the
+  original loop, so a lazy sequence is still realized and a value `count`
+  rejects still throws where it did. `05-knuth-morris-pratt` of
+  `benchmarks/cormen` goes from 46.05 M to 38.71 M machine instructions at
+  the default `--opt-level none` and from 47.26 M to 39.71 M at `speed`.
+- The integral pipeline sends the edges into an `or` or `and` join straight to
+  its branch's targets, so the tests branch directly instead of materializing a
+  boolean that the join tests again, and a double comparison fuses into its
+  branch (#1529). A loop that converts a value defined before it to a double,
+  such as a `^double` parameter, gets a copy that the preheader enters when the
+  value is a boxed double: the copy converts it once, instead of testing its
+  tag and type and loading it in every iteration. Fixnum, ratio and bigint
+  values take the original loop, and a non-number throws as before. The `float`
+  case of `benchmarks/lisp` goes from 485 M to 208 M machine instructions at the
+  default `--opt-level none` and from 430 M to 141 M at `speed`.
+- The integral pipeline tests a value's fixnum tag once for all the checked
+  operations its first checked use dominates, when at least two of them have
+  no other unproven operand (#513). It splits the block
+  before that use, and the dominated region runs in a version where the value
+  is proven a fixnum, without tag guards, and in a copy where it is not. The
+  region holds at most 64 instructions, and no block is versioned twice. The
+  fixnum test fuses into its branch as one tag-bit test. `(fib 25)` goes from
+  18.86 M to 16.67 M machine instructions at the default `--opt-level none`
+  and from 17.03 M to 15.46 M at `speed`.
+- The integral pipeline versions counted loops whose bound or start is not
+  proven a fixnum, such as a parameter (#1164). The preheader tests those
+  values' fixnum tag, and when they are fixnums a copy of the loop runs in
+  which the SCCP bounds the counter, so `inc`, `dec`, `+ k` and `- k` on it
+  run without overflow check or slow path; otherwise the original loop runs.
+  Checked arithmetic whose result the facts keep a fixnum is exact on every
+  loop, and a checked operation with one proven fixnum operand tests only the
+  other one's tag. `(loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc i))
+  acc))` goes from 34 to 18 machine instructions per iteration at the default
+  `--opt-level none` and from 34 to 12 at `speed`; the accumulator stays
+  checked.
+- On the integral pipeline, a call after a branch, at a join or at a method
+  entry no longer stores `gc_sp` when the global already holds the cached
+  value (#511). The elision of #483 was per block, so the first call of
+  every block stored `gc_sp` again, even right after the entry's load or a
+  previous call's reload. Each IR edge now records whether the global is
+  synchronized at its jump, and a block whose incoming edges were all
+  emitted with the same value inherits it, as do the blocks of the arity
+  dispatch chain. A push, a join of two different reloads and a loop
+  header, whose back edge is emitted later, keep their store.
 - Publish the ten-round Native × JVM and Protobuf HTTP measurements of
   compiler `68ba56e` (2026-12-30, `make pre-release-check`, APROVADO), with 980
   matching checksums and updated provenance, charts, the individual production

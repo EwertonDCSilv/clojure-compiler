@@ -1,4 +1,5 @@
 define	00_types.c	gc_card_mark	local
+define	00_types.c	host_slot_count	local
 define	00_types.c	jvm_hooks	local
 define	00_types.c	num_unbyte	local
 define	02_internal.c	dyn_vars	local
@@ -85,6 +86,7 @@ define	10_gc.c	gc_lazy_class	local
 define	10_gc.c	gc_mark	local
 define	10_gc.c	gc_mark_consts	local
 define	10_gc.c	gc_mark_globals	local
+define	10_gc.c	gc_mark_host_wide	local
 define	10_gc.c	gc_mark_old	local
 define	10_gc.c	gc_mark_plain	local
 define	10_gc.c	gc_mark_roots	local
@@ -1065,6 +1067,7 @@ define	98_host_objects.c	host_lazy_force_nested	local
 define	98_host_objects.c	host_lazy_p	local
 define	98_host_objects.c	host_object_array_items	local
 define	98_host_objects.c	host_object_array_p	local
+define	98_host_objects.c	host_object_new_wide	local
 define	98_host_objects.c	host_object_require	local
 define	98_host_objects.c	host_queue_conj	local
 define	98_host_objects.c	host_queue_items	local
@@ -1076,6 +1079,7 @@ define	98_host_objects.c	host_same_value_class	local
 define	98_host_objects.c	host_seq_cell	local
 define	98_host_objects.c	host_seq_pending	local
 define	98_host_objects.c	host_seq_value	local
+define	98_host_objects.c	host_slot_index_p	local
 define	98_host_objects.c	host_tagged_p	local
 define	98_host_objects.c	host_url_p	local
 define	98_host_objects.c	host_uuid_p	local
@@ -1524,6 +1528,7 @@ require	105_class_hierarchy.c	60_records_and_dispatch.c	cljn_type_key
 require	105_class_hierarchy.c	60_records_and_dispatch.c	method_table
 require	105_class_hierarchy.c	80_core_operations.c	b2v
 require	10_gc.c	00_types.c	gc_card_mark
+require	10_gc.c	00_types.c	host_slot_count
 require	10_gc.c	00_types.c	jvm_hooks
 require	10_gc.c	02_internal.c	gc_disabled
 require	10_gc.c	100_exceptions.c	gc_mark_exceptions
@@ -2285,6 +2290,7 @@ require	97_string_builder.c	95_strings.c	str_lead_units
 require	97_string_builder.c	95_strings.c	str_require
 require	97_string_builder.c	95_strings.c	str_surrogate
 require	98_host_objects.c	00_types.c	gc_card_mark
+require	98_host_objects.c	00_types.c	host_slot_count
 require	98_host_objects.c	00_types.c	jvm_hooks
 require	98_host_objects.c	02_internal.c	gc_disabled
 require	98_host_objects.c	100_exceptions.c	call_fn0

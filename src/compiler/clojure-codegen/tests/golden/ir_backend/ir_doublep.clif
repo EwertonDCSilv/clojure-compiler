@@ -1,0 +1,62 @@
+function u0:0(i64, i64, i64) -> i64 system_v {
+    gv0 = symbol userextname0
+    gv1 = symbol userextname2
+    gv2 = symbol colocated userextname3
+    sig0 = () system_v
+    sig1 = (i64, i64, i64) system_v
+    fn0 = colocated u0:99 sig0
+    fn1 = colocated u0:47 sig1
+
+block0(v0: i64, v1: i64, v2: i64):
+    jump block2
+
+block1 cold:
+    call fn0()
+    jump block2
+
+block2:
+    v7 = symbol_value.i64 gv1
+    v8 = load.i64 notrap aligned v7
+    v33 -> v8
+    v10 = iconst.i64 1
+    v11 = icmp.i64 eq v1, v10  ; v10 = 1
+    brif v11, block4, block5
+
+block4:
+    v12 = load.i64 notrap aligned v2
+    jump block3(v12)
+
+block5:
+    v13 = symbol_value.i64 gv2
+    v14 = iconst.i64 10
+    call fn1(v1, v13, v14)  ; v14 = 10
+    v15 = symbol_value.i64 gv1
+    v16 = load.i64 notrap aligned v15
+    v17 = iconst.i64 2
+    return v17  ; v17 = 2
+
+block3(v9: i64):
+    v19 = iconst.i8 0
+    v20 = iconst.i64 7
+    v21 = band v9, v20  ; v20 = 7
+    v22 = iconst.i64 0
+    v23 = icmp eq v21, v22  ; v22 = 0
+    v24 = iconst.i64 0
+    v25 = icmp ne v9, v24  ; v24 = 0
+    v26 = band v23, v25
+    brif v26, block6, block7(v19)  ; v19 = 0
+
+block6:
+    v27 = load.i8 notrap aligned v9
+    v28 = iconst.i8 23
+    v29 = icmp eq v27, v28  ; v28 = 23
+    jump block7(v29)
+
+block7(v18: i8):
+    v30 = iconst.i64 10
+    v31 = iconst.i64 6
+    v32 = select v18, v30, v31  ; v30 = 10, v31 = 6
+    v34 = symbol_value.i64 gv1
+    store.i64 notrap aligned v8, v34
+    return v32
+}

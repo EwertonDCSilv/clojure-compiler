@@ -22,10 +22,10 @@ fragments outside it refer to, which a module boundary must expose or root.
 
 | Fragment | Defines | Exported | Refers to | Platform libraries |
 | --- | ---: | ---: | --- | --- |
-| `00_types.c` | 3 | 0 | — | — |
+| `00_types.c` | 4 | 0 | — | — |
 | `01_abi.c` | 0 | 0 | — | — |
 | `02_internal.c` | 5 | 0 | `90_print.c` (1) | — |
-| `10_gc.c` | 64 | 13 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (1), `102_stack_guard.c` (1), `11_gc_heap.c` (5), `12_gc_generations.c` (4), `20_values_and_functions.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `90_print.c` (1), `98_host_objects.c` (2) | libc.so.6 (10), libgcc (1) |
+| `10_gc.c` | 65 | 13 | `00_types.c` (3), `02_internal.c` (1), `100_exceptions.c` (1), `102_stack_guard.c` (1), `11_gc_heap.c` (5), `12_gc_generations.c` (4), `20_values_and_functions.c` (1), `60_records_and_dispatch.c` (1), `85_writers.c` (1), `90_print.c` (1), `98_host_objects.c` (2) | libc.so.6 (10), libgcc (1) |
 | `11_gc_heap.c` | 30 | 0 | `10_gc.c` (5) | libc.so.6 (4), libgcc (1) |
 | `12_gc_generations.c` | 27 | 0 | `10_gc.c` (16), `11_gc_heap.c` (10) | libc.so.6 (4) |
 | `20_values_and_functions.c` | 41 | 16 | `00_types.c` (1), `02_internal.c` (1), `100_exceptions.c` (5), `10_gc.c` (9), `11_gc_heap.c` (1), `30_vector.c` (1), `40_hash_collections.c` (1), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (4), `83_sequence_operations.c` (4), `86_hasheq.c` (1), `95_strings.c` (1), `98_host_objects.c` (8) | libc.so.6 (10) |
@@ -52,7 +52,7 @@ fragments outside it refer to, which a module boundary must expose or root.
 | `90_print.c` | 50 | 10 | `00_types.c` (2), `02_internal.c` (2), `100_exceptions.c` (1), `10_gc.c` (8), `20_values_and_functions.c` (1), `29_bigdec.c` (2), `30_vector.c` (2), `60_records_and_dispatch.c` (5), `80_core_operations.c` (2), `85_writers.c` (3), `89_double_text.c` (2), `95_strings.c` (1), `98_host_objects.c` (9) | libc.so.6 (6), libgcc (1) |
 | `95_strings.c` | 41 | 10 | `02_internal.c` (1), `100_exceptions.c` (1), `10_gc.c` (7), `20_values_and_functions.c` (2), `29_bigdec.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `90_print.c` (2) | libc.so.6 (10) |
 | `97_string_builder.c` | 15 | 8 | `10_gc.c` (3), `20_values_and_functions.c` (1), `80_core_operations.c` (1), `85_writers.c` (3), `95_strings.c` (6) | libc.so.6 (5) |
-| `98_host_objects.c` | 55 | 8 | `00_types.c` (2), `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (3), `30_vector.c` (2), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (5), `83_sequence_operations.c` (1), `90_print.c` (3), `99_lazy_filter.c` (3) | libc.so.6 (6) |
+| `98_host_objects.c` | 57 | 8 | `00_types.c` (3), `02_internal.c` (1), `100_exceptions.c` (2), `10_gc.c` (8), `20_values_and_functions.c` (3), `30_vector.c` (2), `42_hash_maps.c` (2), `50_sorted_collections.c` (1), `60_records_and_dispatch.c` (1), `80_core_operations.c` (5), `83_sequence_operations.c` (1), `90_print.c` (3), `99_lazy_filter.c` (3) | libc.so.6 (6) |
 | `99_lazy_filter.c` | 7 | 2 | `100_exceptions.c` (1), `10_gc.c` (6), `20_values_and_functions.c` (3), `80_core_operations.c` (1), `83_sequence_operations.c` (3) | libc.so.6 (1) |
 | `99_regex_syntax.c` | 30 | 0 | `85_writers.c` (1) | libc.so.6 (3) |
 | `99_regex_parse.c` | 15 | 0 | `99_regex_syntax.c` (9) | libc.so.6 (1) |

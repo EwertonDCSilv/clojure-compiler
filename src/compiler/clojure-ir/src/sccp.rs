@@ -20,12 +20,17 @@
 //! comparisons, negation and type tests compute theirs from their operands, so
 //! [`crate::verify_facts`] can check a representation narrowed from them.
 //!
+//! A derived induction of [`crate::sccp_induction`], a parameter `j` that is
+//! always `k` times a counter parameter `i`, is narrowed with `i` in every
+//! overlay that narrows `i` (#1528).
+//!
 //! Termination: an instruction's fact only grows (each result joins its old
 //! fact), and a block parameter widens its interval after [`WIDEN_AFTER`]
 //! changes (§9.3.6), so every fact climbs a finite chain. The round limit
 //! [`MAX_ROUNDS`] is a defensive bound; reaching it gives no facts.
 
 use crate::facts::{Fact, TypeSet};
+use crate::sccp_induction::{derived_inductions, refine as refine_derived, Derived};
 use crate::sccp_transfer::{
     binary, comparison_refinement, constant_fact, declared, tested_classes, truth_refinement,
     type_test, unary, Side,
@@ -132,6 +137,9 @@ struct Engine<'f> {
     definitions: BTreeMap<ValueId, &'f InstructionKind>,
     incoming: BTreeMap<BlockId, Vec<Incoming>>,
     changes: BTreeMap<ValueId, u32>,
+    /// The derived inductions of the function, which an overlay narrows
+    /// with their counters.
+    derived: Vec<Derived>,
     facts: Facts,
 }
 
@@ -144,11 +152,13 @@ impl<'f> Engine<'f> {
             .flat_map(|block| &block.instructions)
             .filter_map(|instruction| instruction.result.map(|value| (value, &instruction.kind)))
             .collect();
+        let derived = derived_inductions(function, &definitions);
         Self {
             function,
             definitions,
             incoming: incoming_edges(function),
             changes: BTreeMap::new(),
+            derived,
             facts: Facts::default(),
         }
     }
@@ -281,6 +291,15 @@ impl<'f> Engine<'f> {
             .unwrap_or_default();
         for value in self.refined_values(edge.from) {
             overlay.insert(value, self.edge_fact(edge, value));
+        }
+        for derived in &self.derived {
+            if let Some(counter) = overlay.get(&derived.counter).copied() {
+                let fact = overlay
+                    .get(&derived.value)
+                    .copied()
+                    .unwrap_or_else(|| self.lookup(edge.from, derived.value));
+                overlay.insert(derived.value, refine_derived(*derived, counter, fact));
+            }
         }
         overlay
     }
