@@ -9,6 +9,13 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `memory_retention.rs` checks the peak resident set of the three #1472
+  programs that the earlier contracts did not cover (#1472): `reduce` over
+  `(filter odd? (range n))` in a function and in top-level code, and
+  closures called from a lazy `map` over that `filter`. Each runs with
+  5 M items on the direct and the integral pipeline, and with 1 M items
+  under `CLJN_GC_STRESS=1`, within 32 MiB. v0.0.5 peaked at 505 MB, 505 MB
+  and 579 MB on them; with #1509–#1514 they peak at about 5 MB.
 - `clojure-native build --print-build-config` prints the effective build
   configuration, as `key=value` lines: the IR pipeline, the IR mode, the
   experiment, the Cranelift level, the JVM bridge, the JDK emulation and the

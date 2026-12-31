@@ -151,6 +151,49 @@ fn reduce_does_not_retain_the_head_of_the_folded_seq() {
     assert_constant_memory("reduce", body, prefix_sum);
 }
 
+/// Sum of the odd items of `0..n`.
+fn odd_sum(n: u64) -> String {
+    (1..n).step_by(2).sum::<u64>().to_string()
+}
+
+/// `reduce` over a lazy `filter` of a finite `range`, inside a function: the
+/// first program of #1472, which peaked at 505 MB with 5 M items.
+#[test]
+fn reduce_over_a_filtered_range_runs_in_constant_memory() {
+    let body = "(defn walk [n] (reduce + (filter odd? (range n))))";
+    assert_constant_memory("filtered-range", body, odd_sum);
+}
+
+/// The same fold written in top-level code: `walk` is a macro, so the fold
+/// expands in the top-level `let` that the harness evaluates, where #1472
+/// measured the same 505 MB.
+#[test]
+fn a_top_level_reduce_over_a_filtered_range_runs_in_constant_memory() {
+    let body = "(defmacro walk [n] `(reduce + (filter odd? (range ~n))))";
+    assert_constant_memory("top-level", body, odd_sum);
+}
+
+/// Sum over the odd `i` of `0..n` of `i + (i mod 16)`, what the closures of
+/// [`closures_mapped_over_a_filtered_range_run_in_constant_memory`] add.
+fn closure_sum(n: u64) -> String {
+    (1..n)
+        .step_by(2)
+        .map(|i| i + i % 16)
+        .sum::<u64>()
+        .to_string()
+}
+
+/// Closures called from a lazy `map` over a lazy `filter`, folded by
+/// `reduce`: `e11_closures_lazy` of #1472, which peaked at 578 MB on both
+/// pipelines while the JVM ran it in 118 MB.
+#[test]
+fn closures_mapped_over_a_filtered_range_run_in_constant_memory() {
+    let body = "(defn walk [n]\n  \
+                (let [fs (mapv (fn [k] (fn [x] (+ x k))) (range 16))]\n    \
+                (reduce + (map (fn [i] ((nth fs (mod i 16)) i)) (filter odd? (range n))))))";
+    assert_constant_memory("closures", body, closure_sum);
+}
+
 /// A local read after a loop or a call that is not in tail position, or read
 /// by the body of a loop in tail position, stays rooted: under GC stress its
 /// value survives every collection.
