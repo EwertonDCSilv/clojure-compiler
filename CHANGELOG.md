@@ -576,6 +576,15 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The integral pipeline tests a value's fixnum tag once for all the checked
+  operations its first checked use dominates, when at least two of them have
+  no other unproven operand (#513). It splits the block
+  before that use, and the dominated region runs in a version where the value
+  is proven a fixnum, without tag guards, and in a copy where it is not. The
+  region holds at most 64 instructions, and no block is versioned twice. The
+  fixnum test fuses into its branch as one tag-bit test. `(fib 25)` goes from
+  18.86 M to 16.67 M machine instructions at the default `--opt-level none`
+  and from 17.03 M to 15.46 M at `speed`.
 - The integral pipeline versions counted loops whose bound or start is not
   proven a fixnum, such as a parameter (#1164). The preheader tests those
   values' fixnum tag, and when they are fixnums a copy of the loop runs in

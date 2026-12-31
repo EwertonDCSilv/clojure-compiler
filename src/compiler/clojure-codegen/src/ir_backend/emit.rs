@@ -169,22 +169,22 @@ impl<'f> Emitter<'_, 'f> {
         fusion: &branch_fusion::Fusion<'_>,
         terminator: &Terminator,
     ) -> Result<(), Diagnostics> {
-        let (
-            InstructionKind::Binary { op, left, right },
-            Terminator::CondBranch {
-                then_target,
-                then_arguments,
-                else_target,
-                else_arguments,
-                ..
-            },
-        ) = (&fusion.comparison.kind, terminator)
+        let Terminator::CondBranch {
+            then_target,
+            then_arguments,
+            else_target,
+            else_arguments,
+            ..
+        } = terminator
         else {
-            return Err(internal(
-                "fusão de comparação fora de um CondBranch".to_owned(),
-            ));
+            return Err(internal("fusão fora de um CondBranch".to_owned()));
         };
-        let operands = (self.operand(*left)?, self.operand(*right)?);
+        let kind = &fusion.comparison.kind;
+        let operands: Vec<Operand> = kind
+            .operands()
+            .into_iter()
+            .map(|value| self.operand(value))
+            .collect::<Result<_, _>>()?;
         let (then_block, then_values) = self.edge(*then_target, then_arguments)?;
         let (else_block, else_values) = self.edge(*else_target, else_arguments)?;
         let mut then = (then_block, then_values.as_slice());
@@ -192,8 +192,8 @@ impl<'f> Emitter<'_, 'f> {
         if fusion.negated {
             std::mem::swap(&mut then, &mut otherwise);
         }
-        branch_fusion::compare_branch(&mut self.generator, *op, operands, then, otherwise)
-            .ok_or_else(|| internal(format!("{op:?} não é comparação")))?;
+        branch_fusion::branch_on(&mut self.generator, kind, &operands, then, otherwise)
+            .ok_or_else(|| internal(format!("{kind:?} não se funde ao desvio")))?;
         // GC: a fused comparison of proven fixnums has no slow path to
         // store the pending slow-path roots on.
         self.generator.slow_path_roots.clear();

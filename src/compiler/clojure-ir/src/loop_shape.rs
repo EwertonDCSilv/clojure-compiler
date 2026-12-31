@@ -90,8 +90,9 @@ pub(crate) fn counted_loops(
 }
 
 /// The reachable blocks of a function with their predecessors and dominators.
-struct Cfg<'f> {
-    function: &'f Function,
+pub(crate) struct Cfg<'f> {
+    /// The function.
+    pub(crate) function: &'f Function,
     blocks: BTreeMap<BlockId, &'f Block>,
     predecessors: BTreeMap<BlockId, BTreeSet<BlockId>>,
     dominators: BTreeMap<BlockId, BTreeSet<BlockId>>,
@@ -99,7 +100,7 @@ struct Cfg<'f> {
 
 impl<'f> Cfg<'f> {
     /// The CFG of `function`; `None` when it has an edge to a missing block.
-    fn new(function: &'f Function) -> Option<Self> {
+    pub(crate) fn new(function: &'f Function) -> Option<Self> {
         let blocks: BTreeMap<BlockId, &Block> = function
             .blocks
             .iter()
@@ -121,7 +122,7 @@ impl<'f> Cfg<'f> {
     }
 
     /// Whether `by` dominates `block`.
-    fn dominates(&self, by: BlockId, block: BlockId) -> bool {
+    pub(crate) fn dominates(&self, by: BlockId, block: BlockId) -> bool {
         self.dominators
             .get(&block)
             .is_some_and(|set| set.contains(&by))
@@ -155,8 +156,8 @@ impl<'f> Cfg<'f> {
         body
     }
 
-    /// The blocks `block` dominates.
-    fn region(&self, block: BlockId) -> BTreeSet<BlockId> {
+    /// The blocks `block` dominates, itself included.
+    pub(crate) fn region(&self, block: BlockId) -> BTreeSet<BlockId> {
         self.dominators
             .iter()
             .filter(|(_, set)| set.contains(&block))

@@ -3,8 +3,8 @@
 //!
 //! The check runs on a verified function before any emission and returns it
 //! rewritten with its fresh tuples and records replaced by their values
-//! (#1176), with its unboxed doubles (#1488), with its counted loops
-//! versioned on a fixnum test (#1164), with its SCCP facts (#1163), and with
+//! (#1176), with its unboxed doubles (#1488), with its regions (#513) and
+//! counted loops (#1164) versioned on a fixnum test, with its SCCP facts (#1163), and with
 //! its root plan
 //! ([`roots::plan`]), so the emitter may rely on it: every
 //! instruction and terminator it meets is in the subset, every runtime call
@@ -39,6 +39,7 @@ pub(super) fn check(
     let mut function = function.clone();
     clojure_ir::replace_scalars(&mut function, pool, factories);
     clojure_ir::unbox_doubles(&mut function, pool);
+    clojure_ir::version_fixnum_regions(&mut function);
     clojure_ir::version_counted_loops(&mut function);
     apply_facts(&mut function)?;
     roots::plan(&function)

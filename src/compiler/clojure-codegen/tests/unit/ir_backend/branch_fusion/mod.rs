@@ -95,3 +95,38 @@ fn a_negated_comparison_is_fused_with_swapped_targets() {
         );
     }
 }
+
+/// A fixnum type test used only by the branch is fused (#513), so the
+/// branch tests the tag bit without a boolean; another type test is not.
+#[test]
+fn a_fixnum_type_test_used_once_by_the_branch_is_fused() {
+    for (kind, fused) in [
+        (clojure_ir::TypeTestKind::Fixnum, true),
+        (clojure_ir::TypeTestKind::Map, false),
+    ] {
+        let mut builder = FunctionBuilder::new("h");
+        let value = builder.add_entry_parameter(Representation::UnknownTagged);
+        let test = builder.append(
+            InstructionKind::TypeTest { kind, value },
+            Representation::BooleanImmediate,
+            Effects::none(),
+            None,
+        );
+        let (then, otherwise) = (builder.create_block(&[]), builder.create_block(&[]));
+        builder.terminate(Terminator::CondBranch {
+            condition: test,
+            then_target: then,
+            then_arguments: Vec::new(),
+            else_target: otherwise,
+            else_arguments: Vec::new(),
+        });
+        for block in [then, otherwise] {
+            builder.switch_to_block(block);
+            builder.terminate(Terminator::Return(value));
+        }
+        let function = builder.finish();
+        let uses = use_counts(&function.blocks);
+        let fusion = fused_comparison(&function.blocks[0], &uses);
+        assert_eq!(fusion.is_some(), fused, "{kind:?}");
+    }
+}

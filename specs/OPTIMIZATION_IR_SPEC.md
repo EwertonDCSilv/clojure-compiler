@@ -188,9 +188,10 @@ harness configuration, so the help does not list it and no default changes:
   `--ir-opt safe` included;
 - `integral` lowers the whole program, compiled core included, with
   `clojure-ir-lower` and compiles the module with `compile_ir_program`. The backend
-  runs four passes on each function before its root plan, in this order:
+  runs five passes on each function before its root plan, in this order:
   - the scalar replacement of §9.3.2 (#1176);
   - the unboxed doubles of §9.3.1 (#1488);
+  - the region versioning of §9.3.4 (#513);
   - the counted-loop versioning of §9.3.3 (#1164);
   - the SCCP fact propagation of §9.3 (#1163). A lowering failure is the build error `E0120`
   (`modo IR integral: …`), and no object is written; there is no fallback to the
@@ -1094,10 +1095,47 @@ Versioning applies only when the outcome pays off and the transformation is simp
 
 In `(loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc i)) acc))`, the accumulator
 stays checked, but its guard tests only its own tag. The loop runs 18 machine
-instructions per iteration at `--opt-level none` and 12 at `speed`. At `45addaf2` it
-ran 34 at both levels. The direct pipeline runs it in 44 and 39.
+instructions per iteration at `--opt-level none` and 11 at `speed`, 12 before the
+fused fixnum test of §9.3.4. At `45addaf2` it ran 34 at both levels. The direct
+pipeline runs it in 44 and 39.
 
 **Planned:** strength reduction of indices derived from the counter (#1528).
+
+#### 9.3.4 Region versioning on a fixnum test
+
+**Implemented (#513), integral pipeline:** `clojure_ir::version_fixnum_regions` runs
+before the counted-loop versioning. A checked operation tests the tag of each operand
+that may be a fixnum. Its slow path rejoins the code after it, so the next checked use
+of the same value tests the tag again. In `fib`, `(< n 2)`, `(- n 1)` and `(- n 2)` test
+`n` three times. An SSA value never changes, so a call or a state change between two
+uses does not invalidate its tag. The redundancy is the dominator-based kind of
+*Engineering a Compiler*, 2nd ed., §10.5.2, but only a path that no slow path joins
+keeps the fact. The pass therefore duplicates the region the first use dominates.
+
+A checked use of `v` is versioned when all of these hold:
+
+- `v` may be a fixnum and is not proven one;
+- the use dominates at least one other checked use of `v`, counting only uses whose
+  other operands are proven fixnums, such as `(- v 1)`. A use like `(< v w)` would still
+  test `w`, which does not pay for the test;
+- no edge leaves the region for a block that dominates the use: the test would run on
+  every iteration of a loop the region lies in, and §9.3.3 owns counted loops;
+- the use, the rest of its block and the blocks that block dominates hold at most 64
+  instructions, end in branches, returns or throws, and none is already versioned.
+
+The pass splits the block before the use and ends the head in a `Fixnum` type test of
+`v`. When the test holds, the region runs with `v' = v` first and `v'` in place of `v`.
+The SCCP proves `v'` a fixnum, so the region's checked operations on it lose their tag
+guards and may become exact. Otherwise, a copy of the region runs with `v'' = v`, which
+the SCCP proves not a fixnum, so running the pass again changes nothing. A value
+defined in the region is used only in the blocks it contains, by dominance, so no other
+block changes. A function grows by at most one copy of each block, and a function with
+`try` regions is left unchanged.
+
+The backend fuses a `Fixnum` type test used only by its block's branch into that branch
+(§9.3.3 uses it too): one tag-bit test and a conditional jump, without a boolean. For
+`(fib 25)`, the machine instructions go from 18.86 M to 16.67 M at `--opt-level none`
+and from 17.03 M to 15.46 M at `speed`, against `45addaf2`.
 
 ### 9.4 Loop-invariant code motion
 
