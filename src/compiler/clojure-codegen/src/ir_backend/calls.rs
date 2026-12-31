@@ -100,6 +100,9 @@ pub(super) fn inline(
         }
         (InlineOp::Count, [value]) => generator.count_values(*value),
         (InlineOp::Nth, [coll, idx]) => generator.nth_values(*coll, *idx),
+        (InlineOp::VectorNth { proven_index }, [coll, idx]) => {
+            generator.proven_vector_nth_values(*coll, *idx, proven_index)
+        }
         (InlineOp::IsZero, [value]) => generator.zero_values(*value),
         _ => return None,
     })

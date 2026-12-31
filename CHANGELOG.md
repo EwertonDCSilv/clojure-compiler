@@ -576,6 +576,14 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, `(nth v i)` of a vector defined before an innermost
+  loop runs in the loop's vector copy without the pointer and type tests of `v`.
+  Where the index is proven a fixnum, the copy also drops its tag test (#1532).
+  The read keeps its bounds check, so an index out of range still throws, and
+  any other value takes the original loop.
+  `(loop [i 0 acc 0] (if (< i (count v)) (recur (inc i) (+ acc (nth v i))) acc))`
+  goes from 76.4 to 59.4 machine instructions per iteration at the default
+  `--opt-level none`.
 - On the integral pipeline, a product `(* k i)` of a loop counter by a fixnum
   constant becomes a loop parameter that grows by `k` times the counter's step,
   so the loop no longer multiplies (#1528). The SCCP keeps the relation between

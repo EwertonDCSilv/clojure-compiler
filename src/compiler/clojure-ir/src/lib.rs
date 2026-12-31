@@ -40,6 +40,7 @@ mod ssa_copy;
 mod strength_reduce;
 mod tag_version;
 mod unbox_doubles;
+mod vector_reads;
 mod verify;
 mod verify_dispatch;
 mod verify_double;

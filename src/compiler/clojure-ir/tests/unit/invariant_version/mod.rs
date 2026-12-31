@@ -241,7 +241,7 @@ fn an_exit_that_two_loop_edges_enter_is_repaired() {
     assert_eq!(versioned_function(function), (1, 1, 2));
 }
 
-/// What the counted value of [`counting`] is.
+/// What the counted value of [`indexing`] is.
 #[derive(Clone, Copy)]
 enum Counted {
     /// The parameter `v`, which may be a vector.
@@ -250,8 +250,20 @@ enum Counted {
     Nil,
 }
 
-/// `(fn [v] (loop [i 0] (if (< i (count counted)) (recur (inc i)) i)))`.
-fn counting(counted: Counted) -> Function {
+/// What the body of [`indexing`] reads with `nth`.
+#[derive(Clone, Copy, PartialEq)]
+enum Indexed {
+    /// Nothing.
+    Nothing,
+    /// The counted value.
+    Counted,
+    /// A vector the body conjoins, defined in the loop.
+    LoopValue,
+}
+
+/// `(fn [v] (loop [i 0] (if (< i (count counted)) (recur (inc i)) i)))`, whose
+/// body also reads `(nth indexed i)`.
+fn indexing(counted: Counted, indexed: Indexed) -> Function {
     let mut builder = FunctionBuilder::new("f");
     builder.add_entry_parameter(Representation::CallableTagged);
     let method = builder.create_method_block(Arity::fixed(1));
@@ -307,6 +319,30 @@ fn counting(counted: Counted) -> Function {
     );
     branch(&mut builder, below, body, exit);
     builder.switch_to_block(body);
+    let read = match indexed {
+        Indexed::Nothing => None,
+        Indexed::Counted => Some(value),
+        Indexed::LoopValue => Some(builder.append(
+            InstructionKind::RuntimeCall {
+                symbol: "cljn_vector".into(),
+                arguments: vec![i],
+            },
+            Representation::UnknownTagged,
+            Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
+            None,
+        )),
+    };
+    if let Some(read) = read {
+        builder.append(
+            InstructionKind::InlineCall {
+                op: InlineOp::Nth,
+                arguments: vec![read, i],
+            },
+            Representation::UnknownTagged,
+            CHECKED.union(Effects::READS_STATE),
+            None,
+        );
+    }
     let next = builder.append(
         InstructionKind::Unary {
             op: crate::UnaryOp::Inc,
@@ -328,7 +364,14 @@ fn counting(counted: Counted) -> Function {
 /// How many loops versioning `counted`'s loop versions, how many vector
 /// tests and how many counts it leaves, under every verifier.
 fn counted_once(counted: Counted) -> (usize, usize, usize) {
-    let mut function = counting(counted);
+    let (versioned, tests, counts, _) = indexed_once(counted, Indexed::Nothing);
+    (versioned, tests, counts)
+}
+
+/// [`counted_once`] of [`indexing`], with the index reads of a proven vector
+/// it leaves.
+fn indexed_once(counted: Counted, indexed: Indexed) -> (usize, usize, usize, usize) {
+    let mut function = indexing(counted, indexed);
     let versioned = version_invariant_reads(&mut function);
     verify_function(&function, VerifyOptions::default()).expect("valid versioned IR");
     propagate_facts(&mut function);
@@ -364,7 +407,19 @@ fn counted_once(counted: Counted) -> (usize, usize, usize) {
             )
         })
         .count();
-    (versioned, tests, counts)
+    let proven = kinds
+        .iter()
+        .filter(|kind| {
+            matches!(
+                kind,
+                InstructionKind::InlineCall {
+                    op: InlineOp::VectorNth { .. },
+                    ..
+                }
+            )
+        })
+        .count();
+    (versioned, tests, counts, proven)
 }
 
 /// The copy counts the vector once before the loop; the original keeps its
@@ -377,4 +432,27 @@ fn an_invariant_the_loop_counts_is_counted_once_before_the_copy() {
 #[test]
 fn an_invariant_that_is_never_a_vector_is_not_tested() {
     assert_eq!(counted_once(Counted::Nil), (0, 0, 1));
+}
+
+/// The copy reads the counted vector without its type test, and still counts
+/// it once (#1532); the original keeps its `nth`.
+#[test]
+fn an_invariant_the_loop_indexes_is_read_as_a_proven_vector_in_the_copy() {
+    assert_eq!(
+        indexed_once(Counted::Parameter, Indexed::Counted),
+        (1, 1, 2, 1)
+    );
+}
+
+#[test]
+fn an_indexed_value_of_the_loop_is_not_tested() {
+    assert_eq!(
+        indexed_once(Counted::Parameter, Indexed::LoopValue),
+        (1, 1, 2, 0)
+    );
+}
+
+#[test]
+fn an_indexed_invariant_that_is_never_a_vector_is_not_tested() {
+    assert_eq!(indexed_once(Counted::Nil, Indexed::Counted), (0, 0, 1, 0));
 }

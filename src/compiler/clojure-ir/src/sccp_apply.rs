@@ -13,12 +13,16 @@
 //! - checked `inc`, `dec`, `+` or `-` whose result is then `FixnumTagged`
 //!   cannot overflow, since an overflow gives a boxed long: it loses its
 //!   effects, so it is no safepoint, and the backend emits it without the
-//!   overflow check and its slow path (#1164).
+//!   overflow check and its slow path (#1164);
+//! - the index read of a proven vector whose index is a fixnum is marked so,
+//!   and the backend drops the index's tag test (#1532).
 //!
 //! [`verify_facts`] recomputes the facts and rejects a fixnum representation of
 //! a copy, checked operation or block parameter that no fact justifies: a
 //! removed guard without a proof. It also rejects checked arithmetic without
-//! `MAY_SAFEPOINT` unless its result and operands are fixnum-represented.
+//! `MAY_SAFEPOINT` unless its result and operands are fixnum-represented, and
+//! an index read of a proven vector whose vector or marked index no fact
+//! justifies.
 //!
 //! INVARIANT: a block parameter is narrowed only when every edge that enters
 //! its block passes arguments, and each argument is a `FixnumTagged` value, as
@@ -27,6 +31,7 @@
 use crate::passes::remove_unreachable_blocks;
 use crate::sccp::{analyze, Facts};
 use crate::sccp_transfer::is_computed;
+use crate::vector_reads::{prove_indices, verify_vector_reads};
 use crate::{
     BinaryOp, Block, BlockId, Effects, Function, GuardKind, Instruction, InstructionKind,
     Representation, Terminator, UnaryOp, ValueId, VerifyError,
@@ -46,6 +51,8 @@ pub struct FactReport {
     pub narrowed_values: usize,
     /// Checked arithmetic proven free of overflow, which lost its effects.
     pub exact_operations: usize,
+    /// Index reads of proven vectors whose index is proven a fixnum (#1532).
+    pub proven_indices: usize,
 }
 
 /// Applies the facts of `function` as the module documentation describes; a
@@ -61,6 +68,7 @@ pub fn propagate_facts(function: &mut Function) -> FactReport {
     report.removed_guards = remove_guards(function, &facts);
     report.narrowed_values = narrow(function, &facts);
     report.exact_operations = make_exact(function);
+    report.proven_indices = prove_indices(function, &facts);
     report
 }
 
@@ -338,6 +346,7 @@ pub fn verify_facts(function: &Function) -> Result<(), VerifyError> {
     for block in &function.blocks {
         if facts.is_executable(block.id) {
             verify_block(function, block, &facts, &entering)?;
+            verify_vector_reads(function, block, &facts)?;
         }
     }
     Ok(())

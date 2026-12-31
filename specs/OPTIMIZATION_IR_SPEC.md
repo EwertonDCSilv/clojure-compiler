@@ -1242,11 +1242,27 @@ realize a sequence, which only a type test can make safe to move.
 the copy counts `v` once, and the copy's counts of it become copies of that count: a
 persistent vector's count never changes. Otherwise the original loop runs, so a lazy
 sequence is still realized, and a value that `count` rejects still throws, at the same
-point. A value is read in one way only: its first read in the loop, a conversion or a
-count, picks the test. For `05-knuth-morris-pratt` of `benchmarks/cormen`, which counts
+point. A value is tested for one type only: its first read in the loop, a conversion,
+a count or an index read, picks the test, and a later read that needs another type stays.
+For `05-knuth-morris-pratt` of `benchmarks/cormen`, which counts
 its text and pattern in every iteration, the machine instructions go from 46.05 M to
 38.71 M at `--opt-level none` and from 47.26 M to 39.71 M at `speed`, against the build of
 §9.3.5.
+
+**Implemented (#1532), integral pipeline:** the same versioning also takes `(nth v i)`
+of an invariant `v`, an `InlineOp::Nth` whose facts on entry admit a vector. Its index
+varies, so the read stays in the copy. There `v` is a header parameter, as a tested
+bound is in §9.3.3, so its vector fact holds in every iteration, and the read becomes an
+`InlineOp::VectorNth`. The backend then reads the vector without the pointer and type
+tests. After the SCCP, `propagate_facts` marks each such read whose index the facts
+prove a fixnum, and the backend also drops the index's tag test. The read keeps its
+bounds check and `cljn_nth` as its slow path, which throws on an index out of range.
+`verify_facts` rejects a `VectorNth` whose vector, or marked index, no fact justifies.
+`get` has no inline read, so it stays a runtime call.
+
+`(loop [i 0 acc 0] (if (< i (count v)) (recur (inc i) (+ acc (nth v i))) acc))` goes from
+76.4 to 59.4 machine instructions per iteration at `--opt-level none`, and
+`(nth v (+ 1 (* 2 i)))` below a constant bound of §9.3.3 goes from 78.4 to 64.4.
 
 ### 9.5 Inlining and interprocedural passes
 
