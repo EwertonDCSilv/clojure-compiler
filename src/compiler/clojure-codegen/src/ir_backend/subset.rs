@@ -6,7 +6,8 @@
 //! (#1176), with its short-circuit joins threaded (#1529), with its unboxed
 //! doubles (#1488), with its loops versioned on a type test of the
 //! invariants they unbox or count (#1529, #514), with its regions (#513) and counted loops
-//! (#1164) versioned on a fixnum test, with its SCCP facts (#1163), and with
+//! (#1164) versioned on a fixnum test, with the products of their counters
+//! strength-reduced (#1528), with its SCCP facts (#1163), and with
 //! its root plan ([`roots::plan`]), so the emitter may rely on it: every
 //! instruction and terminator it meets is in the subset, every runtime call
 //! names an ABI function with its argument count and minimum effects, and
@@ -44,6 +45,7 @@ pub(super) fn check(
     clojure_ir::version_invariant_reads(&mut function);
     clojure_ir::version_fixnum_regions(&mut function);
     clojure_ir::version_counted_loops(&mut function);
+    clojure_ir::reduce_derived_indices(&mut function);
     apply_facts(&mut function)?;
     roots::plan(&function)
 }

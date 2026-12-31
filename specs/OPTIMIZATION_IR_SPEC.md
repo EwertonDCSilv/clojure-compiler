@@ -188,11 +188,14 @@ harness configuration, so the help does not list it and no default changes:
   `--ir-opt safe` included;
 - `integral` lowers the whole program, compiled core included, with
   `clojure-ir-lower` and compiles the module with `compile_ir_program`. The backend
-  runs five passes on each function before its root plan, in this order:
+  runs eight passes on each function before its root plan, in this order:
   - the scalar replacement of §9.3.2 (#1176);
+  - the short-circuit threading of §9.3.5 (#1529);
   - the unboxed doubles of §9.3.1 (#1488);
+  - the loop versioning on unboxed or counted invariants of §9.3.5 (#1529, #514);
   - the region versioning of §9.3.4 (#513);
   - the counted-loop versioning of §9.3.3 (#1164);
+  - the strength reduction of counter products of §9.3.3 (#1528);
   - the SCCP fact propagation of §9.3 (#1163). A lowering failure is the build error `E0120`
   (`modo IR integral: …`), and no object is written; there is no fallback to the
   direct emitter. Because it runs neither the safe profile nor an experiment, it
@@ -1099,7 +1102,42 @@ instructions per iteration at `--opt-level none` and 11 at `speed`, 12 before th
 fused fixnum test of §9.3.4. At `45addaf2` it ran 34 at both levels. The direct
 pipeline runs it in 44 and 39.
 
-**Planned:** strength reduction of indices derived from the counter (#1528).
+**Implemented (#1528), integral pipeline:** `clojure_ir::reduce_derived_indices` runs
+after the counted-loop versioning. In an innermost loop, a product `(* k i)` or
+`(* i k)` of a fixnum constant `k`, other than 0 and 1, and a counter `i` that every
+back edge steps by the same fixnum constant `s` is a derived index (*Engineering a
+Compiler*, 2nd ed., §10.7.2). The header gets a parameter `j` that the preheader starts
+at `k` times the counter's start, and that every back edge steps by the constant `k·s`.
+Every product of `i` by `k` in the loop becomes a copy of `j`, so the loop no longer
+multiplies.
+
+The SCCP widens the interval of every loop parameter, so on its own it cannot prove the
+step of `j` exact. It therefore keeps `j = k·i` as a *derived induction*
+(`sccp_induction`). The relation is recognized on the edges of any block, so a
+reduction written in the source is recognized too:
+
+- a base edge passes `(* k a)` for `j` where it passes `a` for `i`, or the constants
+  `k·c` and `c`;
+- a step edge passes `(+ i s)` and `(+ j k·s)`;
+- an edge that passes the pair itself keeps the relation.
+
+Checked arithmetic is exact or throws, so the relation holds between the values
+themselves. Where an edge refinement narrows a fixnum `i`, as the loop test does in the
+body, the overlay narrows `j` to `k` times the interval of `i`.
+
+A reduction is kept only when the facts then prove `j` and every replaced product
+fixnums. Otherwise it is undone, as below a parameter bound, where `k·i` may leave the
+fixnum range. A start that is not a constant is multiplied once in the preheader, and
+only when its product is proven in the range. A function with `try` regions is left
+unchanged.
+
+In `(loop [i 0 s 0] (if (< i 50000) (recur (inc i) (+ s (* 2 i))) s))`, the loop runs
+13 machine instructions per iteration at `--opt-level none` instead of 23, the same as
+without the product. `(nth v (+ 1 (* 2 i)))` below the same bound goes from 85.4 to
+78.4.
+
+**Planned:** a scale that is an invariant but not a constant, and a product below a
+parameter bound, which would need the preheader to test the bound's range.
 
 #### 9.3.4 Region versioning on a fixnum test
 

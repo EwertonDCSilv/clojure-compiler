@@ -576,6 +576,15 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, a product `(* k i)` of a loop counter by a fixnum
+  constant becomes a loop parameter that grows by `k` times the counter's step,
+  so the loop no longer multiplies (#1528). The SCCP keeps the relation between
+  the two parameters, so the parameter's sum carries no overflow check. This
+  applies only where the loop's bound proves the product a fixnum, such as a
+  constant bound. `(loop [i 0 s 0] (if (< i 50000) (recur (inc i) (+ s (* 2 i))) s))`
+  goes from 23 to 13 machine instructions per iteration at the default
+  `--opt-level none`, and `(nth v (+ 1 (* 2 i)))` below the same bound from
+  85.4 to 78.4.
 - On the integral pipeline, an innermost loop that counts a vector defined
   before it, such as `(< i (count v))` on a parameter, gets a copy that the
   preheader enters when the value is a persistent vector: the copy counts it
