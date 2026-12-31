@@ -68,6 +68,14 @@ pub struct RuntimeModule {
     pub system_libs: &'static [SystemLibrary],
 }
 
+/// The fragments of `core` that hold the collector (#1170): its roots and
+/// budget policy, the slab heap that returns empty slabs to the system, and
+/// the generations, in include order. They are one item of the manifest, so
+/// tools can name the collector apart from the rest of `core`, but they stay
+/// `core` fragments: every program needs them, and the link plan of every
+/// program is unchanged.
+pub const GC_FRAGMENTS: &[&str] = &["10_gc.c", "11_gc_heap.c", "12_gc_generations.c"];
+
 /// The runtime's modules, `core` first, in fragment order.
 pub const MODULES: &[RuntimeModule] = &[
     RuntimeModule {
@@ -79,6 +87,7 @@ pub const MODULES: &[RuntimeModule] = &[
             "02_internal.c",
             "10_gc.c",
             "11_gc_heap.c",
+            "12_gc_generations.c",
             "20_values_and_functions.c",
             "25_bigint.c",
             "26_bigint_division.c",

@@ -10,7 +10,8 @@
 //! object with the matching method, the method runs instead of the native.
 //! [`Interp::reified_invoke`] calls a reified `IFn`. `meta` and `with-meta`
 //! keep working on the map. Natives that hash or compare their items, such as
-//! a set's, still see the map, not `hashCode` or `equals`.
+//! a set's, see the hash identity that `__reify-identity` gives a value with a
+//! hash method when it is built (`reify_identity.rs`, #1367).
 
 use crate::expansion_state::call_native;
 use crate::{primitives, Control, EvalError, Interp, E};
@@ -48,6 +49,23 @@ fn method(value: &Value, interface: &str, method: &str) -> Option<Value> {
         Value::Nil => None,
         function => Some(function),
     }
+}
+
+/// The methods of a reified value that define its hash identity.
+pub(crate) struct HashMethods {
+    /// `IHashEq.hasheq`, else `Object.hashCode`.
+    pub(crate) hash: Value,
+    /// `Object.equals`, when the value defines it.
+    pub(crate) equals: Option<Value>,
+}
+
+/// The hash methods of reified object `value`, or `None` when it is not
+/// reified or defines neither `hasheq` nor `hashCode`.
+pub(crate) fn hash_methods(value: &Value) -> Option<HashMethods> {
+    let hash = method(value, "clojure.lang.IHashEq", "hasheq")
+        .or_else(|| method(value, "java.lang.Object", "hashCode"))?;
+    let equals = method(value, "java.lang.Object", "equals");
+    Some(HashMethods { hash, equals })
 }
 
 /// Whether the reified object `value` is an instance of `class`: of a core
@@ -105,6 +123,9 @@ impl Interp {
         let name = native.name.as_str();
         if name == "str" {
             return self.reified_str(native, args, span);
+        }
+        if let ("__reify-identity", [value]) = (name, args) {
+            return Some(self.reify_identity(value.clone(), span));
         }
         let function = dispatch(name, args)?;
         Some(self.invoke(&function, args.to_vec(), span))

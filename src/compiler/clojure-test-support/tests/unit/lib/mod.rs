@@ -176,6 +176,59 @@ fn validates_process_contract_schema_and_rejects_unsafe_paths() {
 }
 
 #[test]
+fn a_gc_stress_exemption_needs_a_build_run_case_without_gc_stress() {
+    // #1479: the exemption only drops an inherited CLJN_GC_STRESS.
+    let exempt = "gc_stress_exempt = true\n";
+    let cases = [
+        (
+            "build-run",
+            manifest_with_id("a.test.gc", "active", "build-run") + exempt,
+            None,
+        ),
+        (
+            "build-run",
+            manifest_with_id("a.test.gc", "active", "build-run")
+                .replace("gc_stress = false", "gc_stress = true")
+                + exempt,
+            Some("gc_stress_exempt requires gc_stress = false"),
+        ),
+        (
+            "reader",
+            manifest_with_id("a.test.gc", "active", "reader") + exempt,
+            Some("gc_stress_exempt is valid only for build-run cases"),
+        ),
+    ];
+    for (target, text, error) in cases {
+        let temp = TempDir::new().expect("temp");
+        let directory = temp.path().join("level-a-syntax/literals/gc");
+        write(&directory.join("case.toml"), &text);
+        write(&directory.join("input.clj"), "1\n");
+        let expected = if target == "reader" {
+            "expected.edn"
+        } else {
+            "expected.stdout"
+        };
+        write(&directory.join(expected), "1\n");
+        match (discover_cases(temp.path()), error) {
+            (Ok(cases), None) => assert!(cases[0].manifest.gc_stress_exempt),
+            (Err(message), Some(error)) => assert!(message.contains(error), "{message}"),
+            (result, _) => panic!("{text}: {:?}", result.map(|cases| cases.len())),
+        }
+    }
+}
+
+#[test]
+fn exempted_runs_are_listed() {
+    let mut exempted = report(CaseStatus::Active, ResultKind::Pass);
+    exempted.gc_stress_exempted = true;
+    let plain = report(CaseStatus::Active, ResultKind::Pass);
+    assert_eq!(
+        gc_stress_exemption_lines(&[plain, exempted]),
+        ["GC-STRESS EXEMPT test [aot/direct]"]
+    );
+}
+
+#[test]
 fn compares_binary_stream_expectations() {
     let temp = TempDir::new().expect("temp");
     let directory = temp.path().join("level-a-syntax/literals/binary");
@@ -219,6 +272,7 @@ fn filters_by_level_area_status_and_namespace() {
             oracle: Oracle::Equal,
             timeout_ms: 10,
             gc_stress: false,
+            gc_stress_exempt: false,
             reason: "test".into(),
             tracking: "test".into(),
             namespace: Some("clojure.core".into()),
@@ -475,6 +529,7 @@ chmod +x "$output"
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify process fixture");
     assert!(report.success, "{:?}", report.cases);
@@ -628,6 +683,7 @@ chmod +x "$output"
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify");
     assert!(report.success, "{:?}", report.cases);
@@ -692,6 +748,7 @@ fn verify_forwards_the_optional_ir_profile_and_experiment_to_build_targets() {
         filters: Filters::default(),
         ir_optimization: Some("safe".to_string()),
         ir_experiment: Some("adr15".to_string()),
+        ir_pipeline: Some("integral".to_string()),
     })
     .expect("verify safe profile");
 
@@ -699,6 +756,7 @@ fn verify_forwards_the_optional_ir_profile_and_experiment_to_build_targets() {
     let arguments = fs::read_to_string(arguments).expect("compiler arguments");
     assert!(arguments.contains("--ir-opt safe"), "{arguments}");
     assert!(arguments.contains("--ir-experiment adr15"), "{arguments}");
+    assert!(arguments.contains("--ir-pipeline integral"), "{arguments}");
 }
 
 #[cfg(unix)]
@@ -726,6 +784,7 @@ fn xfail_that_passes_fails_the_suite() {
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify");
     assert!(!report.success);
@@ -801,6 +860,7 @@ fn report(status: CaseStatus, result: ResultKind) -> CaseReport {
         message: String::new(),
         error_category: None,
         phase: None,
+        gc_stress_exempted: false,
     }
 }
 
@@ -872,6 +932,7 @@ chmod +x "$output"
         filters: Filters::default(),
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     })
     .expect("verify source-root fixture");
     assert!(report.success, "{:?}", report.cases);

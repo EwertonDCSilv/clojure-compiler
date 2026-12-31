@@ -1,0 +1,12 @@
+id = "c.clojure_core.double_local_division"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A let or loop local bound to a double is a primitive double, as the JVM's compiler infers it (#1508): `/` with such a local, a chain of them or a double loop slot that every recur keeps double divides in IEEE 754, so a zero divisor gives an infinity or NaN; a local of unknown type, a shadowed local and a loop slot that a recur passes a boxed or fixnum value throw ArithmeticException \"Divide by zero\", as on the JVM 1.12.8 and on both pipelines, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1508"
+namespace = "clojure.core"

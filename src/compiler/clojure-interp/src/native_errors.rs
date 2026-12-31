@@ -136,7 +136,13 @@ pub(crate) fn native_error(native: &str, args: &[Value]) -> Option<NativeError> 
     let first = args.first()?.unmeta();
     match native {
         "__cljn-str-sub" => substring_error(args),
-        "keys" | "vals" => unless(!is_scalar(first), || no_method(NOT_SEQABLE, first)),
+        "sorted-map" => missing_value_error(args),
+        "keys" | "vals" | "next" => unless(!is_scalar(first), || no_method(NOT_SEQABLE, first)),
+        "cons" => args
+            .get(1)
+            .map(Value::unmeta)
+            .filter(|coll| is_scalar(coll))
+            .and_then(|coll| no_method(NOT_SEQABLE, coll)),
         "dissoc" => unless(matches!(first, Value::Map(_) | Value::Nil), || {
             cast(PERSISTENT_MAP, None, first)
         }),
@@ -346,6 +352,21 @@ fn no_method(missing: &'static str, value: &Value) -> Option<NativeError> {
     Some(NativeError::NoMethod { missing, value })
 }
 
+/// The `IllegalArgumentException` of `sorted-map` given a key without a
+/// value, the last of an odd number of `args`, named as `String.valueOf`
+/// names it, as `PersistentTreeMap.create` throws (#1392).
+fn missing_value_error(args: &[Value]) -> Option<NativeError> {
+    let key = args.last().filter(|_| args.len() % 2 == 1)?;
+    let text = match key {
+        Value::Nil => "null".to_string(),
+        other => clojure_value::str_text(other),
+    };
+    Some(plain(
+        ILLEGAL_ARGUMENT,
+        format!("No value supplied for key: {text}"),
+    ))
+}
+
 /// `(__cljn-str-sub s start end)`, which `subs` calls with a nil `end` for a
 /// non-string `s` of its 2-arity: the string, then each bound.
 fn substring_error(args: &[Value]) -> Option<NativeError> {
@@ -409,6 +430,19 @@ fn name_parts_error(args: &[Value]) -> Option<NativeError> {
         return cast(STRING, None, namespace.unmeta());
     }
     unless(is_text(name), || cast(STRING, None, name.unmeta()))
+}
+
+/// `value` when it is seqable; for a scalar, the failure of native `name`,
+/// which [`native_error`] reports as the JVM's IllegalArgumentException
+/// (#1521).
+pub(crate) fn seqable<'a>(value: &'a Value, name: &str) -> Result<&'a Value, String> {
+    match is_scalar(value.unmeta()) {
+        true => Err(format!(
+            "{name} requer uma coleção, recebeu {}",
+            value.type_name()
+        )),
+        false => Ok(value),
+    }
 }
 
 /// Whether `value` is a scalar: a value no collection, seq or string

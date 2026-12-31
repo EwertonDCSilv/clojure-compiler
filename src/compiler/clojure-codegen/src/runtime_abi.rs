@@ -4,12 +4,15 @@
 //! ([`table`], #1209), the table that also generates the C prototypes of
 //! `runtime/01_abi.c`, so the two sides cannot disagree.
 
+mod ir_table;
 mod table;
 
 use cranelift_codegen::ir::types;
 use cranelift_module::{DataId, FuncId};
 use cranelift_object::ObjectModule;
+pub(crate) use ir_table::AbiRuntimeTable;
 use table::Imports;
+pub(crate) use table::{gc_effect, GcEffect};
 
 /// Cranelift imports for the C runtime ABI.
 pub(crate) struct Runtime {
@@ -61,8 +64,11 @@ pub(crate) struct Runtime {
     // GC shadow-stack frame operations.
     pub(crate) gc_enter: FuncId, // (slot_count) -> base.
     // GC: push/pop/set lower to direct stores in these exported globals.
-    pub(crate) gc_stack_data: DataId,    // Value gc_stack[]
-    pub(crate) gc_sp_data: DataId,       // int64_t gc_sp
+    pub(crate) gc_stack_data: DataId, // Value gc_stack[]
+    pub(crate) gc_sp_data: DataId,    // int64_t gc_sp
+    /// ABI: `cljn_alloc_state` (runtime/00_types.c), read and written by the
+    /// inline allocation of `crate::inline_alloc` (#1172).
+    pub(crate) alloc_state_data: DataId,
     pub(crate) const_cache_data: DataId, // Value cljn_const_cache[]
     pub(crate) const_register: FuncId,   // (id,v)->void
     // First-class function objects.
@@ -199,90 +205,92 @@ pub(crate) struct Runtime {
     pub(crate) vec_empty: FuncId, // ()->vec
     /// `cljn_vec_of(items, n)`: a vector of `n <= 32` rooted items (#654).
     pub(crate) vec_of: FuncId, // (ptr,i64)->vec
+    /// `cljn_subvec(v, start, end)`: a copy of a checked range of a persistent vector (#1478).
+    pub(crate) subvec: FuncId, // (vec,fixnum,fixnum)->vec
     pub(crate) set_alloc: FuncId, // (n)->set
     pub(crate) set_push: FuncId,  // (set,x)->void, no membership check
     pub(crate) map_alloc: FuncId, // (n)->map
-    pub(crate) map_set: FuncId,   // (map,i,k,v)->void
+    pub(crate) map_init: FuncId,  // (map,i,k,v)->void, the map young
     // ABI: runtime/41_hash_sets.c `cljn_set_unique`, 42_hash_maps.c `cljn_map_unique`
     // (#1082, #1112): (coll, raw UNIQUE_* flags)->coll, which may be a new hash
     // collection; throws on a literal repeat.
     pub(crate) set_unique: FuncId,
     pub(crate) map_unique: FuncId,
-    pub(crate) p_get: FuncId,                   // (coll,key)->v
-    pub(crate) p_get_or: FuncId,                // (coll,key,nf)->v (get aridade 3)
-    pub(crate) p_nth: FuncId,                   // (coll,i)->v   (nth aridade 2)
-    pub(crate) p_nth_or: FuncId,                // (coll,i,nf)->v (nth aridade 3)
-    pub(crate) p_assoc: FuncId,                 // (coll,k,v)->coll
-    pub(crate) p_dissoc: FuncId,                // (map,k)->map
-    pub(crate) p_contains: FuncId,              // (coll,key)->bool
-    pub(crate) p_keys: FuncId,                  // (map)->list
-    pub(crate) p_vals: FuncId,                  // (map)->list
-    pub(crate) p_conj: FuncId,                  // (coll,x)->coll
-    pub(crate) sorted_map_empty: FuncId,        // ()->sorted-map
-    pub(crate) sorted_set_empty: FuncId,        // ()->sorted-set
-    pub(crate) sorted_assoc: FuncId,            // (smap,k,v)->smap
-    pub(crate) compare: FuncId,                 // (a,b)->fixnum(-1/0/1)
-    pub(crate) try_: FuncId,                    // (body_fn,catch_fn|nil,finally_fn|nil)->v
-    pub(crate) throw_: FuncId,                  // (v)->! (longjmp)
-    pub(crate) multi_register: FuncId,          // (mid,dispatch_fn)->void
-    pub(crate) multi_call: FuncId,              // (mid,argc,argv)->v
-    pub(crate) slurp: FuncId,                   // (path)->string
-    pub(crate) spit: FuncId,                    // (path,content)->nil
-    pub(crate) file_exists: FuncId,             // (path)->bool
-    pub(crate) getenv: FuncId,                  // (name)->string|nil
-    pub(crate) with_out_str: FuncId,            // (thunk)->string
-    pub(crate) var_get: FuncId,                 // (id) -> dynamic Var value.
-    pub(crate) with_binding: FuncId,            // (id, value, thunk) -> body result.
-    pub(crate) read_line: FuncId,               // () -> string|nil from *in*.
-    pub(crate) string_reader: FuncId,           // (string) -> reader.
-    pub(crate) string_writer: FuncId,           // () -> writer.
-    pub(crate) writer_to_string: FuncId,        // (writer) -> string.
-    pub(crate) stream_closed: FuncId,           // (x) -> nil|bool.
-    pub(crate) reader_p: FuncId,                // (x) -> bool.
-    pub(crate) writer_p: FuncId,                // (x) -> bool.
-    pub(crate) read_char_from: FuncId,          // (reader) -> char|nil.
-    pub(crate) read_line_from: FuncId,          // (reader) -> string|nil.
-    pub(crate) unread_char_to: FuncId,          // (reader,char) -> nil.
-    pub(crate) write_to: FuncId,                // (writer,string) -> nil.
-    pub(crate) flush_writer: FuncId,            // (writer) -> nil.
-    pub(crate) closeable_p: FuncId,             // (x) -> bool.
-    pub(crate) char_of: FuncId,                 // (int|char)->char
-    pub(crate) int_of: FuncId,                  // (x)->int fixnum (cljn_int, 81_long_bits.c)
-    pub(crate) charp: FuncId,                   // (x)->bool
-    pub(crate) read_char: FuncId,               // ()->char|nil
-    pub(crate) path_join: FuncId,               // (a,b)->string
-    pub(crate) file_name: FuncId,               // (p)->string
-    pub(crate) parent: FuncId,                  // (p)->string|nil
-    pub(crate) bytes: FuncId,                   // (string)->bytes
-    pub(crate) bytes_to_string: FuncId,         // (bytes)->string
-    pub(crate) bget: FuncId,                    // (bytes,i)->fixnum
-    pub(crate) bset: FuncId,                    // (bytes,i,octet)->nil; ABI: cljn_bset (#452)
-    pub(crate) bytes_of_vec: FuncId,            // (vec)->bytes
-    pub(crate) bytes_to_vec: FuncId,            // (bytes)->vec
-    pub(crate) valid_utf8: FuncId,              // (bytes)->bool
-    pub(crate) byte_input_stream: FuncId,       // (bytes)->reader
-    pub(crate) byte_output_stream: FuncId,      // ()->writer
-    pub(crate) read_bytes: FuncId,              // (reader,n)->bytes
-    pub(crate) write_bytes: FuncId,             // (writer,bytes)->nil
-    pub(crate) output_bytes: FuncId,            // (writer)->bytes
-    pub(crate) read_block: FuncId,              // (reader,n)->string|bytes
-    pub(crate) byte_input_p: FuncId,            // (x)->bool
-    pub(crate) byte_output_p: FuncId,           // (x)->bool
-    pub(crate) seek_file: FuncId,               // (reader,n)->nil
-    pub(crate) truncate_file: FuncId,           // (writer,n)->nil
-    pub(crate) position_file: FuncId,           // (reader)->fixnum
-    pub(crate) file_reader_p: FuncId,           // (x)->bool
-    pub(crate) file_writer_p: FuncId,           // (x)->bool
-    pub(crate) create_symlink: FuncId,          // (target,link)->nil
-    pub(crate) read_link: FuncId,               // (path)->string
-    pub(crate) native_symlink_p: FuncId,        // (x)->bool
-    pub(crate) path_absolute: FuncId,           // (path)->bool
-    pub(crate) path_normalize: FuncId,          // (path)->string
-    pub(crate) real_path: FuncId,               // (path)->string
-    pub(crate) process_cwd: FuncId,             // ()->string
-    pub(crate) process_environment: FuncId,     // ()->map
-    pub(crate) process_stop_handler: FuncId,    // ()->nil
-    pub(crate) process_stop_requested: FuncId,  // ()->bool
+    pub(crate) p_get: FuncId,                  // (coll,key)->v
+    pub(crate) p_get_or: FuncId,               // (coll,key,nf)->v (get aridade 3)
+    pub(crate) p_nth: FuncId,                  // (coll,i)->v   (nth aridade 2)
+    pub(crate) p_nth_or: FuncId,               // (coll,i,nf)->v (nth aridade 3)
+    pub(crate) p_assoc: FuncId,                // (coll,k,v)->coll
+    pub(crate) p_dissoc: FuncId,               // (map,k)->map
+    pub(crate) p_contains: FuncId,             // (coll,key)->bool
+    pub(crate) p_keys: FuncId,                 // (map)->list
+    pub(crate) p_vals: FuncId,                 // (map)->list
+    pub(crate) p_conj: FuncId,                 // (coll,x)->coll
+    pub(crate) sorted_map_empty: FuncId,       // ()->sorted-map
+    pub(crate) sorted_set_empty: FuncId,       // ()->sorted-set
+    pub(crate) sorted_assoc: FuncId,           // (smap,k,v)->smap
+    pub(crate) compare: FuncId,                // (a,b)->fixnum(-1/0/1)
+    pub(crate) try_: FuncId,                   // (body_fn,catch_fn|nil,finally_fn|nil)->v
+    pub(crate) throw_: FuncId,                 // (v)->! (longjmp)
+    pub(crate) multi_register: FuncId,         // (mid,dispatch_fn)->void
+    pub(crate) multi_call: FuncId,             // (mid,argc,argv)->v
+    pub(crate) slurp: FuncId,                  // (path)->string
+    pub(crate) spit: FuncId,                   // (path,content)->nil
+    pub(crate) file_exists: FuncId,            // (path)->bool
+    pub(crate) getenv: FuncId,                 // (name)->string|nil
+    pub(crate) with_out_str: FuncId,           // (thunk)->string
+    pub(crate) var_get: FuncId,                // (id) -> dynamic Var value.
+    pub(crate) with_binding: FuncId,           // (id, value, thunk) -> body result.
+    pub(crate) read_line: FuncId,              // () -> string|nil from *in*.
+    pub(crate) string_reader: FuncId,          // (string) -> reader.
+    pub(crate) string_writer: FuncId,          // () -> writer.
+    pub(crate) writer_to_string: FuncId,       // (writer) -> string.
+    pub(crate) stream_closed: FuncId,          // (x) -> nil|bool.
+    pub(crate) reader_p: FuncId,               // (x) -> bool.
+    pub(crate) writer_p: FuncId,               // (x) -> bool.
+    pub(crate) read_char_from: FuncId,         // (reader) -> char|nil.
+    pub(crate) read_line_from: FuncId,         // (reader) -> string|nil.
+    pub(crate) unread_char_to: FuncId,         // (reader,char) -> nil.
+    pub(crate) write_to: FuncId,               // (writer,string) -> nil.
+    pub(crate) flush_writer: FuncId,           // (writer) -> nil.
+    pub(crate) closeable_p: FuncId,            // (x) -> bool.
+    pub(crate) char_of: FuncId,                // (int|char)->char
+    pub(crate) int_of: FuncId,                 // (x)->int fixnum (cljn_int, 81_long_bits.c)
+    pub(crate) charp: FuncId,                  // (x)->bool
+    pub(crate) read_char: FuncId,              // ()->char|nil
+    pub(crate) path_join: FuncId,              // (a,b)->string
+    pub(crate) file_name: FuncId,              // (p)->string
+    pub(crate) parent: FuncId,                 // (p)->string|nil
+    pub(crate) bytes: FuncId,                  // (string)->bytes
+    pub(crate) bytes_to_string: FuncId,        // (bytes)->string
+    pub(crate) bget: FuncId,                   // (bytes,i)->fixnum
+    pub(crate) bset: FuncId,                   // (bytes,i,octet)->nil; ABI: cljn_bset (#452)
+    pub(crate) bytes_of_vec: FuncId,           // (vec)->bytes
+    pub(crate) bytes_to_vec: FuncId,           // (bytes)->vec
+    pub(crate) valid_utf8: FuncId,             // (bytes)->bool
+    pub(crate) byte_input_stream: FuncId,      // (bytes)->reader
+    pub(crate) byte_output_stream: FuncId,     // ()->writer
+    pub(crate) read_bytes: FuncId,             // (reader,n)->bytes
+    pub(crate) write_bytes: FuncId,            // (writer,bytes)->nil
+    pub(crate) output_bytes: FuncId,           // (writer)->bytes
+    pub(crate) read_block: FuncId,             // (reader,n)->string|bytes
+    pub(crate) byte_input_p: FuncId,           // (x)->bool
+    pub(crate) byte_output_p: FuncId,          // (x)->bool
+    pub(crate) seek_file: FuncId,              // (reader,n)->nil
+    pub(crate) truncate_file: FuncId,          // (writer,n)->nil
+    pub(crate) position_file: FuncId,          // (reader)->fixnum
+    pub(crate) file_reader_p: FuncId,          // (x)->bool
+    pub(crate) file_writer_p: FuncId,          // (x)->bool
+    pub(crate) create_symlink: FuncId,         // (target,link)->nil
+    pub(crate) read_link: FuncId,              // (path)->string
+    pub(crate) native_symlink_p: FuncId,       // (x)->bool
+    pub(crate) path_absolute: FuncId,          // (path)->bool
+    pub(crate) path_normalize: FuncId,         // (path)->string
+    pub(crate) real_path: FuncId,              // (path)->string
+    pub(crate) process_cwd: FuncId,            // ()->string
+    pub(crate) process_environment: FuncId,    // ()->map
+    pub(crate) process_stop_handler: FuncId,   // ()->nil
+    pub(crate) process_stop_requested: FuncId, // ()->bool
     pub(crate) process_run: FuncId, // (argv, [in dir env]) -> [exit out err] or error text (#993)
     pub(crate) process_info: FuncId, // () -> [pid os-name os-arch] (#993)
     pub(crate) slurp_bytes: FuncId, // (path)->bytes
@@ -309,6 +317,9 @@ pub(crate) struct Runtime {
     pub(crate) global_get: FuncId,  // (idx)->valor do def global (ADR-0013)
     pub(crate) global_set: FuncId,  // (idx,v)->v (inicializa def global)
     pub(crate) div: FuncId,         // (a,b)->fixnum|float
+    /// `cljn_div_double`: `/` with a statically double operand, IEEE 754 for
+    /// a zero divisor (#1473).
+    pub(crate) div_double: FuncId, // (a,b)->float
     pub(crate) floatp: FuncId,      // (x)->bool
     pub(crate) double_of: FuncId,   // (x)->float
     pub(crate) unchecked_byte: FuncId, // (x)->Byte imediato (#461)
@@ -330,12 +341,18 @@ pub(crate) struct Runtime {
     pub(crate) http_server_close: FuncId, // (server)->nil
     pub(crate) http_server_stop: FuncId, // (server)->nil (para o loop)
     pub(crate) float_from_bits: FuncId, // (raw_i64)->float (literais)
+    /// `cljn_number_double_bits`: the double bits of a number, the slow
+    /// path of an unboxed double operand (#1488).
+    pub(crate) number_double_bits: FuncId, // (v,op code)->raw bits
     pub(crate) transient: FuncId,   // (coll)->transient
     pub(crate) persistent_bang: FuncId, // (t)->coll
     pub(crate) conj_bang: FuncId,   // (t,x)->t
     pub(crate) assoc_bang: FuncId,  // (t,k,v)->t
     pub(crate) dissoc_bang: FuncId, // (t,k)->t
-    pub(crate) make_record: FuncId, // (type_name,map)->record
+    /// `cljn_record_alloc`: a record with nil fields (ADR-0036).
+    pub(crate) record_alloc: FuncId, // (type_name,keys)->record
+    /// `cljn_record_set_field`: fill a field of a fresh record.
+    pub(crate) record_set_field: FuncId, // (record,raw i,v)->void
     // Protocol and capability dispatch.
     pub(crate) type_key: FuncId, // (v)->key
     /// `cljn_protocol_key`: the type key, or the `java.lang.Class` key of a
@@ -350,6 +367,8 @@ pub(crate) struct Runtime {
     pub(crate) lazy_seq: FuncId,
     /// Lazy filter cursor (cljn_lazy_filter, runtime/99_lazy_filter.c).
     pub(crate) lazy_filter: FuncId,
+    /// Pending fixnum range (cljn_lazy_range, runtime/99_lazy_filter.c, #1515).
+    pub(crate) lazy_range: FuncId, // (start,end,step)->lazy seq or nil
     pub(crate) class_isa: FuncId, // (child,ancestor)->bool (#417)
     pub(crate) map_entry: FuncId, // ABI: 50_sorted_collections.c `cljn_map_entry` (#1116)
     // ABI: runtime/85_writers.c `cljn_reader_class` (#1085).
@@ -426,6 +445,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         const_cache_data: abi.data("cljn_const_cache"),
         const_register: f("cljn_const_register"),
         gc_sp_data: abi.data("gc_sp"),
+        alloc_state_data: abi.data("cljn_alloc_state"),
         make_fn: f("cljn_make_fn"),
         set_free: f("cljn_fn_set_free"),
         fn_free: f("cljn_fn_free"),
@@ -527,7 +547,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         set_unique: f("cljn_set_unique"),
         map_unique: f("cljn_map_unique"),
         map_alloc: f("cljn_map_alloc"),
-        map_set: f("cljn_map_set"),
+        map_init: f("cljn_map_init"),
         p_get: f("cljn_get"),
         p_get_or: f("cljn_get_or"),
         p_get_keyword: f("cljn_get_keyword"),
@@ -629,6 +649,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         global_get: f("cljn_global_get"),
         global_set: f("cljn_global_set"),
         div: f("cljn_div"),
+        div_double: f("cljn_div_double"),
         floatp: f("cljn_floatp"),
         double_of: f("cljn_double"),
         unchecked_byte: f("cljn_unchecked_byte"),
@@ -638,6 +659,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         vec_meta: f("cljn_vec_meta"),
         vec_with_meta: f("cljn_vec_with_meta"),
         vectorp: f("cljn_vectorp"),
+        subvec: f("cljn_subvec"),
         bytesp: f("cljn_bytesp"),
         str_split: f("cljn_str_split"),
         parse_http_request: f("cljn_parse_http_request"),
@@ -650,6 +672,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         http_server_close: f("cljn_http_server_close"),
         http_server_stop: f("cljn_http_server_stop"),
         float_from_bits: f("cljn_float_from_bits"),
+        number_double_bits: f("cljn_number_double_bits"),
         flush: f("cljn_flush"),
         read_char: f("cljn_read_char"),
         transient: f("cljn_transient"),
@@ -657,7 +680,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         conj_bang: f("cljn_conj_bang"),
         assoc_bang: f("cljn_assoc_bang"),
         dissoc_bang: f("cljn_dissoc_bang"),
-        make_record: f("cljn_make_record"),
+        record_alloc: f("cljn_record_alloc"),
+        record_set_field: f("cljn_record_set_field"),
         type_key: f("cljn_type_key"),
         protocol_key: f("cljn_protocol_key"),
         class_code: f("cljn_class_code"),
@@ -665,6 +689,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         seq: f("cljn_seq"),
         lazy_seq: f("cljn_lazy_seq"),
         lazy_filter: f("cljn_lazy_filter"),
+        lazy_range: f("cljn_lazy_range"),
         class_isa: f("cljn_class_isa"),
         map_entry: f("cljn_map_entry"),
         reader_class: f("cljn_reader_class"),
@@ -672,6 +697,40 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         register_method: f("cljn_register_method"),
         lookup_protocol: f("cljn_lookup_protocol"),
         no_method: f("cljn_no_method"),
+    }
+}
+
+impl Runtime {
+    /// Whether runtime function `id` never calls generated code that could
+    /// call its caller again (#1117).
+    ///
+    /// The arithmetic and comparison operations compute on numbers in C; on
+    /// a non-number, like the arity and stack-overflow throws, they call a
+    /// compiled-core hook only to build the exception they throw. The frame
+    /// entry `cljn_gc_enter` only clears slots or exits, and
+    /// `cljn_float_from_bits`, the slow path of a boxed double (#1181), only
+    /// allocates.
+    pub(crate) fn cannot_recurse(&self, id: FuncId) -> bool {
+        [
+            self.add,
+            self.sub,
+            self.mul,
+            self.div,
+            self.float_from_bits,
+            self.quot,
+            self.mod_,
+            self.inc,
+            self.dec,
+            self.lt,
+            self.le,
+            self.gt,
+            self.ge,
+            self.promoting_arith,
+            self.throw_arity,
+            self.throw_stack_overflow,
+            self.gc_enter,
+        ]
+        .contains(&id)
     }
 }
 

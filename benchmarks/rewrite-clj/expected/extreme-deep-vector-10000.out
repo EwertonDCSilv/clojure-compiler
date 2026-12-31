@@ -1,0 +1,7 @@
+case deep-vector-10000
+deep roundtrip true
+deep length 20001
+deep digest [20001 317887679 "[[[[[[[[[[[[[[[[[[[[" "]]]]]]]]]]]]]]]]]]]]"]
+zip-depth 10001
+walk 10001
+edit-leaf [20001 537205409 "[[[[[[[[[[[[[[[[[[[[" "]]]]]]]]]]]]]]]]]]]]"]

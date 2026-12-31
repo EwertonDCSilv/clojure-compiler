@@ -39,6 +39,10 @@ fn invalid_commands_and_filters_report_actionable_errors() {
             "invalid --ir-experiment value `x`",
         ),
         (
+            &["list", "--ir-pipeline", "safe"],
+            "invalid --ir-pipeline value `safe`; expected direct or integral",
+        ),
+        (
             &["list", "--ir-experiment", "adr15"],
             "requires --ir-opt safe",
         ),

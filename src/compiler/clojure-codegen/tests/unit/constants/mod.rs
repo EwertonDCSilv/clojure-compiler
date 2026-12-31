@@ -146,6 +146,7 @@ fn vector_access_accepts_persistent_and_transient_layouts() {
 #[test]
 fn program_strings_include_protocol_missing_method_messages() {
     let stub = clojure_analyzer::Function {
+        span: None,
         name: "hello".into(),
         methods: vec![],
         local_count: 0,

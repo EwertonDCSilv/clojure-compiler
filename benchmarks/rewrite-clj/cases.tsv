@@ -1,0 +1,26 @@
+# The 24 rewrite-clj extreme cases (#1389), in run order.
+# name	program	args (space-separated)
+random-extreme-3	06_random_forms	3 25 40 4000
+random-extreme-99	06_random_forms	99 25 40 4000
+random-extreme-31337	06_random_forms	31337 25 40 4000
+extreme-deep-list-1000	07_extreme	deep-list-1000
+extreme-deep-list-5000	07_extreme	deep-list-5000
+extreme-deep-vector-10000	07_extreme	deep-vector-10000
+extreme-deep-mixed-2000	07_extreme	deep-mixed-2000
+extreme-wide-vector-100k	07_extreme	wide-vector-100k
+extreme-huge-map-20k	07_extreme	huge-map-20k
+extreme-long-string-1m	07_extreme	long-string-1m
+extreme-long-tokens	07_extreme	long-tokens
+extreme-many-comments-10k	07_extreme	many-comments-10k
+extreme-unicode	07_extreme	unicode
+extreme-line-endings	07_extreme	line-endings
+extreme-numbers	07_extreme	numbers
+extreme-chars-strings	07_extreme	chars-strings
+extreme-reader-chains	07_extreme	reader-chains
+extreme-macro-syntax	07_extreme	macro-syntax
+extreme-malformed	07_extreme	malformed
+extreme-empty-inputs	07_extreme	empty-inputs
+extreme-long-line-positions	07_extreme	long-line-positions
+extreme-many-edits	07_extreme	many-edits
+extreme-paredit-deep-300	07_extreme	paredit-deep-300
+extreme-big-walk-60k	07_extreme	big-walk-60k

@@ -3,6 +3,7 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
 COPY config/runtime-inventory.tsv config/
+COPY vendor/cranelift-codegen/ vendor/cranelift-codegen/
 RUN cargo build --release --locked -p clojure-native-cli
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e

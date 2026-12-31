@@ -24,10 +24,10 @@ Value cljn_transient(Value coll) {
         o = (PVec *)coll;
         tv->count = o->count;
         tv->shift = o->shift;
-        tv->root = o->root;
-        tv->tail = (Value)vnode_copy_edit((VNode *)o->tail, edit);
+        GC_INIT(tv->root, o->root);
+        GC_INIT(tv->tail, (Value)vnode_copy_edit((VNode *)o->tail, edit));
         tv->tail_len = o->tail_len;
-        tv->edit = edit;
+        GC_INIT(tv->edit, edit);
         gc_disabled--;
         return (Value)tv;
     }
@@ -35,7 +35,7 @@ Value cljn_transient(Value coll) {
     cljn_gc_push(coll);
     TBox *b = (TBox *)obj_alloc(sizeof(TBox), T_TBOX);
     cljn_gc_popn(1);
-    b->inner = coll;
+    GC_INIT(b->inner, coll);
     return (Value)b;
 }
 /* Terminate with "erro: <op>: transiente já persistido" when `tv` was already
@@ -57,27 +57,32 @@ Value cljn_conj_bang(Value t, Value x) {
         gc_disabled++;
         if (tv->tail_len < VWIDTH) {
             VNode *tail = vnode_editable((VNode *)tv->tail, tv->edit);
-            tail->slots[tv->tail_len] = x;
-            tv->tail = (Value)tail;
+            /* GC: every collection re-traces the tail of a live transient
+             * (gc_mark_transient_vector), so the store needs no barrier. */
+            GC_INIT(tail->slots[tv->tail_len], x);
+            if (tv->tail != (Value)tail) {
+                GC_WRITE(tv, tv->tail, (Value)tail);
+            }
             tv->tail_len++;
         } else {
             VNode *tailnode = (VNode *)tv->tail;
+            GC_DIRTY(tailnode); /* it leaves the tail, so its unbarriered stores are recorded */
             Value edit = tv->edit;
             VNode *newroot;
             int64_t newshift = tv->shift;
             if ((tv->count >> VBITS) > (1LL << tv->shift)) {
                 newroot = vnode_new_edit(edit);
-                newroot->slots[0] = tv->root;
-                newroot->slots[1] = (Value)new_path_edit(tv->shift, tailnode, edit);
+                GC_INIT(newroot->slots[0], tv->root);
+                GC_INIT(newroot->slots[1], (Value)new_path_edit(tv->shift, tailnode, edit));
                 newshift += VBITS;
             } else {
                 newroot = tv_push_tail(tv->shift, (VNode *)tv->root, tailnode, tv->count, edit);
             }
             VNode *nt = vnode_new_edit(edit);
-            nt->slots[0] = x;
-            tv->root = (Value)newroot;
+            GC_INIT(nt->slots[0], x);
+            GC_WRITE(tv, tv->root, (Value)newroot);
             tv->shift = newshift;
-            tv->tail = (Value)nt;
+            GC_WRITE(tv, tv->tail, (Value)nt);
             tv->tail_len = 1;
         }
         tv->count++;
@@ -86,7 +91,7 @@ Value cljn_conj_bang(Value t, Value x) {
     }
     if (obj_type(t) == T_TBOX) {
         TBox *b = (TBox *)t;
-        b->inner = cljn_conj(b->inner, x);
+        GC_WRITE(b, b->inner, cljn_conj(b->inner, x));
         return t;
     }
     die_cast("clojure.lang.ITransientCollection",
@@ -109,17 +114,19 @@ Value cljn_assoc_bang(Value t, Value k, Value v) {
         int64_t tailoff = tv->count - tv->tail_len;
         if (i >= tailoff) {
             VNode *tail = vnode_editable((VNode *)tv->tail, tv->edit);
-            tail->slots[i - tailoff] = v;
-            tv->tail = (Value)tail;
+            GC_INIT(tail->slots[i - tailoff], v); /* the tail needs no barrier, as in conj! */
+            if (tv->tail != (Value)tail) {
+                GC_WRITE(tv, tv->tail, (Value)tail);
+            }
         } else {
-            tv->root = (Value)tv_do_assoc(tv->shift, (VNode *)tv->root, i, v, tv->edit);
+            GC_WRITE(tv, tv->root, (Value)tv_do_assoc(tv->shift, (VNode *)tv->root, i, v, tv->edit));
         }
         gc_disabled--;
         return t;
     }
     if (obj_type(t) == T_TBOX) {
         TBox *b = (TBox *)t;
-        b->inner = cljn_assoc(b->inner, k, v);
+        GC_WRITE(b, b->inner, cljn_assoc(b->inner, k, v));
         return t;
     }
     die_cast("clojure.lang.ITransientAssociative",
@@ -131,7 +138,7 @@ Value cljn_assoc_bang(Value t, Value k, Value v) {
 Value cljn_dissoc_bang(Value t, Value k) {
     if (obj_type(t) == T_TBOX) {
         TBox *b = (TBox *)t;
-        b->inner = cljn_map_dissoc(b->inner, k);
+        GC_WRITE(b, b->inner, cljn_map_dissoc(b->inner, k));
         return t;
     }
     die_cast("clojure.lang.ITransientMap",
@@ -158,8 +165,9 @@ Value cljn_persistent_bang(Value t) {
         nv->meta = NIL;
         nv->count = tv->count;
         nv->shift = tv->shift;
-        nv->root = tv->root;
-        nv->tail = tv->tail;
+        GC_INIT(nv->root, tv->root);
+        GC_INIT(nv->tail, tv->tail);
+        GC_DIRTY(tv->tail); /* it leaves the transient, as in conj! */
         nv->tail_len = tv->tail_len;
         gc_disabled--;
         return (Value)nv;

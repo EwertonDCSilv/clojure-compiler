@@ -124,6 +124,7 @@ pub fn parity_baseline(options: &BaselineOptions) -> Result<BaselineOutcome, Str
         compiler: &options.compiler,
         ir_optimization: None,
         ir_experiment: None,
+        ir_pipeline: None,
     };
     let survey = surveyed_cases(&options.root, options.shard)?;
     let reports = run_cases(survey.cases, options.jobs, |case| {

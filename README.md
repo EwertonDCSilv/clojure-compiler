@@ -169,6 +169,8 @@ only the conformance cases marked `active` are implemented today.
   reports use Java 21; `curl` and network access are needed only to populate the
   first-run artifact cache.
 - A host platform supported by the current Cranelift and native linker setup.
+- On x86-64, native executables require a CPU with POPCNT (any x86-64-v2 CPU) and
+  refuse to start without it ([ADR-0032](specs/adr/0032-runtime-minimum-isa-popcnt.md)).
 
 ## Build the compiler
 
@@ -394,7 +396,8 @@ Listed in pipeline order. Component contracts are indexed by
 | `clojure-interp` | Bootstrap interpreter used by `eval`, `run`, and macro infrastructure |
 | `clojure-analyzer` | Macro expansion, lexical resolution, closures, `recur`, records, protocols, and transient analysis |
 | `clojure-ir` | Optional verified scalar optimization IR (`--ir-opt safe`) |
-| `clojure-codegen` | Cranelift lowering, GC frames, and object emission; the embedded C runtime lives in `runtime/` |
+| `clojure-ir-lower` | Whole-program AST → IR lowering of every analyzer construct (values, control flow, calls, closures, primitive calls and type tests, `try`, globals, records, and dispatch), plus the primitive catalog; not used by builds yet |
+| `clojure-codegen` | Cranelift lowering, GC frames, and object emission, plus the IR backend, not used by builds yet; the embedded C runtime lives in `runtime/` |
 | `clojure-native-cli` | `read`, `eval`, `run`, and `build` commands; embeds the compiled `clojure.core` subset (`src/core_compiled.clj`) |
 | `clojure-test-support` | Conformance runner, fixture schema, oracle, checksums, and reports |
 

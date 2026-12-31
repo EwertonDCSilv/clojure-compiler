@@ -10,6 +10,7 @@
 #include "02_internal.c"
 #include "10_gc.c"
 #include "11_gc_heap.c"
+#include "12_gc_generations.c"
 #include "20_values_and_functions.c"
 #include "25_bigint.c"
 #include "26_bigint_division.c"

@@ -1,0 +1,11 @@
+id = "c.clojure_core.fixnum_bit_fast_paths"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The inline fixnum fast paths of the fixed-arity bit-and, bit-or, bit-xor, bit-and-not, bit-not, the three shifts, pos?, neg? and == agree with the JVM at the edges of the 63-bit fixnum range, hand shift results outside it to the boxed Long slow path, and keep the compiled-core call, with its exceptions, for Bytes, boxed Longs, BigInts, doubles and strings (#1160)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1160"

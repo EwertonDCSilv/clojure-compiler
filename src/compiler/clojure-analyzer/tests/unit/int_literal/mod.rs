@@ -7,7 +7,7 @@ use crate::ast::{Callee, Prim, QueryOp};
 fn is_halves(ast: &Ast, high: i64, low: i64) -> bool {
     matches!(
         ast,
-        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)), args }
+        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)), args, .. }
             if matches!(args.as_slice(), [Ast::Int(h), Ast::Int(l)] if *h == high && *l == low)
     )
 }

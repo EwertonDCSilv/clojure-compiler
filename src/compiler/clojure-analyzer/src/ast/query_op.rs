@@ -35,6 +35,9 @@ pub enum QueryOp {
     LazySeq,
     /// Deferred filtering of a collection by an IFn predicate.
     LazyFilter,
+    /// `__cljn-lazy-range`: a pending native range of fixnum start, end and
+    /// step, realized 32 items at a time, or nil for other numbers (#1515).
+    LazyRange,
     /// `__cljn-class-isa?`: whether one class name symbol is another or one of
     /// its JVM superclasses or interfaces (#417).
     ClassIsa,
@@ -50,6 +53,9 @@ pub enum QueryOp {
     VecMeta,
     /// `__cljn-vec-with-meta`: copy the vector wrapper with new metadata.
     VecWithMeta,
+    /// `__cljn-subvec`: copy the elements `[start, end)` of a persistent vector,
+    /// fixnum bounds the compiled core's `subvec` has checked (#1478).
+    Subvec,
     /// `__cljn-bit-and`: two's-complement AND of two 64-bit Longs (#859,
     /// #890).
     BitAnd,
@@ -213,6 +219,8 @@ impl QueryOp {
             | QueryOp::PromotingArith
             | QueryOp::Math
             | QueryOp::HashEq
+            | QueryOp::Subvec
+            | QueryOp::LazyRange
             | QueryOp::ProcessControl
             | QueryOp::Bits => 3,
         }

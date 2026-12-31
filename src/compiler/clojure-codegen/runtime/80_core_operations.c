@@ -5,7 +5,8 @@
  * Bytes (#461), which widen to the Long of the same value. Long overflow throws
  * the catchable ArithmeticException; a non-number operand throws the JVM's
  * ClassCastException, or NullPointerException for nil, through the core's cast
- * hook (#1062); divide-by-zero errors terminate with Portuguese diagnostics. A
+ * hook (#1062). `/` by zero throws the catchable ArithmeticException "Divide by
+ * zero", except with a statically double operand, which follows IEEE 754 (#1473). A
  * Java handle operand instead throws the catchable
  * :jvm-unsupported-operation (#602), checked only on the failure path.
  * Equality is structural
@@ -40,8 +41,30 @@ CLJN_INTERNAL double num_to_double(Value v, const char *op) {
     throw_not_number(v, op);
     return 0.0;
 }
+/* The double of `v` in `*out` when `v` is a fixnum, converted as
+ * exact_to_double does, or a Float; 0 for any other Value. Pure. */
+static int num_fast_double(Value v, double *out) {
+    if (IS_FIX(v)) {
+        *out = (double)FIX(v);
+        return 1;
+    }
+    if (obj_type(v) == T_FLOAT) {
+        *out = ((const Float *)v)->d;
+        return 1;
+    }
+    return 0;
+}
+/* Whether `a` and `b` are a fixnum or Float each and not two fixnums, with their
+ * doubles in `*x` and `*y`: the double-first fast path of the arithmetic and the
+ * ordering comparisons (#1181), which then compute what their general path does.
+ * Pure. */
+static int num_double_pair(Value a, Value b, double *x, double *y) {
+    return !(IS_FIX(a) && IS_FIX(b)) && num_fast_double(a, x) && num_fast_double(b, y);
+}
 /* Add: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_add(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return mk_float(x + y);
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, 1);
@@ -49,6 +72,8 @@ Value cljn_add(Value a, Value b) {
 }
 /* Subtract: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return mk_float(x - y);
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, -1);
@@ -56,20 +81,59 @@ Value cljn_sub(Value a, Value b) {
 }
 /* Multiply: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return mk_float(x * y);
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
-/* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
- * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
+static int num_is_nan(Value v);
+/* `(/ a b)` of two values of unknown type, as the JVM's divide(Object, Object):
+ * exact numbers exactly (exact_div: an integer, Ratio or BigDecimal), otherwise a
+ * double. A NaN operand is the result before any other test; then a zero divisor
+ * throws the catchable ArithmeticException "Divide by zero", also for a double
+ * operand (#1473), and a non-number throws as num_to_double does.
+ * GC: may allocate. */
 Value cljn_div(Value a, Value b) {
+    double dividend, divisor;
+    if (num_double_pair(a, b, &dividend, &divisor) && divisor != 0.0) {
+        return mk_float(dividend / divisor);
+    }
+    if (num_is_nan(a)) return a;
+    if (num_is_nan(b)) return b;
     a = num_unbyte(a);
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_div(a, b);
     double y = num_to_double(b, "/");
-    if (y == 0.0) die("divisão por zero");
+    if (y == 0.0) arith_exception("Divide by zero");
     return mk_float(num_to_double(a, "/") / y);
+}
+/* `(/ a b)` where `a` or `b` is statically a double, as the JVM's
+ * divide(double, Object) and its siblings (#1473): both operands converted with
+ * num_to_double and divided in IEEE 754, so a zero divisor gives ##Inf, ##-Inf or
+ * ##NaN. The slow path of such a site in generated code; a non-number throws as
+ * operator `/`. GC: may allocate. */
+Value cljn_div_double(Value a, Value b) {
+    double dividend = num_to_double(a, "/");
+    return mk_float(dividend / num_to_double(b, "/"));
+}
+/* The operators that cljn_number_double_bits names in its exception, by code.
+ * ABI: indexed by NumberOperator::abi_code in clojure-ir/src/double_op.rs. */
+static const char *const number_operators[] = {
+    "+", "-", "*", "/", "inc", "dec", "<", "<=", ">", ">=",
+};
+/* The IEEE-754 bits of the number `v` as a double (#1488), converted as
+ * num_to_double converts it for the arithmetic of a double operand; a non-number
+ * throws as operator `op` does. The slow path of an unboxed double operand in
+ * generated code. ABI: returns the bits, not a Value. GC: allocates only to throw. */
+int64_t cljn_number_double_bits(Value v, int64_t op) {
+    size_t count = sizeof number_operators / sizeof number_operators[0];
+    const char *name = op >= 0 && (size_t)op < count ? number_operators[op] : "+";
+    double d = num_to_double(v, name);
+    int64_t bits;
+    memcpy(&bits, &d, sizeof bits);
+    return bits;
 }
 /* `(quot a b)`: int_quot (26_bigint_division.c). GC: may allocate. */
 Value cljn_quot(Value a, Value b) { return int_quot(a, b); }
@@ -91,13 +155,33 @@ Value cljn_dec(Value a) {
 /* TRUEV or FALSEV for the C truth value `b`. */
 CLJN_INTERNAL Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`: exact for rationals and BigDecimals (#912, #914), else as doubles. */
-Value cljn_lt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
+Value cljn_lt(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x < y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) < 0);
+    return b2v(num_to_double(a, "<") < num_to_double(b, "<"));
+}
 /* Return tagged boolean `a <= b`. */
-Value cljn_le(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<=0); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
+Value cljn_le(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x <= y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) <= 0);
+    return b2v(num_to_double(a, "<=") <= num_to_double(b, "<="));
+}
 /* Return tagged boolean `a > b`. */
-Value cljn_gt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>0); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
+Value cljn_gt(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x > y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) > 0);
+    return b2v(num_to_double(a, ">") > num_to_double(b, ">"));
+}
 /* Return tagged boolean `a >= b`. */
-Value cljn_ge(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>=0); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
+Value cljn_ge(Value a, Value b) {
+    double x, y;
+    if (num_double_pair(a, b, &x, &y)) return b2v(x >= y);
+    if (num_is_exact(a) && num_is_exact(b)) return b2v(exact_compare(a, b) >= 0);
+    return b2v(num_to_double(a, ">=") >= num_to_double(b, ">="));
+}
 
 /* Whether `v` is a NaN double; any other Value, numeric or not, is not.
  * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */
@@ -251,8 +335,7 @@ int cljn_equal_raw(Value a, Value b) {
         }
     }
     if (ta == T_RECORD && tb == T_RECORD) {
-        Record *x = (Record *)a, *y = (Record *)b;
-        return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
+        return record_equal(a, b);
     }
     /* Host objects of the same value class compare their first two slots. */
     if (host_same_value_class(a, b)) {
@@ -379,6 +462,22 @@ int cljn_truthy(Value v) { return (v != NIL && v != FALSEV) ? 1 : 0; }
 Value cljn_not(Value v) { return b2v(!cljn_truthy(v)); }
 /* Return tagged boolean indicating exact NIL identity. */
 Value cljn_nilp(Value v) { return b2v(v == NIL); }
+
+
+
+static Value first_general(Value v); /* fwd */
+static Value rest_general(Value v); /* fwd */
+
+/* Return the seq of v, or nil for empty. Concrete cons cells are returned
+ * directly; LinkedList reads its snapshot, lazy seqs realize as before, and
+ * other collections materialize first/rest. GC: roots the input across
+ * realization; allocation and failures follow first/rest.
+ * ABI: Runtime::seq in runtime_abi.rs. */
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
+
+
+
+
 /* -- Symbol and keyword names --------------------------------------------- */
 
 /*
@@ -560,7 +659,7 @@ static Ref *ref_require(Value ref, const char *message) {
 Value cljn_ref_new(Value kind, Value value) {
     Ref *r = (Ref *)obj_alloc(sizeof(Ref), T_REF);
     r->kind = FIX(kind);
-    r->value = value;
+    GC_INIT(r->value, value);
     r->meta = NIL;
     r->watches = NIL;
     return (Value)r;
@@ -575,7 +674,7 @@ Value cljn_ref_get(Value ref) { return ref_require(ref, "deref: esperava atom, v
 Value cljn_ref_put(Value ref, Value kind, Value value) {
     Ref *r = ref_require(ref, "reset!: esperava atom, volatile ou delay");
     r->kind = FIX(kind);
-    r->value = value;
+    GC_WRITE(r, r->value, value);
     return value;
 }
 
@@ -591,7 +690,8 @@ Value cljn_ref_meta(Value ref) { return ref_require(ref, "meta: esperava uma ref
  * allocate; non-references are fatal. GC: `meta` stays reachable through the
  * reference. ABI: counterpart `ref_set_meta`. */
 Value cljn_ref_set_meta(Value ref, Value meta) {
-    ref_require(ref, "reset-meta!: esperava uma referência")->meta = meta;
+    Ref *r = ref_require(ref, "reset-meta!: esperava uma referência");
+    GC_WRITE(r, r->meta, meta);
     return meta;
 }
 
@@ -605,6 +705,7 @@ Value cljn_ref_watches(Value x) { return obj_type(x) == T_REF ? ((Ref *)x)->watc
  * (#1129). Does not allocate; non-references are fatal. GC: `watches` stays
  * reachable through the reference. ABI: counterpart `ref_set_watches`. */
 Value cljn_ref_set_watches(Value ref, Value watches) {
-    ref_require(ref, "add-watch: esperava um atom")->watches = watches;
+    Ref *r = ref_require(ref, "add-watch: esperava um atom");
+    GC_WRITE(r, r->watches, watches);
     return watches;
 }

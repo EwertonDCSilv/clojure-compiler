@@ -1,0 +1,21 @@
+case long-tokens
+symbol roundtrip true
+symbol length 100000
+symbol digest [100000 120563189 "ssssssssssssssssssss" "ssssssssssssssssssss"]
+symbol sexpr [100000 120563189 "ssssssssssssssssssss" "ssssssssssssssssssss"]
+keyword roundtrip true
+keyword length 100001
+keyword digest [100001 162436655 ":kkkkkkkkkkkkkkkkkkk" "kkkkkkkkkkkkkkkkkkkk"]
+keyword sexpr [100001 162436655 ":kkkkkkkkkkkkkkkkkkk" "kkkkkkkkkkkkkkkkkkkk"]
+ns-symbol roundtrip true
+ns-symbol length 10003
+ns-symbol digest [10003 154325851 "a.a.a.a.a.a.a.a.a.a." ".a.a.a.a.a.a.a.a.b/c"]
+ns-symbol sexpr [10003 154325851 "a.a.a.a.a.a.a.a.a.a." ".a.a.a.a.a.a.a.a.b/c"]
+bigint roundtrip true
+bigint length 5001
+bigint digest [5001 753159087 "99999999999999999999" "9999999999999999999N"]
+bigint sexpr [5001 753159087 "99999999999999999999" "9999999999999999999N"]
+long-digits roundtrip true
+long-digits length 5000
+long-digits digest [5000 807823291 "77777777777777777777" "77777777777777777777"]
+long-digits sexpr [5001 42521924 "77777777777777777777" "7777777777777777777N"]

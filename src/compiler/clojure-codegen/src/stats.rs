@@ -31,6 +31,21 @@ pub struct OptimizationStats {
     /// the cached pointer before entering a runtime function, not the number
     /// of individual push/pop operations.
     pub gc_sp_global_stores: u64,
+    /// Direct calls to a compiled-core function lowered with an inline fixnum
+    /// fast path, the call kept only on the slow path (#1160).
+    pub inline_core_calls: u64,
+    /// Tests of an `if` that branch on the flag of a comparison or predicate
+    /// instead of a materialized `true` or `false` (#1161).
+    pub flag_branches: u64,
+    /// Allocations emitted inline, the runtime allocation kept only on the
+    /// slow path (#1172).
+    pub inline_allocations: u64,
+    /// Arithmetic operations and comparisons emitted with an inline double
+    /// path before the runtime call (#1181).
+    pub inline_double_operations: u64,
+    /// Arithmetic operations and comparisons of the IR backend on unboxed
+    /// doubles, without a box per result (#1488).
+    pub unboxed_double_operations: u64,
 }
 
 impl OptimizationStats {
@@ -50,7 +65,12 @@ impl OptimizationStats {
                 "  \"root_stores\": {},\n",
                 "  \"raw_fixnum_bindings\": {},\n",
                 "  \"runtime_abi_calls\": {},\n",
-                "  \"gc_sp_global_stores\": {}\n",
+                "  \"gc_sp_global_stores\": {},\n",
+                "  \"inline_core_calls\": {},\n",
+                "  \"flag_branches\": {},\n",
+                "  \"inline_allocations\": {},\n",
+                "  \"inline_double_operations\": {},\n",
+                "  \"unboxed_double_operations\": {}\n",
                 "}}\n"
             ),
             self.generic_entries,
@@ -64,6 +84,11 @@ impl OptimizationStats {
             self.raw_fixnum_bindings,
             self.runtime_abi_calls,
             self.gc_sp_global_stores,
+            self.inline_core_calls,
+            self.flag_branches,
+            self.inline_allocations,
+            self.inline_double_operations,
+            self.unboxed_double_operations,
         )
     }
 }

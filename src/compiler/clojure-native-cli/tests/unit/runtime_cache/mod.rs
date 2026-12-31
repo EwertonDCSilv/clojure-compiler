@@ -1,6 +1,6 @@
 //! Cache key, link strategy and library contracts.
 
-use super::{cache_key, library_flags, link_strategy, LinkStrategy};
+use super::{cache_key, flagged_key, library_flags, link_strategy, object_flags, LinkStrategy};
 use clojure_codegen::runtime_modules::link_plan;
 use std::ffi::OsStr;
 
@@ -10,6 +10,19 @@ fn cache_keys_distinguish_effective_source_and_toolchain() {
     assert_eq!(first, cache_key(b"int a;", b"compiler-a"));
     assert_ne!(first, cache_key(b"int b;", b"compiler-a"));
     assert_ne!(first, cache_key(b"int a;", b"compiler-b"));
+}
+
+/// ADR-0032 (#1381): on x86-64 every runtime object is compiled for POPCNT,
+/// and an object cached without the flag has another key.
+#[test]
+#[cfg(target_arch = "x86_64")]
+fn runtime_objects_are_compiled_for_popcnt() {
+    assert!(object_flags().any(|flag| flag == "-mpopcnt"));
+    let baseline = object_flags().filter(|flag| *flag != "-mpopcnt");
+    assert_ne!(
+        cache_key(b"int a;", b"compiler-a"),
+        flagged_key(baseline, b"int a;", b"compiler-a")
+    );
 }
 
 #[test]

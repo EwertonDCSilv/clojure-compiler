@@ -24,13 +24,25 @@ impl FnGen<'_> {
     ///
     /// Propagates operand lowering failures.
     pub(crate) fn gen_extremum(&mut self, prim: Prim, args: &[Ast]) -> Result<CValue, Diagnostic> {
-        let (keep_left, slow) = if prim == Prim::Max {
+        let (left, left_roots) = self.operand(&args[0])?;
+        let (right, right_roots) = self.operand(&args[1])?;
+        let result = self.extremum_values(left, right, prim == Prim::Max);
+        self.gc_popn(left_roots as usize + right_roots as usize);
+        Ok(result)
+    }
+
+    /// `max` (`max`) or `min` of the evaluated `left` and `right`: a select
+    /// of two fixnums, else the runtime call. Shared by the direct path and
+    /// the IR backend (#1456).
+    ///
+    /// GC: the caller keeps both values rooted; the slow path stores the
+    /// pending slow-path roots of the IR backend first.
+    pub(crate) fn extremum_values(&mut self, left: CValue, right: CValue, max: bool) -> CValue {
+        let (keep_left, slow) = if max {
             (IntCC::SignedGreaterThan, self.rt.max2)
         } else {
             (IntCC::SignedLessThan, self.rt.min2)
         };
-        let (left, left_roots) = self.operand(&args[0])?;
-        let (right, right_roots) = self.operand(&args[1])?;
         let both = self.fix_both_guard(left, right);
         let fast = self.builder.create_block();
         let slow_block = self.builder.create_block();
@@ -46,13 +58,12 @@ impl FnGen<'_> {
 
         self.builder.switch_to_block(slow_block);
         self.builder.seal_block(slow_block);
+        self.store_slow_path_roots();
         let general = self.call2(slow, left, right);
         self.builder.ins().jump(merge, &[general.into()]);
 
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
-        let result = self.builder.block_params(merge)[0];
-        self.gc_popn(left_roots as usize + right_roots as usize);
-        Ok(result)
+        self.builder.block_params(merge)[0]
     }
 }

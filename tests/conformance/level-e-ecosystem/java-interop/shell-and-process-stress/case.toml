@@ -1,0 +1,11 @@
+id = "e.java_interop.shell_and_process_stress"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "clojure.java.shell/sh, ProcessHandle and platform properties with 2 000 bytes of output and input, under GC stress: the shell-and-process runtime paths, child-process output included, at a size a collection at every safepoint finishes (ADR-0028 G13, #1479)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1479"

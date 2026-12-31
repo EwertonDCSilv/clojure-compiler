@@ -139,11 +139,18 @@ fn holds_lazy(v: &Value) -> bool {
 }
 
 /// Installs `__cljn-lazy-new`, which the shared `lazy-seq` expansion calls,
-/// and `__cljn-lazy-non-empty`, the never-empty tail of `iterate` and
-/// `repeat`.
+/// `__cljn-lazy-non-empty`, the never-empty tail of `iterate` and `repeat`,
+/// and `__cljn-lazy-range`.
 pub(crate) fn install(it: &mut Interp) {
     constructor(it, "__cljn-lazy-new", LazySeq::new);
     constructor(it, "__cljn-lazy-non-empty", LazySeq::non_empty);
+    // The native runtime builds fixnum ranges in C (#1515). Here it is always
+    // nil, so the compiled core's `range` builds the same chunks in Clojure.
+    let range = NativeFn::new("__cljn-lazy-range", |args| match args {
+        [_, _, _] => Ok(Value::Nil),
+        _ => Err("__cljn-lazy-range requer 3 argumentos".to_string()),
+    });
+    it.define("__cljn-lazy-range", Value::Native(range));
 }
 
 /// Defines the native `name`, which wraps its one argument with `make`.
@@ -172,6 +179,9 @@ impl Interp {
             return result;
         }
         let name = native.name.as_str();
+        if let Some(result) = self.sorted_native(name, &args, span) {
+            return result;
+        }
         if name == "count"
             && args
                 .first()

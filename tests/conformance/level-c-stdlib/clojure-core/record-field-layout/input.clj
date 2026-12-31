@@ -1,0 +1,22 @@
+(ns c.record-field-layout)
+(defrecord P [x y])
+(defrecord Wide [a b c d e f g h i j])
+(defprotocol Area (area [s]))
+(defrecord Rect [w h] Area (area [_] (* w h)))
+(defn field-keys [] [:x :y])
+(defn show [r] (if (record? r) [(cond (instance? P r) :P (instance? Wide r) :Wide :else :other) (into {} r)] r))
+(defn -main []
+  (let [p (->P 1 2) q (assoc p :z 3) m (map->P {:x 5 :y 6 :k 7})]
+    (println (show p) (show q) (show m) (:x p) (get p :y) (get p :z :none) (:z q) (count p) (count q) (count m))
+    (println (show (assoc p :x 10)) (show (assoc q :z 30)) (show (dissoc p :x)) (record? (dissoc p :x)) (show (dissoc q :z)) (record? (dissoc q :z)) (show (dissoc p :nope)))
+    (println (seq q) (keys q) (vals q) (contains? q :y) (contains? q :z) (contains? p :z) (find q :x) (find p :w))
+    (println (= p (->P 1 2)) (= p {:x 1 :y 2}) (= {:x 1 :y 2} p) (= q (assoc (->P 1 2) :z 3)) (= p q) (= (hash p) (hash (->P 1 2))))
+    (println (into {} q) (reduce-kv (fn [acc k v] (conj acc [k v])) [] q) (show (conj p [:x 9])) (show (conj p [:w 4])) (show (merge p {:y 20 :n 1})) (select-keys q [:x :z]))
+    (println (meta (with-meta p {:m 1})) (meta (assoc (with-meta p {:m 1}) :x 2)) (meta (assoc (with-meta p {:m 1}) :z 2)) (empty? p) (instance? P p) (map? p))
+    (let [w (->Wide 1 2 3 4 5 6 7 8 9 10)
+          wx (reduce (fn [r i] (assoc r (keyword (str "x" i)) i)) w (range 10))]
+      (println (show w) (count wx) (:j wx) (:x9 wx) (= wx (reduce (fn [r i] (assoc r (keyword (str "x" i)) i)) (->Wide 1 2 3 4 5 6 7 8 9 10) (range 10)))))
+    (println (area (->Rect 3 4)) (area (assoc (->Rect 3 4) :w 5)) (satisfies? Area (->Rect 1 1)) (.-w (->Rect 7 8)))
+    (println (identical? (field-keys) (field-keys)) (= (field-keys) (keys p)))
+    (println (show (loop [i 0 r (->P 0 0)] (if (< i 1000) (recur (inc i) (->P (+ (:x r) 1) (+ (:y r) (:x r)))) r))))))
+(-main)

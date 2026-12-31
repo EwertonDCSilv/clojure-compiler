@@ -38,6 +38,9 @@ pub struct VerifyOptions {
     pub ir_optimization: Option<String>,
     /// Optional candidate bundle forwarded only to native build targets.
     pub ir_experiment: Option<String>,
+    /// Optional `--ir-pipeline` forwarded only to native build targets: the
+    /// integral IR, the diagnostic route of #508 that no public mode selects.
+    pub ir_pipeline: Option<String>,
 }
 
 /// Interpreted outcome of one conformance case.
@@ -83,6 +86,9 @@ pub struct CaseReport {
     pub error_category: Option<String>,
     /// Where the run stopped, when it did not match its expectation.
     pub phase: Option<Phase>,
+    /// Whether the run dropped a `CLJN_GC_STRESS` inherited from the runner,
+    /// because the case is `gc_stress_exempt` (#1479).
+    pub gc_stress_exempted: bool,
 }
 
 impl CaseReport {
@@ -104,8 +110,29 @@ impl CaseReport {
             message: String::new(),
             error_category: None,
             phase: None,
+            gc_stress_exempted: false,
         }
     }
+}
+
+/// The variable that turns on the runtime's GC stress mode.
+const GC_STRESS: &str = "CLJN_GC_STRESS";
+
+/// Sets the GC stress mode of the case process `run`: on for a `gc_stress`
+/// case, removed for a `gc_stress_exempt` one, so that it does not inherit
+/// the runner's (#1479), and inherited otherwise.
+pub(crate) fn apply_gc_stress(run: &mut Command, manifest: &CaseManifest) {
+    if manifest.gc_stress {
+        run.env(GC_STRESS, "1");
+    } else if manifest.gc_stress_exempt {
+        run.env_remove(GC_STRESS);
+    }
+}
+
+/// Whether an AOT run of `manifest` drops a `CLJN_GC_STRESS` that the runner
+/// would otherwise pass on.
+pub(crate) fn drops_inherited_gc_stress(manifest: &CaseManifest) -> bool {
+    manifest.gc_stress_exempt && std::env::var_os(GC_STRESS).is_some()
 }
 
 /// Aggregate counters for a verification or oracle run.
@@ -182,6 +209,7 @@ pub fn verify(options: &VerifyOptions) -> Result<VerifyReport, String> {
         compiler: &options.compiler,
         ir_optimization: options.ir_optimization.as_deref(),
         ir_experiment: options.ir_experiment.as_deref(),
+        ir_pipeline: options.ir_pipeline.as_deref(),
     };
     let cases = run_cases(selected, options.jobs, |case| execute_case(case, &native));
     let mut summary = summarize(&cases);
@@ -208,21 +236,12 @@ pub(crate) fn platform_matches(platforms: &[String]) -> bool {
 }
 
 /// Dispatches the case to the runner of its target, with the manifest timeout.
-pub(crate) fn execute_target(
-    case: &Case,
-    compiler: &Path,
-    ir_optimization: Option<&str>,
-    ir_experiment: Option<&str>,
-) -> MatchResult {
+pub(crate) fn execute_target(case: &Case, native: &NativeTools) -> MatchResult {
     let timeout = Duration::from_millis(case.manifest.timeout_ms);
     match case.manifest.target {
-        Target::Reader => execute_reader(case, compiler, timeout),
-        Target::BuildRun => {
-            execute_build_run(case, compiler, timeout, ir_optimization, ir_experiment)
-        }
-        Target::BuildError => {
-            execute_build_error(case, compiler, timeout, ir_optimization, ir_experiment)
-        }
+        Target::Reader => execute_reader(case, native.compiler, timeout),
+        Target::BuildRun => execute_build_run(case, native, timeout),
+        Target::BuildError => execute_build_error(case, native, timeout),
         Target::Project => MatchResult::Mismatch(
             "project execution is not implemented".to_string(),
             Some("unsupported".to_string()),
@@ -291,10 +310,8 @@ pub(crate) fn execute_reader(case: &Case, compiler: &Path, timeout: Duration) ->
 /// Build failures, timeouts and fixture errors carry their own error category.
 pub(crate) fn execute_build_run(
     case: &Case,
-    compiler: &Path,
+    native: &NativeTools,
     timeout: Duration,
-    ir_optimization: Option<&str>,
-    ir_experiment: Option<&str>,
 ) -> MatchResult {
     let temporary = match TempDir::new() {
         Ok(value) => value,
@@ -306,18 +323,7 @@ pub(crate) fn execute_build_run(
         }
     };
     let executable = temporary.path().join("program");
-    let input = case.directory.join("input.clj");
-    let mut build = Command::new(compiler);
-    build.arg("build").arg(&input).arg("-o").arg(&executable);
-    for root in &case.source_roots {
-        build.arg("--source-path").arg(root);
-    }
-    if let Some(profile) = ir_optimization {
-        build.arg("--ir-opt").arg(profile);
-    }
-    if let Some(experiment) = ir_experiment {
-        build.arg("--ir-experiment").arg(experiment);
-    }
+    let mut build = build_command(case, native, &executable);
     let build_output = match run_process(&mut build, timeout) {
         Ok(output) => output,
         Err(error) => {
@@ -343,9 +349,7 @@ pub(crate) fn execute_build_run(
     run.args(&case.manifest.run.args)
         .envs(&case.manifest.run.env)
         .current_dir(&work_directory);
-    if case.manifest.gc_stress {
-        run.env("CLJN_GC_STRESS", "1");
-    }
+    apply_gc_stress(&mut run, &case.manifest);
     let stdin = match read_stdin(case) {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -457,14 +461,36 @@ pub(crate) fn compare_stream(
     Ok(())
 }
 
+/// The `build` command of `case`'s `input.clj` into `executable`, with the
+/// case's source roots and every IR option `native` sets.
+fn build_command(case: &Case, native: &NativeTools, executable: &Path) -> Command {
+    let mut build = Command::new(native.compiler);
+    build
+        .arg("build")
+        .arg(case.directory.join("input.clj"))
+        .arg("-o")
+        .arg(executable);
+    for root in &case.source_roots {
+        build.arg("--source-path").arg(root);
+    }
+    for (flag, value) in [
+        ("--ir-opt", native.ir_optimization),
+        ("--ir-experiment", native.ir_experiment),
+        ("--ir-pipeline", native.ir_pipeline),
+    ] {
+        if let Some(value) = value {
+            build.arg(flag).arg(value);
+        }
+    }
+    build
+}
+
 /// Builds `input.clj`, which must fail, and checks that the normalized compiler
 /// stderr contains every non-empty line of `expected.stderr`.
 pub(crate) fn execute_build_error(
     case: &Case,
-    compiler: &Path,
+    native: &NativeTools,
     timeout: Duration,
-    ir_optimization: Option<&str>,
-    ir_experiment: Option<&str>,
 ) -> MatchResult {
     let temporary = match TempDir::new() {
         Ok(value) => value,
@@ -476,18 +502,7 @@ pub(crate) fn execute_build_error(
         }
     };
     let executable = temporary.path().join("program");
-    let input = case.directory.join("input.clj");
-    let mut command = Command::new(compiler);
-    command.arg("build").arg(&input).arg("-o").arg(&executable);
-    for root in &case.source_roots {
-        command.arg("--source-path").arg(root);
-    }
-    if let Some(profile) = ir_optimization {
-        command.arg("--ir-opt").arg(profile);
-    }
-    if let Some(experiment) = ir_experiment {
-        command.arg("--ir-experiment").arg(experiment);
-    }
+    let mut command = build_command(case, native, &executable);
     let output = match run_process(&mut command, timeout) {
         Ok(output) => output,
         Err(error) => {

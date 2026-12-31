@@ -118,8 +118,8 @@ Value cljn_cons(Value h, Value t) {
     cljn_gc_push(t);
     Cons *c = (Cons *)obj_alloc(sizeof(Cons), T_CONS);
     cljn_gc_popn(1);
-    c->head = h;
-    c->tail = t;
+    GC_INIT(c->head, h);
+    GC_INIT(c->tail, t);
     return (Value)c;
 }
 
@@ -133,8 +133,12 @@ Value cljn_make_fn(Value code, Value arity, Value nfree) {
     for (int64_t i = 0; i < f->nfree; i++) f->freev[i] = NIL;
     return (Value)f;
 }
-/* Store captured Value `v` at raw index `i`; does not allocate. */
-void cljn_fn_set_free(Value fn, Value i, Value v) { ((Fn *)fn)->freev[(size_t)i] = v; }
+/* Store captured Value `v` at raw index `i`; does not allocate.
+ * ABI: generated code calls it only to fill the closure the preceding
+ * cljn_make_fn returned, with no safepoint between (lib.rs gen_make_fn,
+ * ir_backend/calls.rs closure), so the closure is young and the store needs
+ * no write barrier (GC_INIT, ADR-0035); CLJN_GC_VERIFY checks this. */
+void cljn_fn_set_free(Value fn, Value i, Value v) { GC_INIT(((Fn *)fn)->freev[(size_t)i], v); }
 /* Return a captured Value from raw index `i`; does not allocate. */
 Value cljn_fn_free(Value fn, Value i) { return ((Fn *)fn)->freev[(size_t)i]; }
 /* Return the raw native entry address carried by a function object. */
@@ -249,14 +253,14 @@ Value cljn_as_fn(Value f) {
     }
     if (host_capability(f, CORE_INVOKE) != NIL || host_capability(f, CORE_APPLY_TO) != NIL) {
         Value reified = cljn_make_fn((Value)(intptr_t)&reified_invoke, 1, 1);
-        ((Fn *)reified)->freev[0] = f;
+        GC_INIT(((Fn *)reified)->freev[0], f);
         return reified;
     }
     if (!lookup_callable(f)) {
         throw_not_fn(f);
     }
     Value wrapper = cljn_make_fn((Value)(intptr_t)&lookup_invoke, 1, 1);
-    ((Fn *)wrapper)->freev[0] = f;
+    GC_INIT(((Fn *)wrapper)->freev[0], f);
     return wrapper;
 }
 
@@ -529,8 +533,8 @@ static void host_exception(const char *cls, const char *msg) {
     for (int i = 0; i < HOST_SLOTS; i++) {
         e->slots[i] = NIL;
     }
-    e->cls = cljn_sym(cls, (long)strlen(cls));
-    e->slots[0] = msg ? cljn_str_from(msg, (long)strlen(msg)) : NIL;
+    GC_INIT(e->cls, cljn_sym(cls, (long)strlen(cls)));
+    GC_INIT(e->slots[0], msg ? cljn_str_from(msg, (long)strlen(msg)) : NIL);
     gc_disabled--;
     cljn_throw((Value)e);
 }

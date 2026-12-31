@@ -15,6 +15,7 @@ clojure-syntax.workspace = true
 clojure-expand.workspace = true
 clojure-reader.workspace = true
 clojure-value.workspace = true
+clojure-ir-lower.workspace = true
 clojure-interp.workspace = true
 clojure-analyzer.workspace = true
 clojure-codegen.workspace = true

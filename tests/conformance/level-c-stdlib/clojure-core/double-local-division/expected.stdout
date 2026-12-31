@@ -1,0 +1,12 @@
+##Inf ##-Inf ##NaN
+##Inf ##Inf
+[:arithmetic "Divide by zero"] [:arithmetic "Divide by zero"]
+##Inf
+[##Inf ##Inf ##-Inf] [##-Inf ##NaN ##NaN]
+[##Inf ##NaN ##-Inf] [##Inf ##NaN ##-Inf]
+[:arithmetic "Divide by zero"] [:arithmetic "Divide by zero"]
+[:arithmetic "Divide by zero"] [:arithmetic "Divide by zero"]
+##Inf
+[##Inf ##Inf]
+[:arithmetic "Divide by zero"]
+0.5 1.5 1.0

@@ -1,0 +1,23 @@
+(ns c.catch-class-sets-and-symbol-hashes)
+(defn classify [f]
+  (try (f)
+       (catch clojure.lang.ExceptionInfo e [:info (:k (ex-data e))])
+       (catch ArithmeticException e [:arith (ex-message e)])
+       (catch IllegalArgumentException e [:iae (ex-message e)])
+       (catch RuntimeException e [:runtime (class e)])
+       (catch Exception e [:exception (if (map? e) :map (class e))])))
+(defn site [] '#{a b c})
+(defn -main []
+  (println (map classify [#(throw (ex-info "x" {:k 1})) #(/ 1 0) #(throw (IllegalArgumentException. "bad"))
+                          #(throw (IllegalStateException. "st")) #(throw (java.io.IOException. "io")) (constantly :ok)]))
+  (println (loop [i 0 acc 0] (if (< i 2000) (recur (inc i) (+ acc (second (classify #(throw (ex-info "n" {:k i})))))) acc)))
+  (println (try (try (throw (ex-info "inner" {:k 2})) (catch ArithmeticException _ :wrong))
+                (catch clojure.lang.ExceptionInfo e [:outer (ex-message e) (ex-data e)])))
+  (println (try (throw (ex-info "c" {} (ex-info "cause" {:z 1}))) (catch Exception e (ex-data (ex-cause e)))))
+  (println (identical? (site) (site)) (contains? (site) 'b) (contains? (site) 'z) (site) (= (site) '#{c b a}))
+  (let [m (with-meta 'clojure.lang.ExceptionInfo {:tag 1}) p 'clojure.lang.ExceptionInfo]
+    (println (= (hash m) (hash p) (hash (symbol "clojure.lang.ExceptionInfo"))) (= m p) (meta m) (meta p)
+             (get {p 1} m) (contains? #{m} p) (hash 'a/b) (hash 'b) (hash (symbol "a" "b")) (= (hash 'x) (hash 'x))))
+  (println (frequencies (map (fn [i] (symbol (str "s" (mod i 3)))) (range 30)))
+           (into (sorted-set) (map #(symbol (str %)) "cab")) (count (set (map #(symbol (str "k" %)) (range 500))))))
+(-main)

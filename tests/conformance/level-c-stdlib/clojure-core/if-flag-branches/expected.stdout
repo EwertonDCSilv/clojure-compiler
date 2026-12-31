@@ -1,0 +1,25 @@
+(:then :then :then :then :then :then :then :then :else :else :then :then)
+[1 1 0 0] [0 1 0 1] [0 0 1 1] [0 0 1 1]
+[0 0 1 1] [1 1 0 0] [0 1 0 1]
+[1 1 0 0] [0 0 1 1] [0 1 0 1] [0 0 1 1]
+[0 0 1 1] [1 1 0 0]
+[0 0 0 0] [0 0 0 0] [1 1 0 0]
+[java.lang.ClassCastException "class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')"] [java.lang.NullPointerException "Cannot invoke \"Object.getClass()\" because \"x\" is null"]
+[true false true false] (java.lang.Boolean java.lang.Boolean)
+[1 0 0 0 1 1 0] [0 1 0 1 1 1 0] [0 1 1 0 0 1 0] [0 1 0 0 0 1 0] [0 1 0 0 0 1 1] [0 1 0 0 0 1 0]
+[0 0 1 1] [1 0 0 1] [0 1 0 1] [1 0 0 1] [0 1 0 1]
+[1 0 0 1] [0 1 0 1] [1 0 0 1] [0 0 1 1]
+[1 0 0 1] [0 1 0 1] [0 1 0 1]
+[java.lang.ClassCastException "class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')"] [java.lang.NullPointerException "Cannot invoke \"Object.getClass()\" because \"x\" is null"] [java.lang.ClassCastException "class clojure.lang.Keyword cannot be cast to class java.lang.Number (clojure.lang.Keyword is in unnamed module of loader 'app'; java.lang.Number is in module java.base of loader 'bootstrap')"]
+(:out :in :in :in :out :in :out)
+(:out :in :in :in :out :in :out)
+(:no :no :no :yes :no :yes)
+(:other :other :pos :other)
+[:some nil 1] :none [:some 0 nil]
+true false true nil
+(:neg :zero :small :large :large :neg)
+(:far :near :near :near :far)
+(:small :big :big)
+(nil 1 nil 6)
+99
+1249950000

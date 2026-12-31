@@ -25,10 +25,11 @@ pub(crate) fn int_literal(value: i64) -> Ast {
     if (FIXNUM_MIN..=FIXNUM_MAX).contains(&value) {
         return Ast::Int(value);
     }
-    Ast::Call {
-        callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)),
-        args: vec![Ast::Int(value >> 32), Ast::Int(value & 0xFFFF_FFFF)],
-    }
+    Ast::call(
+        Callee::Prim(Prim::Query(QueryOp::LongFromHalves)),
+        vec![Ast::Int(value >> 32), Ast::Int(value & 0xFFFF_FFFF)],
+        None,
+    )
 }
 
 #[cfg(test)]

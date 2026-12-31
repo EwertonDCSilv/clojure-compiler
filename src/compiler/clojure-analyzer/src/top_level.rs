@@ -141,7 +141,7 @@ pub(crate) fn analyze_expanded(
                 mangle(&cur_ns, &name),
                 decls
                     .iter()
-                    .map(|(p, r, _)| (p.len(), r.is_some()))
+                    .map(|(p, r, ..)| (p.len(), r.is_some()))
                     .collect(),
             );
         } else if let Some((name, fields)) = match_defrecord(f) {
@@ -211,49 +211,35 @@ pub(crate) fn analyze_expanded(
         } else if let Some((name, decls)) = match_defn(f) {
             let sym = mangle(&an.cur_ns, &name);
             match an.analyze_methods(&decls, false, f.span) {
-                Ok((methods, lc, _caps)) => an.functions.push(Function {
-                    name: sym,
-                    methods,
-                    local_count: lc,
-                    is_lambda: false,
-                    dispatch: Dispatch::None,
-                }),
+                Ok((methods, lc, _caps)) => {
+                    an.functions
+                        .push(Function::of_methods(sym, methods, lc, false, Some(f.span)))
+                }
                 Err(d) => diags.push(d),
             }
         } else if let Some((rname, fields)) = match_defrecord(f) {
             // Synthesize ->Name as an ordinary function constructing the record.
             let make = Ast::MakeRecord {
                 type_name: rname.clone(),
-                fields: fields
-                    .iter()
-                    .enumerate()
-                    .map(|(i, fld)| (fld.clone(), Ast::Local(i as u32)))
-                    .collect(),
+                fields: distinct_record_fields(&fields),
             };
-            an.functions.push(Function {
-                name: format!("->{rname}"),
-                methods: vec![FnMethod {
-                    params: fields.clone(),
-                    rest: None,
-                    body: make,
-                    optimization: MethodOptimization::default(),
-                }],
-                local_count: fields.len() as u32,
-                is_lambda: false,
-                dispatch: Dispatch::None,
-            });
+            let method = FnMethod::new(fields.clone(), None, make, Some(f.span));
+            let (name, slots) = (format!("->{rname}"), fields.len() as u32);
+            an.functions.push(Function::of_methods(
+                name,
+                vec![method],
+                slots,
+                false,
+                Some(f.span),
+            ));
         } else if let Some((pname, methods)) = match_defprotocol(f) {
             // Each protocol method becomes a body-less dispatch stub.
             for (mname, _arities) in methods {
                 let mid = an.protos[&mname].0;
                 let missing = missing_method_message(&an.cur_ns, &pname, &mname);
-                an.functions.push(Function {
-                    name: mname,
-                    methods: vec![],
-                    local_count: 0,
-                    is_lambda: false,
-                    dispatch: Dispatch::Protocol { mid, missing },
-                });
+                let dispatch = Dispatch::Protocol { mid, missing };
+                an.functions
+                    .push(Function::stub(mname, dispatch, Some(f.span)));
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {
             let registrations =
@@ -263,13 +249,8 @@ pub(crate) fn analyze_expanded(
             let name = mangle(&an.cur_ns, &name);
             let mid = multis[&name];
             // The top-level symbol is a multimethod dispatch stub.
-            an.functions.push(Function {
-                name,
-                methods: vec![],
-                local_count: 0,
-                is_lambda: false,
-                dispatch: Dispatch::Multi(mid),
-            });
+            an.functions
+                .push(Function::stub(name, Dispatch::Multi(mid), Some(f.span)));
             // Register the dispatch function during program initialization.
             match an.analyze(&df_form, false) {
                 Ok(df) => main_body.push(Ast::RegisterMulti {
@@ -301,24 +282,16 @@ pub(crate) fn analyze_expanded(
                     continue;
                 }
             };
-            let decls = vec![(params, None, body_forms)];
+            let decls = vec![(params, None, body_forms, None)];
             match an.analyze_methods(&decls, true, f.span) {
                 Ok((lmethods, lc, caps)) => {
                     let lname = format!("__method_{}", an.lam);
                     an.lam += 1;
                     let arity = lmethods[0].params.len();
-                    an.functions.push(Function {
-                        name: lname.clone(),
-                        methods: lmethods,
-                        local_count: lc,
-                        is_lambda: true,
-                        dispatch: Dispatch::None,
-                    });
-                    let make = Ast::MakeFn {
-                        lambda: lname,
-                        arity,
-                        captures: caps,
-                    };
+                    let span = Some(f.span);
+                    let function = Function::of_methods(lname.clone(), lmethods, lc, true, span);
+                    an.functions.push(function);
+                    let make = Ast::make_fn(lname, arity, caps, span);
                     main_body.push(Ast::RegisterMethod {
                         method_id: mid,
                         key: Box::new(key),
@@ -360,8 +333,10 @@ fn normalize_top_level(forms: &[SForm], diags: &mut Diagnostics) -> Vec<SForm> {
     forms
 }
 
-/// One `defn` arity: its fixed parameter names, its rest parameter and its body.
-pub(crate) type MethodDecl = (Vec<String>, Option<String>, Vec<SForm>);
+/// One `defn` arity: its fixed parameter names, its rest parameter, its body and
+/// the span of its `([params] body...)` form, `None` for the single arity of
+/// `[params] body...`, whose span is the whole function form.
+pub(crate) type MethodDecl = (Vec<String>, Option<String>, Vec<SForm>, Option<Span>);
 
 /// The implementations of one `extend-type`: each method name with its arities.
 pub(crate) type MethodImpls = Vec<(String, Vec<MethodDecl>)>;
@@ -555,7 +530,7 @@ pub(crate) fn match_extend_type(f: &SForm) -> Option<(String, MethodImpls)> {
             continue;
         };
         let decls = parse_methods(&mi[1..])?;
-        if decls.iter().any(|(_, rest, _)| rest.is_some()) {
+        if decls.iter().any(|(_, rest, ..)| rest.is_some()) {
             return None;
         }
         match impls.iter_mut().find(|(name, _)| *name == mn.name) {
@@ -681,7 +656,7 @@ pub(crate) fn parse_methods(forms: &[SForm]) -> Option<Vec<MethodDecl>> {
     match forms.first().map(|f| f.node.strip_meta()) {
         Some(Form::Vector(_)) => {
             let (params, rest) = parse_params(&forms[0])?;
-            Some(vec![(params, rest, forms[1..].to_vec())])
+            Some(vec![(params, rest, forms[1..].to_vec(), None)])
         }
         Some(Form::List(_)) => {
             let mut out = Vec::new();
@@ -690,7 +665,7 @@ pub(crate) fn parse_methods(forms: &[SForm]) -> Option<Vec<MethodDecl>> {
                     return None;
                 };
                 let (params, rest) = parse_params(items.first()?)?;
-                out.push((params, rest, items[1..].to_vec()));
+                out.push((params, rest, items[1..].to_vec(), Some(m.span)));
             }
             Some(out)
         }
@@ -726,6 +701,21 @@ pub(crate) fn parse_params(f: &SForm) -> Option<(Vec<String>, Option<String>)> {
         }
     }
     Some((out, None))
+}
+
+/// The `MakeRecord` fields of `->Name` for a record declared with `fields`:
+/// one per distinct name, at its first position, holding the parameter of its
+/// last occurrence, as a field map with a repeated key kept it (ADR-0036).
+fn distinct_record_fields(fields: &[String]) -> Vec<(String, Ast)> {
+    let mut distinct: Vec<(String, Ast)> = Vec::with_capacity(fields.len());
+    for (index, name) in fields.iter().enumerate() {
+        let parameter = Ast::Local(index as u32);
+        match distinct.iter_mut().find(|(seen, _)| seen == name) {
+            Some(field) => field.1 = parameter,
+            None => distinct.push((name.clone(), parameter)),
+        }
+    }
+    distinct
 }
 
 #[cfg(test)]

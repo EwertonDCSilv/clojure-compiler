@@ -1,0 +1,36 @@
+case line-endings
+crlf roundtrip false
+crlf length 10
+crlf digest [10 679193791 "(a\n b)\n(c)" "(a\n b)\n(c)"]
+crlf tags [:token :newline :whitespace :token]
+crlf positions [[1 1] [1 2] [2 2] [3 1] [3 2]]
+cr roundtrip false
+cr length 10
+cr digest [10 679193791 "(a\n b)\n(c)" "(a\n b)\n(c)"]
+cr tags [:token :newline :whitespace :token]
+cr positions [[1 1] [1 2] [2 2] [3 1] [3 2]]
+formfeed roundtrip true
+formfeed length 5
+formfeed digest [5 39845178 "(a\fb)" "(a\fb)"]
+formfeed tags [:token :whitespace :token]
+formfeed positions [[1 1] [1 2] [1 4]]
+tab roundtrip true
+tab length 8
+tab digest [8 940860490 "(a\tb\t\tc)" "(a\tb\t\tc)"]
+tab tags [:token :whitespace :token :whitespace :token]
+tab positions [[1 1] [1 2] [1 4] [1 7]]
+nbsp roundtrip true
+nbsp length 5
+nbsp digest [5 39987406 "(a b)" "(a b)"]
+nbsp tags [:token]
+nbsp positions [[1 1] [1 2]]
+em-space roundtrip true
+em-space length 5
+em-space digest [5 47709041 "(a b)" "(a b)"]
+em-space tags [:token :whitespace :token]
+em-space positions [[1 1] [1 2] [1 4]]
+bom roundtrip true
+bom length 4
+bom digest [4 944768170 "﻿(a)" "﻿(a)"]
+bom tags [:threw]
+bom positions [[1 1] [1 2] [1 3]]

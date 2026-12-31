@@ -1,12 +1,15 @@
 /*
- * Specialized lazy sequence construction and filtering.
+ * Specialized lazy sequence construction, filtering and fixnum ranges.
  *
  * A LazySeq uses the existing T_HOST layout. Pending raw thunks hold the
  * closure in slot 0, while pending filters hold their predicate and collection
- * in slots 0 and 1. Slot 2 is an immediate state marker; completed cells keep
- * only their cached result in slot 1. GC: gc_mark_host_tail traces both live
- * slots, and realization roots the cursor and item across every allocation.
- * ABI: cljn_lazy_filter in clojure-codegen/src/runtime_abi.rs.
+ * in slots 0 and 1. Pending fixnum ranges (#1515) hold their next item and end
+ * in slots 0 and 1 and their step in slot 3, all immediates. Slot 2 is an
+ * immediate state marker; completed cells keep only their cached result in
+ * slot 1. GC: gc_mark_host_tail traces slots 0 and 1, which covers every heap
+ * value of a pending cell, and realization roots the cursor and item across
+ * every allocation.
+ * ABI: cljn_lazy_filter and cljn_lazy_range in clojure-codegen/src/runtime_abi.rs.
  */
 
 /* Closure call implementation in 100_exceptions.c. */
@@ -22,10 +25,10 @@ static Value host_lazy_allocate(Value first, Value second, Value state) {
         gc_lazy_class = cljn_sym("clojure.lang.LazySeq", 20);
     }
     HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
-    o->cls = gc_lazy_class;
-    o->slots[0] = first;
-    o->slots[1] = second;
-    o->slots[2] = state;
+    GC_INIT(o->cls, gc_lazy_class);
+    GC_INIT(o->slots[0], first);
+    GC_INIT(o->slots[1], second);
+    GC_INIT(o->slots[2], state);
     o->slots[3] = NIL;
     cljn_gc_popn(2);
     return (Value)o;
@@ -71,4 +74,45 @@ static Value lazy_filter_step(Value pred, Value coll) {
     }
     cljn_gc_popn(1);
     return NIL;
+}
+
+/* Items of one realized fixnum range chunk (#1515), as the JVM's LongRange. */
+#define LAZY_RANGE_CHUNK 32
+
+/* Return a pending range from `start` toward `end` by `step` when all three
+ * are fixnums, and nil otherwise, for the compiled core's generic fallback.
+ * The caller has checked that `start` is in bounds and `step` is nonzero.
+ * Allocates one LazySeq; its slots hold only immediates.
+ * ABI: Runtime::lazy_range in runtime_abi.rs. */
+Value cljn_lazy_range(Value start, Value end, Value step) {
+    if (!(IS_FIX(start) && IS_FIX(end) && IS_FIX(step))) return NIL;
+    Value lazy = host_lazy_allocate(start, end, LAZY_RANGE_PENDING);
+    GC_INIT(((HostObject *)lazy)->slots[3], step);
+    return lazy;
+}
+
+/* Whether fixnum value `i` comes before `end` in the direction of `step`. */
+static int lazy_range_in_bounds(int64_t i, int64_t end, int64_t step) {
+    return step > 0 ? i < end : i > end;
+}
+
+/* Realize one chunk of a pending range whose next item `next` is in bounds:
+ * up to LAZY_RANGE_CHUNK cons cells, then a pending range for the rest, or nil
+ * at the end. Fixnums are at most 63 bits wide, so `i + step` cannot overflow
+ * int64, and a sum outside the fixnum range is past the fixnum `end` and ends
+ * the seq. Out of line, so the chunk buffer stays out of host_seq_value, which
+ * every lazy seq realization runs. GC: every item is an immediate; cljn_cons
+ * roots its tail across its allocation and nothing else allocates between the
+ * calls. */
+static __attribute__((noinline)) Value lazy_range_step(Value next, Value end, Value step) {
+    int64_t items[LAZY_RANGE_CHUNK];
+    int64_t i = FIX(next), stop = FIX(end), by = FIX(step);
+    int n = 0;
+    while (n < LAZY_RANGE_CHUNK && lazy_range_in_bounds(i, stop, by)) {
+        items[n++] = i;
+        i += by;
+    }
+    Value result = lazy_range_in_bounds(i, stop, by) ? cljn_lazy_range(MK_FIX(i), end, step) : NIL;
+    while (n > 0) result = cljn_cons(MK_FIX(items[--n]), result);
+    return result;
 }

@@ -18,8 +18,17 @@ The entry points and data objects that generated code imports are rows of
 `runtime/abi.tsv` (#1209), with their C types, in declaration order. `make
 runtime-abi` generates their prototypes into `runtime/01_abi.c`, which the C compiler
 checks against each definition; `clojure-codegen` declares its Cranelift imports from
-the same table. A signature that changes on one side only fails to compile. GC effects
-are not part of the table yet (**Planned**, #1263).
+the same table. A signature that changes on one side only fails to compile. The fifth
+column states each function's GC effect (#1263): `alloc` when the function can reach
+`obj_alloc` or `gc_collect` in the runtime's call graph, or makes an indirect call,
+and `noalloc` otherwise. `make runtime-abi-gc` derives the column from the relocations
+of the runtime compiled with one section per function; `make runtime-abi` and `make
+runtime-inventory-check` fail when the table disagrees with the graph. Codegen reads
+the effect to assert that the calls it emits with unrooted live values are `noalloc`.
+The sixth column states the call effects (#502): the subset of `throw,io,state`, in
+that order, that a call can raise, perform, or touch, or `none`. The same command
+derives it from the same graph, and the optimization IR requires each call to declare
+at least these effects ([OPTIMIZATION_IR_SPEC §6.3](OPTIMIZATION_IR_SPEC.md)).
 
 O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 
@@ -51,6 +60,22 @@ range and throw the catchable `java.lang.ArithmeticException` "long overflow" pa
 
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
 mista fixnum/float.
+Doubles have two fast paths (#1181):
+
+- `cljn_add`, `cljn_sub`, `cljn_mul`, `cljn_div`, `cljn_lt`, `cljn_le`, `cljn_gt` and
+  `cljn_ge` first test for a pair of fixnums or `Float`s that are not two fixnums, and
+  then compute in C on the two doubles, before the exact dispatch;
+- where an operand may be a boxed number, the generated `+`, `-`, `*`, `/`, `<`, `<=`,
+  `>` and `>=` do the same inline after a failed fixnum guard, and box the result
+  inline. In the IR, a value may be a boxed number when it is a heap constant, the
+  result of an operation on one, or a block parameter that receives one; on the direct
+  path, when an operand is a double literal. Everywhere else the code is unchanged,
+  since an inline path in fixnum code costs fast-path instructions through register
+  allocation.
+
+Two fixnums (an overflow or an exact `/`), any other operand and a double divisor of
+zero keep the general path, so results, `-0.0`, NaN, infinities and exceptions are
+unchanged. `=` keeps its call: `(= 1 1.0)` is false.
 
 `java.lang.Math` statics (#996) reach `cljn_math` (`82_math.c`) through the internal
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's
@@ -207,8 +232,8 @@ serializer, ask the table and treat an absent text as an absent key.
 ### Texto de strings, símbolos e keywords
 
 Strings, symbols and keywords keep their text inside the object when it has at most
-`STR_INLINE_MAX` bytes (480: the largest small size class, 512 bytes, minus the
-32-byte header), #479. Longer text lives in its own buffer, which the sweep frees. The
+`STR_INLINE_MAX` bytes (480: a 512-byte size class minus the 32-byte header), #479;
+the limit stays at 512 bytes although the size classes reach 544 since #1175. Longer text lives in its own buffer, which the sweep frees. The
 `Str` layout does not change: `data` points just past the header or to the buffer, and
 never changes after creation.
 
@@ -271,8 +296,31 @@ Todas as funções nativas geradas usam uma convenção uniforme:
 - `apply` materializa os argumentos na shadow stack e usa a mesma convenção;
 - `loop/recur` é um backedge, não uma chamada.
 
+A generic entry consumes its `argv` (#1510): every caller pushes the arguments in
+slots of its own and pops them after the call without reading them, and the entry
+may store nil in `argv[0..argc)` once it has bound the arguments. The direct
+pipeline does so after binding them into frame slots (and building the rest list)
+when the method body has a `loop`, a `recur` or a call of a function, so a lazy seq
+passed as an argument and walked by the callee is not kept alive by the caller; a
+body of only primitives skips the stores. The runtime callers `call_fn1..3` push
+the arguments for the call only; their callers root any argument they use
+afterwards. `cljn_multi_call` passes a copy of `argv` to the dispatch function and
+`argv` itself to the method.
+
+The direct pipeline also clears dead local roots (#1511). At a call in tail
+position of its method (the body, the last form of a `do`, the body of a `let` or
+`loop`, or an `if` branch in such a position), once the callee and the arguments
+are on the shadow stack, it stores nil in every local root slot of the frame; at
+the entry of a `loop` in tail position, in the slots of the locals the loop body
+does not read. `try`, `binding` and `with-out-str` run their bodies in separate
+lambdas, whose locals no handler reads. The integral pipeline clears dead slots
+through its own `RootClear` plan (#1457) and does not clear `argv` words a method
+still reads.
+
 An indirect call or `apply` first passes the callee through `cljn_as_fn` (#317).
-A function object is used as is. A keyword, symbol, map (array, hash or sorted),
+A function object is used as is: generated code tests its type byte inline and
+reads the entry at `Fn.code`, calling `cljn_as_fn` only for another callee
+(#1180; the offset is checked by `_Static_assert` in `00_types.c`). A keyword, symbol, map (array, hash or sorted),
 set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
 `IFn` does: keywords and symbols look themselves up in their argument and maps
 look up their argument, both with an optional not-found; sets take one argument
@@ -391,9 +439,15 @@ The native `cljn_seq` returns a concrete cons unchanged, realizes a lazy sequenc
 to determine emptiness, snapshots a native LinkedList, and materializes other
 supported collections through their first/rest contracts. `cljn_lazy_seq`
 constructs a pending lazy body directly; `cljn_lazy_filter` stores the predicate
-and input cursor without evaluating either. Both use the existing T_HOST layout.
-Slot 0 holds the pending thunk or predicate, slot 1 holds the pending filter
-input or cached sequence, and slot 2 is an immediate pending-state marker.
+and input cursor without evaluating either; `cljn_lazy_range` stores the next
+item, end and step of a finite range whose three numbers are fixnums, and
+returns nil for other numbers so that the compiled core's `range` builds its
+own chunks (#1515). All three use the existing T_HOST layout.
+Slot 0 holds the pending thunk, predicate or next range item, slot 1 holds the
+pending filter input, the range end or the cached sequence, slot 2 is an
+immediate pending-state marker, and slot 3 holds a range's immediate step.
+Realizing a pending range builds up to 32 cons cells and a pending range for
+the rest, or nil at the end; an item past the fixnum limit is past the end.
 The GC traces slots 0 and 1 and permanently roots the shared LazySeq class
 symbol; successful realization stores the result and clears
 the pending state. A thrown predicate leaves the cell pending. Filter traversal
@@ -440,10 +494,62 @@ vectors. `key`/`val` read positions 0 and 1. `first`/`rest` materialize the entr
 O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele não
 escaneia conservadoramente a pilha nativa: o codegen mantém referências vivas em uma
 shadow stack.
-The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 512 bytes in slabs
-segregated by size class, with allocation and mark bitmaps; a collection marks, frees
-the unmarked objects by the bitmaps, and leaves the free lists to be refilled lazily,
-one slab at a time, by the allocations of each size class.
+The heap (`runtime/11_gc_heap.c`, #1316) keeps objects of up to 544 bytes in slabs
+segregated by size class (a full HAMT node is 536 bytes, #1175), with allocation and
+mark bitmaps; a collection marks and sweeps every slab by its bitmaps, putting each
+dead slot on its class's free list. A slab that two consecutive sweeps find idle, with
+no allocation bit (no survivor and no object allocated since the previous sweep), stays
+on its class with its slots listed; once the idle slabs outnumber those in use by more
+than four (`HEAP_IDLE_SPARE`), the surplus returns to the system with `munmap`, after
+its slots leave the free list. A class's newest slab, the one allocation bumps into,
+always stays (#1170).
+Generated code allocates cons cells and the boxed doubles of float literals inline
+(#1172): it checks both budgets in `cljn_alloc_state`, pops the class's free list,
+sets the slot's allocation bit, writes the header and the fields, and charges the
+counters. A spent budget, an empty free list or a cons tail that is not nil, the
+empty list or a cons calls `cljn_cons` or `cljn_float_from_bits` in a cold block,
+where a collection can run. The runtime keeps the budget at zero before
+`gc_init_env` and under `CLJN_GC_STRESS`, so every allocation takes the call there,
+and at its maximum under `CLJN_GC_OFF`. The layout of `cljn_alloc_state` is ABI:
+the static asserts of `runtime/00_types.c` pin it for `src/inline_alloc.rs`.
+
+The heap has two generations without moving objects
+([ADR-0035](adr/0035-non-moving-young-generation.md), #1173, #1174;
+`runtime/12_gc_generations.c`):
+
+- marks are sticky: an object that survives a collection stays marked, so it is old,
+  and an object allocated since is young. When the policy has already made the next
+  collection major, the sweep clears the marks instead, as the collector before
+  ADR-0035 did;
+- every store of a Value into a heap object in the C runtime uses `GC_WRITE`, which,
+  when the object is flagged old, dirties its card (512 bytes of its slab; the cards
+  are the last 2 KiB of the slab) or flags a direct allocation. `GC_INIT` marks a
+  store that needs no barrier: into an object with no possible collection since its
+  allocation, or one that only permutes the references the object already holds.
+  `cljn_fn_set_free`, `cljn_set_push` and `cljn_map_init` fill only an object that
+  generated code allocated just before, with no safepoint between; `conj!` and
+  `assoc!` store into the tail of a transient vector without a barrier, and every
+  collection traces that tail again. Generated code stores into the shadow stack,
+  and into the fields of a cons cell or a boxed double it has just allocated
+  inline, which is young. `make gc-write-inventory-check` fails on any other store and keeps
+  `config/gc-write-inventory.tsv` current;
+- a minor collection marks from the roots and from the old objects on dirty cards,
+  stops at old objects and frees only dead young ones; the survivors become old;
+- a major collection clears every mark, unless the previous sweep did, and traces
+  the whole heap. Every collection is major while the live heap after the last
+  major one is below one base budget (100000 objects or 3 MiB); otherwise a major
+  collection runs once the old generation has grown by a third of the budget B
+  that the live heap scales (`gc_budget_after`), at once after the minor
+  collection that makes it due, for a streak of 8 collections after a minor
+  one that promoted more than half of what was allocated since the previous one
+  (doubled, up to 256, while such minor collections end each streak), at a phase
+  boundary such as the end of startup, and under `CLJN_GC_STRESS=1` at every 64th
+  collection;
+- the young budget of a minor collection is half the room left under the heap
+  limit, the last major collection's survivors plus B, and the whole room
+  otherwise: the old garbage minor collections promote waits for a major one, and
+  with the whole room as the young budget it held size-class slabs the young
+  objects then needed, so the resident set grew past the full collector's.
 
 - Functions with local slots or a temporarily rooted heap result delimit the root
   frame; proven balanced zero-slot functions omit it according to
@@ -453,7 +559,12 @@ one slab at a time, by the allocations of each size class.
   importados pelo novo objeto para o caminho comum.
 - Operações multi-alocação do runtime usam uma zona sem GC e executam um safepoint na
   entrada.
-- `CLJN_GC_STRESS=1` força coleta em toda alocação permitida.
+- `CLJN_GC_STRESS=1` força coleta em toda alocação permitida: menor, e maior a cada
+  64.
+- `CLJN_GC_VERIFY=1` checks the write barrier at every minor collection: it marks the
+  heap again from scratch and stops with `erro: CLJN_GC_VERIFY: barreira de escrita
+  ausente` when the full mark reaches an object the minor marking missed, naming its
+  type and the type of an object that holds it.
 
 O rooting ainda é eager. O próximo refinamento planejado usa liveness para manter roots
 somente ao redor de operações que podem alocar.

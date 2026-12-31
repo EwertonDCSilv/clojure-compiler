@@ -1,0 +1,11 @@
+id = "c.clojure_core.core_predicate_intrinsics"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The inline fast paths of zero?, even?, odd?, integer? and reduced? agree with the JVM for fixnums at the edges of the 63-bit range, as values and as if tests, and keep the compiled-core call, with its exceptions, for boxed Longs, BigInts, Ratios, doubles, nil and reduced values; some?, true? and false? as values call nothing, and a local that shadows a core predicate is still called (#1380)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1380"

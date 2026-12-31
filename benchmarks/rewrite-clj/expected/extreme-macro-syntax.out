@@ -1,0 +1,46 @@
+case macro-syntax
+"`(a `(b `(c ~(d ~(e ~@f)))))" roundtrip true
+"`(a `(b `(c ~(d ~(e ~@f)))))" length 28
+"`(a `(b `(c ~(d ~(e ~@f)))))" digest [28 95338878 "`(a `(b `(c ~(d ~(e " "`(c ~(d ~(e ~@f)))))"]
+  tags [:syntax-quote]
+  sexprs ((quote (a (quote (b (quote (c (clojure.core/unquote (d (clojure.core/unquote (e (clojure.core/unquote-splicing f))))))))))))
+"#?(:clj #?(:clj [1 #?@(:clj [2 3])] :cljs 0) :default 9)" roundtrip true
+"#?(:clj #?(:clj [1 #?@(:clj [2 3])] :cljs 0) :default 9)" length 56
+"#?(:clj #?(:clj [1 #?@(:clj [2 3])] :cljs 0) :default 9)" digest [56 188636600 "#?(:clj #?(:clj [1 #" ":cljs 0) :default 9)"]
+  tags [:reader-macro]
+  sexprs ((read-string "#?(:clj #?(:clj [1 #?@(:clj [2 3])] :cljs 0) :default 9)"))
+"#?@(:clj [1 2] :cljs [3])" roundtrip true
+"#?@(:clj [1 2] :cljs [3])" length 25
+"#?@(:clj [1 2] :cljs [3])" digest [25 105018581 "#?@(:clj [1 2] :cljs" "clj [1 2] :cljs [3])"]
+  tags [:reader-macro]
+  sexprs ((read-string "#?@(:clj [1 2] :cljs [3])"))
+"#foo/bar [1 2] #inst \"bad\" #js {:a 1}" roundtrip true
+"#foo/bar [1 2] #inst \"bad\" #js {:a 1}" length 37
+"#foo/bar [1 2] #inst \"bad\" #js {:a 1}" digest [37 481398317 "#foo/bar [1 2] #inst" "nst \"bad\" #js {:a 1}"]
+  tags [:reader-macro :whitespace :reader-macro :whitespace :reader-macro]
+  sexprs ((read-string "#foo/bar [1 2]") (read-string "#inst \"bad\"") (read-string "#js {:a 1}"))
+"#=(+ 1 2)" roundtrip true
+"#=(+ 1 2)" length 9
+"#=(+ 1 2)" digest [9 217795751 "#=(+ 1 2)" "#=(+ 1 2)"]
+  tags [:eval]
+  sexprs ((eval (quote (+ 1 2))))
+"#! shebang line\n(x)" roundtrip true
+"#! shebang line\n(x)" length 19
+"#! shebang line\n(x)" digest [19 259755112 "#! shebang line\n(x)" "#! shebang line\n(x)"]
+  tags [:comment :list]
+  sexprs ((x))
+"#:a{:b 1 :c/d 2 :_/e 3} #::alias{:f 4}" roundtrip true
+"#:a{:b 1 :c/d 2 :_/e 3} #::alias{:f 4}" length 38
+"#:a{:b 1 :c/d 2 :_/e 3} #::alias{:f 4}" digest [38 120498554 "#:a{:b 1 :c/d 2 :_/e" "/e 3} #::alias{:f 4}"]
+  tags [:namespaced-map :whitespace :namespaced-map]
+  sexprs ([:map [:a/b 1] [:c/d 2] [:e 3]] [:map [:??_alias_??/f 4]])
+"#(+ %1 %& (#(str %) 1))" roundtrip true
+"#(+ %1 %& (#(str %) 1))" length 23
+"#(+ %1 %& (#(str %) 1))" digest [23 37263961 "#(+ %1 %& (#(str %) " " %1 %& (#(str %) 1))"]
+  tags [:fn]
+  sexprs ((fn* [p1__N# & rest__N#] (+ p1__N# rest__N# ((fn* [p1__N#] (str p1__N#)) 1))))
+"(fn* [p1__1#] (inc p1__1#))" roundtrip true
+"(fn* [p1__1#] (inc p1__1#))" length 27
+"(fn* [p1__1#] (inc p1__1#))" digest [27 119973415 "(fn* [p1__N#] (inc p" "1__N#] (inc p1__N#))"]
+  tags [:list]
+  sexprs ((fn* [p1__N#] (inc p1__N#)))

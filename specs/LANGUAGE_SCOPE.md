@@ -218,7 +218,10 @@ MVP:
   (#912). `+' -' *' inc' dec'` promote an overflowing Long result to a BigInt
   (ADR-0027, #911); `unchecked-*` remain `[FUTURO]`. `/` of rationals by zero
   throws the catchable ArithmeticException "Divide by zero" (#912); `quot`, `rem`
-  and `mod` of Longs by zero are still fatal (#939).
+  and `mod` of Longs by zero are still fatal (#939). `/` with an operand that is
+  statically a double (a literal or arithmetic over one) follows IEEE 754, giving
+  `##Inf`, `##-Inf` or `##NaN`; with two operands of unknown type, a zero divisor
+  throws "Divide by zero" also for a double, as the JVM (#1473).
 - Ponto flutuante → `f64`, semântica IEEE-754.
 - `byte` and `unchecked-byte` return native `java.lang.Byte` values (#461), immediates
   holding -128..127, as are `Byte/MIN_VALUE` and `Byte/MAX_VALUE` (#997).

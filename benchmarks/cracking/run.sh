@@ -33,7 +33,8 @@ usage() {
     "  --gc-stress         Executa com CLJN_GC_STRESS=1" \
     "  --extreme           Multiplica a carga interna por 25" \
     "  --scale N           Multiplica a carga interna por N" \
-    "  --csv PATH          Também grava o resultado CSV em PATH" \
+    "  --csv PATH          Também grava o resultado CSV em PATH, e a configuração" \
+    "                      do compilador em PATH sem .csv mais .metadata.txt" \
     "  --keep-binaries     Preserva os executáveis temporários" \
     "  --list              Lista os benchmarks selecionados" \
     "  -h, --help          Mostra esta ajuda" \
@@ -44,6 +45,8 @@ usage() {
 
 # shellcheck source=benchmarks/cracking/artifacts.sh
 source "$default_script_dir/artifacts.sh"
+# shellcheck source=benchmarks/build-config.sh
+source "$default_script_dir/../build-config.sh"
 
 while (($# > 0)); do
   case "$1" in
@@ -206,8 +209,26 @@ if [[ -n "$artifact_dir" ]] && ! artifact_init "$compiler" "$(basename "$script_
   exit 1
 fi
 
+# The build flags of every case, after the source and the output.
+build_flags=()
+if [[ -n "$opt_level" ]]; then
+  build_flags+=(--opt-level "$opt_level")
+fi
+build_flags+=(--ir-opt "$ir_opt")
+if [[ "$ir_experiment" != "none" ]]; then
+  build_flags+=(--ir-experiment "$ir_experiment")
+fi
+
 if [[ -n "$csv_path" ]]; then
+  # Read before the CSV exists, which may be inside the repository (#1474).
+  metadata="$(
+    printf 'schema=clojure-compiler-benchmark-v1\n'
+    printf 'suite=%s\nmode=%s\nscale=%s\n' "$(basename "$script_dir")" "$mode" "$scale"
+    git_state_lines "$repo_root"
+    build_config_lines "" "$compiler" "${build_flags[@]}"
+  )"
   mkdir -p "$(dirname "$csv_path")"
+  printf '%s\n' "$metadata" > "${csv_path%.csv}.metadata.txt"
   : > "$csv_path"
   exec 3>>"$csv_path"
 fi
@@ -244,14 +265,7 @@ for source in "${sources[@]}"; do
     wanted="not-recorded"
   fi
 
-  declare -a build_args=(build "$build_source" -o "$executable")
-  if [[ -n "$opt_level" ]]; then
-    build_args+=(--opt-level "$opt_level")
-  fi
-  build_args+=(--ir-opt "$ir_opt")
-  if [[ "$ir_experiment" != "none" ]]; then
-    build_args+=(--ir-experiment "$ir_experiment")
-  fi
+  declare -a build_args=(build "$build_source" -o "$executable" "${build_flags[@]}")
 
   compile_start="$(date +%s%N)"
   if ! build_output="$("$compiler" "${build_args[@]}" 2>&1)"; then

@@ -7,6 +7,7 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
+gc_stress_exempt = true
 reason = "apply str builds a 1 000 000-character string in linear time, converts nil, numbers, chars, keywords, symbols and collections as str does, and joins surrogate halves that adjacent arguments split, as on the JVM."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1104"
 namespace = "clojure.core"

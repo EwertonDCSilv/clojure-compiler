@@ -1,0 +1,12 @@
+id = "c.clojure_core.double_division_by_zero"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Division by zero with a double operand (#1473) as on the JVM 1.12.8: with an operand that is statically a double (a literal or arithmetic over one, also in a loop and inside try) the quotient is ##Inf, ##-Inf or ##NaN; with two operands of unknown type (fn parameters, apply, reduce, a local bound to a call) a zero divisor throws the catchable ArithmeticException \"Divide by zero\", a NaN operand gives NaN first, and a non-number throws ClassCastException where the JVM does, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1473"
+namespace = "clojure.core"

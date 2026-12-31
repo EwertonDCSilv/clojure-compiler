@@ -10,6 +10,7 @@ on:
       - Makefile
       - src/**
       - config/runtime-inventory.tsv
+      - vendor/cranelift-codegen/**
       - scripts/*container.sh
       - tests/scripts/container_publish.py
       - .github/workflows/container.yml
@@ -25,6 +26,7 @@ on:
       - Makefile
       - src/**
       - config/runtime-inventory.tsv
+      - vendor/cranelift-codegen/**
       - scripts/*container.sh
       - tests/scripts/container_publish.py
       - .github/workflows/container.yml

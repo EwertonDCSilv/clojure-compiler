@@ -68,6 +68,9 @@ dependencies = [
  "clojure-analyzer",
  "clojure-diagnostics",
  "clojure-ir",
+ "clojure-ir-lower",
+ "clojure-reader",
+ "clojure-span",
  "cranelift-codegen",
  "cranelift-frontend",
  "cranelift-module",
@@ -112,6 +115,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "clojure-ir-lower"
+version = "0.0.1"
+dependencies = [
+ "clojure-analyzer",
+ "clojure-ir",
+ "clojure-reader",
+ "clojure-span",
+]
+
+[[package]]
 name = "clojure-native-cli"
 version = "0.0.1"
 dependencies = [
@@ -120,6 +133,7 @@ dependencies = [
  "clojure-diagnostics",
  "clojure-expand",
  "clojure-interp",
+ "clojure-ir-lower",
  "clojure-reader",
  "clojure-span",
  "clojure-syntax",
@@ -226,8 +240,6 @@ dependencies = [
 [[package]]
 name = "cranelift-codegen"
 version = "0.138.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "380a92c92c3532dccdc76d6aaede0d1e44bfd7e564b57ba7c594769138d4a7cd"
 dependencies = [
  "bumpalo",
  "cranelift-assembler-x64",

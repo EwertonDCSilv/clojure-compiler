@@ -1,5 +1,6 @@
-# Only Cargo manifests, compiler/stdlib sources and the runtime inventory that
-# clojure-codegen embeds (`include_str!`) enter the build context.
+# Only Cargo manifests, compiler/stdlib sources, the runtime inventory that
+# clojure-codegen embeds (`include_str!`) and the patched cranelift-codegen
+# that Cargo.toml's `[patch.crates-io]` points to enter the build context.
 **
 !Cargo.toml
 !Cargo.lock
@@ -7,3 +8,6 @@
 !src/**
 !config/
 !config/runtime-inventory.tsv
+!vendor/
+!vendor/cranelift-codegen/
+!vendor/cranelift-codegen/**

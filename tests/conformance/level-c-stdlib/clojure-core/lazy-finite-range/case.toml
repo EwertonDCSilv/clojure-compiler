@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_finite_range"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A finite range is a lazy seq realized in chunks (#1509): the items, order and types of the JVM 1.12.8 ranges for every arity, negative and fractional steps, doubles, ratios and BigInts, the chunk boundaries at 32 and 64 items, ranges of 10^12 items read lazily, reduce, apply, equality and hash with lists and vectors, printing, emptiness, transducers and the sequence functions over it, the runtime's native fixnum chunks (#1515) beside bounds past 62 bits and at the Long limits, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1509"
+namespace = "clojure.core"

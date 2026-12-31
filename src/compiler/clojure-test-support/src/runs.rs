@@ -79,6 +79,8 @@ pub(crate) struct NativeTools<'a> {
     pub(crate) ir_optimization: Option<&'a str>,
     /// The IR experiment passed to AOT builds.
     pub(crate) ir_experiment: Option<&'a str>,
+    /// The IR pipeline passed to AOT builds.
+    pub(crate) ir_pipeline: Option<&'a str>,
 }
 
 /// Runs `case` on one engine in one context and classifies the result
@@ -105,13 +107,10 @@ fn execute_run(case: &Case, run: EngineRun, native: &NativeTools) -> CaseReport 
         );
         return report;
     }
+    report.gc_stress_exempted =
+        matches!(run.engine, Engine::Aot) && drops_inherited_gc_stress(manifest);
     let outcome = match run.engine {
-        Engine::Aot => execute_target(
-            case,
-            native.compiler,
-            native.ir_optimization,
-            native.ir_experiment,
-        ),
+        Engine::Aot => execute_target(case, native),
         Engine::Bootstrap => {
             let timeout = Duration::from_millis(manifest.timeout_ms);
             execute_bootstrap(case, native.compiler, run.context, timeout)

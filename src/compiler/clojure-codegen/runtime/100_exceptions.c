@@ -16,7 +16,9 @@ CLJN_INTERNAL Value call_fn0(Value f) {
     return ((FnCode)((Fn *)f)->code)(f, 0, &gc_stack[gc_sp]);
 }
 /* Call closure `f` with `a`, pushed on the shadow stack for the duration of the
- * call so that `argv` points at rooted storage. */
+ * call so that `argv` points at rooted storage. GC/ABI: the callee consumes
+ * `argv` and may clear it once bound (#1510); every caller of call_fn1..3 roots
+ * the arguments it uses afterwards itself. */
 static Value call_fn1(Value f, Value a) {
     gc_stack[gc_sp++] = a; /* arg no topo; argv aponta pra ele (rooteado) */
     Value r = ((FnCode)((Fn *)f)->code)(f, 1, &gc_stack[gc_sp - 1]);

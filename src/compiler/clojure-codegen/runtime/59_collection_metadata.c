@@ -5,8 +5,11 @@
  * Per-function contracts describe allocation and rooting; this fragment
  * introduces no public ABI entry point.
  */
-/* The metadata of map or record `x` (#962), held by a record's backing map so
- * that field updates keep it, of a symbol (#987) or of a list or cons cell
+/* A record's copy that keeps its fields, extension map and metadata
+ * (ADR-0036); defined in 60_records_and_dispatch.c. */
+static Record *record_copy(Value rec); /* fwd (60_records_and_dispatch.c) */
+/* The metadata of map or record `x` (#962), which a record's copies keep
+ * (ADR-0036), of a symbol (#987) or of a list or cons cell
  * (#978); NIL for any other Value, including the empty list. Does not allocate. */
 static Value coll_meta(Value x) {
     if (obj_type(x) == T_SYM) {
@@ -15,7 +18,10 @@ static Value coll_meta(Value x) {
     if (obj_type(x) == T_CONS) {
         return cons_meta_p((Obj *)x) ? ((MetaCons *)x)->meta : NIL;
     }
-    Value *slot = map_meta_slot(obj_type(x) == T_RECORD ? ((Record *)x)->map : x);
+    if (obj_type(x) == T_RECORD) {
+        return ((Record *)x)->meta;
+    }
+    Value *slot = map_meta_slot(x);
     return slot != NULL ? *slot : NIL;
 }
 
@@ -29,33 +35,32 @@ static Value map_with_meta(Value m, Value meta) {
     Value copy;
     if (type == T_MAP) {
         Map *nm = map_obj(((Map *)m)->n);
-        memcpy(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
+        GC_INIT_COPY(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
         copy = (Value)nm;
     } else if (type == T_SET) {
         copy = set_promote(m);
     } else if (type == T_HMAP || type == T_HSET) {
         HMap *nm = hmap_obj(type);
         nm->count = ((HMap *)m)->count;
-        nm->root = ((HMap *)m)->root;
+        GC_INIT(nm->root, ((HMap *)m)->root);
         copy = (Value)nm;
     } else {
         Sorted *nm = sorted_obj(type);
         nm->count = ((Sorted *)m)->count;
-        nm->root = ((Sorted *)m)->root;
-        nm->cmp = ((Sorted *)m)->cmp;
+        GC_INIT(nm->root, ((Sorted *)m)->root);
+        GC_INIT(nm->cmp, ((Sorted *)m)->cmp);
         copy = (Value)nm;
     }
     *map_meta_slot(copy) = meta;
+    GC_DIRTY(copy); /* a store through the meta slot alias */
     return copy;
 }
 
 /* A map, set (#1101), record, symbol (#987) or list (#978) equal to `x` with
- * metadata `meta` (#962); a record keeps its type and holds the metadata in a copy of its
- * backing map, a symbol becomes a MetaSym copy and a list a MetaCons copy of its
+ * metadata `meta` (#962); a record becomes a copy with the metadata (ADR-0036), a symbol becomes a MetaSym copy and a list a MetaCons copy of its
  * first cell. `x` itself when it already has `meta`, and the empty list, which
- * carries no metadata natively. GC: the caller roots `x` and `meta`; the new
- * backing map stays rooted while the record is allocated. Fatal for another
- * Value. */
+ * carries no metadata natively. GC: the caller roots `x` and `meta`. Fatal
+ * for another Value. */
 static Value coll_with_meta(Value x, Value meta) {
     if (coll_meta(x) == meta || x == EMPTY) {
         return x;
@@ -72,9 +77,8 @@ static Value coll_with_meta(Value x, Value meta) {
         }
         return map_with_meta(x, meta);
     }
-    cljn_gc_push(map_with_meta(((Record *)x)->map, meta));
-    Value record = cljn_make_record(((Record *)x)->type_name, gc_stack[gc_sp - 1]);
-    cljn_gc_popn(1);
-    return record;
+    Record *record = record_copy(x);
+    GC_INIT(record->meta, meta);
+    return (Value)record;
 }
 

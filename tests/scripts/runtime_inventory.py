@@ -3,7 +3,8 @@
 
 Covers the parsers of `nm` and `readelf` output, library attribution, the
 fragment graph, the candidate-module boundaries and the deterministic
-outputs, from sample tool output; nothing here runs a compiler.
+outputs, the GC effects of the ABI table (#1263), and its throw, I/O, and
+state effects (#502), from sample tool output; nothing here runs a compiler.
 """
 
 from pathlib import Path
@@ -14,6 +15,8 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "runtime_inventory"))
 
+import call_effects  # noqa: E402
+import gc_effects  # noqa: E402
 import graph  # noqa: E402
 import objects  # noqa: E402
 import render  # noqa: E402
@@ -133,6 +136,120 @@ class Outputs(unittest.TestCase):
         text = render.report(fragments(), graph.candidates(fragments()))
         self.assertIn("| libm.so.6 | `pow` | `82_math.c` |", text)
         self.assertIn("process -.-> math", text)
+
+
+OBJDUMP = """\
+0000000000000000 <cljn_apply>:
+   0:\tpush   %rbp
+   4:\tcall   *%rdx
+0000000000000010 <cljn_truthy>:
+  10:\tcmp    $0x1,%rdi
+  14:\tcall   2a <helper>
+0000000000000020 <dispatch>:
+  20:\tnotrack jmp *%rax
+"""
+
+ABI = """\
+# comment
+fn\tcljn_cons\tValue\tValue h, Value t\talloc
+fn\tcljn_truthy\tint\tValue v\tnoalloc
+data\tgc_sp\tint64_t\t\t-
+"""
+
+
+class GcEffects(unittest.TestCase):
+    def test_indirect_calls_mark_their_function_but_jump_tables_do_not(self):
+        self.assertEqual(gc_effects.indirect_callers(OBJDUMP), {"cljn_apply"})
+
+    def test_a_function_allocates_when_it_reaches_a_seed(self):
+        refs = {"cljn_cons": {"obj_alloc"}, "wrapper": {"cljn_cons"},
+                "cycle_a": {"cycle_b"}, "cycle_b": {"cycle_a"}, "cljn_truthy": {"helper"}}
+        found = gc_effects.allocating(refs, {"obj_alloc"})
+        self.assertEqual(found, {"obj_alloc", "cljn_cons", "wrapper"})
+
+    def test_a_table_that_agrees_with_the_graph_has_no_mismatch(self):
+        self.assertEqual(gc_effects.mismatches(ABI, {"cljn_cons", "obj_alloc"}), [])
+
+    def test_a_noalloc_function_that_starts_to_allocate_fails_the_check(self):
+        problems = gc_effects.mismatches(ABI, {"cljn_cons", "cljn_truthy", "obj_alloc"})
+        self.assertEqual(problems, ["cljn_truthy: gc=noalloc, o grafo dá alloc"])
+
+    def test_a_missing_column_fails_the_check_and_writing_fills_it(self):
+        bare = "fn\tcljn_cons\tValue\tValue h, Value t\ndata\tgc_sp\tint64_t\t\n"
+        self.assertEqual(gc_effects.mismatches(bare, {"cljn_cons"}),
+                         ["cljn_cons: gc=(ausente), o grafo dá alloc",
+                          "gc_sp: gc=(ausente), o grafo dá -"])
+        written = gc_effects.with_effects(bare, {"cljn_cons"})
+        self.assertEqual(gc_effects.mismatches(written, {"cljn_cons"}), [])
+        self.assertEqual(gc_effects.with_effects(ABI, {"cljn_cons"}), ABI)
+
+
+CALL_ABI = """\
+fn\tcljn_add\tValue\tValue a, Value b\talloc\tthrow
+fn\tcljn_truthy\tint\tValue v\tnoalloc\tnone
+data\tgc_sp\tint64_t\t\t-\t-
+"""
+
+CALL_REFS = {
+    "cljn_add": {"throw_not_number", "obj_alloc"},
+    "throw_not_number": {"cljn_throw", "hook_check"},
+    "cljn_throw": {"longjmp", "fwrite", "stderr", "exit", "handler_top"},
+    "obj_alloc": {"gc_collect", "xalloc"},
+    "gc_collect": {"gc_finalize", "gc_stack"},
+    "gc_finalize": {"fclose"},
+    "xalloc": {"malloc", "fprintf", "stderr", "exit"},
+    "cljn_print": {"fwrite", "stdout", "print_hook"},
+    "cljn_apply": {"call_fn1"},
+    "cljn_gensym": {"gensym_counter"},
+    "cljn_exit": {"fflush", "stdout", "exit", "stderr"},
+}
+CALL_UNDEFINED = {"longjmp", "fwrite", "stderr", "stdout", "exit", "malloc",
+                  "fprintf", "fclose", "fflush"}
+CALL_WRITABLE = {"handler_top", "gc_stack", "print_hook", "gensym_counter"}
+
+
+class CallEffects(unittest.TestCase):
+    def derive(self, indirect=frozenset({"call_fn1", "hook_check"})):
+        return call_effects.derive(CALL_REFS, set(indirect), CALL_UNDEFINED, CALL_WRITABLE)
+
+    def test_raising_is_a_throw_whatever_the_raise_path_does(self):
+        effects = self.derive()
+        self.assertEqual(effects["cljn_add"], {"throw"})
+        self.assertEqual(effects["cljn_throw"], {"throw"})
+
+    def test_collection_and_fatal_diagnostics_are_not_effects(self):
+        effects = self.derive()
+        self.assertEqual(effects.get("obj_alloc", set()), set())
+        self.assertEqual(effects.get("xalloc", set()), set())
+
+    def test_output_and_observable_globals_are_io_and_state(self):
+        effects = self.derive()
+        self.assertEqual(effects["cljn_print"], {"io", "state"})
+        self.assertEqual(effects["cljn_gensym"], {"state"})
+        self.assertEqual(effects["cljn_exit"], {"io"})
+
+    def test_an_indirect_call_has_every_effect(self):
+        self.assertEqual(self.derive()["cljn_apply"], {"throw", "io", "state"})
+
+    def test_the_column_lists_the_effects_in_a_fixed_order(self):
+        effects = {"cljn_add": {"state", "throw"}}
+        self.assertEqual(call_effects.column("fn", "cljn_add", effects), "throw,state")
+        self.assertEqual(call_effects.column("fn", "cljn_truthy", effects), "none")
+        self.assertEqual(call_effects.column("data", "gc_sp", effects), "-")
+
+    def test_a_table_that_disagrees_names_the_row_and_writing_fixes_it(self):
+        effects = {"cljn_add": {"throw"}}
+        self.assertEqual(call_effects.mismatches(CALL_ABI, effects), [])
+        changed = {"cljn_add": {"throw", "io"}}
+        self.assertEqual(call_effects.mismatches(CALL_ABI, changed),
+                         ["cljn_add: efeitos=throw, o grafo dá throw,io"])
+        written = call_effects.with_column(CALL_ABI, changed)
+        self.assertEqual(call_effects.mismatches(written, changed), [])
+        self.assertEqual(call_effects.with_column(CALL_ABI, effects), CALL_ABI)
+
+    def test_writable_data_comes_from_nm(self):
+        nm = "0000 b gc_sp\n0000 D cljn_globals\n0000 T cljn_add\n0000 r table.3\n"
+        self.assertEqual(call_effects.writable_data(nm), {"gc_sp", "cljn_globals"})
 
 
 if __name__ == "__main__":
