@@ -291,6 +291,12 @@ tags.
 
 ### Changed
 
+- Both READMEs are rewritten around a Docker quick start, local build,
+  CLI usage, pipeline, compatibility, performance and quality sections. They
+  cite the 2026-12-31 `68ba56e` validation (1,660 active conformance cases of
+  1,706) and its published benchmark and HTTP medians, Rust 1.97 as the
+  minimum required by the vendored Cranelift, the optional `-o`,
+  `--print-build-config` and the JDK-emulation flags.
 - The project site marks release 0.0.6-alpha.1. Its release badge compares
   versions as SemVer, so a pre-release tag such as `v0.0.6-alpha.1` is valid
   and orders before its release.

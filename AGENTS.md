@@ -76,6 +76,7 @@ material needed for the task, rather than loading complete books into context.
 | *Writing a C Compiler*, Nora Sandler (2024) | [PDF](<books/Sandler Nora - Writing a C Compiler - 2024.pdf>) | Incremental compiler construction, parsing, semantic analysis, lowering, function calls, and optimization |
 | *Modern X86 Assembly Language Programming*, Kusswurm | [PDF](books/Modern-X86-Assembly-Language-Programming_-32-bit-64-bit-SSE-and-AVX-Kusswurm-2014_compressed.pdf) | x86/x86-64 instructions, addressing, registers, SIMD, and assembly-level performance investigation |
 | *Computer Architecture: A Quantitative Approach*, Hennessy and Patterson, 5th edition | [PDF](<books/Computer Architecture A Quantitative Approach (5th edition).pdf>) | Processor design, memory hierarchy, parallelism, and performance modeling |
+| *SBCL User Manual*, Andrew W. Appel et al. | [PDF](<books/SBCL User Manual.pdf>) | SBCL-specific implementation details, compiler behavior, and runtime system |
 
 - Cite the title and consulted chapter or section when a book informs a design,
   review finding, or technical explanation. Include page numbers only after checking
