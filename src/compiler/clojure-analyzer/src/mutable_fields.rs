@@ -1,11 +1,12 @@
 //! Lexical bindings for mutable deftype fields.
 //!
-//! A method's hidden field binding holds a shared, GC-traced reference cell.
-//! Reads dereference it at the use site. A nested closure captures the value
-//! observed at creation, while compiler thunks keep access to the cell.
+//! A method's hidden field binding holds the instance itself, marked with the
+//! slot of the field (#1387). Reads load the slot at the use site and `set!`
+//! stores it. A nested closure captures the value observed at creation, while
+//! compiler thunks capture the instance and keep reading and writing the slot.
 
 use crate::analysis::Analyzer;
-use crate::ast::{Ast, Callee, Prim, RefOp};
+use crate::ast::{Ast, Callee, HostObjectOp, Prim};
 use crate::primitives::unsupported;
 use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
@@ -17,40 +18,48 @@ const FIELD_MARKER: &str = "mutable-field";
 const LONG_FIELD_MARKER: &str = "mutable-long-field";
 const INTERNAL_NS: &str = "cljn.internal";
 
-/// ABI: volatile reference kind shared by the core's volatile! and vreset!.
-pub(crate) const FIELD_REF_KIND: i64 = 1;
-
 /// A lexical slot holding an ordinary value or a mutable field reference.
 pub(crate) struct LocalBinding {
     /// The unqualified name used for lexical lookup.
     pub(crate) name: String,
     slot: u32,
-    field: Option<FieldKind>,
+    field: Option<FieldSlot>,
 }
 
-/// Resolved storage for either an ordinary value or a shared field cell.
+/// Resolved storage for either an ordinary value or a mutable field, whose
+/// storage is the instance that holds it.
 struct BindingValue {
     storage: Ast,
-    field: Option<FieldKind>,
+    field: Option<FieldSlot>,
 }
 
 impl BindingValue {
-    /// Reads the value represented by this lexical binding.
+    /// Reads the value represented by this lexical binding: the slot of a
+    /// field, the storage itself otherwise.
     fn read(self) -> Ast {
-        if self.field.is_some() {
-            Ast::call(
-                Callee::Prim(Prim::Ref(RefOp::Get)),
-                vec![self.storage],
+        match self.field {
+            Some(field) => Ast::call(
+                Callee::Prim(Prim::HostObject(HostObjectOp::Slot)),
+                vec![self.storage, Ast::Int(field.index)],
                 None,
-            )
-        } else {
-            self.storage
+            ),
+            None => self.storage,
         }
     }
 }
 
+/// A mutable field as its method binding sees it: its storage policy and
+/// the slot of the instance that holds it (#1387).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct FieldSlot {
+    /// The storage policy of the field.
+    pub(crate) kind: FieldKind,
+    /// The index of the field's slot in the instance.
+    pub(crate) index: i64,
+}
+
 /// Storage policy inferred from the supported field type hints.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum FieldKind {
     /// An ordinary tagged value, including reference hints.
     Value,
@@ -124,8 +133,9 @@ fn is_class_name(tag: &str) -> bool {
     tag.contains('.') || tag.starts_with(|c: char| c.is_ascii_uppercase())
 }
 
-/// Marks a generated writable binding with its policy without exposing its cell.
-pub(crate) fn method_binding(field: &SForm) -> SForm {
+/// Marks the generated binding of field `field`, at slot `index`, with its
+/// policy and slot when the field is mutable; an immutable field stays plain.
+pub(crate) fn method_binding(field: &SForm, index: usize) -> SForm {
     let plain = Spanned::new(field.node.strip_meta().clone(), field.span);
     let Some(policy) = declaration(field).filter(|policy| policy.mutable) else {
         return plain;
@@ -138,18 +148,20 @@ pub(crate) fn method_binding(field: &SForm) -> SForm {
         Form::Keyword(Name::qualified(INTERNAL_NS, marker)),
         field.span,
     );
-    let enabled = Spanned::new(Form::Bool(true), field.span);
+    // INVARIANT: a deftype has far fewer than i64::MAX fields.
+    let slot = Spanned::new(Form::Int(index as i64), field.span);
     Spanned::new(
         Form::Meta {
-            meta: Box::new(Spanned::new(Form::Map(vec![(key, enabled)]), field.span)),
+            meta: Box::new(Spanned::new(Form::Map(vec![(key, slot)]), field.span)),
             form: Box::new(plain),
         },
         field.span,
     )
 }
 
-/// Retrieves the policy from the internal marker attached during lowering.
-fn writable_kind(form: &SForm) -> Option<FieldKind> {
+/// Retrieves the policy and slot from the internal marker attached during
+/// lowering.
+fn writable_field(form: &SForm) -> Option<FieldSlot> {
     let Form::Meta { meta, .. } = &form.node else {
         return None;
     };
@@ -159,14 +171,18 @@ fn writable_kind(form: &SForm) -> Option<FieldKind> {
     let [(key, value)] = entries.as_slice() else {
         return None;
     };
-    let (Form::Keyword(name), Form::Bool(true)) = (&key.node, &value.node) else {
+    let (Form::Keyword(name), Form::Int(index)) = (&key.node, &value.node) else {
         return None;
     };
-    match (name.ns.as_deref(), name.name.as_str()) {
-        (Some(INTERNAL_NS), FIELD_MARKER) => Some(FieldKind::Value),
-        (Some(INTERNAL_NS), LONG_FIELD_MARKER) => Some(FieldKind::Long),
-        _ => None,
-    }
+    let kind = match (name.ns.as_deref(), name.name.as_str()) {
+        (Some(INTERNAL_NS), FIELD_MARKER) => FieldKind::Value,
+        (Some(INTERNAL_NS), LONG_FIELD_MARKER) => FieldKind::Long,
+        _ => return None,
+    };
+    Some(FieldSlot {
+        kind,
+        index: *index,
+    })
 }
 
 impl Analyzer<'_> {
@@ -177,11 +193,11 @@ impl Analyzer<'_> {
 
     /// Binds a let local, recognizing internal markers on lowered fields.
     pub(crate) fn push_let_binding(&mut self, name: String, binding: &SForm) -> u32 {
-        self.push_binding(name, writable_kind(binding))
+        self.push_binding(name, writable_field(binding))
     }
 
     /// Allocates the next slot and records how the binding is read.
-    fn push_binding(&mut self, name: String, field: Option<FieldKind>) -> u32 {
+    fn push_binding(&mut self, name: String, field: Option<FieldSlot>) -> u32 {
         let frame = self.top();
         let slot = frame.next_slot;
         frame.next_slot += 1;
@@ -215,8 +231,9 @@ impl Analyzer<'_> {
             .map(BindingValue::read)
     }
 
-    /// Finds the innermost binding. Only compiler thunks capture a field cell
-    /// as storage. User functions capture a snapshot of its current value.
+    /// Finds the innermost binding. Only compiler thunks capture a field's
+    /// instance as storage. User functions capture a snapshot of its current
+    /// value.
     fn resolve_binding(&mut self, index: usize, name: &str) -> Option<BindingValue> {
         let frame = &self.frames[index];
         if let Some(binding) = frame.locals.iter().rev().find(|local| local.name == name) {
@@ -288,10 +305,10 @@ impl Analyzer<'_> {
         let Some(binding) = binding else {
             return self.analyze_set_bound_var(target, value, span);
         };
-        let kind = binding
+        let field = binding
             .field
             .ok_or_else(|| unsupported("set! requer campo mutável do método", target.span))?;
-        let value = match kind.coercion().filter(|_| !self.proves_long(value)) {
+        let value = match field.kind.coercion().filter(|_| !self.proves_long(value)) {
             Some(name) => self.resolve_call(
                 Some("clojure.core"),
                 name,
@@ -300,9 +317,10 @@ impl Analyzer<'_> {
             )?,
             None => self.analyze(value, false)?,
         };
+        // GC: the slot write goes through the runtime's write barrier.
         Ok(Ast::call(
-            Callee::Prim(Prim::Ref(RefOp::Put)),
-            vec![binding.storage, Ast::Int(FIELD_REF_KIND), value],
+            Callee::Prim(Prim::HostObject(HostObjectOp::Set)),
+            vec![binding.storage, Ast::Int(field.index), value],
             Some(span),
         ))
     }
@@ -327,9 +345,9 @@ impl Analyzer<'_> {
     fn proves_long(&self, form: &SForm) -> bool {
         match form.node.strip_meta() {
             Form::Int(_) => true,
-            Form::Symbol(name) if name.ns.is_none() => {
-                self.local_field(&name.name) == Some(Some(FieldKind::Long))
-            }
+            Form::Symbol(name) if name.ns.is_none() => self
+                .local_field(&name.name)
+                .is_some_and(|field| field.is_some_and(|f| f.kind == FieldKind::Long)),
             Form::List(items) => match items.split_first() {
                 Some((operator, [_])) if self.names_core_fn(operator, &[LONG_COERCION]) => true,
                 Some((operator, args)) if !args.is_empty() => {
@@ -363,7 +381,7 @@ impl Analyzer<'_> {
     /// The field kind of the innermost visible lexical binding `name`, as
     /// [`Self::binds_local`] finds it without recording a capture: `None`
     /// when no local binds it, `Some(None)` for an ordinary local.
-    fn local_field(&self, name: &str) -> Option<Option<FieldKind>> {
+    fn local_field(&self, name: &str) -> Option<Option<FieldSlot>> {
         for frame in self.frames.iter().rev() {
             if let Some(local) = frame.locals.iter().rev().find(|local| local.name == name) {
                 return Some(local.field);

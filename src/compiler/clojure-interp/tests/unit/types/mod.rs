@@ -172,6 +172,23 @@ fn mutable_fields_are_read_and_set_in_place() {
 }
 
 #[test]
+fn a_closure_keeps_a_mutable_field_value_and_a_catch_keeps_the_receiver() {
+    // As on the JVM (#1387): a fn sees the field's value when it was made, a
+    // field shadowed by a local is not bound for it, and a catch of `_`, the
+    // receiver's own name, does not change the instance the fields belong to.
+    let source = "(ns demo) (defprotocol P (seen [c]) (guarded [c]) (shadowed [c]))
+                  (deftype C [^:unsynchronized-mutable n]
+                    P
+                    (seen [_] (let [f (fn [] n)] (set! n (inc n)) [(f) n]))
+                    (guarded [_] (try (throw (ex-info \"x\" {}))
+                                      (catch Exception _ (set! n (* 10 n)) n)))
+                    (shadowed [_] (let [n :local] ((fn [] n)))))
+                  (def c (C. 1))
+                  [(seen c) (guarded c) (shadowed c) (seen c)]";
+    assert_eq!(printed(source).unwrap(), "[[1 2] 20 :local [20 21]]");
+}
+
+#[test]
 fn a_type_instance_is_an_itype_and_a_record_is_not() {
     let source = "(ns demo) (deftype T [x]) (defrecord R [x])
                   [(instance? clojure.lang.IType (T. 1)) (instance? clojure.lang.IType (->R 1))

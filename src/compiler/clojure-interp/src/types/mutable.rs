@@ -12,9 +12,12 @@
 //! ```
 //!
 //! A parameter or a local that the core binding forms (`let`, `loop`, `fn`,
-//! `letfn`, `catch`, ...) bind under the field's name shadows it. Limits: a
-//! local that another macro binds, such as `doseq`, does not, and the
-//! receiver is the method's first parameter, which the body must not rebind.
+//! `letfn`, `catch`, ...) bind under the field's name shadows it. A `fn` or
+//! `letfn` keeps the value each field had when it was made, as a JVM closure
+//! does (#1387): it is wrapped in a `let` of the fields. The receiver is the
+//! method's hidden first parameter ([`super::forms`]). Limits: a local that
+//! another macro binds, such as `doseq`, does not shadow a field, and a
+//! closure that a macro such as `lazy-seq` makes reads the field live.
 
 use super::forms::field_read;
 use clojure_expand::{binder, pattern_names, rewrite_operands, LexicalScope, LexicalView};
@@ -110,6 +113,12 @@ impl MutableFields<'_> {
         if head.as_ref().is_some_and(|h| names_form(h, "quote")) {
             return form;
         }
+        if head
+            .as_ref()
+            .is_some_and(|h| CLOSURES.iter().any(|c| names_form(h, c)))
+        {
+            return self.snapshot(form, scope);
+        }
         if let (
             Some(head),
             [_, Spanned {
@@ -167,7 +176,32 @@ impl ScopedRewrite for MutableFields<'_> {
     }
 }
 
+/// The core forms that make a closure, which sees the fields' values.
+const CLOSURES: [&str; 3] = ["fn", "fn*", "letfn"];
+
 impl MutableFields<'_> {
+    /// Closure form `form` under a `let` that binds each mutable field no
+    /// local shadows to its current value, so the closure keeps that value;
+    /// `form` itself is unchanged, its field names now naming the locals.
+    fn snapshot(&self, form: SForm, scope: &LexicalScope) -> SForm {
+        let bindings: Vec<SForm> = self
+            .fields
+            .iter()
+            .filter(|(field, _)| !scope.is_local(field))
+            .flat_map(|&(field, index)| {
+                let name = Spanned::new(Form::Symbol(Name::simple(field)), self.span);
+                [name, self.read(field, index)]
+            })
+            .collect();
+        if bindings.is_empty() {
+            return form;
+        }
+        let span = form.span;
+        let binding_vector = Spanned::new(Form::Vector(bindings), span);
+        let let_head = clojure_expand::core_symbol("let", span);
+        Spanned::new(Form::List(vec![let_head, binding_vector, form]), span)
+    }
+
     /// Each of `items` rewritten under `scope`.
     fn each(&mut self, items: Vec<SForm>, scope: &mut LexicalScope) -> Vec<SForm> {
         items.into_iter().map(|f| self.rewrite(f, scope)).collect()

@@ -110,25 +110,31 @@ impl Builder<'_> {
         let Form::Symbol(name) = name.node.strip_meta() else {
             return None;
         };
+        let receiver = self.symbol(RECEIVER);
+        let (method_params, mut bindings) = match receiver_param(params) {
+            Some(this) => (
+                with_receiver(params, &receiver),
+                vec![this.clone(), receiver.clone()],
+            ),
+            None => (params.clone(), Vec::new()),
+        };
+        bindings.extend(self.field_bindings(params, &receiver));
         let mut let_form = vec![
             clojure_expand::core_symbol("let", self.span),
-            self.node(Form::Vector(self.field_bindings(params))),
+            self.node(Form::Vector(bindings)),
         ];
-        let_form.extend(self.body(params, body));
-        let arity = self.list(vec![params.clone(), self.list(let_form)]);
+        let_form.extend(self.body(params, &receiver, body));
+        let arity = self.list(vec![method_params, self.list(let_form)]);
         Some((name.name.clone(), arity))
     }
 
-    /// `body`, of a method with parameter vector `params`, with its mutable
-    /// fields read and written in place ([`super::mutable`]).
-    fn body(&self, params: &SForm, body: &[SForm]) -> Vec<SForm> {
-        let this = match params.node.strip_meta() {
-            Form::Vector(params) => params.first(),
-            _ => None,
-        };
-        let Some(this) = this.filter(|p| matches!(p.node.strip_meta(), Form::Symbol(_))) else {
+    /// `body`, of a method with parameter vector `params` whose receiver is
+    /// bound to `receiver`, with its mutable fields read and written in
+    /// place ([`super::mutable`]).
+    fn body(&self, params: &SForm, receiver: &SForm, body: &[SForm]) -> Vec<SForm> {
+        if receiver_param(params).is_none() {
             return body.to_vec();
-        };
+        }
         let fields = self
             .shape
             .fields
@@ -138,7 +144,7 @@ impl Builder<'_> {
             .map(|(index, field)| (field.as_str(), index))
             .collect();
         let mut cells = MutableFields {
-            this,
+            this: receiver,
             class: self.class,
             fields,
             span: self.span,
@@ -147,9 +153,10 @@ impl Builder<'_> {
     }
 
     /// The `let` bindings of the fields a method with parameter vector
-    /// `params` sees: each field no parameter shadows, read from the first
-    /// parameter; none when that parameter is not a symbol.
-    fn field_bindings(&self, params: &SForm) -> Vec<SForm> {
+    /// `params` sees: each field no parameter shadows, read from `receiver`,
+    /// the hidden name of the first parameter; none when that parameter is
+    /// not a symbol.
+    fn field_bindings(&self, params: &SForm, receiver: &SForm) -> Vec<SForm> {
         let Form::Vector(params) = params.node.strip_meta() else {
             return Vec::new();
         };
@@ -160,12 +167,12 @@ impl Builder<'_> {
                 _ => None,
             })
             .collect();
-        let Some(this) = params
+        if params
             .first()
-            .filter(|p| matches!(p.node.strip_meta(), Form::Symbol(_)))
-        else {
+            .is_none_or(|p| !matches!(p.node.strip_meta(), Form::Symbol(_)))
+        {
             return Vec::new();
-        };
+        }
         let indices = |index: usize| vec![(self.class.to_owned(), index)];
         self.shape
             .fields
@@ -175,11 +182,37 @@ impl Builder<'_> {
                 !names.contains(&field.as_str()) && !self.shape.mutable.contains(field)
             })
             .flat_map(|(index, field)| {
-                let read = field_read(this.clone(), &indices(index), field, self.span);
+                let read = field_read(receiver.clone(), &indices(index), field, self.span);
                 [self.symbol(field), read]
             })
             .collect()
     }
+}
+
+/// The hidden name of a method's receiver, so that a local the body binds
+/// under the receiver's own name, such as a `catch` of `_`, does not change
+/// the instance whose fields it reads (#1387).
+const RECEIVER: &str = "__cljn_type_this";
+
+/// The receiver of parameter vector `params`, its first parameter, when it
+/// is a symbol.
+fn receiver_param(params: &SForm) -> Option<&SForm> {
+    match params.node.strip_meta() {
+        Form::Vector(params) => params
+            .first()
+            .filter(|p| matches!(p.node.strip_meta(), Form::Symbol(_))),
+        _ => None,
+    }
+}
+
+/// `params` with its first parameter renamed to `receiver`.
+fn with_receiver(params: &SForm, receiver: &SForm) -> SForm {
+    let Form::Vector(items) = params.node.strip_meta() else {
+        return params.clone();
+    };
+    let mut items = items.clone();
+    items[0] = receiver.clone();
+    Spanned::new(Form::Vector(items), params.span)
 }
 
 /// The distinct names of method lists `methods`, `(name [params] body...)`.

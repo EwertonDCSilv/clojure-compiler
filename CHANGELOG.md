@@ -9,6 +9,10 @@ tags.
 ## [Unreleased]
 
 ### Added
+- ADR-0037 (#1387): a compiled `deftype` keeps each field in a slot of its
+  instance, which may now have more than four slots, instead of a vector of
+  the fields in slot 0, and a mutable field is that slot instead of a
+  reference cell. A `reify` copied by `with-meta` follows the same layout.
 - `^long` and `^double` hints of `fn`, `defn` and `defn-` methods coerce the
   arguments and the result as Clojure 1.12.5 does, on the direct and
   integral pipelines and in the bootstrap interpreter (#1530): a `^double`
@@ -442,6 +446,14 @@ tags.
   for byte identical (#1411).
 
 ### Fixed
+- In the bootstrap interpreter, a closure made in a `deftype` method keeps
+  the value a mutable field had when it was made, as on the JVM, and a local
+  that rebinds the receiver's name, such as `(catch Exception _ ...)` in a
+  method whose receiver is `_`, no longer changes the instance the fields are
+  read from (#1387).
+- `scripts/gc-write-barrier.py` names a runtime function declared with
+  `__attribute__((...))` after `static`, so `config/gc-write-inventory.tsv`
+  lists its stores under that function instead of `__attribute__` (#1387).
 - `tests/scripts/benchmark_build_config.py` passes inside a Git hook and no
   longer commits to the repository being pushed (#1525). A hook exports
   `GIT_DIR`, which `git -C` does not override, so its scratch repository's
@@ -586,6 +598,12 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- A `deftype` field read is one non-allocating runtime call on its slot, and
+  a mutable field read or `set!` no longer goes through a reference cell
+  (#1387); on the integral pipeline neither is a safepoint. rewrite-clj's
+  24 extreme cases run 3.1% to 17.9% fewer instructions on the default
+  pipeline, and a `read-char` loop over a `StringReader` deftype 17.2% fewer
+  on the direct pipeline and 20.1% fewer on the integral one.
 - A `^double` parameter is converted once at the method entry on the
   integral pipeline and is then a proven double, so the arithmetic on it
   runs unboxed; a `(double x)` whose result escapes keeps its call and

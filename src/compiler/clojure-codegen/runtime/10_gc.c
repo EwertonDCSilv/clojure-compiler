@@ -401,6 +401,15 @@ static inline __attribute__((always_inline)) void gc_mark_child(Value x, const i
 }
 #define GC_MARK_CHILD(x) gc_mark_child((x), sets_old)
 
+/* Mark the slots of deftype instance `h` past HOST_SLOTS (#1387). Kept out of
+ * line so the marking loop of every other object keeps its code. `sets_old`
+ * as gc_mark_with. */
+static __attribute__((noinline)) void gc_mark_host_wide(HostObject *h, const int sets_old) {
+    for (uint32_t i = HOST_SLOTS, n = host_slot_count(h); i < n; i++) {
+        GC_MARK_CHILD(h->slots[i]);
+    }
+}
+
 /* Follow the cached lazy tail iteratively, just like a cons tail. Pending
  * thunks reach their closure in slot 0; pending filters reach their predicate
  * in slot 0 and input collection in slot 1. The state marker is immediate.
@@ -412,6 +421,9 @@ static inline __attribute__((always_inline)) Value gc_mark_host_tail(HostObject 
         return h->slots[1];
     }
     for (int i = 0; i < HOST_SLOTS; i++) GC_MARK_CHILD(h->slots[i]);
+    if (__builtin_expect(h->h.hash > HOST_SLOTS, 0)) {
+        gc_mark_host_wide(h, sets_old);
+    }
     return h->cls;
 }
 

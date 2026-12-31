@@ -31,7 +31,7 @@ fn a_reify_of_program_protocols_becomes_its_own_type_before_its_form() {
          (q [p0] ((clojure.core/nth __cljn-reify-methods 2) p0)) \
          (-meta [p0] __cljn-reify-meta) \
          (-with-meta [p0 p1] (clojure.core/__cljn-host-object (quote my_app.core$reify__0) \
-         [[__cljn-reify-methods p1]])))"
+         [__cljn-reify-methods p1])))"
     );
     assert_eq!(
         lines[4],

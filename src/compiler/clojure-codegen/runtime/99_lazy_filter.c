@@ -24,7 +24,7 @@ static Value host_lazy_allocate(Value first, Value second, Value state) {
     if (gc_lazy_class == NIL) {
         gc_lazy_class = cljn_sym("clojure.lang.LazySeq", 20);
     }
-    HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    HostObject *o = (HostObject *)obj_alloc(HOST_OBJECT_BYTES(HOST_SLOTS), T_HOST);
     GC_INIT(o->cls, gc_lazy_class);
     GC_INIT(o->slots[0], first);
     GC_INIT(o->slots[1], second);

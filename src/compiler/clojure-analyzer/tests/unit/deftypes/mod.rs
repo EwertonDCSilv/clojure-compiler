@@ -17,14 +17,14 @@ fn a_deftype_becomes_a_constructor_a_factory_and_an_extend_type() {
         forms[1..],
         [
             "(defn __cljn-new-Box [v] \
-             (clojure.core/__cljn-host-object (quote my_app.store.Box) [[v]]))",
+             (clojure.core/__cljn-host-object (quote my_app.store.Box) [v]))",
             "(defn ->Box [v] (__cljn-new-Box v))",
             "(extend-type my_app.store.Box P \
-             (get-v [__cljn_rec_p0] (clojure.core/let [v (clojure.core/nth \
-             (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
+             (get-v [__cljn_rec_p0] (clojure.core/let \
+             [v (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) \
              this __cljn_rec_p0] v)) \
-             (add [__cljn_rec_p0 __cljn_rec_p1] (clojure.core/let [v (clojure.core/nth \
-             (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
+             (add [__cljn_rec_p0 __cljn_rec_p1] (clojure.core/let \
+             [v (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) \
              _ __cljn_rec_p0 n __cljn_rec_p1] (+ v n))))",
         ]
     );
@@ -63,7 +63,7 @@ fn ns_unmap_of_the_factory_drops_the_factory() {
     assert_eq!(
         forms[1..],
         [
-            "(defn __cljn-new-M [m] (clojure.core/__cljn-host-object (quote s.M) [[m]]))",
+            "(defn __cljn-new-M [m] (clojure.core/__cljn-host-object (quote s.M) [m]))",
             "(defn f [] (s/__cljn-new-M 1))",
         ]
     );
@@ -91,6 +91,27 @@ fn unsupported_deftypes_and_other_unmaps_are_left_alone() {
 }
 
 #[test]
+fn each_field_is_a_slot_and_a_mutable_field_binds_the_instance() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype C [s ^long n ^:unsynchronized-mutable ^long pos] \
+         P (step [_] (set! pos (inc pos))))",
+    );
+    assert_eq!(
+        forms[1],
+        "(defn __cljn-new-C [s n pos] (clojure.core/__cljn-host-object (quote a.C) \
+         [s (clojure.core/__cljn-deftype-long n) (clojure.core/__cljn-deftype-long pos)]))"
+    );
+    assert_eq!(
+        forms[3],
+        "(extend-type a.C P (step [__cljn_rec_p0] (clojure.core/let \
+         [s (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) \
+         n (clojure.core/__cljn-host-object-slot __cljn_rec_p0 1) \
+         ^{:cljn.internal/mutable-long-field 2} pos __cljn_rec_p0 \
+         _ __cljn_rec_p0] (set! pos (inc pos)))))"
+    );
+}
+
+#[test]
 fn a_method_can_construct_its_own_type() {
     let (forms, _) = lowered("(ns a) (deftype T [x] P (grow [_] (T. (inc x))))");
     assert!(
@@ -109,9 +130,9 @@ fn deftype_star_shares_the_lowering_without_a_factory() {
     assert_eq!(
         forms[1..],
         [
-            "(defn __cljn-new-Sq [n] (clojure.core/__cljn-host-object (quote a.b.Sq) [[n]]))",
-            "(extend-type a.b.Sq (area [__cljn_rec_p0] (clojure.core/let [n (clojure.core/nth \
-             (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
+            "(defn __cljn-new-Sq [n] (clojure.core/__cljn-host-object (quote a.b.Sq) [n]))",
+            "(extend-type a.b.Sq (area [__cljn_rec_p0] (clojure.core/let \
+             [n (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) \
              _ __cljn_rec_p0] (* n n))))",
             "(defn f [] (a.b/__cljn-new-Sq 2))",
         ]
@@ -124,7 +145,7 @@ fn deftype_star_keeps_the_class_it_names() {
     let (forms, types) = lowered("(deftype* my-ns/T my_ns.T [] :implements [clojure.lang.IType])");
     assert_eq!(
         forms,
-        ["(defn __cljn-new-T [] (clojure.core/__cljn-host-object (quote my_ns.T) [[]]))"]
+        ["(defn __cljn-new-T [] (clojure.core/__cljn-host-object (quote my_ns.T) []))"]
     );
     assert_eq!(types.get("T").map(String::as_str), Some("my_ns.T"));
 }

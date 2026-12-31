@@ -314,10 +314,21 @@ typedef struct { Obj h; Value unscaled; int32_t scale; } BigDec; /* T_BIGDEC */
  * sweep frees `buf`. */
 typedef struct { Obj h; char *buf; size_t len; size_t cap; int64_t units; int64_t capacity; } StrBuilder; /* T_SBUILDER */
 /* Instance of a registered host class without its own runtime type (#325): the
- * class name symbol and HOST_SLOTS Values whose meaning the compiled core assigns
- * per class. GC: `cls` and every slot are edges. */
+ * class name symbol and at least HOST_SLOTS Values whose meaning the compiled
+ * core assigns per class. A deftype instance holds one slot per field (#1387),
+ * so it may have more; `h.hash` then holds the slot count, and 0 means
+ * HOST_SLOTS (host_slot_count). GC: `cls` and every slot are edges. */
 #define HOST_SLOTS 4
-typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_HOST */
+/* The most slots cljn_host_object_new gives an instance (#1387). */
+#define HOST_MAX_SLOTS 1024
+typedef struct { Obj h; Value cls; Value slots[]; } HostObject; /* T_HOST */
+/* Bytes of a host object with `n` slots. */
+#define HOST_OBJECT_BYTES(n) (sizeof(HostObject) + (size_t)(n) * sizeof(Value))
+/* The slot count of host object `o`: HOST_SLOTS, or the larger count of a
+ * deftype instance kept in `h.hash` (#1387). Pure. */
+static inline uint32_t host_slot_count(const HostObject *o) {
+    return o->h.hash > HOST_SLOTS ? o->h.hash : HOST_SLOTS;
+}
 /* JVM object handle (ADR-0024, #459): owns one opaque JNI global reference.
  * GC leaf; the sweep releases the reference through jvm_hooks.release. Only a
  * program built with --jvm-interop links the bridge fragment (jvm_bridge.c),

@@ -44,7 +44,7 @@ BARRIER = re.compile(r"\b(GC_WRITE|GC_DIRTY|GC_INIT)\b")
 # A store of an immediate creates no edge to a young object and needs no
 # barrier: the right-hand side is a reserved immediate or a tagged fixnum or Char.
 IMMEDIATE = re.compile(r"^\s*(?:NIL|EMPTY|TRUEV|FALSEV|MNODEKEY|MNOTFOUND|KW_TOMBSTONE|MK_FIX\([^;]*\)|MK_CHAR\([^;]*\))\s*;")
-FUNCTION = re.compile(r"^(?:static\s+|CLJN_INTERNAL\s+|inline\s+)*[A-Za-z_][\w\s\*]*?\b(?P<name>\w+)\s*\((?!.*\);\s*$)")
+FUNCTION = re.compile(r"^(?:static\s+|CLJN_INTERNAL\s+|inline\s+|__attribute__\(\([^)]*\)\)\s+)*[A-Za-z_][\w\s\*]*?\b(?P<name>\w+)\s*\((?!.*\);\s*$)")
 
 # Stores that look like heap writes but write C state outside the GC heap.
 # Each entry: fragment, a pattern of the line, and why it is exempt.

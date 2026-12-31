@@ -164,3 +164,21 @@ fn the_path_matrix_is_stable() {
     // runtime call, by arity, inline fast path, sequence, control
     assert_eq!(counts, [203, 3, 24, 12, 2]);
 }
+
+#[test]
+fn a_host_slot_read_and_write_order_by_state_and_do_not_allocate() {
+    // A deftype field read and its `set!` (#1387): no safepoint, so values
+    // need no root across them, and the read is not moved across the write.
+    use clojure_analyzer::HostObjectOp;
+    let read = descriptor(Prim::HostObject(HostObjectOp::Slot)).effects;
+    let write = descriptor(Prim::HostObject(HostObjectOp::Set)).effects;
+    for effects in [read, write] {
+        assert!(!effects.contains(Effects::MAY_ALLOCATE));
+        assert!(!effects.contains(Effects::MAY_SAFEPOINT));
+        assert!(effects.contains(Effects::READS_STATE));
+    }
+    assert!(!read.contains(Effects::WRITES_STATE));
+    assert!(write.contains(Effects::WRITES_STATE));
+    let new = descriptor(Prim::HostObject(HostObjectOp::New)).effects;
+    assert!(new.contains(Effects::MAY_SAFEPOINT));
+}

@@ -16,7 +16,7 @@
 //!   (m [p0 p1] ((clojure.core/nth __cljn-reify-methods 0) p0 p1))
 //!   (-count [p0] ((clojure.core/nth __cljn-reify-methods 1) p0))
 //!   (-meta [p0] __cljn-reify-meta)
-//!   (-with-meta [p0 p1] (clojure.core/__cljn-host-object (quote ns$reify__0) [[__cljn-reify-methods p1]])))
+//!   (-with-meta [p0 p1] (clojure.core/__cljn-host-object (quote ns$reify__0) [__cljn-reify-methods p1])))
 //! ...
 //! (reify__0. [(fn* ([this a] body...)) (fn* ([this] body...))] nil)
 //! ```
@@ -280,10 +280,8 @@ fn metadata_methods(class: &str, span: Span) -> [SForm; 2] {
             "__cljn-host-object",
         ))),
         node(Form::List(vec![sym("quote"), sym(class)])),
-        node(Form::Vector(vec![node(Form::Vector(vec![
-            sym(METHODS_FIELD),
-            sym("p1"),
-        ]))])),
+        // One slot per field of the reified type (#1387).
+        node(Form::Vector(vec![sym(METHODS_FIELD), sym("p1")])),
     ]));
     [
         node(Form::List(vec![

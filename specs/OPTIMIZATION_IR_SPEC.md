@@ -638,6 +638,10 @@ Globals, records, and dispatch (#504):
   `cljn_record_set_field(record, i, value)` per field, with `i` a `FixnumUnboxed`
   constant, fills it. Each store writes state, so it keeps its order, and it is not a
   safepoint: it neither allocates nor throws.
+- **deftype fields:** field `i` of a deftype instance is slot `i` of its host object
+  ([ADR-0037](adr/0037-deftype-field-slots.md)). `cljn_host_object_slot` reads state
+  and `cljn_host_object_set` reads and writes it; neither is a safepoint, so no value
+  is rooted across them, and no pass moves a read across a write (#1387).
 - **Registrations:** `RegisterMethod` calls `cljn_register_method(method, key,
   implementation)`, and `RegisterMulti` calls `cljn_multi_register(method, dispatch)`.
   Each passes the identifier as a `FixnumUnboxed` constant and yields nil. Both calls

@@ -127,6 +127,7 @@ b.interop.data_json_members	agree	pass	pass	pass	-	-
 b.interop.date_to_instant	agree	pass	pass	pass	-	-
 b.interop.deftype_constructor_scope	agree	pass	pass	pass	-	-
 b.interop.deftype_field_access	agree	pass	pass	pass	-	-
+b.interop.deftype_field_slots	agree	pass	pass	pass	-	-
 b.interop.deftype_instance	agree	pass	pass	pass	-	-
 b.interop.deftype_long_field_stores	agree	pass	pass	pass	-	-
 b.interop.deftype_reader_fields	agree	pass	pass	pass	-	-
