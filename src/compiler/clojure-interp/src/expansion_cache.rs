@@ -17,10 +17,11 @@
 //!   creates, so creating a closure copies no body and the forms of its body
 //!   keep one address across closures.
 //!
-//! - the vector of each vector literal whose items are all constants, so
-//!   every evaluation of `[:x :y]` gives one object, as the JVM's literal
-//!   constant does: `(identical? (f) (f))` holds for `(defn f [] [:x :y])`
-//!   (#1521).
+//! - the vector of each non-empty vector literal whose items are all
+//!   constants, so every evaluation of `[:x :y]` gives one object, as the
+//!   JVM's literal constant does: `(identical? (f) (f))` holds for
+//!   `(defn f [] [:x :y])` (#1521). Every `[]` has the same operand key, so
+//!   the empty literal is not cached.
 //!
 //! User macros, the protocol and multimethod macros and `defn` are not
 //! cached: they read the namespace, the imports or `&env`, and a user macro
@@ -30,8 +31,10 @@
 //! slice, but it is used only when the operands, the span and the macro name
 //! are equal to the ones it was built from. Memory a freed form left and a
 //! new form reuses therefore never yields another form's expansion. The
-//! cache holds at most [`CAPACITY`] entries and starts over when full, so
-//! forms evaluated once, such as those `eval` builds, do not accumulate.
+//! expansions and methods together, and the literals on their own, hold at
+//! most [`CAPACITY`] entries and start over when full, so forms evaluated
+//! once, such as those `eval` builds, do not accumulate, and literals never
+//! evict an expansion.
 
 use crate::fn_method::parse_methods;
 use crate::{Control, EvalError, Interp};
@@ -140,25 +143,28 @@ impl ExpansionCache {
             .then(|| value.clone())
     }
 
-    /// Remembers `value` as the vector of the literal `items` at `span`.
+    /// Remembers `value` as the vector of the literal `items` at `span`,
+    /// emptying only the literals when they hold [`CAPACITY`] entries.
     fn remember_literal(&mut self, items: &[SForm], span: Span, value: &Value) {
-        self.make_room();
+        if self.literals.len() >= CAPACITY {
+            self.literals.clear();
+        }
         let entry = (Source::of(VECTOR_LITERAL, items, span), value.clone());
         self.literals.insert(key(items), entry);
     }
 
-    /// Empties the cache when it holds [`CAPACITY`] entries.
+    /// Empties the expansions and methods when they hold [`CAPACITY`]
+    /// entries.
     fn make_room(&mut self) {
         if self.len() >= CAPACITY {
             self.expansions.clear();
             self.methods.clear();
-            self.literals.clear();
         }
     }
 
-    /// The number of entries.
+    /// The number of expansion and method entries.
     fn len(&self) -> usize {
-        self.expansions.len() + self.methods.len() + self.literals.len()
+        self.expansions.len() + self.methods.len()
     }
 }
 
@@ -232,11 +238,12 @@ impl Interp {
         Ok(methods)
     }
 
-    /// The vector of the literal `items` at `span` when every item is a
-    /// constant, built on the form's first evaluation and returned by every
-    /// later one (#1521); `None` for a literal that computes an item.
+    /// The vector of the non-empty literal `items` at `span` when every item
+    /// is a constant, built on the form's first evaluation and returned by
+    /// every later one (#1521); `None` for `[]` and for a literal that
+    /// computes an item.
     pub(crate) fn constant_vector(&mut self, items: &[SForm], span: Span) -> Option<Value> {
-        if !items.iter().all(is_constant) {
+        if items.is_empty() || !items.iter().all(is_constant) {
             return None;
         }
         if let Some(value) = self.expansions.literal(items, span) {

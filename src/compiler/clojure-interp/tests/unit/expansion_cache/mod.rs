@@ -117,3 +117,33 @@ fn a_full_cache_starts_over() {
         .expansion("when", operands(&read[0]), read[0].span)
         .is_some());
 }
+
+#[test]
+fn an_empty_vector_literal_is_not_cached() {
+    let mut it = Interp::new();
+    let read = forms("[]");
+    assert!(it.constant_vector(&[], read[0].span).is_none());
+    assert!(it.expansions.literals.is_empty());
+}
+
+#[test]
+fn a_full_literal_table_starts_over_without_the_expansions() {
+    let mut cache = ExpansionCache::default();
+    let read = forms("(when 1 2) [1 2]");
+    let expanded = Rc::new(read[0].clone());
+    cache.remember_expansion("when", operands(&read[0]), read[0].span, &expanded);
+    let vector = Value::Vector(PVec::from(vec![Value::Int(1)]));
+    for slot in 0..CAPACITY {
+        let source = Source::of(VECTOR_LITERAL, &[], read[1].span);
+        cache.literals.insert((slot, 0), (source, vector.clone()));
+    }
+    assert_eq!(cache.len(), 1);
+    let Form::Vector(items) = &read[1].node else {
+        panic!("a vector form");
+    };
+    cache.remember_literal(items, read[1].span, &vector);
+    assert_eq!(cache.literals.len(), 1);
+    assert!(cache
+        .expansion("when", operands(&read[0]), read[0].span)
+        .is_some());
+}

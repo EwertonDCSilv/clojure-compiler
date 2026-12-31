@@ -421,8 +421,11 @@ tags.
 - The bootstrap interpreter now agrees with the JVM and with compiled code in
   four cases (#1521):
   - `subvec` truncates fractional indices.
-  - A vector literal whose items are all constants evaluates to one object,
-    so `(identical? (f) (f))` holds.
+  - A non-empty vector literal whose items are all constants evaluates to
+    one object, so `(identical? (f) (f))` holds. These vectors are cached
+    apart from the macro expansions, so they never evict one, and `[]` is
+    not cached; the `macro-body` build of `lazy-concat-family-large` stays
+    within its 60 s limit.
   - `next` and `cons` on a value that is not seqable throw
     `IllegalArgumentException`.
   - Calling a value that is not a function throws `ClassCastException`.
