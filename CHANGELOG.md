@@ -416,6 +416,14 @@ tags.
   for byte identical (#1411).
 
 ### Fixed
+- `tests/scripts/benchmark_build_config.py` passes inside a Git hook and no
+  longer commits to the repository being pushed (#1525). A hook exports
+  `GIT_DIR`, which `git -C` does not override, so its scratch repository's
+  `git init` and `git commit` went to that repository: under `pre-push`, two
+  of its tests failed and every run added empty `base` commits to the
+  current branch. The test now runs Git and the build-configuration helper
+  without the repository variables that `git rev-parse --local-env-vars`
+  names, and a new case runs the contracts with `GIT_DIR` set.
 - A conformance matrix that exports `CLJN_GC_STRESS=1` for every case no
   longer times out on the six cases too large for a collection at every
   safepoint (#1479). Before, `lazy-for-large`, `lazy-concat-family-large`,
