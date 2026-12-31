@@ -23,7 +23,8 @@
 //!
 //! The same conditions without the counter make a [`LoopFrame`]: any
 //! innermost loop that versioning can copy, which
-//! [`crate::double_version`] versions on the doubles it unboxes (#1529).
+//! [`crate::invariant_version`] versions on the invariants it unboxes or
+//! counts (#1529, #514).
 
 use crate::facts::TypeSet;
 use crate::sccp::Facts;

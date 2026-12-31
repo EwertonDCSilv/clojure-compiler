@@ -1140,8 +1140,8 @@ and from 17.03 M to 15.46 M at `speed`, against `45addaf2`.
 #### 9.3.5 Short-circuit threading and loops versioned on unboxed invariants
 
 **Implemented (#1529), integral pipeline:** `clojure_ir::thread_jumps` runs after the
-scalar replacement, and `clojure_ir::version_invariant_doubles` right after the
-double unboxing of §9.3.1.
+scalar replacement, and `clojure_ir::version_invariant_reads` right after the
+double unboxing of §9.3.1. §9.4 extends that versioning to `count`.
 
 `or` and `and` lower to a join whose parameter receives either test's value and whose
 only work is a branch on it. The first test's value then has two uses, so the backend
@@ -1166,7 +1166,7 @@ it fuses checked comparisons: one `fcmp` flag and a conditional jump.
 `unbox_doubles` converts each operand of a double operation that is not a proven double
 right before the operation. In a loop, a value defined before it, such as a parameter,
 is then converted in every iteration: its tag, pointer and type tests and its load.
-`version_invariant_doubles` versions each innermost loop that converts such an
+`version_invariant_reads` versions each innermost loop that converts such an
 invariant, when the invariant's facts on entry admit a double. The loop needs a single
 preheader that enters its header by a branch, copyable terminators, and its values used
 after it only in blocks dominated by exits whose predecessors are all in the loop, as
@@ -1186,9 +1186,29 @@ from 430 M to 141 M at `speed`, against the build of §9.3.4.
 
 ### 9.4 Loop-invariant code motion
 
-LICM initially moves only pure, non-throwing, non-allocating operations whose operands
-dominate the loop header. It cannot move an operation across a `MaySafepoint`,
-`MayThrow`, state, I/O, or global-initialization boundary.
+LICM moves only pure, non-throwing, non-allocating operations whose operands dominate
+the loop header. It cannot move an operation across a `MaySafepoint`, `MayThrow`, state,
+I/O, or global-initialization boundary.
+
+**Measured, not implemented (#514):** on the integral pipeline, the only pure operations
+of an innermost loop with invariant operands, in `benchmarks/lisp` and
+`benchmarks/cormen`, are copies, which Cranelift already treats as aliases. Moving them
+changed no case's machine instructions beyond noise, so no pure-operation LICM pass
+exists. The invariant work that loops do repeat is a read that may throw, call or
+realize a sequence, which only a type test can make safe to move.
+
+**Implemented (#514), integral pipeline:** `clojure_ir::version_invariant_reads` of
+§9.3.5 also versions an innermost loop on `(count v)` of an invariant `v`, an
+`InlineOp::Count` whose facts on entry admit a vector. The preheader tests `v` with a
+`PersistentVector` type test, the `T_VEC` type byte. When it holds, the block that enters
+the copy counts `v` once, and the copy's counts of it become copies of that count: a
+persistent vector's count never changes. Otherwise the original loop runs, so a lazy
+sequence is still realized, and a value that `count` rejects still throws, at the same
+point. A value is read in one way only: its first read in the loop, a conversion or a
+count, picks the test. For `05-knuth-morris-pratt` of `benchmarks/cormen`, which counts
+its text and pattern in every iteration, the machine instructions go from 46.05 M to
+38.71 M at `--opt-level none` and from 47.26 M to 39.71 M at `speed`, against the build of
+§9.3.5.
 
 ### 9.5 Inlining and interprocedural passes
 

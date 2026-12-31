@@ -576,6 +576,14 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, an innermost loop that counts a vector defined
+  before it, such as `(< i (count v))` on a parameter, gets a copy that the
+  preheader enters when the value is a persistent vector: the copy counts it
+  once instead of in every iteration (#514). Any other value takes the
+  original loop, so a lazy sequence is still realized and a value `count`
+  rejects still throws where it did. `05-knuth-morris-pratt` of
+  `benchmarks/cormen` goes from 46.05 M to 38.71 M machine instructions at
+  the default `--opt-level none` and from 47.26 M to 39.71 M at `speed`.
 - The integral pipeline sends the edges into an `or` or `and` join straight to
   its branch's targets, so the tests branch directly instead of materializing a
   boolean that the join tests again, and a double comparison fuses into its

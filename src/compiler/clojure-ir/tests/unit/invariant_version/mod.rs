@@ -1,5 +1,6 @@
-//! Unit tests for double_version.rs: versioning a loop on a double test of
-//! the invariants it unboxes, so the copy reads each one once (#1529).
+//! Unit tests for invariant_version.rs: versioning a loop on a type test of
+//! the invariants it unboxes (#1529) or counts (#514), so the copy reads each
+//! one once.
 
 use super::*;
 use crate::{
@@ -169,7 +170,7 @@ fn versioned(addend: Addend) -> (usize, usize, usize) {
 
 /// What versioning `function` leaves, as [`versioned`] counts it.
 fn versioned_function(mut function: Function) -> (usize, usize, usize) {
-    let versioned = version_invariant_doubles(&mut function);
+    let versioned = version_invariant_reads(&mut function);
     verify_function(&function, VerifyOptions::default()).expect("valid versioned IR");
     propagate_facts(&mut function);
     verify_function(&function, VerifyOptions::default()).expect("valid IR with facts");
@@ -229,7 +230,7 @@ fn a_function_with_exception_regions_is_left_unchanged() {
         landing: function.blocks[1].id,
         state,
     });
-    assert_eq!(version_invariant_doubles(&mut function), 0);
+    assert_eq!(version_invariant_reads(&mut function), 0);
 }
 
 /// The exit that both loop edges enter receives the accumulator from either
@@ -238,4 +239,142 @@ fn a_function_with_exception_regions_is_left_unchanged() {
 fn an_exit_that_two_loop_edges_enter_is_repaired() {
     let function = accumulate_with(Addend::Parameter, Exits::Shared);
     assert_eq!(versioned_function(function), (1, 1, 2));
+}
+
+/// What the counted value of [`counting`] is.
+#[derive(Clone, Copy)]
+enum Counted {
+    /// The parameter `v`, which may be a vector.
+    Parameter,
+    /// `nil`, never a vector.
+    Nil,
+}
+
+/// `(fn [v] (loop [i 0] (if (< i (count counted)) (recur (inc i)) i)))`.
+fn counting(counted: Counted) -> Function {
+    let mut builder = FunctionBuilder::new("f");
+    builder.add_entry_parameter(Representation::CallableTagged);
+    let method = builder.create_method_block(Arity::fixed(1));
+    builder.terminate(Terminator::ArityDispatch(vec![MethodEntry::new(
+        Arity::fixed(1),
+        method,
+    )]));
+    builder.switch_to_block(method);
+    let value = match counted {
+        Counted::Parameter => builder.parameters(method)[0],
+        Counted::Nil => builder.append(
+            InstructionKind::Constant(Constant::Nil),
+            Representation::NilImmediate,
+            Effects::none(),
+            None,
+        ),
+    };
+    let zero = builder.append(
+        InstructionKind::Constant(Constant::Fixnum(0)),
+        Representation::FixnumTagged,
+        Effects::none(),
+        None,
+    );
+    let header = builder.create_block(&[Representation::UnknownTagged]);
+    let (body, exit) = (builder.create_block(&[]), builder.create_block(&[]));
+    builder.terminate(Terminator::Branch {
+        target: header,
+        arguments: vec![zero],
+    });
+    builder.switch_to_block(header);
+    let i = builder.parameters(header)[0];
+    let count = builder.append(
+        InstructionKind::InlineCall {
+            op: InlineOp::Count,
+            arguments: vec![value],
+        },
+        Representation::UnknownTagged,
+        Effects::READS_STATE
+            .union(Effects::WRITES_STATE)
+            .union(CHECKED)
+            .union(Effects::MAY_PERFORM_IO),
+        None,
+    );
+    let below = builder.append(
+        InstructionKind::Binary {
+            op: crate::BinaryOp::LessThan,
+            left: i,
+            right: count,
+        },
+        Representation::UnknownTagged,
+        CHECKED,
+        None,
+    );
+    branch(&mut builder, below, body, exit);
+    builder.switch_to_block(body);
+    let next = builder.append(
+        InstructionKind::Unary {
+            op: crate::UnaryOp::Inc,
+            value: i,
+        },
+        Representation::UnknownTagged,
+        CHECKED,
+        None,
+    );
+    builder.terminate(Terminator::Branch {
+        target: header,
+        arguments: vec![next],
+    });
+    builder.switch_to_block(exit);
+    builder.terminate(Terminator::Return(i));
+    builder.finish()
+}
+
+/// How many loops versioning `counted`'s loop versions, how many vector
+/// tests and how many counts it leaves, under every verifier.
+fn counted_once(counted: Counted) -> (usize, usize, usize) {
+    let mut function = counting(counted);
+    let versioned = version_invariant_reads(&mut function);
+    verify_function(&function, VerifyOptions::default()).expect("valid versioned IR");
+    propagate_facts(&mut function);
+    verify_function(&function, VerifyOptions::default()).expect("valid IR with facts");
+    verify_facts(&function).expect("justified facts");
+    let kinds: Vec<&InstructionKind> = function
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .map(|instruction| &instruction.kind)
+        .collect();
+    let tests = kinds
+        .iter()
+        .filter(|kind| {
+            matches!(
+                kind,
+                InstructionKind::TypeTest {
+                    kind: TypeTestKind::PersistentVector,
+                    ..
+                }
+            )
+        })
+        .count();
+    let counts = kinds
+        .iter()
+        .filter(|kind| {
+            matches!(
+                kind,
+                InstructionKind::InlineCall {
+                    op: InlineOp::Count,
+                    ..
+                }
+            )
+        })
+        .count();
+    (versioned, tests, counts)
+}
+
+/// The copy counts the vector once before the loop; the original keeps its
+/// count, which a lazy sequence would realize.
+#[test]
+fn an_invariant_the_loop_counts_is_counted_once_before_the_copy() {
+    assert_eq!(counted_once(Counted::Parameter), (1, 1, 2));
+}
+
+#[test]
+fn an_invariant_that_is_never_a_vector_is_not_tested() {
+    assert_eq!(counted_once(Counted::Nil), (0, 0, 1));
 }

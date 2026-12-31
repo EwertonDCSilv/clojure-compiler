@@ -22,7 +22,7 @@
 //! code.
 //!
 //! [`version_loop`] is the copy and dispatch for any [`LoopFrame`] and type
-//! test, which [`crate::double_version`] also uses (#1529).
+//! test, which [`crate::invariant_version`] also uses (#1529, #514).
 
 use crate::loop_shape::{counted_loops, CountedLoop, Exit, LoopFrame};
 use crate::sccp::analyze;
@@ -37,10 +37,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct Versioning<'l> {
     /// The loop.
     pub(crate) frame: &'l LoopFrame,
-    /// The type every tested value must have for the copy to run.
-    pub(crate) kind: TypeTestKind,
-    /// The values to test, in order, defined outside the loop.
-    pub(crate) tested: &'l [ValueId],
+    /// The values to test, in order, defined outside the loop, each with the
+    /// type it must have for the copy to run.
+    pub(crate) tested: &'l [(ValueId, TypeTestKind)],
     /// The tested values that the copy's header takes as parameters, passed
     /// on by every back edge.
     pub(crate) invariants: &'l [ValueId],
@@ -86,10 +85,14 @@ pub fn version_counted_loops(function: &mut Function) -> usize {
 /// unchanged.
 fn version_if_proven(function: &mut Function, found: &CountedLoop) -> Option<BlockId> {
     let original = function.clone();
+    let tested: Vec<(ValueId, TypeTestKind)> = found
+        .tested
+        .iter()
+        .map(|value| (*value, TypeTestKind::Fixnum))
+        .collect();
     let versioning = Versioning {
         frame: &found.frame,
-        kind: TypeTestKind::Fixnum,
-        tested: &found.tested,
+        tested: &tested,
         invariants: &found.invariants,
     };
     let versioned = version_loop(function, &versioning);
@@ -219,7 +222,7 @@ impl Versioner<'_> {
         let proven: BTreeMap<ValueId, ValueId> = found
             .tested
             .iter()
-            .map(|value| (*value, self.copier.fresh_value(function, *value)))
+            .map(|(value, _)| (*value, self.copier.fresh_value(function, *value)))
             .collect();
         let tested_in: Vec<BlockId> = std::iter::once(preheader)
             .chain(tests.iter().copied())
@@ -230,11 +233,11 @@ impl Versioner<'_> {
             .chain(std::iter::once(enter))
             .collect();
         let mut added = Vec::new();
-        for ((block, value), then_target) in tested_in.iter().zip(found.tested).zip(&next) {
+        for ((block, (value, kind)), then_target) in tested_in.iter().zip(found.tested).zip(&next) {
             let test = self
                 .copier
                 .fresh_typed(function, Representation::BooleanImmediate);
-            let instruction = type_test(found.kind, test, *value);
+            let instruction = type_test(*kind, test, *value);
             let terminator = Terminator::CondBranch {
                 condition: test,
                 then_target: *then_target,
@@ -274,7 +277,7 @@ impl Versioner<'_> {
             .found
             .tested
             .iter()
-            .map(|value| {
+            .map(|(value, _)| {
                 copy_of(
                     proven[value],
                     *value,
