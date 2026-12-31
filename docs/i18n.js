@@ -1871,7 +1871,7 @@
   const releaseRepository = "EwertonDCSilv/clojure-compiler";
   const releaseCacheKey = "clojure-native-release";
   const releaseCacheMs = 60 * 60 * 1000;
-  let currentRelease = "0.0.5";
+  let currentRelease = "0.0.6-alpha.1";
 
   const translate = (key) => {
     const text = messages[activeLanguage]?.[key] ?? messages.pt[key] ?? key;
@@ -2000,12 +2000,30 @@
     }
   });
 
-  // Compare two `MAJOR.MINOR.PATCH` strings; returns a positive number when `a` is newer.
+  // Compare two SemVer `MAJOR.MINOR.PATCH[-PRERELEASE]` strings; returns a positive number
+  // when `a` is newer. A pre-release is older than its release (0.0.6-alpha.1 < 0.0.6),
+  // and pre-release identifiers compare numerically when both are numbers, else as text.
   const compareVersions = (a, b) => {
-    const pa = a.split(".").map(Number);
-    const pb = b.split(".").map(Number);
+    const [coreA, preA] = a.split("-", 2);
+    const [coreB, preB] = b.split("-", 2);
+    const pa = coreA.split(".").map(Number);
+    const pb = coreB.split(".").map(Number);
     for (let i = 0; i < 3; i += 1) {
       if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    }
+    if (preA === preB) return 0;
+    if (preA === undefined) return 1;
+    if (preB === undefined) return -1;
+    const ia = preA.split(".");
+    const ib = preB.split(".");
+    for (let i = 0; i < Math.max(ia.length, ib.length); i += 1) {
+      if (ia[i] === undefined) return -1;
+      if (ib[i] === undefined) return 1;
+      const na = /^\d+$/.test(ia[i]);
+      const nb = /^\d+$/.test(ib[i]);
+      if (na && nb && Number(ia[i]) !== Number(ib[i])) return Number(ia[i]) - Number(ib[i]);
+      if (na !== nb) return na ? -1 : 1;
+      if (ia[i] !== ib[i]) return ia[i] < ib[i] ? -1 : 1;
     }
     return 0;
   };
@@ -2045,7 +2063,7 @@
     } catch {
       return;
     }
-    if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) return;
+    if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/.test(version ?? "")) return;
     if (compareVersions(version, currentRelease) <= 0) return;
     currentRelease = version;
     applyLanguage(activeLanguage);

@@ -291,6 +291,14 @@ tags.
 
 ### Changed
 
+- The project site marks release 0.0.6-alpha.1. Its release badge compares
+  versions as SemVer, so a pre-release tag such as `v0.0.6-alpha.1` is valid
+  and orders before its release.
+  The libraries page names the compendium run of compiler `68ba56e`: the
+  same 15 libraries print output identical to Clojure 1.12.5 on the JVM, the
+  other 35 projects stop at the same first diagnostic, and the native binaries
+  of 7 of the 15 are smaller (rewrite-clj from 5.9 to 5.0 MiB).
+
 - Split collection metadata and sequence operations into focused core runtime
   fragments without changing their ABI or function bodies (#1431).
 
@@ -544,6 +552,15 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `68ba56e` (2026-12-30, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, charts, the individual production
+  comparison and documentation. Against production (`12dc182`), 83 per-case
+  native metrics improve beyond tolerance (Cormen/CLRS 45, Cracking 28,
+  Exercism 10) and none regresses; native HTTP throughput at 32 connections
+  rises from 150,581 to 157,660 req/s. The JVM medians are reused from
+  production, and the Exercism inventory is unchanged (79 of 101 reference
+  solutions compile).
 - The integral pipeline tests `nil?` inline, comparing the word with nil as
   the direct path does, instead of calling `cljn_nilp` (#1471). The Cormen
   `binary-search-tree` case went from +2.0% instructions over the direct
