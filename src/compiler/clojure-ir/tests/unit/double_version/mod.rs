@@ -1,0 +1,241 @@
+//! Unit tests for double_version.rs: versioning a loop on a double test of
+//! the invariants it unboxes, so the copy reads each one once (#1529).
+
+use super::*;
+use crate::{
+    propagate_facts, verify_facts, verify_function, Arity, Constant, DoubleCmp, DoubleOp, Effects,
+    FunctionBuilder, InstructionKind, MethodEntry, NumberOperator, Representation, Terminator,
+    TypeTestKind, ValueId, VerifyOptions,
+};
+
+/// Effects of a checked operation, whose slow path may allocate and throw.
+const CHECKED: Effects = Effects::MAY_ALLOCATE
+    .union(Effects::MAY_SAFEPOINT)
+    .union(Effects::MAY_THROW);
+
+/// What the tested loop adds to its accumulator in each iteration.
+#[derive(Clone, Copy)]
+enum Addend {
+    /// The parameter `c`.
+    Parameter,
+    /// The parameters `c` and `d`.
+    TwoParameters,
+    /// A double the loop boxes from its accumulator.
+    LoopValue,
+    /// The fixnum constant 3, defined before the loop.
+    Fixnum,
+}
+
+/// How the tested loop leaves.
+#[derive(Clone, Copy, PartialEq)]
+enum Exits {
+    /// By the false edge of its test.
+    One,
+    /// Also by the true edge of `(> z 50.0)` in its body, to the same exit.
+    Shared,
+}
+
+/// `(fn [c d] (loop [z 0.0] (if (< z 100.0) (recur (+ z addend)) z)))`, with
+/// the doubles unboxed as `unbox_doubles` leaves them.
+fn accumulate(addend: Addend) -> Function {
+    accumulate_with(addend, Exits::One)
+}
+
+/// [`accumulate`] that leaves by `exits`.
+fn accumulate_with(addend: Addend, exits: Exits) -> Function {
+    let mut builder = FunctionBuilder::new("f");
+    builder.add_entry_parameter(Representation::CallableTagged);
+    let method = builder.create_method_block(Arity::fixed(2));
+    builder.terminate(Terminator::ArityDispatch(vec![MethodEntry::new(
+        Arity::fixed(2),
+        method,
+    )]));
+    builder.switch_to_block(method);
+    let (c, d) = (builder.parameters(method)[0], builder.parameters(method)[1]);
+    let zero = raw_double(&mut builder, 0.0);
+    let limit = raw_double(&mut builder, 100.0);
+    let half = raw_double(&mut builder, 50.0);
+    let three = builder.append(
+        InstructionKind::Constant(Constant::Fixnum(3)),
+        Representation::FixnumTagged,
+        Effects::none(),
+        None,
+    );
+    let header = builder.create_block(&[Representation::DoubleUnboxed]);
+    let (body, exit) = (builder.create_block(&[]), builder.create_block(&[]));
+    builder.terminate(Terminator::Branch {
+        target: header,
+        arguments: vec![zero],
+    });
+    builder.switch_to_block(header);
+    let z = builder.parameters(header)[0];
+    let condition = compare(&mut builder, DoubleCmp::LessThan, z, limit);
+    branch(&mut builder, condition, body, exit);
+    builder.switch_to_block(body);
+    if exits == Exits::Shared {
+        let rest = builder.create_block(&[]);
+        let over = compare(&mut builder, DoubleCmp::GreaterThan, z, half);
+        branch(&mut builder, over, exit, rest);
+        builder.switch_to_block(rest);
+    }
+    let addends = match addend {
+        Addend::Parameter => vec![c],
+        Addend::TwoParameters => vec![c, d],
+        Addend::LoopValue => vec![boxed(&mut builder, z)],
+        Addend::Fixnum => vec![three],
+    };
+    let next = addends
+        .into_iter()
+        .fold(z, |sum, value| add(&mut builder, sum, value));
+    builder.terminate(Terminator::Branch {
+        target: header,
+        arguments: vec![next],
+    });
+    builder.switch_to_block(exit);
+    let result = boxed(&mut builder, z);
+    builder.terminate(Terminator::Return(result));
+    builder.finish()
+}
+
+/// Appends the double comparison `(op left right)`.
+fn compare(builder: &mut FunctionBuilder, op: DoubleCmp, left: ValueId, right: ValueId) -> ValueId {
+    builder.append(
+        InstructionKind::DoubleCompare { op, left, right },
+        Representation::BooleanImmediate,
+        Effects::none(),
+        None,
+    )
+}
+
+/// Ends the current block with a branch on `condition` to `then` or `other`.
+fn branch(builder: &mut FunctionBuilder, condition: ValueId, then: BlockId, other: BlockId) {
+    builder.terminate(Terminator::CondBranch {
+        condition,
+        then_target: then,
+        then_arguments: Vec::new(),
+        else_target: other,
+        else_arguments: Vec::new(),
+    });
+}
+
+/// Appends the unboxed double constant `value`.
+fn raw_double(builder: &mut FunctionBuilder, value: f64) -> ValueId {
+    builder.append(
+        InstructionKind::Constant(Constant::Double(value.to_bits())),
+        Representation::DoubleUnboxed,
+        Effects::none(),
+        None,
+    )
+}
+
+/// Appends a new boxed double of the unboxed `value`.
+fn boxed(builder: &mut FunctionBuilder, value: ValueId) -> ValueId {
+    builder.append(
+        InstructionKind::DoubleBox(value),
+        Representation::HeapReference,
+        Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
+        None,
+    )
+}
+
+/// Appends `(+ sum value)` with the tagged `value` unboxed first.
+fn add(builder: &mut FunctionBuilder, sum: ValueId, value: ValueId) -> ValueId {
+    let raw = builder.append(
+        InstructionKind::DoubleUnbox {
+            op: NumberOperator::Add,
+            value,
+        },
+        Representation::DoubleUnboxed,
+        CHECKED,
+        None,
+    );
+    builder.append(
+        InstructionKind::DoubleArith {
+            op: DoubleOp::Add,
+            left: sum,
+            right: raw,
+        },
+        Representation::DoubleUnboxed,
+        Effects::none(),
+        None,
+    )
+}
+
+/// What versioning `addend`'s loop leaves, under every verifier: how many
+/// loops it versions, how many double tests and how many unboxes it keeps.
+fn versioned(addend: Addend) -> (usize, usize, usize) {
+    versioned_function(accumulate(addend))
+}
+
+/// What versioning `function` leaves, as [`versioned`] counts it.
+fn versioned_function(mut function: Function) -> (usize, usize, usize) {
+    let versioned = version_invariant_doubles(&mut function);
+    verify_function(&function, VerifyOptions::default()).expect("valid versioned IR");
+    propagate_facts(&mut function);
+    verify_function(&function, VerifyOptions::default()).expect("valid IR with facts");
+    verify_facts(&function).expect("justified facts");
+    let kinds = || {
+        function
+            .blocks
+            .iter()
+            .flat_map(|block| &block.instructions)
+            .map(|instruction| &instruction.kind)
+    };
+    let tests = kinds()
+        .filter(|kind| {
+            matches!(
+                kind,
+                InstructionKind::TypeTest {
+                    kind: TypeTestKind::Double,
+                    ..
+                }
+            )
+        })
+        .count();
+    let unboxes = kinds()
+        .filter(|kind| matches!(kind, InstructionKind::DoubleUnbox { .. }))
+        .count();
+    (versioned, tests, unboxes)
+}
+
+/// The copy unboxes `c` once before the loop; the original keeps its unbox.
+#[test]
+fn an_invariant_the_loop_unboxes_is_unboxed_once_before_the_copy() {
+    assert_eq!(versioned(Addend::Parameter), (1, 1, 2));
+}
+
+#[test]
+fn every_invariant_the_loop_unboxes_is_tested() {
+    assert_eq!(versioned(Addend::TwoParameters), (1, 2, 4));
+}
+
+#[test]
+fn a_value_of_the_loop_is_not_an_invariant() {
+    assert_eq!(versioned(Addend::LoopValue), (0, 0, 1));
+}
+
+/// A proven fixnum is never a double: its conversion has no tag tests.
+#[test]
+fn an_invariant_that_is_never_a_double_is_not_tested() {
+    assert_eq!(versioned(Addend::Fixnum), (0, 0, 1));
+}
+
+#[test]
+fn a_function_with_exception_regions_is_left_unchanged() {
+    let mut function = accumulate(Addend::Parameter);
+    let state = function.blocks[1].parameters[0].value;
+    function.regions.push(crate::Region {
+        parent: None,
+        landing: function.blocks[1].id,
+        state,
+    });
+    assert_eq!(version_invariant_doubles(&mut function), 0);
+}
+
+/// The exit that both loop edges enter receives the accumulator from either
+/// copy.
+#[test]
+fn an_exit_that_two_loop_edges_enter_is_repaired() {
+    let function = accumulate_with(Addend::Parameter, Exits::Shared);
+    assert_eq!(versioned_function(function), (1, 1, 2));
+}

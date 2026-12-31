@@ -1137,6 +1137,53 @@ The backend fuses a `Fixnum` type test used only by its block's branch into that
 `(fib 25)`, the machine instructions go from 18.86 M to 16.67 M at `--opt-level none`
 and from 17.03 M to 15.46 M at `speed`, against `45addaf2`.
 
+#### 9.3.5 Short-circuit threading and loops versioned on unboxed invariants
+
+**Implemented (#1529), integral pipeline:** `clojure_ir::thread_jumps` runs after the
+scalar replacement, and `clojure_ir::version_invariant_doubles` right after the
+double unboxing of §9.3.1.
+
+`or` and `and` lower to a join whose parameter receives either test's value and whose
+only work is a branch on it. The first test's value then has two uses, so the backend
+materializes it as a boolean, and the join tests it again. `thread_jumps` sends each
+edge into such a join to the join's targets:
+
+- a `Branch` that passes `x` becomes a `CondBranch` on `x` to the join's targets, the
+  *hoist a branch* transformation of the `Clean` pass of *Engineering a Compiler*, 2nd
+  ed., §10.2.2, with the join's parameter replaced by the edge's argument;
+- the edge of a `CondBranch` on `c` that passes `c` goes to the join's target for that
+  truth. This jump threading, which uses the truth the edge already knows, goes beyond
+  `Clean`.
+
+A join is a block other than the entry with no instructions, whose parameters only its
+branch uses, ending in a branch to other blocks. A join whose branch tests a value
+defined before it, such as the repeated test that threading an `or` leaves on the true
+edge of its first test, takes only the edges of a `CondBranch` on that same value: an
+unconditional branch into it stays. Threading then removes the blocks no edge reaches.
+The backend fuses a `DoubleCompare` used only by its block's branch into that branch, as
+it fuses checked comparisons: one `fcmp` flag and a conditional jump.
+
+`unbox_doubles` converts each operand of a double operation that is not a proven double
+right before the operation. In a loop, a value defined before it, such as a parameter,
+is then converted in every iteration: its tag, pointer and type tests and its load.
+`version_invariant_doubles` versions each innermost loop that converts such an
+invariant, when the invariant's facts on entry admit a double. The loop needs a single
+preheader that enters its header by a branch, copyable terminators, and its values used
+after it only in blocks dominated by exits whose predecessors are all in the loop, as
+for §9.3.3. The loop holds at most 128 instructions.
+
+The preheader tests each invariant with a `Double` type test, the pointer guard and the
+`T_FLOAT` type byte. When every one holds, the block that enters the copy converts each
+invariant once, and the copy's conversions become copies of that double. Otherwise the
+original loop runs unchanged, so a fixnum, a ratio or a bigint invariant takes the
+original conversions, and a non-number throws where and as before. A versioned loop and
+its copy are never versioned again, and a function with `try` regions is left
+unchanged.
+
+For the `float` case of `benchmarks/lisp`, with its `mandel` loop over `^double`
+parameters, the machine instructions go from 485 M to 208 M at `--opt-level none` and
+from 430 M to 141 M at `speed`, against the build of §9.3.4.
+
 ### 9.4 Loop-invariant code motion
 
 LICM initially moves only pure, non-throwing, non-allocating operations whose operands

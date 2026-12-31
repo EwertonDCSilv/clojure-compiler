@@ -32,10 +32,10 @@
 
 use crate::loop_shape::Cfg;
 use crate::sccp::{analyze, Facts};
-use crate::ssa_copy::{copy_of, fixnum_test, is_copyable, rewrite_block, BlockCopier};
+use crate::ssa_copy::{copy_of, is_copyable, rewrite_block, type_test, BlockCopier};
 use crate::{
-    Block, BlockId, Function, Instruction, InstructionKind, Representation, Terminator, UnaryOp,
-    ValueId,
+    Block, BlockId, Function, Instruction, InstructionKind, Representation, Terminator,
+    TypeTestKind, UnaryOp, ValueId,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -249,7 +249,8 @@ fn version(function: &mut Function, candidate: &Candidate) -> (ValueId, BTreeSet
     let head = function
         .block_mut(candidate.block)
         .expect("candidate block");
-    head.instructions.push(fixnum_test(test, value));
+    head.instructions
+        .push(type_test(TypeTestKind::Fixnum, test, value));
     head.terminator = Terminator::CondBranch {
         condition: test,
         then_target: tail,

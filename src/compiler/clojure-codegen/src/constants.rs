@@ -56,6 +56,9 @@ pub(crate) const STR_DATA: i32 = 24;
 pub(crate) const STR_UNITS_ASCII: i64 = 0x4000_0000;
 /// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
 pub(crate) const T_HOST: i64 = 28;
+/// Object type tag of a boxed double, tested by inline double unboxing and
+/// the IR's double type test (#1529). ABI: `T_FLOAT` in runtime/00_types.c.
+pub(crate) const T_FLOAT: i64 = 23;
 
 /// The object type tags an inline type-test primitive accepts, or `None` for a
 /// primitive that is not one (#484). ABI: `map?` accepts the types of
@@ -75,6 +78,7 @@ pub(crate) fn ir_type_test_tags(kind: clojure_ir::TypeTestKind) -> &'static [i64
         clojure_ir::TypeTestKind::PersistentVector => &[T_VEC],
         clojure_ir::TypeTestKind::HostObject => &[T_HOST],
         clojure_ir::TypeTestKind::Map => &MAP_TYPES,
+        clojure_ir::TypeTestKind::Double => &[T_FLOAT],
         // INVARIANT: `scalar::type_test` tests the tag bit of a fixnum test
         // and never asks for its object types.
         clojure_ir::TypeTestKind::Fixnum => &[],

@@ -130,3 +130,45 @@ fn a_fixnum_type_test_used_once_by_the_branch_is_fused() {
         assert_eq!(fusion.is_some(), fused, "{kind:?}");
     }
 }
+
+/// A double comparison used only by the branch is fused (#1529), so the
+/// branch tests the `fcmp` flag without a boolean.
+#[test]
+fn a_double_comparison_used_once_by_the_branch_is_fused() {
+    let mut builder = FunctionBuilder::new("d");
+    let left = builder.add_entry_parameter(Representation::DoubleUnboxed);
+    let right = builder.add_entry_parameter(Representation::DoubleUnboxed);
+    let greater = builder.append(
+        InstructionKind::DoubleCompare {
+            op: clojure_ir::DoubleCmp::GreaterThan,
+            left,
+            right,
+        },
+        Representation::BooleanImmediate,
+        Effects::none(),
+        None,
+    );
+    let (then, otherwise) = (builder.create_block(&[]), builder.create_block(&[]));
+    builder.terminate(Terminator::CondBranch {
+        condition: greater,
+        then_target: then,
+        then_arguments: Vec::new(),
+        else_target: otherwise,
+        else_arguments: Vec::new(),
+    });
+    for block in [then, otherwise] {
+        builder.switch_to_block(block);
+        builder.terminate(Terminator::Return(greater));
+    }
+    let function = builder.finish();
+    let uses = use_counts(&function.blocks);
+    // The returns read the comparison too, so it is not fused.
+    assert!(fused_comparison(&function.blocks[0], &uses).is_none());
+    let mut once = function.clone();
+    for block in &mut once.blocks[1..] {
+        block.terminator = Terminator::Return(left);
+    }
+    let uses = use_counts(&once.blocks);
+    let fusion = fused_comparison(&once.blocks[0], &uses).expect("fused");
+    assert!(!fusion.negated && fusion.replaced == 1);
+}

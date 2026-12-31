@@ -576,6 +576,16 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The integral pipeline sends the edges into an `or` or `and` join straight to
+  its branch's targets, so the tests branch directly instead of materializing a
+  boolean that the join tests again, and a double comparison fuses into its
+  branch (#1529). A loop that converts a value defined before it to a double,
+  such as a `^double` parameter, gets a copy that the preheader enters when the
+  value is a boxed double: the copy converts it once, instead of testing its
+  tag and type and loading it in every iteration. Fixnum, ratio and bigint
+  values take the original loop, and a non-number throws as before. The `float`
+  case of `benchmarks/lisp` goes from 485 M to 208 M machine instructions at the
+  default `--opt-level none` and from 430 M to 141 M at `speed`.
 - The integral pipeline tests a value's fixnum tag once for all the checked
   operations its first checked use dominates, when at least two of them have
   no other unproven operand (#513). It splits the block

@@ -16,10 +16,14 @@
 //!
 //! The transformation also needs every value of the loop that is used after
 //! it to be used only in the blocks that an *exit* dominates. An exit is a
-//! block outside the loop with one predecessor edge, from a branch of the
-//! loop. The versioned exit then receives the value as a parameter from both
-//! copies of the loop. A loop that uses its values elsewhere after it is not
+//! block outside the loop whose predecessors are all in the loop, such as
+//! the one return block that both tests of an `or` leave by. The versioned
+//! exit then receives the value as a parameter from both copies of the loop. A loop that uses its values elsewhere after it is not
 //! counted.
+//!
+//! The same conditions without the counter make a [`LoopFrame`]: any
+//! innermost loop that versioning can copy, which
+//! [`crate::double_version`] versions on the doubles it unboxes (#1529).
 
 use crate::facts::TypeSet;
 use crate::sccp::Facts;
@@ -29,24 +33,35 @@ use crate::ValueId;
 use crate::{BinaryOp, Block, BlockId, Constant, Function, InstructionKind, Terminator, UnaryOp};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A counted loop and what versioning it changes.
+/// An innermost loop that versioning can copy: entered once, by a branch of
+/// its preheader, with terminators that a copy keeps, and whose values used
+/// after it are used only where its exits dominate.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct CountedLoop {
+pub(crate) struct LoopFrame {
     /// The loop header.
     pub(crate) header: BlockId,
-    /// The counter: the header parameter that every back edge steps.
-    pub(crate) counter: ValueId,
     /// The blocks of the loop, its header included.
     pub(crate) body: BTreeSet<BlockId>,
     /// The block outside the loop whose branch enters the header.
     pub(crate) preheader: BlockId,
+    /// The exits that receive values of the loop used after it.
+    pub(crate) exits: Vec<Exit>,
+    /// The values the loop defines: its parameters and results.
+    pub(crate) defined: BTreeSet<ValueId>,
+}
+
+/// A counted loop and what versioning it changes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct CountedLoop {
+    /// The loop and its exits.
+    pub(crate) frame: LoopFrame,
+    /// The counter: the header parameter that every back edge steps.
+    pub(crate) counter: ValueId,
     /// The values to test for a fixnum, in order: the bound, then the start.
     pub(crate) tested: Vec<ValueId>,
     /// The tested values that the loop uses: the versioned header takes them
     /// as parameters, so that their fact holds in every iteration.
     pub(crate) invariants: Vec<ValueId>,
-    /// The exits that receive values of the loop used after it.
-    pub(crate) exits: Vec<Exit>,
 }
 
 /// An exit of a counted loop whose dominated blocks use values of the loop.
@@ -54,8 +69,8 @@ pub(crate) struct CountedLoop {
 pub(crate) struct Exit {
     /// The exit block.
     pub(crate) target: BlockId,
-    /// The loop block whose branch enters the exit.
-    pub(crate) from: BlockId,
+    /// The loop blocks whose branches enter the exit.
+    pub(crate) from: BTreeSet<BlockId>,
     /// The values of the loop used in `region`, in order.
     pub(crate) values: Vec<ValueId>,
     /// The blocks the exit dominates, itself included.
@@ -73,18 +88,39 @@ pub(crate) fn counted_loops(
     let Some(cfg) = Cfg::new(function) else {
         return Vec::new();
     };
+    innermost_loops(&cfg, skipped)
+        .into_iter()
+        .filter_map(|(header, body)| Shape::new(&cfg, header, body).counted(facts))
+        .collect()
+}
+
+/// The innermost loops of `function` that versioning can copy, whose headers
+/// are not in `skipped`. O(blocks² × edges), as [`counted_loops`].
+pub(crate) fn loop_frames(function: &Function, skipped: &BTreeSet<BlockId>) -> Vec<LoopFrame> {
+    let Some(cfg) = Cfg::new(function) else {
+        return Vec::new();
+    };
+    innermost_loops(&cfg, skipped)
+        .into_iter()
+        .filter_map(|(header, body)| Shape::new(&cfg, header, body).frame())
+        .collect()
+}
+
+/// The header and body of each innermost natural loop of `cfg` whose header
+/// is not in `skipped`: a loop that contains no other header.
+fn innermost_loops(
+    cfg: &Cfg<'_>,
+    skipped: &BTreeSet<BlockId>,
+) -> Vec<(BlockId, BTreeSet<BlockId>)> {
     let headers = cfg.headers();
     headers
         .iter()
         .filter(|header| !skipped.contains(header))
-        .filter_map(|header| {
-            let body = cfg.natural_loop(*header);
-            let innermost = !headers
+        .map(|header| (*header, cfg.natural_loop(*header)))
+        .filter(|(header, body)| {
+            !headers
                 .iter()
-                .any(|other| other != header && body.contains(other));
-            innermost
-                .then(|| Shape::recognize(&cfg, facts, *header, body))
-                .flatten()
+                .any(|other| other != header && body.contains(other))
         })
         .collect()
 }
@@ -166,7 +202,7 @@ impl<'f> Cfg<'f> {
     }
 }
 
-/// The recognition of one loop as a counted loop.
+/// The recognition of one loop as a frame or a counted loop.
 struct Shape<'c, 'f> {
     cfg: &'c Cfg<'f>,
     header: BlockId,
@@ -178,14 +214,8 @@ struct Shape<'c, 'f> {
 }
 
 impl<'c, 'f> Shape<'c, 'f> {
-    /// The counted loop of `header` and `body`, or `None` when it is not one
-    /// or is not worth versioning.
-    fn recognize(
-        cfg: &'c Cfg<'f>,
-        facts: &Facts,
-        header: BlockId,
-        body: BTreeSet<BlockId>,
-    ) -> Option<CountedLoop> {
+    /// The recognition of the loop of `header` and `body`.
+    fn new(cfg: &'c Cfg<'f>, header: BlockId, body: BTreeSet<BlockId>) -> Self {
         let definitions = cfg
             .function
             .blocks
@@ -197,35 +227,48 @@ impl<'c, 'f> Shape<'c, 'f> {
             .iter()
             .flat_map(|block| defined_values(cfg.blocks[block]))
             .collect();
-        let shape = Self {
+        Self {
             cfg,
             header,
             body,
             defined,
             definitions,
-        };
-        let preheader = shape.preheader()?;
-        let (counter, bound) = shape.counter_and_bound()?;
-        shape.is_induction(counter)?;
-        let start = branch_arguments(cfg.blocks[&preheader])?
+        }
+    }
+
+    /// The loop as a frame, or `None` when versioning cannot copy it.
+    fn frame(&self) -> Option<LoopFrame> {
+        Some(LoopFrame {
+            header: self.header,
+            body: self.body.clone(),
+            preheader: self.preheader()?,
+            exits: self.exits()?,
+            defined: self.defined.clone(),
+        })
+    }
+
+    /// The loop as a counted loop, or `None` when it is not one or is not
+    /// worth versioning by the facts `facts`.
+    fn counted(&self, facts: &Facts) -> Option<CountedLoop> {
+        let preheader = self.preheader()?;
+        let (counter, bound) = self.counter_and_bound()?;
+        self.is_induction(counter)?;
+        let start = branch_arguments(self.cfg.blocks[&preheader])?
             .get(counter)
             .copied()?;
-        let tested = shape.tested(facts, preheader, [bound, start])?;
+        let tested = self.tested(facts, preheader, [bound, start])?;
         let invariants = tested
             .iter()
             .copied()
-            .filter(|value| shape.uses(&shape.body).contains(value))
+            .filter(|value| self.uses(&self.body).contains(value))
             .collect();
-        let exits = shape.exits()?;
-        let counter = cfg.blocks[&header].parameters[counter].value;
+        let frame = self.frame()?;
+        let counter = self.cfg.blocks[&self.header].parameters[counter].value;
         Some(CountedLoop {
-            header,
+            frame,
             counter,
-            body: shape.body,
-            preheader,
             tested,
             invariants,
-            exits,
         })
     }
 
@@ -415,21 +458,20 @@ impl<'c, 'f> Shape<'c, 'f> {
             .then_some(exits)
     }
 
-    /// Each successor of the loop outside it with a single predecessor edge,
-    /// from a branch of the loop, with that loop block.
-    fn dedicated_exits(&self) -> Vec<(BlockId, BlockId)> {
-        let mut exits = Vec::new();
-        for block in &self.body {
-            let successors = self.cfg.blocks[block].terminator.successors();
-            for target in &successors {
-                let once = successors.iter().filter(|other| *other == target).count() == 1;
-                let only = self.cfg.predecessors[target].len() == 1;
-                if !self.body.contains(target) && once && only {
-                    exits.push((*target, *block));
-                }
-            }
-        }
-        exits
+    /// Each successor of the loop outside it whose predecessors are all in
+    /// the loop, with those loop blocks.
+    fn dedicated_exits(&self) -> Vec<(BlockId, BTreeSet<BlockId>)> {
+        let successors: BTreeSet<BlockId> = self
+            .body
+            .iter()
+            .flat_map(|block| self.cfg.blocks[block].terminator.successors())
+            .filter(|target| !self.body.contains(target))
+            .collect();
+        successors
+            .into_iter()
+            .map(|target| (target, self.cfg.predecessors[&target].clone()))
+            .filter(|(_, from)| from.is_subset(&self.body))
+            .collect()
     }
 }
 

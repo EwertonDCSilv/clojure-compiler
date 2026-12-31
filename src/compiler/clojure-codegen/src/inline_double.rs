@@ -40,14 +40,12 @@
 //! ABI: the type byte at offset 0 and the double at offset 16 of `Float`, as
 //! runtime/00_types.c asserts.
 
-use crate::constants::{FALSEV, TRUEV};
+use crate::constants::{FALSEV, TRUEV, T_FLOAT};
 use crate::{CValue, FnGen};
 use clojure_analyzer::Ast;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{types, Block, InstBuilder, MemFlagsData as M};
 
-/// `T_FLOAT`, the type byte of a boxed double.
-const T_FLOAT: i64 = 23;
 /// Byte offset of the double in `Float`.
 const FLOAT_VALUE: i32 = 16;
 

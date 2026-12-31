@@ -20,12 +20,41 @@
 //! facts still do not prove a fixnum, such as one stepped by 3 below a
 //! parameter, which may pass `FIXNUM_MAX`, is undone: it would only grow the
 //! code.
+//!
+//! [`version_loop`] is the copy and dispatch for any [`LoopFrame`] and type
+//! test, which [`crate::double_version`] also uses (#1529).
 
-use crate::loop_shape::{counted_loops, CountedLoop, Exit};
+use crate::loop_shape::{counted_loops, CountedLoop, Exit, LoopFrame};
 use crate::sccp::analyze;
-use crate::ssa_copy::{copy_of, extend_edges, fixnum_test, rewrite_block, BlockCopier};
-use crate::{Block, BlockId, BlockParam, Function, Representation, Terminator, ValueId};
+use crate::ssa_copy::{copy_of, extend_edges, rewrite_block, type_test, BlockCopier};
+use crate::{
+    Block, BlockId, BlockParam, Function, Representation, Terminator, TypeTestKind, ValueId,
+};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// One versioning of a loop: what the preheader tests and what the copy's
+/// header takes.
+pub(crate) struct Versioning<'l> {
+    /// The loop.
+    pub(crate) frame: &'l LoopFrame,
+    /// The type every tested value must have for the copy to run.
+    pub(crate) kind: TypeTestKind,
+    /// The values to test, in order, defined outside the loop.
+    pub(crate) tested: &'l [ValueId],
+    /// The tested values that the copy's header takes as parameters, passed
+    /// on by every back edge.
+    pub(crate) invariants: &'l [ValueId],
+}
+
+/// The copy that [`version_loop`] made.
+pub(crate) struct Versioned {
+    /// The block that enters the copy once every test holds.
+    pub(crate) entering: BlockId,
+    /// Each block of the loop to its copy.
+    pub(crate) blocks: BTreeMap<BlockId, BlockId>,
+    /// Each value of the loop, and each invariant, to its copy.
+    pub(crate) values: BTreeMap<ValueId, ValueId>,
+}
 
 /// Versions every counted loop of `function` worth it, as the module
 /// documentation describes; returns how many. A function with `try` regions
@@ -44,7 +73,7 @@ pub fn version_counted_loops(function: &mut Function) -> usize {
         let Some(found) = counted_loops(function, &facts, &seen).into_iter().next() else {
             return count;
         };
-        seen.insert(found.header);
+        seen.insert(found.frame.header);
         if let Some(copy) = version_if_proven(function, &found) {
             seen.insert(copy);
             count += 1;
@@ -57,40 +86,48 @@ pub fn version_counted_loops(function: &mut Function) -> usize {
 /// unchanged.
 fn version_if_proven(function: &mut Function, found: &CountedLoop) -> Option<BlockId> {
     let original = function.clone();
-    let (header, counter) = Versioner::new(function, found).version(function);
+    let versioning = Versioning {
+        frame: &found.frame,
+        kind: TypeTestKind::Fixnum,
+        tested: &found.tested,
+        invariants: &found.invariants,
+    };
+    let versioned = version_loop(function, &versioning);
     let proven = analyze(function)
-        .fact(counter)
+        .fact(versioned.values[&found.counter])
         .is_some_and(|fact| fact.is_fixnum());
     if !proven {
         *function = original;
     }
-    proven.then_some(header)
+    proven.then(|| versioned.blocks[&found.frame.header])
+}
+
+/// Copies the loop of `versioning` in `function`, repairs its exits, and
+/// replaces the preheader's branch by the tests that choose the copy.
+pub(crate) fn version_loop(function: &mut Function, versioning: &Versioning<'_>) -> Versioned {
+    Versioner {
+        found: versioning,
+        copier: BlockCopier::new(function),
+    }
+    .version(function)
 }
 
 /// The renaming of one loop into its copy.
 struct Versioner<'l> {
-    found: &'l CountedLoop,
+    found: &'l Versioning<'l>,
     /// Each value of the loop, and each tested value it uses, to its copy.
     copier: BlockCopier,
 }
 
-impl<'l> Versioner<'l> {
-    /// The renaming of `found` in `function`, with fresh identifiers.
-    fn new(function: &Function, found: &'l CountedLoop) -> Self {
-        Self {
-            found,
-            copier: BlockCopier::new(function),
-        }
-    }
-
-    /// Versions the loop in `function`; returns the header and the counter of
-    /// the copy.
-    fn version(mut self, function: &mut Function) -> (BlockId, ValueId) {
-        for exit in &self.found.exits {
+impl Versioner<'_> {
+    /// Versions the loop in `function`.
+    fn version(mut self, function: &mut Function) -> Versioned {
+        let frame = self.found.frame;
+        for exit in &frame.exits {
             self.repair_exit(function, exit);
         }
-        let originals = self.copier.rename(function, &self.found.body);
-        for value in &self.found.invariants {
+        let originals = self.copier.rename(function, &frame.body);
+        for value in self.found.invariants {
             let copy = self.copier.fresh_value(function, *value);
             self.copier.values.insert(*value, copy);
         }
@@ -99,11 +136,12 @@ impl<'l> Versioner<'l> {
             .map(|block| self.copy(function, block))
             .collect();
         function.blocks.extend(copies);
-        self.dispatch(function);
-        (
-            self.copier.blocks[&self.found.header],
-            self.copier.values[&self.found.counter],
-        )
+        let entering = self.dispatch(function);
+        Versioned {
+            entering,
+            blocks: self.copier.blocks,
+            values: self.copier.values,
+        }
     }
 
     /// Gives `exit` a parameter per value of the loop it receives, passed by
@@ -121,7 +159,7 @@ impl<'l> Versioner<'l> {
             .zip(parameters.iter().copied())
             .collect();
         for block in &mut function.blocks {
-            if block.id == exit.from {
+            if exit.from.contains(&block.id) {
                 extend_edges(&mut block.terminator, exit.target, &exit.values);
             }
             if block.id == exit.target {
@@ -143,14 +181,14 @@ impl<'l> Versioner<'l> {
     fn copy(&self, function: &Function, block: &Block) -> Block {
         let mut copy = self.copier.copy(block);
         let values = &self.copier.values;
-        if block.id == self.found.header {
+        if block.id == self.found.frame.header {
             copy.parameters
                 .extend(self.found.invariants.iter().map(|value| BlockParam {
                     value: values[value],
                     representation: function.representations[&values[value]],
                 }));
         }
-        let header = self.copier.blocks[&self.found.header];
+        let header = self.copier.blocks[&self.found.frame.header];
         let invariants: Vec<ValueId> = self
             .found
             .invariants
@@ -161,13 +199,14 @@ impl<'l> Versioner<'l> {
         copy
     }
 
-    /// Replaces the preheader's branch by the fixnum tests: each failing one
+    /// Replaces the preheader's branch by the type tests: each failing one
     /// enters the original loop, and their success the block that enters the
-    /// copy with fixnum-proven copies of the tested values.
-    fn dispatch(&mut self, function: &mut Function) {
+    /// copy with proven copies of the tested values; returns that block.
+    fn dispatch(&mut self, function: &mut Function) -> BlockId {
         let found = self.found;
-        let preheader = function.block(found.preheader).expect("preheader");
-        let Terminator::Branch { arguments, .. } = preheader.terminator.clone() else {
+        let (preheader, header) = (found.frame.preheader, found.frame.header);
+        let preheader_block = function.block(preheader).expect("preheader");
+        let Terminator::Branch { arguments, .. } = preheader_block.terminator.clone() else {
             unreachable!("INVARIANT: loop_shape requires a branch in the preheader");
         };
         let tests: Vec<BlockId> = found
@@ -182,7 +221,7 @@ impl<'l> Versioner<'l> {
             .iter()
             .map(|value| (*value, self.copier.fresh_value(function, *value)))
             .collect();
-        let tested_in: Vec<BlockId> = std::iter::once(found.preheader)
+        let tested_in: Vec<BlockId> = std::iter::once(preheader)
             .chain(tests.iter().copied())
             .collect();
         let next: Vec<BlockId> = tests
@@ -191,19 +230,19 @@ impl<'l> Versioner<'l> {
             .chain(std::iter::once(enter))
             .collect();
         let mut added = Vec::new();
-        for ((block, value), then_target) in tested_in.iter().zip(&found.tested).zip(&next) {
+        for ((block, value), then_target) in tested_in.iter().zip(found.tested).zip(&next) {
             let test = self
                 .copier
                 .fresh_typed(function, Representation::BooleanImmediate);
-            let instruction = fixnum_test(test, *value);
+            let instruction = type_test(found.kind, test, *value);
             let terminator = Terminator::CondBranch {
                 condition: test,
                 then_target: *then_target,
                 then_arguments: Vec::new(),
-                else_target: found.header,
+                else_target: header,
                 else_arguments: arguments.clone(),
             };
-            if *block == found.preheader {
+            if *block == preheader {
                 let preheader = function.block_mut(*block).expect("preheader");
                 preheader.instructions.push(instruction);
                 preheader.terminator = terminator;
@@ -219,6 +258,7 @@ impl<'l> Versioner<'l> {
         }
         added.push(self.entering(function, enter, &arguments, &proven));
         function.blocks.extend(added);
+        enter
     }
 
     /// The block `id` that copies each tested value, where its test holds, and
@@ -250,7 +290,7 @@ impl<'l> Versioner<'l> {
             parameters: Vec::new(),
             instructions,
             terminator: Terminator::Branch {
-                target: self.copier.blocks[&self.found.header],
+                target: self.copier.blocks[&self.found.frame.header],
                 arguments: entered,
             },
             region: None,

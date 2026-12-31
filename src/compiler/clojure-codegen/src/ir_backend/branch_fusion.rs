@@ -10,7 +10,8 @@
 //! targets.
 //!
 //! A fixnum type test of loop or region versioning (#1164, #513) fuses the
-//! same way: the branch tests the tag bit without a boolean.
+//! same way: the branch tests the tag bit without a boolean; so does a
+//! double comparison, whose branch tests the `fcmp` flag (#1529).
 //!
 //! GC: the slow path stores the pending `SlowPathRootStore`s before the call,
 //! as the unfused comparison does; the fast path never allocates.
@@ -90,13 +91,15 @@ pub(super) fn fused_comparison<'b>(
     })
 }
 
-/// Whether `instruction` is a checked comparison or a fixnum type test.
+/// Whether `instruction` is a checked comparison, a fixnum type test or a
+/// double comparison.
 fn is_comparison(instruction: &Instruction) -> bool {
     match instruction.kind {
         InstructionKind::Binary { op, .. } => {
             !matches!(op, BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul)
         }
         InstructionKind::TypeTest { kind, .. } => kind == TypeTestKind::Fixnum,
+        InstructionKind::DoubleCompare { .. } => true,
         _ => false,
     }
 }
@@ -123,6 +126,11 @@ pub(super) fn branch_on(
             [operand],
         ) => {
             fixnum_branch(generator, *operand, then, otherwise);
+            Some(())
+        }
+        (InstructionKind::DoubleCompare { op, .. }, [left, right]) => {
+            let holds = super::double::holds(generator, *op, (left.value, right.value));
+            branch(generator, holds, then, otherwise);
             Some(())
         }
         _ => None,

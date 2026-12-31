@@ -7,8 +7,8 @@
 //! A value defined outside the set keeps its identifier in the copy, so the
 //! copy is valid SSA wherever the original's definitions dominate it.
 //!
-//! The helpers rewrite operands and edges in place, and [`fixnum_test`]
-//! builds the tag-bit test that guards a versioned copy.
+//! The helpers rewrite operands and edges in place, and [`type_test`] builds
+//! the test that guards a versioned copy.
 
 use crate::{
     Block, BlockId, Effects, Function, Instruction, InstructionKind, Representation, Terminator,
@@ -112,14 +112,11 @@ impl BlockCopier {
     }
 }
 
-/// The pure test `result = (fixnum? value)`, as a [`TypeTestKind::Fixnum`].
-pub(crate) fn fixnum_test(result: ValueId, value: ValueId) -> Instruction {
+/// The pure test `result` of whether `value` is of the type `kind`.
+pub(crate) fn type_test(kind: TypeTestKind, result: ValueId, value: ValueId) -> Instruction {
     Instruction {
         result: Some(result),
-        kind: InstructionKind::TypeTest {
-            kind: TypeTestKind::Fixnum,
-            value,
-        },
+        kind: InstructionKind::TypeTest { kind, value },
         representation: Some(Representation::BooleanImmediate),
         effects: Effects::none(),
         span: None,

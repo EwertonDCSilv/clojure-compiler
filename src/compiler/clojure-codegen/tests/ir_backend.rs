@@ -225,6 +225,7 @@ fn scalar_module() -> Module {
         type_test("ir_vectorp", TypeTestKind::PersistentVector),
         type_test("ir_hostp", TypeTestKind::HostObject),
         type_test("ir_mapp", TypeTestKind::Map),
+        type_test("ir_doublep", TypeTestKind::Double),
         spread(),
         climb(),
     ])
@@ -310,6 +311,7 @@ fn the_clif_keeps_the_slow_path_of_a_checked_operation() {
             "ir_vectorp",
             "ir_hostp",
             "ir_mapp",
+            "ir_doublep",
             "ir_spread",
             "ir_climb",
             "__cljn_ir_main"
@@ -438,8 +440,9 @@ fn each_type_test_matches_its_golden_clif() {
         type_test("ir_vectorp", TypeTestKind::PersistentVector),
         type_test("ir_hostp", TypeTestKind::HostObject),
         type_test("ir_mapp", TypeTestKind::Map),
+        type_test("ir_doublep", TypeTestKind::Double),
     ]);
-    for name in ["ir_vectorp", "ir_hostp", "ir_mapp"] {
+    for name in ["ir_vectorp", "ir_hostp", "ir_mapp", "ir_doublep"] {
         let path = golden.join(format!("{name}.clif"));
         let clif = clif_of(&type_test_module, name);
         if std::env::var_os("CLJN_IR_BACKEND_DUMP").is_some() {

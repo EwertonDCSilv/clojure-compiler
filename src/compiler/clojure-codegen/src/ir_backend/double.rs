@@ -90,6 +90,14 @@ pub(super) fn compare(
     op: DoubleCmp,
     (x, y): (CValue, CValue),
 ) -> CValue {
+    let holds = holds(generator, op, (x, y));
+    let (truth, falsehood) = (generator.konst(TRUEV), generator.konst(FALSEV));
+    generator.builder.ins().select(holds, truth, falsehood)
+}
+
+/// The `fcmp` flag of `op` on the doubles `x` and `y`, false on NaN, which a
+/// fused branch tests directly (#1529). Counts one inline double operation.
+pub(super) fn holds(generator: &mut FnGen<'_>, op: DoubleCmp, (x, y): (CValue, CValue)) -> CValue {
     generator.stats.borrow_mut().unboxed_double_operations += 1;
     let condition = match op {
         DoubleCmp::LessThan => FloatCC::LessThan,
@@ -97,7 +105,5 @@ pub(super) fn compare(
         DoubleCmp::GreaterThan => FloatCC::GreaterThan,
         DoubleCmp::GreaterThanOrEqual => FloatCC::GreaterThanOrEqual,
     };
-    let holds = generator.builder.ins().fcmp(condition, x, y);
-    let (truth, falsehood) = (generator.konst(TRUEV), generator.konst(FALSEV));
-    generator.builder.ins().select(holds, truth, falsehood)
+    generator.builder.ins().fcmp(condition, x, y)
 }
