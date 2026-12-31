@@ -294,6 +294,10 @@ tags.
 - The project site marks release 0.0.6-alpha.1. Its release badge compares
   versions as SemVer, so a pre-release tag such as `v0.0.6-alpha.1` is valid
   and orders before its release.
+  The libraries page names the compendium run of compiler `68ba56e`: the
+  same 15 libraries print output identical to Clojure 1.12.5 on the JVM, the
+  other 35 projects stop at the same first diagnostic, and the native binaries
+  of 7 of the 15 are smaller (rewrite-clj from 5.9 to 5.0 MiB).
 
 - Split collection metadata and sequence operations into focused core runtime
   fragments without changing their ABI or function bodies (#1431).
