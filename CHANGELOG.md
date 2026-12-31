@@ -9,6 +9,22 @@ tags.
 ## [Unreleased]
 
 ### Added
+- `benchmarks/cormen/compare-ir.sh --opt-level none|speed|speed-and-size`
+  runs both sides at the same Cranelift level and names it in the metadata
+  and the report labels (#495); `none` stays the default primary gate.
+  Before measuring, `analyze-ir-ab --check-metadata` compares each
+  compiler's effective `--print-build-config` with the request and refuses
+  the run when the opt level, IR mode or experiment differs from it, or
+  when the sides differ in IR pipeline, Cranelift level, JVM bridge or JDK
+  emulation. Unit tests also pin the refusal of a case missing a side, a
+  case with fewer pairs and a run without all 30 cases or seven pairs.
+- `memory_retention.rs` checks the peak resident set of the three #1472
+  programs that the earlier contracts did not cover (#1472): `reduce` over
+  `(filter odd? (range n))` in a function and in top-level code, and
+  closures called from a lazy `map` over that `filter`. Each runs with
+  5 M items on the direct and the integral pipeline, and with 1 M items
+  under `CLJN_GC_STRESS=1`, within 32 MiB. v0.0.5 peaked at 505 MB, 505 MB
+  and 579 MB on them; with #1509–#1514 they peak at about 5 MB.
 - `clojure-native build --print-build-config` prints the effective build
   configuration, as `key=value` lines: the IR pipeline, the IR mode, the
   experiment, the Cranelift level, the JVM bridge, the JDK emulation and the
@@ -416,6 +432,14 @@ tags.
   for byte identical (#1411).
 
 ### Fixed
+- `tests/scripts/benchmark_build_config.py` passes inside a Git hook and no
+  longer commits to the repository being pushed (#1525). A hook exports
+  `GIT_DIR`, which `git -C` does not override, so its scratch repository's
+  `git init` and `git commit` went to that repository: under `pre-push`, two
+  of its tests failed and every run added empty `base` commits to the
+  current branch. The test now runs Git and the build-configuration helper
+  without the repository variables that `git rev-parse --local-env-vars`
+  names, and a new case runs the contracts with `GIT_DIR` set.
 - A conformance matrix that exports `CLJN_GC_STRESS=1` for every case no
   longer times out on the six cases too large for a collection at every
   safepoint (#1479). Before, `lazy-for-large`, `lazy-concat-family-large`,
@@ -552,6 +576,15 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, a call after a branch, at a join or at a method
+  entry no longer stores `gc_sp` when the global already holds the cached
+  value (#511). The elision of #483 was per block, so the first call of
+  every block stored `gc_sp` again, even right after the entry's load or a
+  previous call's reload. Each IR edge now records whether the global is
+  synchronized at its jump, and a block whose incoming edges were all
+  emitted with the same value inherits it, as do the blocks of the arity
+  dispatch chain. A push, a join of two different reloads and a loop
+  header, whose back edge is emitted later, keep their store.
 - Publish the ten-round Native × JVM and Protobuf HTTP measurements of
   compiler `68ba56e` (2026-12-30, `make pre-release-check`, APROVADO), with 980
   matching checksums and updated provenance, charts, the individual production

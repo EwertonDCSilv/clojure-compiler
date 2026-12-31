@@ -207,7 +207,12 @@ The existing Cranelift option remains independent:
 
 The primary IR acceptance comparison uses `--opt-level none` on both sides, isolating
 frontend optimization from Cranelift's own optimizer. Additional `speed` measurements
-are informative and cannot replace the primary gate.
+are informative and cannot replace the primary gate. `compare-ir.sh --opt-level LEVEL`
+runs both sides at the same `LEVEL` (default `none`) and refuses a comparison before
+measuring when a compiler's effective `--print-build-config` differs from the request
+or when the two sides differ in backend pipeline, Cranelift level or host emulation
+(#495). Isolating one pass at a time needs per-pass switches the compiler does not
+expose yet; it remains **Planned** under #495.
 
 ### 4.2 Default invariants
 
@@ -1229,7 +1234,8 @@ be rewritten by this A/B gate.
   metrics.
 
 A run with throttling, checksum mismatch, non-zero status, missing case, or different
-scale is invalid rather than a pass.
+scale is invalid rather than a pass. A run whose recorded effective configuration does
+not match the requested profiles is refused before any sample is taken.
 
 ### 13.3 Promotion rules
 

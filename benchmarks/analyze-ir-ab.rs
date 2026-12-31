@@ -54,11 +54,142 @@ struct Estimate {
     high: f64,
 }
 
+/// Effective build settings that control and candidate must share, so that a
+/// measured difference comes from the IR profile rather than from the backend,
+/// the Cranelift level or the host emulation (#495).
+const SHARED_SETTINGS: [&str; 4] = ["ir_pipeline", "opt_level", "jvm_interop", "jdk_emulation"];
+
+/// One side of a comparison: its metadata key prefix and its Portuguese name.
+#[derive(Clone, Copy)]
+struct Side {
+    prefix: &'static str,
+    name: &'static str,
+}
+
+/// The control side of the metadata.
+const CONTROL: Side = Side {
+    prefix: "control",
+    name: "controle",
+};
+
+/// The candidate side of the metadata.
+const CANDIDATE: Side = Side {
+    prefix: "candidate",
+    name: "candidato",
+};
+
 /// Entry point: prints the error and exits with status 1 on failure.
+///
+/// `--check-metadata PATH` only validates the metadata of a comparison;
+/// any other argument list analyzes a raw sample file.
 fn main() {
-    if let Err(error) = run() {
+    let arguments = env::args().skip(1).collect::<Vec<_>>();
+    let result = match arguments.as_slice() {
+        [flag, path] if flag == "--check-metadata" => check_metadata_file(path),
+        _ => run(&arguments),
+    };
+    if let Err(error) = result {
         eprintln!("análise IR A/B: {error}");
         std::process::exit(1);
+    }
+}
+
+/// Reads the metadata file at `path` and checks it with [`check_metadata`].
+///
+/// # Errors
+///
+/// Returns a Portuguese message when the file cannot be read or when the
+/// effective configuration of the two sides does not match the request.
+fn check_metadata_file(path: &str) -> Result<(), String> {
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("não foi possível ler {path}: {error}"))?;
+    check_metadata(&text)
+}
+
+/// Checks that the effective build configuration each compiler reported
+/// matches the requested comparison and differs only in the IR profile.
+///
+/// Every side must report its configuration; its `opt_level`, `ir_opt` and
+/// `ir_experiment` must equal the requested ones (the control always runs
+/// without an experiment), and the [`SHARED_SETTINGS`] must agree.
+///
+/// # Errors
+///
+/// Returns a Portuguese message naming the first unavailable, missing or
+/// divergent setting.
+fn check_metadata(text: &str) -> Result<(), String> {
+    let values = text
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .collect::<BTreeMap<_, _>>();
+    let requested = |key: &str| lookup(&values, &format!("requested_{key}"));
+    for side in [CONTROL, CANDIDATE] {
+        if values.contains_key(format!("{}_build_config", side.prefix).as_str()) {
+            return Err(format!(
+                "{}: configuração efetiva indisponível (build_config)",
+                side.name
+            ));
+        }
+        require_effective(&values, side, "opt_level", requested("opt_level")?)?;
+    }
+    require_effective(&values, CONTROL, "ir_opt", requested("control_ir_opt")?)?;
+    require_effective(&values, CONTROL, "ir_experiment", "none")?;
+    require_effective(&values, CANDIDATE, "ir_opt", requested("candidate_ir_opt")?)?;
+    let experiment = requested("candidate_ir_experiment")?;
+    require_effective(&values, CANDIDATE, "ir_experiment", experiment)?;
+    SHARED_SETTINGS
+        .iter()
+        .try_for_each(|setting| require_shared(&values, setting))
+}
+
+/// The value of `key` in the metadata.
+///
+/// # Errors
+///
+/// Returns a message when the key is absent.
+fn lookup<'a>(values: &BTreeMap<&str, &'a str>, key: &str) -> Result<&'a str, String> {
+    values
+        .get(key)
+        .copied()
+        .ok_or_else(|| format!("{key} ausente nos metadados"))
+}
+
+/// Requires the effective `setting` of `side` to equal `expected`.
+///
+/// # Errors
+///
+/// Returns a message with both values when they differ or the key is absent.
+fn require_effective(
+    values: &BTreeMap<&str, &str>,
+    side: Side,
+    setting: &str,
+    expected: &str,
+) -> Result<(), String> {
+    let effective = lookup(values, &format!("{}_{setting}", side.prefix))?;
+    if effective == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}: {setting} efetivo {effective}, pedido {expected}",
+            side.name
+        ))
+    }
+}
+
+/// Requires control and candidate to report the same effective `setting`.
+///
+/// # Errors
+///
+/// Returns a message with both values when they differ or a key is absent.
+fn require_shared(values: &BTreeMap<&str, &str>, setting: &str) -> Result<(), String> {
+    let control = lookup(values, &format!("{}_{setting}", CONTROL.prefix))?;
+    let candidate = lookup(values, &format!("{}_{setting}", CANDIDATE.prefix))?;
+    if control == candidate {
+        Ok(())
+    } else {
+        Err(format!(
+            "{setting} diverge entre controle ({control}) e candidato ({candidate})"
+        ))
     }
 }
 
@@ -69,13 +200,13 @@ fn main() {
 ///
 /// Returns a Portuguese message for invalid arguments, samples or I/O, and
 /// after writing the report when the gate fails.
-fn run() -> Result<(), String> {
-    let arguments = env::args().skip(1).collect::<Vec<_>>();
+fn run(arguments: &[String]) -> Result<(), String> {
     if arguments.len() < 2 {
         return Err(
             "uso: analyze-ir-ab RAW.csv REPORT.md --repetitions N --scale N \
              [--partial] [--control-profile ID] [--candidate-profile ID] \
-             [--control-label TEXT] [--candidate-label TEXT]"
+             [--control-label TEXT] [--candidate-label TEXT] \
+             | analyze-ir-ab --check-metadata METADATA.txt"
                 .to_string(),
         );
     }
@@ -678,6 +809,154 @@ mod tests {
             ],
         )]);
         assert!(!evaluate_gate(&pairs, 7, 25, true));
+    }
+
+    /// A sample of `benchmark` in `repetition` for `profile` with `checksum`.
+    fn sample(benchmark: &str, repetition: usize, profile: &str, checksum: &str) -> Sample {
+        Sample {
+            benchmark: benchmark.to_string(),
+            repetition,
+            profile: profile.to_string(),
+            wall: 1.0,
+            cpu: 1.0,
+            rss: 1,
+            checksum: checksum.to_string(),
+            status: "OK".to_string(),
+        }
+    }
+
+    /// Seven identical pairs of one case, which never regress.
+    fn neutral_pairs() -> Vec<Pair> {
+        vec![
+            Pair {
+                control_wall: 1.0,
+                candidate_wall: 0.9,
+                control_cpu: 1.0,
+                candidate_cpu: 0.9,
+                control_rss: 10,
+                candidate_rss: 10,
+            };
+            7
+        ]
+    }
+
+    /// A metadata file of a speed comparison whose two sides agree.
+    const MATCHING_METADATA: &str = "schema=clojure-compiler-ir-ab-v1
+control_compiler=/a
+control_ir_pipeline=direct
+control_ir_opt=none
+control_ir_experiment=none
+control_opt_level=speed
+control_jvm_interop=false
+control_jdk_emulation=enabled
+candidate_compiler=/b
+candidate_ir_pipeline=direct
+candidate_ir_opt=safe
+candidate_ir_experiment=none
+candidate_opt_level=speed
+candidate_jvm_interop=false
+candidate_jdk_emulation=enabled
+requested_opt_level=speed
+requested_control_ir_opt=none
+requested_candidate_ir_opt=safe
+requested_candidate_ir_experiment=none
+";
+
+    #[test]
+    fn a_case_missing_a_side_is_refused() {
+        let samples = vec![
+            sample("case", 1, "control", "1"),
+            sample("case", 1, "candidate", "1"),
+            sample("other", 1, "control", "1"),
+        ];
+        let error = pair_samples(&samples, 1, "control", "candidate").expect_err("missing side");
+        assert!(error.contains("other repetição 1: candidato ausente"));
+    }
+
+    #[test]
+    fn a_case_with_fewer_pairs_is_refused() {
+        let samples = vec![
+            sample("case", 1, "control", "1"),
+            sample("case", 1, "candidate", "1"),
+            sample("case", 2, "control", "1"),
+            sample("case", 2, "candidate", "1"),
+            sample("short", 1, "control", "1"),
+            sample("short", 1, "candidate", "1"),
+        ];
+        let error = pair_samples(&samples, 2, "control", "candidate").expect_err("short case");
+        assert!(error.contains("short: esperadas 2 repetições, encontradas 1"));
+    }
+
+    #[test]
+    fn runs_without_every_case_or_enough_pairs_never_pass() {
+        let complete = (0..30)
+            .map(|index| (format!("{:02}/case-{index}", index / 5), neutral_pairs()))
+            .collect::<BTreeMap<_, _>>();
+        assert!(evaluate_gate(&complete, 7, 25, false));
+        let mut missing = complete.clone();
+        missing.pop_first();
+        assert!(!evaluate_gate(&missing, 7, 25, false));
+        assert!(!evaluate_gate(&complete, 6, 25, false));
+        assert!(!evaluate_gate(&complete, 7, 5, false));
+    }
+
+    #[test]
+    fn matching_metadata_is_accepted() {
+        assert_eq!(check_metadata(MATCHING_METADATA), Ok(()));
+    }
+
+    #[test]
+    fn an_opt_level_other_than_the_requested_one_is_refused() {
+        let metadata =
+            MATCHING_METADATA.replace("control_opt_level=speed", "control_opt_level=none");
+        assert_eq!(
+            check_metadata(&metadata),
+            Err("controle: opt_level efetivo none, pedido speed".to_string())
+        );
+    }
+
+    #[test]
+    fn a_backend_change_is_refused() {
+        let metadata = MATCHING_METADATA.replace(
+            "candidate_ir_pipeline=direct",
+            "candidate_ir_pipeline=integral",
+        );
+        assert_eq!(
+            check_metadata(&metadata),
+            Err("ir_pipeline diverge entre controle (direct) e candidato (integral)".to_string())
+        );
+    }
+
+    #[test]
+    fn an_ir_profile_other_than_the_requested_one_is_refused() {
+        let metadata =
+            MATCHING_METADATA.replace("\ncandidate_ir_opt=safe", "\ncandidate_ir_opt=none");
+        assert_eq!(
+            check_metadata(&metadata),
+            Err("candidato: ir_opt efetivo none, pedido safe".to_string())
+        );
+        let metadata =
+            MATCHING_METADATA.replace("control_ir_experiment=none", "control_ir_experiment=adr15");
+        assert_eq!(
+            check_metadata(&metadata),
+            Err("controle: ir_experiment efetivo adr15, pedido none".to_string())
+        );
+    }
+
+    #[test]
+    fn an_unavailable_build_configuration_is_refused() {
+        let metadata = MATCHING_METADATA
+            .lines()
+            .filter(|line| {
+                !line.starts_with("candidate_") || line.starts_with("candidate_compiler")
+            })
+            .chain(["candidate_build_config=unavailable"])
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(
+            check_metadata(&metadata),
+            Err("candidato: configuração efetiva indisponível (build_config)".to_string())
+        );
     }
 
     #[test]
