@@ -8,6 +8,8 @@
 //! arguments from `argv`. [`super::subset`] has already accepted the
 //! function, so a construct outside the subset here is an internal error.
 
+mod sp_edges;
+
 use super::branch_fusion;
 use super::callbacks;
 use super::calls;
@@ -26,6 +28,7 @@ use clojure_ir::{
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
 use cranelift_module::FuncId;
+use sp_edges::SpEdges;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Emits `function` through `generator` and finalizes it.
@@ -50,6 +53,7 @@ pub(super) fn function(
         uses: branch_fusion::use_counts(&function.blocks),
         boxed: clojure_ir::may_be_boxed_numbers(function),
         callbacks: callbacks::hidden_callbacks(module, function),
+        sp_edges: SpEdges::default(),
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
@@ -103,6 +107,8 @@ struct Emitter<'g, 'f> {
     /// The capture-free closures that a direct call only calls, built once
     /// in the constant cache (#1470).
     callbacks: HashSet<ValueId>,
+    /// The synchronized `gc_sp` each emitted edge carried (#511).
+    sp_edges: SpEdges<CValue>,
 }
 
 impl<'f> Emitter<'_, 'f> {
@@ -124,6 +130,7 @@ impl<'f> Emitter<'_, 'f> {
     fn enter(&mut self, id: BlockId) -> Result<(), Diagnostics> {
         let block = self.cl_block(id)?;
         self.generator.builder.switch_to_block(block);
+        self.inherit_synchronized_sp(id);
         let values = self.generator.builder.block_params(block).to_vec();
         for (parameter, value) in self.ir_block(id)?.parameters.iter().zip(values) {
             self.values.insert(parameter.value, value);
@@ -148,6 +155,7 @@ impl<'f> Emitter<'_, 'f> {
                 self.generator.slow_path_roots.clear();
             }
         }
+        self.record_edges(&block.terminator.successors());
         match fused {
             Some(fusion) => self.fused_branch(&fusion, &block.terminator),
             None => self.terminator(&block.terminator),
@@ -596,11 +604,11 @@ impl<'f> Emitter<'_, 'f> {
             let fixed = i64::from(method.arity.fixed);
             let accepts = builder.ins().icmp_imm_s(condition, argc, fixed);
             builder.ins().brif(accepts, matched, &[], next, &[]);
-            builder.switch_to_block(matched);
+            self.enter_chain_block(matched);
             let arguments = self.method_arguments(method, argc, argv);
             self.release_argv(method, (argc, argv));
             self.generator.builder.ins().jump(target, &arguments);
-            self.generator.builder.switch_to_block(next);
+            self.enter_chain_block(next);
         }
         self.generator.gen_arity_error(&self.function.name, argc);
         // INVARIANT: the arity error never returns; leaving the frame keeps

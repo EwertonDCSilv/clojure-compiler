@@ -567,6 +567,15 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, a call after a branch, at a join or at a method
+  entry no longer stores `gc_sp` when the global already holds the cached
+  value (#511). The elision of #483 was per block, so the first call of
+  every block stored `gc_sp` again, even right after the entry's load or a
+  previous call's reload. Each IR edge now records whether the global is
+  synchronized at its jump, and a block whose incoming edges were all
+  emitted with the same value inherits it, as do the blocks of the arity
+  dispatch chain. A push, a join of two different reloads and a loop
+  header, whose back edge is emitted later, keep their store.
 - Publish the ten-round Native × JVM and Protobuf HTTP measurements of
   compiler `68ba56e` (2026-12-30, `make pre-release-check`, APROVADO), with 980
   matching checksums and updated provenance, charts, the individual production
