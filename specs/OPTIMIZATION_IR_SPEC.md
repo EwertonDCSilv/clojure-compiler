@@ -188,9 +188,10 @@ harness configuration, so the help does not list it and no default changes:
   `--ir-opt safe` included;
 - `integral` lowers the whole program, compiled core included, with
   `clojure-ir-lower` and compiles the module with `compile_ir_program`. The backend
-  runs three passes on each function before its root plan, in this order:
+  runs four passes on each function before its root plan, in this order:
   - the scalar replacement of §9.3.2 (#1176);
   - the unboxed doubles of §9.3.1 (#1488);
+  - the counted-loop versioning of §9.3.3 (#1164);
   - the SCCP fact propagation of §9.3 (#1163). A lowering failure is the build error `E0120`
   (`modo IR integral: …`), and no object is written; there is no fallback to the
   direct emitter. Because it runs neither the safe profile nor an experiment, it
@@ -969,10 +970,16 @@ jump and removes the blocks no edge reaches, removes each `IsFixnum` guard on a 
 fixnum, and gives `FixnumTagged` to each copy, checked operation and block parameter
 proven a fixnum. A parameter is narrowed only when every edge into its block passes
 arguments that are all `FixnumTagged`. The backend then drops the tag guards of the
-checked operations that use a narrowed value and plans no root slot for it; checked
-arithmetic keeps its overflow check. `clojure_ir::verify_facts` recomputes the facts
-and rejects a `FixnumTagged` copy, checked operation or parameter that no fact
-justifies.
+checked operations that use a narrowed value and plans no root slot for it, and a
+checked operation with one narrowed operand tests only the other operand's tag.
+Checked `inc`, `dec`, `+` and `-` whose result is narrowed with operands that are
+fixnums cannot overflow, since an overflow would produce a boxed long: the
+propagation clears their effects, and the backend emits them as a plain add or
+subtract, without overflow check or slow path (#1164). Other checked arithmetic keeps
+its overflow check. `clojure_ir::verify_facts` recomputes the facts and rejects a
+`FixnumTagged` copy, checked operation or parameter that no fact justifies, and
+checked additive arithmetic without effects whose result or operands are not
+fixnum-represented.
 
 #### 9.3.1 Unboxed doubles
 
@@ -1053,6 +1060,44 @@ exception regions is left unchanged.
 
 **Planned:** a record built by a call that inlining (#515) exposes, such as the
 `step` of the `record` benchmark, which returns it.
+
+#### 9.3.3 Counted-loop versioning
+
+**Implemented (#1164), integral pipeline:** `clojure_ir::version_counted_loops` runs
+before the SCCP propagation. A *counted loop* is an innermost natural loop
+(*Engineering a Compiler*, 2nd ed., §8.6.2 and §9.5.1) with one entry, a branch from
+its preheader. Its header ends in a branch on `<`, `<=`, `>` or `>=` between a
+header parameter, the counter, and a bound defined outside the loop. Every back edge
+sets the counter to `(inc i)`, `(dec i)`, `(+ i k)`, `(+ k i)` or `(- i k)` for a
+fixnum constant `k`: a basic induction variable of §10.7.2.
+
+The loop is versioned when its bound or the counter's start may be a fixnum but the
+facts do not prove it. These *tested* values are those of a parameter, for example.
+The preheader then tests each one with the `Fixnum` type test, a tag-bit test. When
+every test holds, a copy of the loop runs. In the copy, the tested values that the loop
+uses are header parameters that every back edge passes on, so their fixnum fact holds
+in every iteration. Otherwise, the original loop runs unchanged. The edge refinement
+of the loop test then bounds the counter of the copy by a fixnum bound, which proves
+its step exact (§9.3).
+
+Versioning applies only when the outcome pays off and the transformation is simple:
+
+- A loop with a tested value that is never a fixnum, such as a `nil` bound, is not
+  versioned.
+- A copy whose counter the facts still do not prove a fixnum is undone. An example is
+  a step of 3 below a parameter bound, which may pass `FIXNUM_MAX`.
+- A loop whose values are used after it outside the blocks that a dedicated exit
+  dominates is not versioned. A dedicated exit is a block with a single predecessor
+  edge from the loop. Each dedicated exit gets one parameter per such value, passed
+  from both copies.
+- A function with `try` regions is left unchanged.
+
+In `(loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc i)) acc))`, the accumulator
+stays checked, but its guard tests only its own tag. The loop runs 18 machine
+instructions per iteration at `--opt-level none` and 12 at `speed`. At `45addaf2` it
+ran 34 at both levels. The direct pipeline runs it in 44 and 39.
+
+**Planned:** strength reduction of indices derived from the counter (#1528).
 
 ### 9.4 Loop-invariant code motion
 

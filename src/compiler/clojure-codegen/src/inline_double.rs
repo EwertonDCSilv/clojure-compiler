@@ -93,6 +93,9 @@ pub(crate) enum NumericGuard {
     Proven,
     /// The fixnum guard, then the runtime call.
     Fixnum,
+    /// The tag test of this tagged operand alone, then the runtime call: the
+    /// IR's facts prove the other operand a fixnum (#1164).
+    Operand(CValue),
     /// The fixnum guard, then the double path, then the runtime call.
     Double,
 }
@@ -186,6 +189,11 @@ impl FnGen<'_> {
                 self.fixnum_guard_to(operands, slow);
                 None
             }
+            NumericGuard::Operand(value) => {
+                let fixnum = self.fix_guard(value);
+                self.fast_or(fixnum, slow);
+                None
+            }
             NumericGuard::Double => Some(self.fixnum_guard_or_doubles(operands)),
         }
     }
@@ -203,8 +211,14 @@ impl FnGen<'_> {
     /// tagged `a` and `b` are both fixnums, else to `failed`.
     pub(crate) fn fixnum_guard_to(&mut self, (a, b): (CValue, CValue), failed: Block) {
         let both = self.fix_both_guard(a, b);
+        self.fast_or(both, failed);
+    }
+
+    /// Branches to a new fast block, left current and sealed, when
+    /// `condition` holds, else to `failed`.
+    fn fast_or(&mut self, condition: CValue, failed: Block) {
         let fast = self.builder.create_block();
-        self.builder.ins().brif(both, fast, &[], failed, &[]);
+        self.builder.ins().brif(condition, fast, &[], failed, &[]);
         self.builder.switch_to_block(fast);
         self.builder.seal_block(fast);
     }

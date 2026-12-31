@@ -326,3 +326,52 @@ fn nested_loops_converge() {
     });
     assert!(analyze(&function).converged());
 }
+
+/// The instruction that defines `value` in `function`.
+fn definition(function: &Function, value: ValueId) -> &crate::Instruction {
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .find(|instruction| instruction.result == Some(value))
+        .expect("defined value")
+}
+
+/// An increment whose fixnum result the facts prove cannot overflow: it loses
+/// its slow path, so it is no safepoint, and the verifier accepts it (#1164).
+#[test]
+fn a_bounded_counter_increment_is_exact() {
+    let (mut function, _, next) = counting_loop(Some(1000));
+    let report = propagate_facts(&mut function);
+    assert_eq!(report.exact_operations, 1, "{report:?}");
+    let increment = definition(&function, next);
+    assert!(!increment.effects.may_safepoint());
+    assert_eq!(increment.representation, Some(Representation::FixnumTagged));
+    verify_function(&function, VerifyOptions::default()).expect("valid IR");
+    verify_facts(&function).expect("justified exact increment");
+}
+
+/// An increment that may overflow keeps its slow path and its effects.
+#[test]
+fn an_unbounded_counter_increment_stays_checked() {
+    let (mut function, _, next) = counting_loop(None);
+    assert_eq!(propagate_facts(&mut function).exact_operations, 0);
+    assert!(definition(&function, next).effects.may_safepoint());
+}
+
+/// The verifier rejects checked arithmetic without a safepoint whose fixnum
+/// result no fact justifies: the backend would drop its overflow check.
+#[test]
+fn the_verifier_rejects_an_exact_increment_without_a_fact() {
+    let (mut function, _, next) = counting_loop(None);
+    for instruction in function
+        .blocks
+        .iter_mut()
+        .flat_map(|block| &mut block.instructions)
+        .filter(|instruction| instruction.result == Some(next))
+    {
+        instruction.effects = Effects::none();
+    }
+    let error = verify_facts(&function).expect_err("exact without a fact");
+    assert!(error.to_string().contains("sem overflow"), "{error}");
+}

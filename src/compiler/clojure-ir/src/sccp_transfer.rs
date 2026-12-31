@@ -29,6 +29,7 @@ pub(crate) fn tested_classes(kind: TypeTestKind) -> TypeSet {
         TypeTestKind::PersistentVector => TypeSet::VECTOR,
         TypeTestKind::HostObject => TypeSet::HOST,
         TypeTestKind::Map => TypeSet::MAP,
+        TypeTestKind::Fixnum => TypeSet::FIXNUM,
     }
 }
 

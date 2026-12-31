@@ -576,6 +576,17 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- The integral pipeline versions counted loops whose bound or start is not
+  proven a fixnum, such as a parameter (#1164). The preheader tests those
+  values' fixnum tag, and when they are fixnums a copy of the loop runs in
+  which the SCCP bounds the counter, so `inc`, `dec`, `+ k` and `- k` on it
+  run without overflow check or slow path; otherwise the original loop runs.
+  Checked arithmetic whose result the facts keep a fixnum is exact on every
+  loop, and a checked operation with one proven fixnum operand tests only the
+  other one's tag. `(loop [i 0 acc 0] (if (< i n) (recur (inc i) (+ acc i))
+  acc))` goes from 34 to 18 machine instructions per iteration at the default
+  `--opt-level none` and from 34 to 12 at `speed`; the accumulator stays
+  checked.
 - On the integral pipeline, a call after a branch, at a join or at a method
   entry no longer stores `gc_sp` when the global already holds the cached
   value (#511). The elision of #483 was per block, so the first call of

@@ -487,14 +487,14 @@ fn counted_loop() -> Function {
 
 /// The facts of the integral pipeline (#1163) prove the counter of a loop
 /// bounded by a constant a fixnum: the comparison has no tag guard and no
-/// slow path, and the increment keeps only its overflow check. The calls left
-/// are the stack guard, the arity error and that overflow's slow path; without
-/// the facts, the tag guards add the comparison's and the increment's slow
-/// paths.
+/// slow path, and the increment, whose result the bound keeps a fixnum, no
+/// overflow check either (#1164). The calls left are the stack guard and the
+/// arity error; without the facts, the tag guards add the comparison's and
+/// the increment's slow paths.
 #[test]
 fn a_counter_proven_a_fixnum_loses_its_tag_guards() {
     let clif = clif_of(&module(vec![counted_loop()]), "ir_count");
-    assert_eq!(clif.matches("call fn").count(), 3, "{clif}");
-    assert!(clif.contains("sadd_overflow"), "{clif}");
+    assert_eq!(clif.matches("call fn").count(), 2, "{clif}");
+    assert!(!clif.contains("sadd_overflow"), "{clif}");
     assert!(!clif.contains("band"), "{clif}");
 }

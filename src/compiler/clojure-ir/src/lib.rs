@@ -14,6 +14,8 @@ mod double_op;
 mod exceptions;
 mod facts;
 mod inline_op;
+mod loop_shape;
+mod loop_version;
 mod model;
 mod passes;
 mod print;
@@ -31,6 +33,7 @@ mod sccp_apply;
 mod sccp_transfer;
 mod slot_coloring;
 mod slow_paths;
+mod ssa_copy;
 mod unbox_doubles;
 mod verify;
 mod verify_dispatch;
@@ -46,6 +49,7 @@ pub use double_op::{DoubleCmp, DoubleOp, NumberOperator};
 pub use exceptions::{Invoke, Region, RegionId};
 pub use facts::{DesiredRepresentation, Fact, Interval, TypeSet, FIXNUM_MAX, FIXNUM_MIN};
 pub use inline_op::InlineOp;
+pub use loop_version::version_counted_loops;
 pub use model::{
     BinaryOp, Block, BlockId, BlockParam, Constant, Effects, Function, GuardKind, Instruction,
     InstructionKind, Representation, Terminator, TypeTestKind, UnaryOp, ValueId, VECTOR_OF_MAX,

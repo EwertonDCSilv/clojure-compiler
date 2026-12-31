@@ -75,6 +75,9 @@ pub(crate) fn ir_type_test_tags(kind: clojure_ir::TypeTestKind) -> &'static [i64
         clojure_ir::TypeTestKind::PersistentVector => &[T_VEC],
         clojure_ir::TypeTestKind::HostObject => &[T_HOST],
         clojure_ir::TypeTestKind::Map => &MAP_TYPES,
+        // INVARIANT: `scalar::type_test` tests the tag bit of a fixnum test
+        // and never asks for its object types.
+        clojure_ir::TypeTestKind::Fixnum => &[],
     }
 }
 /// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.

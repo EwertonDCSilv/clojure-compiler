@@ -15,7 +15,7 @@ use super::callbacks;
 use super::calls;
 use super::double;
 use super::runtime;
-use super::scalar::{self, Operand};
+use super::scalar::{self, exact, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
 use crate::inline_double::Division;
@@ -222,11 +222,11 @@ impl<'f> Emitter<'_, 'f> {
             }
             InstructionKind::Unary { op, value } => {
                 let operand = self.operand(*value)?;
-                scalar::unary(&mut self.generator, *op, operand)
+                scalar::unary(&mut self.generator, *op, operand, exact(instruction))
             }
             InstructionKind::Binary { op, left, right } => {
                 let (left, right) = (self.operand(*left)?, self.operand(*right)?);
-                scalar::binary(&mut self.generator, *op, left, right)
+                scalar::binary(&mut self.generator, *op, (left, right), exact(instruction))
             }
             InstructionKind::RootStore { value, slot } => {
                 let value = self.tagged(*value)?;

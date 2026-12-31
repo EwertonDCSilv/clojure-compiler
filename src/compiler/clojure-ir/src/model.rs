@@ -187,6 +187,9 @@ pub enum TypeTestKind {
     HostObject,
     /// A map or a record (`map?`).
     Map,
+    /// A fixnum, which only loop versioning emits (#1164): a tag-bit test,
+    /// no object type.
+    Fixnum,
 }
 
 /// The most items of a [`InstructionKind::VectorOf`]: the width of the tail
