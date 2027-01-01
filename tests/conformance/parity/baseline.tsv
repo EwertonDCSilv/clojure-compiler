@@ -94,6 +94,7 @@ b.exceptions.finally_result	bootstrap-gap	pass	fail:run	fail:build	https://githu
 b.exceptions.nested_unwind_gc_stress	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeException
 b.exceptions.runtime_fault_catch	aot-gap	fail:run	pass	pass	specs/RUNTIME_SPEC.md#erros	xfail
 b.exceptions.stack_overflow_catchable	agree	pass	pass	pass	-	-
+b.exceptions.stack_overflow_mutual_recursion	agree	pass	pass	pass	-	-
 b.exceptions.stack_trace_accessors	agree	pass	pass	pass	-	-
 b.exceptions.stack_trace_array	agree	pass	pass	pass	-	-
 b.exceptions.try_catch_value	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeException

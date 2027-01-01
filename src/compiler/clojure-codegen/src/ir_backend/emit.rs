@@ -19,6 +19,7 @@ use super::scalar::{self, exact, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
 use crate::inline_double::Division;
+use crate::stack_guard::StackCheck;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
 use clojure_ir::{
@@ -31,7 +32,7 @@ use cranelift_module::FuncId;
 use sp_edges::SpEdges;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-/// Emits `function` through `generator` and finalizes it.
+/// Emits and finalizes `function`; returns the stack check it keeps (#1167).
 ///
 /// # Errors
 ///
@@ -42,7 +43,7 @@ pub(super) fn function(
     generator: FnGen<'_>,
     function: &Function,
     module: &Module,
-) -> Result<(), Diagnostics> {
+) -> Result<Option<StackCheck>, Diagnostics> {
     let mut emitter = Emitter {
         generator,
         function,
@@ -83,8 +84,7 @@ pub(super) fn function(
         emitter.body(id)?;
     }
     emitter.generator.builder.seal_all_blocks();
-    emitter.generator.finalize_entry();
-    Ok(())
+    Ok(emitter.generator.finalize_entry())
 }
 
 /// The state of the emission of one function.

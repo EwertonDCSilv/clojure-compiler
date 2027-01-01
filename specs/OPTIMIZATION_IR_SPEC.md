@@ -806,6 +806,21 @@ Final lowering receives verified IR and:
   arguments from `argv` and raises the arity error otherwise; a variadic method
   accepts at least its fixed count and receives the others as the list
   `cljn_collect_rest` builds (#1446);
+- no stack check in a leaf entry, whose calls all reach runtime functions that
+  cannot call generated code back (#1117), nor, once every function of the module
+  is emitted and before any is defined, in a bounded one (#1167). Every call of a
+  strictly bounded function is direct and reaches a quiet runtime function or a
+  strictly bounded function; a private entry, which no indirect call reaches, is
+  bounded when its direct calls of generated functions reach bounded ones, whatever
+  else it calls. The chain of generated calls below a bounded function is at most 8
+  deep. A runtime function is quiet when #1117 names it or when its `effects`
+  column in `runtime/abi.tsv` lacks `io`, which the runtime's call graph gives to
+  every function that reaches an indirect call or generated code. A function in a
+  cycle of direct calls keeps the check, and so does a generic entry that calls a
+  value, a protocol, `apply`, a runtime function that may run generated code, such
+  as `cljn_nth` on a `deftype`, or a function that is not strictly bounded, so
+  every unbounded recursion passes a checked generic entry and still throws a
+  catchable `StackOverflowError`;
 - protocol and multimethod dispatch stubs (#1446), through the direct path's
   protocol lookup and missing-implementation error, and `cljn_multi_call`;
 - private entries (#1446), local, with one word per parameter and a word result,

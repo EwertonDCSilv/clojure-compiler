@@ -598,6 +598,14 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, an entry drops its stack check when the depth of the calls
+  below it is bounded (#1167). A function qualifies when its direct calls reach only
+  runtime functions that cannot run generated code (those without `io` in
+  `runtime/abi.tsv`) or other bounded functions, at most 8 calls deep. A private entry
+  also qualifies when it calls the runtime or a function value. Recursion, direct or
+  mutual, and recursion through a value still pass a checked entry, so they still throw
+  a catchable `StackOverflowError`. At the default `--opt-level none`, Cormen
+  `floyd-warshall` goes from 150,577,184 to 146,194,482 instructions.
 - On the integral pipeline, a direct call of a function with a single fixed-arity method,
   no captures, and no `try` calls a private copy of that function (#512). The copy takes
   its arguments in registers, so the caller no longer pushes them on the shadow stack as

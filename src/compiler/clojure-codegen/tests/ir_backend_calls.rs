@@ -11,7 +11,7 @@ use clojure_ir::{
     Arity, BinaryOp, Effects, Function, FunctionBuilder, FunctionId, InstructionKind, MethodEntry,
     Module, Representation, Terminator, ValueId,
 };
-use ir_support::{checked, fixnum, function, module, Harness};
+use ir_support::{checked, clif_of, fixnum, function, module, Harness};
 
 /// Effects of a call, which may do anything.
 const CALL: Effects = Effects::READS_STATE
@@ -239,4 +239,21 @@ fn direct_calls_of_fixed_arity_functions_reach_their_private_entries() {
     assert_eq!(stats.specialized_entries, 2);
     assert!(stats.specialized_direct_calls > 0);
     assert_eq!(stats.generic_direct_calls, 0);
+}
+
+/// #1167: `ir_call`, whose only call reaches the private entry of `inc1`,
+/// which calls no generated code, is bounded and opens without the stack
+/// check, as are `ir_ref` and `ir_adder`, whose runtime calls build a
+/// constant or a closure without running generated code. `fib`, which calls
+/// itself, and the calls of an unknown value or through `apply` keep it.
+#[test]
+fn a_bounded_caller_drops_the_stack_check_and_a_recursive_one_keeps_it() {
+    let module = calls_module();
+    let checks = |name: &str| clif_of(&module, name).contains("get_stack_pointer");
+    for name in ["ir_call", "ir_ref", "ir_adder"] {
+        assert!(!checks(name), "{name}: {}", clif_of(&module, name));
+    }
+    for name in ["ir_fib", "ir_fib.private", "ir_call_value", "ir_apply"] {
+        assert!(checks(name), "{name}: {}", clif_of(&module, name));
+    }
 }
