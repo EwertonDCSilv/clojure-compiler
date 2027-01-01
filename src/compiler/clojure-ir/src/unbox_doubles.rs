@@ -14,7 +14,12 @@
 //!   the same point with the same operator;
 //! - a loaded double constant gets an unboxed constant right after it for its
 //!   double uses; it keeps its load, which boxes a new double each time it
-//!   runs, only when it also has an escaping use.
+//!   runs, only when it also has an escaping use;
+//! - a `(double x)`, the coercion of a `^double` hint (#1530), gets an
+//!   [`InstructionKind::DoubleUnbox`] for `double` right after it for its
+//!   double uses, which throws as the call does; the call stays only when
+//!   its result also has an escaping use, and its unboxed companion then
+//!   reads that result.
 //!
 //! A proven double with escaping uses gets one [`InstructionKind::DoubleBox`]
 //! at its [`BoxSite`], and every escaping use reads the box.
@@ -31,6 +36,7 @@ use crate::{
     BinaryOp, Block, BlockId, Constant, DoubleCmp, DoubleOp, Effects, Function, HeapConstant,
     Instruction, InstructionKind, NumberOperator, Representation, Terminator, UnaryOp, ValueId,
 };
+use clojure_span::Span;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Effects of an operation whose slow path calls the runtime, which may
@@ -99,11 +105,12 @@ struct Rewriter {
     sites: BTreeMap<ValueId, BoxSite>,
     /// The box of each unboxed value with escaping uses.
     boxes: BTreeMap<ValueId, ValueId>,
-    /// The unboxed constant of each loaded double constant.
-    raw_constants: BTreeMap<ValueId, ValueId>,
-    /// The loaded double constants with an escaping use, which keep their
-    /// load.
-    kept_constants: BTreeSet<ValueId>,
+    /// The unboxed companion of each loaded double constant and each
+    /// `(double x)`.
+    companions: BTreeMap<ValueId, ValueId>,
+    /// The values with a companion and an escaping use, which keep their
+    /// tagged definition.
+    kept_tagged: BTreeSet<ValueId>,
     /// The parameters of every block, for the arguments of branch edges.
     parameters: BTreeMap<BlockId, Vec<ValueId>>,
     /// The boxes already emitted.
@@ -127,8 +134,8 @@ impl Rewriter {
         let mut rewriter = Self {
             sites: flow.box_sites(function),
             boxes: BTreeMap::new(),
-            raw_constants: BTreeMap::new(),
-            kept_constants: flow.escaping_constants(function),
+            companions: BTreeMap::new(),
+            kept_tagged: flow.escaping_tagged(function),
             parameters: block_parameters(function),
             emitted: BTreeSet::new(),
             dropped: Vec::new(),
@@ -141,9 +148,14 @@ impl Rewriter {
             let boxed = rewriter.fresh(Representation::HeapReference);
             rewriter.boxes.insert(value, boxed);
         }
-        for value in rewriter.flow.constants.keys().copied().collect::<Vec<_>>() {
+        let tagged = rewriter
+            .flow
+            .constants
+            .keys()
+            .chain(rewriter.flow.conversions.keys());
+        for value in tagged.copied().collect::<Vec<_>>() {
             let raw = rewriter.fresh(Representation::DoubleUnboxed);
-            rewriter.raw_constants.insert(value, raw);
+            rewriter.companions.insert(value, raw);
         }
         let unboxed: Vec<ValueId> = rewriter.flow.doubles.iter().copied().collect();
         for value in unboxed.into_iter().filter(|v| rewriter.flow.is_unboxed(*v)) {
@@ -190,11 +202,11 @@ impl Rewriter {
         mut instruction: Instruction,
         output: &mut Vec<Instruction>,
     ) {
-        let result = instruction.result;
+        let (result, span) = (instruction.result, instruction.span);
         match target(&instruction.kind).filter(|_| self.flow.rewrites(&instruction.kind, result)) {
             Some(target) => self.rewrite(instruction, target, output),
             None if self.rewrites_copy(&instruction) => {
-                instruction.kind.rewrite_operands(&self.raw_constants);
+                instruction.kind.rewrite_operands(&self.companions);
                 output.push(instruction);
             }
             None if self.drops(&instruction) => {
@@ -209,21 +221,56 @@ impl Rewriter {
         let Some(result) = result else {
             return;
         };
-        if let (Some(&raw), Some(&bits)) = (
-            self.raw_constants.get(&result),
-            self.flow.constants.get(&result),
-        ) {
-            let constant = InstructionKind::Constant(Constant::Double(bits));
-            output.push(pure(raw, constant, Representation::DoubleUnboxed));
+        if let Some(&raw) = self.companions.get(&result) {
+            output.push(self.companion(raw, result, span));
         }
         self.box_after_definition(result, output);
     }
 
-    /// Whether `instruction` loads a double constant without escaping uses:
-    /// its unboxed constant replaces it.
+    /// The definition of `raw`, the unboxed companion of `value`: the
+    /// unboxed constant of a loaded double constant, or for `(double x)` the
+    /// unboxed `x` when it is a proven double and otherwise the `DoubleUnbox`
+    /// of `x`, or of the call's result when the call stays.
+    fn companion(&self, raw: ValueId, value: ValueId, span: Option<Span>) -> Instruction {
+        let unboxed = Representation::DoubleUnboxed;
+        if let Some(&bits) = self.flow.constants.get(&value) {
+            return pure(
+                raw,
+                InstructionKind::Constant(Constant::Double(bits)),
+                unboxed,
+            );
+        }
+        // INVARIANT: a value with a companion is a constant or a conversion.
+        let argument = self.flow.conversions[&value];
+        if let Some(&source) = self.companions.get(&argument) {
+            return pure(raw, InstructionKind::Copy(source), unboxed);
+        }
+        if self.flow.is_unboxed(argument) {
+            return pure(raw, InstructionKind::Copy(argument), unboxed);
+        }
+        let converted = if self.kept_tagged.contains(&value) {
+            value
+        } else {
+            argument
+        };
+        Instruction {
+            result: Some(raw),
+            kind: InstructionKind::DoubleUnbox {
+                op: NumberOperator::Double,
+                value: converted,
+            },
+            representation: Some(unboxed),
+            effects: SLOW_CALL,
+            span,
+        }
+    }
+
+    /// Whether `instruction` defines a value with a companion and no
+    /// escaping use, a double constant load or a `(double x)`: the
+    /// companion replaces it.
     fn drops(&self, instruction: &Instruction) -> bool {
         instruction.result.is_some_and(|value| {
-            self.flow.constants.contains_key(&value) && !self.kept_constants.contains(&value)
+            self.flow.has_companion(value) && !self.kept_tagged.contains(&value)
         })
     }
 
@@ -285,7 +332,7 @@ impl Rewriter {
         instruction: &Instruction,
         output: &mut Vec<Instruction>,
     ) -> ValueId {
-        if let Some(&raw) = self.raw_constants.get(&value) {
+        if let Some(&raw) = self.companions.get(&value) {
             return raw;
         }
         if self.flow.is_unboxed(value) {
@@ -373,7 +420,7 @@ impl Rewriter {
             .zip(arguments)
             .map(|(parameter, &argument)| {
                 let map = if self.flow.doubles.contains(parameter) {
-                    &self.raw_constants
+                    &self.companions
                 } else {
                     &self.boxes
                 };

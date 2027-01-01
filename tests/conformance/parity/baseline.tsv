@@ -94,6 +94,7 @@ b.exceptions.finally_result	bootstrap-gap	pass	fail:run	fail:build	https://githu
 b.exceptions.nested_unwind_gc_stress	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeException
 b.exceptions.runtime_fault_catch	aot-gap	fail:run	pass	pass	specs/RUNTIME_SPEC.md#erros	xfail
 b.exceptions.stack_overflow_catchable	agree	pass	pass	pass	-	-
+b.exceptions.stack_overflow_mutual_recursion	agree	pass	pass	pass	-	-
 b.exceptions.stack_trace_accessors	agree	pass	pass	pass	-	-
 b.exceptions.stack_trace_array	agree	pass	pass	pass	-	-
 b.exceptions.try_catch_value	bootstrap-gap	pass	fail:compare	fail:compare	https://github.com/EwertonDCSilv/clojure-compiler/issues/1235	java.lang.RuntimeException
@@ -112,6 +113,8 @@ b.functions.letfn_star	agree	pass	pass	pass	-	-
 b.functions.letfn_star_boundary	agree	pass	pass	pass	-	-
 b.functions.multi_arity	agree	pass	pass	pass	-	-
 b.functions.named_fn_empty_predicates	agree	pass	pass	pass	-	-
+b.functions.primitive_hints	agree	pass	pass	pass	-	-
+b.functions.primitive_hints_numeric_tower	bootstrap-gap	pass	fail:run	fail:build	https://github.com/EwertonDCSilv/clojure-compiler/issues/1253	ratios não são suportados no MVP
 b.functions.tail_recur	agree	pass	pass	pass	-	-
 b.functions.variadic	agree	pass	pass	pass	-	-
 b.gc.collection_rooting	agree	pass	pass	pass	-	-
@@ -125,6 +128,7 @@ b.interop.data_json_members	agree	pass	pass	pass	-	-
 b.interop.date_to_instant	agree	pass	pass	pass	-	-
 b.interop.deftype_constructor_scope	agree	pass	pass	pass	-	-
 b.interop.deftype_field_access	agree	pass	pass	pass	-	-
+b.interop.deftype_field_slots	agree	pass	pass	pass	-	-
 b.interop.deftype_instance	agree	pass	pass	pass	-	-
 b.interop.deftype_long_field_stores	agree	pass	pass	pass	-	-
 b.interop.deftype_reader_fields	agree	pass	pass	pass	-	-
@@ -603,6 +607,7 @@ c.clojure_core.into_transducer	agree	pass	pass	pass	-	-
 c.clojure_core.iterate_lazy_prefixes	agree	pass	pass	pass	-	-
 c.clojure_core.juxt	agree	pass	pass	pass	-	-
 c.clojure_core.keep_distinct	agree	pass	pass	pass	-	-
+c.clojure_core.keyword_site_reads	agree	pass	pass	pass	-	-
 c.clojure_core.last	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_concat_family	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_concat_family_large	agree	pass	pass	pass	-	-

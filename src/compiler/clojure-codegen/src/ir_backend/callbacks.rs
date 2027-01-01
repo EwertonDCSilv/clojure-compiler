@@ -9,7 +9,7 @@
 //! function so the emitter loads the cached value instead.
 
 use crate::constants::hides_function_argument;
-use clojure_ir::{Function, InstructionKind, Module, ValueId};
+use clojure_ir::{Function, FunctionAbi, FunctionId, InstructionKind, Module, ValueId};
 use std::collections::{HashMap, HashSet};
 
 /// The results of the capture-free `MakeClosure`s of `function` whose only
@@ -73,18 +73,26 @@ fn uses(
 }
 
 /// The arguments of `kind` when it is a direct call to a function of
-/// `module` that hides its function argument; none otherwise.
+/// `module` that hides its function argument; none otherwise. A private
+/// entry (#512) hides what the tagged function it specializes hides.
 fn hiding_arguments<'k>(module: &Module, kind: &'k InstructionKind) -> &'k [ValueId] {
     match kind {
         InstructionKind::Call { callee, arguments }
-            if module
-                .functions
-                .get(callee.0 as usize)
-                .is_some_and(|callee| hides_function_argument(&callee.name)) =>
+            if tagged_name(module, *callee).is_some_and(hides_function_argument) =>
         {
             arguments
         }
         _ => &[],
+    }
+}
+
+/// The name of function `id` of `module`, or of the tagged function it
+/// specializes when it is a private entry.
+fn tagged_name(module: &Module, id: FunctionId) -> Option<&str> {
+    let function = module.function(id)?;
+    match function.abi {
+        FunctionAbi::Tagged => Some(function.name.as_str()),
+        FunctionAbi::Private { of } => module.function(of).map(|of| of.name.as_str()),
     }
 }
 

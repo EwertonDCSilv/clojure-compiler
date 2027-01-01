@@ -1,0 +1,12 @@
+id = "c.clojure_core.keyword_site_reads"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A (:k m) or (get m :k) site with a literal keyword reads a declared field of a record or an entry of an array map at the index it remembers, rechecked against the receiver's keys (#1168): one site meets two record layouts of the same keys, an extension key, array maps with and without the key, an empty map, a hash map, a sorted map, nil, a string, a fixnum, a record without fields, metadata and a record of 33 fields whose keys leave the tail of their vector, and keeps the JVM 1.12.5 results, also under GC stress."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1168"
+namespace = "clojure.core"

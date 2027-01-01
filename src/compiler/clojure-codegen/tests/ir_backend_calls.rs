@@ -11,7 +11,7 @@ use clojure_ir::{
     Arity, BinaryOp, Effects, Function, FunctionBuilder, FunctionId, InstructionKind, MethodEntry,
     Module, Representation, Terminator, ValueId,
 };
-use ir_support::{checked, fixnum, function, module, Harness};
+use ir_support::{checked, clif_of, fixnum, function, module, Harness};
 
 /// Effects of a call, which may do anything.
 const CALL: Effects = Effects::READS_STATE
@@ -222,5 +222,40 @@ fn arity_and_callability_errors_are_the_runtimes() {
         let stderr = String::from_utf8_lossy(&run.stderr);
         assert!(!run.status.success(), "{mode}: {stderr}");
         assert!(stderr.contains(expected), "{mode}: {stderr}");
+    }
+}
+
+/// The direct call of `inc1`, a small leaf, gets the leaf's body (#515), so
+/// `inc1` needs no private entry; the recursive calls of `fib`, in every
+/// emitted copy of their blocks, reach its private entry (#512), and
+/// `adder_fn`, which captures, and `add2`, only used as a value, get none.
+#[test]
+fn direct_calls_reach_a_copy_of_a_leaf_or_a_private_entry() {
+    let compiled = clojure_codegen::compile_ir_module(
+        &calls_module(),
+        clojure_codegen::CodegenOptions::default(),
+    )
+    .unwrap_or_else(|errors| panic!("{:?}", errors.items));
+    let stats = compiled.object.stats;
+    assert_eq!(stats.inlined_calls, 1);
+    assert_eq!(stats.specialized_entries, 1);
+    assert!(stats.specialized_direct_calls > 0);
+    assert_eq!(stats.generic_direct_calls, 0);
+}
+
+/// #1167: `ir_call`, whose only call reaches the private entry of `inc1`,
+/// which calls no generated code, is bounded and opens without the stack
+/// check, as are `ir_ref` and `ir_adder`, whose runtime calls build a
+/// constant or a closure without running generated code. `fib`, which calls
+/// itself, and the calls of an unknown value or through `apply` keep it.
+#[test]
+fn a_bounded_caller_drops_the_stack_check_and_a_recursive_one_keeps_it() {
+    let module = calls_module();
+    let checks = |name: &str| clif_of(&module, name).contains("get_stack_pointer");
+    for name in ["ir_call", "ir_ref", "ir_adder"] {
+        assert!(!checks(name), "{name}: {}", clif_of(&module, name));
+    }
+    for name in ["ir_fib", "ir_fib.private", "ir_call_value", "ir_apply"] {
+        assert!(checks(name), "{name}: {}", clif_of(&module, name));
     }
 }

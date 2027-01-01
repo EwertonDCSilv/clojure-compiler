@@ -143,3 +143,16 @@ fn char_takes_a_utf16_code_or_a_char() {
     let half = char_of(&Value::Int(0xD800)).expect("metade de surrogate");
     assert_eq!(clojure_value::utf16::char_code(half), 0xD800);
 }
+
+#[test]
+fn unchecked_long_narrows_as_number_long_value() {
+    assert_eq!(
+        printed("[(unchecked-long 2.9) (unchecked-long -2.9) (unchecked-long 1e30)]"),
+        "[2 -2 9223372036854775807]"
+    );
+    assert_eq!(
+        printed("[(unchecked-long ##NaN) (unchecked-long ##-Inf) (unchecked-long 100000000000000000000N)]"),
+        "[0 -9223372036854775808 7766279631452241920]"
+    );
+    assert!(failure("(unchecked-long \"a\")").contains("unchecked-long"));
+}

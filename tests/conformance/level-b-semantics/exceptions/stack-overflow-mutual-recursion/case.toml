@@ -1,0 +1,11 @@
+id = "b.exceptions.stack_overflow_mutual_recursion"
+level = "B"
+area = "semantics/exceptions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Mutual recursion and recursion through a function value still throw a catchable java.lang.StackOverflowError when the bounded functions they call, which cannot recurse, open without the stack check (#1167)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1167"

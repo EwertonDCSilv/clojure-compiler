@@ -1,0 +1,11 @@
+id = "b.functions.primitive_hints_numeric_tower"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A ^double hint converts a ratio or BigDecimal and a ^long hint truncates it toward zero, as Clojure 1.12.5 does (#1530); compiled only, since the bootstrap interpreter has no ratio or BigDecimal values."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1530"

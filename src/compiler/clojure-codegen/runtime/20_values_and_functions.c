@@ -528,7 +528,7 @@ Value cljn_kw(const char *p, long len) {
 static void host_exception(const char *cls, const char *msg) {
     maybe_gc();
     gc_disabled++;
-    HostObject *e = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    HostObject *e = (HostObject *)obj_alloc(HOST_OBJECT_BYTES(HOST_SLOTS), T_HOST);
     e->cls = NIL;
     for (int i = 0; i < HOST_SLOTS; i++) {
         e->slots[i] = NIL;

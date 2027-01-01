@@ -1,16 +1,18 @@
 //! `deftype` with inline protocol implementations (issue #433).
 //!
 //! A `deftype` instance is a host object whose class is the JVM class name of
-//! the type, `munged.ns.Name`, and whose slot 0 holds the vector of field
-//! values. Host objects compare by identity and are not maps, as JVM deftype
+//! the type, `munged.ns.Name`, and whose slot `i` holds field `i` (#1387). A
+//! mutable field binds the instance itself under a marker that names its
+//! slot, so a method reads and writes the slot in place
+//! ([`crate::mutable_fields`]). Host objects compare by identity and are not maps, as JVM deftype
 //! instances are, and protocol dispatch keys on the class symbol. [`lower`]
 //! rewrites each top-level
 //! `(deftype Name [fields] Proto (method [this args] body) ...)` as:
 //!
 //! ```text
-//! (defn __cljn-new-Name [fields] (clojure.core/__cljn-host-object (quote ns.Name) [[fields]]))
+//! (defn __cljn-new-Name [fields] (clojure.core/__cljn-host-object (quote ns.Name) [fields]))
 //! (defn ->Name [fields] (__cljn-new-Name fields))
-//! (extend-type ns.Name Proto (method [p0 p1] (let [field (nth (slot p0 0) i) ... this p0 args p1] body)))
+//! (extend-type ns.Name Proto (method [p0 p1] (let [field (slot p0 i) ... this p0 args p1] body)))
 //! ```
 //!
 //! Local, imported, and qualified deftype dot constructors call the internal
@@ -299,7 +301,7 @@ fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
     let object = b.list(vec![
         b.core("__cljn-host-object"),
         b.list(vec![b.sym("quote"), b.sym(&decl.class)]),
-        b.vector(vec![b.vector(values)]),
+        b.vector(values),
     ]);
     let mut out = vec![b.defn(&decl.constructor(), fields.clone(), object)];
     if with_factory {
@@ -313,41 +315,42 @@ fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
     out
 }
 
-/// Coerces a constructor operand before storing it or allocating its cell.
+/// Coerces a constructor operand before storing it in its slot.
 fn field_value(field: &SForm, plain: &SForm, b: &Builder) -> SForm {
     // INVARIANT: only declarations accepted by supported_fields reach lowering.
     let policy = crate::mutable_fields::declaration(field).expect("validated deftype field");
-    let value = match policy.kind.coercion() {
+    match policy.kind.coercion() {
         Some(name) => b.list(vec![b.core(name), plain.clone()]),
         None => plain.clone(),
-    };
-    // GC: the constructor's field vector retains each mutable reference cell.
-    if policy.mutable {
-        return b.list(vec![
-            b.core("__cljn-ref-new"),
-            b.int(crate::mutable_fields::FIELD_REF_KIND),
-            value,
-        ]);
     }
-    value
 }
 
-/// `(extend-type class specs...)`, each method binding the fields by name.
+/// `(extend-type class specs...)`, each method binding the fields by name:
+/// an immutable field to its slot's value, a mutable one to the instance
+/// itself, whose marked binding reads and writes the slot (#1387).
 fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
-    let read = |index: usize, _name: &Name, this: &SForm, span: Span| {
+    let mutable: Vec<bool> = decl
+        .fields
+        .iter()
+        .map(|field| crate::mutable_fields::declaration(field).is_some_and(|p| p.mutable))
+        .collect();
+    let read = move |index: usize, _name: &Name, this: &SForm, span: Span| {
+        if mutable[index] {
+            return this.clone();
+        }
         let b = Builder { span };
-        let fields = b.list(vec![
+        b.list(vec![
             b.core("__cljn-host-object-slot"),
             this.clone(),
-            b.int(0),
-        ]);
-        b.list(vec![b.core("nth"), fields, b.int(index as i64)])
+            b.int(index as i64),
+        ])
     };
     let mut items = vec![b.sym("extend-type"), b.sym(&decl.class)];
     let fields: Vec<_> = decl
         .fields
         .iter()
-        .map(crate::mutable_fields::method_binding)
+        .enumerate()
+        .map(|(index, field)| crate::mutable_fields::method_binding(field, index))
         .collect();
     for spec in decl.specs.iter() {
         match spec.node.strip_meta() {

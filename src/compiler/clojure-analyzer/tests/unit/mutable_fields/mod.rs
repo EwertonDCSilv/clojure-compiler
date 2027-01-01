@@ -15,8 +15,13 @@ fn parses_supported_hints_and_mutability() {
     assert_eq!(policies.iter().filter(|policy| policy.is_some()).count(), 4);
     assert!(policies[1].as_ref().unwrap().mutable);
     assert!(policies[3].as_ref().unwrap().kind == FieldKind::Long);
-    let binding = method_binding(&forms[3]);
-    assert!(writable_kind(&binding) == Some(FieldKind::Long));
+    let binding = method_binding(&forms[3], 5);
+    let slot = FieldSlot {
+        kind: FieldKind::Long,
+        index: 5,
+    };
+    assert_eq!(writable_field(&binding), Some(slot));
+    assert_eq!(writable_field(&method_binding(&forms[0], 0)), None);
     assert_eq!(binding.node.strip_meta(), forms[3].node.strip_meta());
 }
 
@@ -36,8 +41,18 @@ fn reader_reference_hints_keep_boxed_field_storage() {
         assert!(policy.kind == FieldKind::Value);
         assert!(policy.kind.coercion().is_none());
     }
-    assert!(writable_kind(&method_binding(&forms[2])) == Some(FieldKind::Value));
-    assert!(writable_kind(&method_binding(&forms[3])) == Some(FieldKind::Value));
+    let value = |index| FieldSlot {
+        kind: FieldKind::Value,
+        index,
+    };
+    assert_eq!(
+        writable_field(&method_binding(&forms[2], 2)),
+        Some(value(2))
+    );
+    assert_eq!(
+        writable_field(&method_binding(&forms[3], 3)),
+        Some(value(3))
+    );
     assert!(declaration(&forms[4]).is_none());
 }
 

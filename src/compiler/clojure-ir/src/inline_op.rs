@@ -3,7 +3,8 @@
 //!
 //! The direct path computes these inline when the operands allow it:
 //! fixnum division, extremum and wrapping increment, the count and the index
-//! read of a vector, and the zero test of an immediate. An
+//! read of a vector, and the zero test of an immediate. The IR passes add the
+//! index read of a proven vector, which the direct path never emits. An
 //! [`InstructionKind::InlineCall`](crate::InstructionKind::InlineCall) of one
 //! keeps the runtime call of [`InlineOp::slow_symbol`] as its slow path, which
 //! owns the exact result or exception for every other operand.
@@ -29,6 +30,14 @@ pub enum InlineOp {
     Count,
     /// `(nth coll index)`: an in-range read of a vector or an ASCII string.
     Nth,
+    /// `(nth v index)` of a `v` that the facts prove a persistent vector
+    /// (#1532): the read tests neither the pointer nor the type of `v`. With
+    /// `proven_index`, the facts also prove the index a fixnum, and its tag is
+    /// not tested either. [`crate::verify_facts`] checks both proofs.
+    VectorNth {
+        /// Whether the index is a proven fixnum.
+        proven_index: bool,
+    },
     /// `(zero? x)` of an immediate.
     IsZero,
 }
@@ -43,7 +52,7 @@ impl InlineOp {
             Self::Max => "cljn_max2",
             Self::Min => "cljn_min2",
             Self::Count => "cljn_count",
-            Self::Nth => "cljn_nth",
+            Self::Nth | Self::VectorNth { .. } => "cljn_nth",
             Self::IsZero => "cljn_zerop",
         }
     }
@@ -69,6 +78,10 @@ impl InlineOp {
             Self::Min => "min",
             Self::Count => "count",
             Self::Nth => "nth",
+            Self::VectorNth {
+                proven_index: false,
+            } => "nth.vector",
+            Self::VectorNth { proven_index: true } => "nth.vector.fixnum",
             Self::IsZero => "zero?",
         };
         name.to_owned()

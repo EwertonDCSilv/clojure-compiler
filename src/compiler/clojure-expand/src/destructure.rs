@@ -119,7 +119,7 @@ pub fn expand_loop(
 /// Each pattern parameter becomes a generated parameter destructured by an
 /// inner `let` around the method body; simple parameters and `&` are kept, so
 /// arities are unchanged. The name, docstring, and attribute map are kept.
-/// Metadata on a rewritten parameter vector is dropped; the analyzer ignores it.
+/// A rewritten parameter vector keeps its metadata, such as a return tag.
 ///
 /// # Errors
 ///
@@ -315,10 +315,19 @@ fn rewrite_method(
     }
     let vector = Spanned::new(Form::Vector(bindings), params.span);
     let inner = with_body(vec![core_symbol("let", span), vector], body, span);
-    Ok(Some((
-        Spanned::new(Form::Vector(simple), params.span),
-        vec![inner],
-    )))
+    let vector = Spanned::new(Form::Vector(simple), params.span);
+    Ok(Some((with_metadata_of(params, vector), vec![inner])))
+}
+
+/// `vector` under the metadata layers of the parameter vector `params`, so a
+/// return tag such as `^long` survives the rewrite (#1530).
+fn with_metadata_of(params: &SForm, vector: SForm) -> SForm {
+    let Form::Meta { meta, form } = &params.node else {
+        return vector;
+    };
+    let form = Box::new(with_metadata_of(form, vector));
+    let meta = meta.clone();
+    Spanned::new(Form::Meta { meta, form }, params.span)
 }
 
 /// Rejects `:as` and malformed `&` placement in a parameter vector.

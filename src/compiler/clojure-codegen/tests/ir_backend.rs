@@ -225,6 +225,7 @@ fn scalar_module() -> Module {
         type_test("ir_vectorp", TypeTestKind::PersistentVector),
         type_test("ir_hostp", TypeTestKind::HostObject),
         type_test("ir_mapp", TypeTestKind::Map),
+        type_test("ir_doublep", TypeTestKind::Double),
         spread(),
         climb(),
     ])
@@ -310,6 +311,7 @@ fn the_clif_keeps_the_slow_path_of_a_checked_operation() {
             "ir_vectorp",
             "ir_hostp",
             "ir_mapp",
+            "ir_doublep",
             "ir_spread",
             "ir_climb",
             "__cljn_ir_main"
@@ -438,8 +440,9 @@ fn each_type_test_matches_its_golden_clif() {
         type_test("ir_vectorp", TypeTestKind::PersistentVector),
         type_test("ir_hostp", TypeTestKind::HostObject),
         type_test("ir_mapp", TypeTestKind::Map),
+        type_test("ir_doublep", TypeTestKind::Double),
     ]);
-    for name in ["ir_vectorp", "ir_hostp", "ir_mapp"] {
+    for name in ["ir_vectorp", "ir_hostp", "ir_mapp", "ir_doublep"] {
         let path = golden.join(format!("{name}.clif"));
         let clif = clif_of(&type_test_module, name);
         if std::env::var_os("CLJN_IR_BACKEND_DUMP").is_some() {
@@ -487,14 +490,14 @@ fn counted_loop() -> Function {
 
 /// The facts of the integral pipeline (#1163) prove the counter of a loop
 /// bounded by a constant a fixnum: the comparison has no tag guard and no
-/// slow path, and the increment keeps only its overflow check. The calls left
-/// are the stack guard, the arity error and that overflow's slow path; without
-/// the facts, the tag guards add the comparison's and the increment's slow
-/// paths.
+/// slow path, and the increment, whose result the bound keeps a fixnum, no
+/// overflow check either (#1164). The calls left are the stack guard and the
+/// arity error; without the facts, the tag guards add the comparison's and
+/// the increment's slow paths.
 #[test]
 fn a_counter_proven_a_fixnum_loses_its_tag_guards() {
     let clif = clif_of(&module(vec![counted_loop()]), "ir_count");
-    assert_eq!(clif.matches("call fn").count(), 3, "{clif}");
-    assert!(clif.contains("sadd_overflow"), "{clif}");
+    assert_eq!(clif.matches("call fn").count(), 2, "{clif}");
+    assert!(!clif.contains("sadd_overflow"), "{clif}");
     assert!(!clif.contains("band"), "{clif}");
 }

@@ -2,7 +2,7 @@
 //! emitter builds once.
 
 use super::*;
-use clojure_ir::{Effects, FunctionBuilder, FunctionId, Representation, Terminator};
+use clojure_ir::{Effects, FunctionAbi, FunctionBuilder, FunctionId, Representation, Terminator};
 
 /// A module whose function 0 is the compiled `reduce` and function 1 a lambda.
 fn module() -> Module {
@@ -60,4 +60,29 @@ fn only_a_capture_free_closure_that_reduce_only_calls_is_built_once() {
     assert!(hidden_callbacks(&module, &captured).is_empty());
     let (escaping, _) = passing(0, true);
     assert!(hidden_callbacks(&module, &escaping).is_empty());
+}
+
+/// A closure passed to the private entry of `reduce` (#512) is built once,
+/// as one passed to its tagged entry is.
+#[test]
+fn a_closure_passed_to_a_private_entry_of_reduce_is_built_once() {
+    let mut module = module();
+    let mut private = module.functions[0].clone();
+    private.name = "clojure_core__reduce.private".to_owned();
+    private.abi = FunctionAbi::Private { of: FunctionId(0) };
+    let private = module.add_function(private);
+    let (mut function, closure) = passing(0, false);
+    for instruction in function
+        .blocks
+        .iter_mut()
+        .flat_map(|block| &mut block.instructions)
+    {
+        if let InstructionKind::Call { callee, .. } = &mut instruction.kind {
+            *callee = private;
+        }
+    }
+    assert_eq!(
+        hidden_callbacks(&module, &function),
+        HashSet::from([closure])
+    );
 }

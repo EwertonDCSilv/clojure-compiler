@@ -235,3 +235,39 @@ fn sorted_map_names_a_key_without_a_value() {
     );
     assert_eq!(native_error("sorted-map", &pairs[..2]), None);
 }
+
+#[test]
+fn long_and_double_cast_to_number_and_bound_the_long_range() {
+    assert_eq!(
+        native_error("double", &[Value::Nil]),
+        cast_to(DOUBLE_VALUE_NPE, Value::Nil)
+    );
+    assert_eq!(
+        native_error("double", &[Value::str("a")]),
+        cast_to(NUMBER, Value::str("a"))
+    );
+    assert_eq!(native_error("double", &[Value::Int(1)]), None);
+    assert_eq!(
+        native_error("long", &[Value::Nil]),
+        cast_to(LONG_VALUE_NPE, Value::Nil)
+    );
+    assert_eq!(native_error("long", &[kw("a")]), cast_to(NUMBER, kw("a")));
+    let out_of_range = |value: Value| match native_error("long", &[value]) {
+        Some(NativeError::Plain { class, message }) => (class, message),
+        other => panic!("expected a plain exception, got {other:?}"),
+    };
+    assert_eq!(
+        out_of_range(Value::Float(1e30)),
+        (
+            ILLEGAL_ARGUMENT,
+            Some("Value out of range for long: 1.0E30".to_owned())
+        )
+    );
+    assert_eq!(
+        out_of_range(Value::Float(f64::INFINITY)),
+        (
+            ILLEGAL_ARGUMENT,
+            Some("Value out of range for long: Infinity".to_owned())
+        )
+    );
+}

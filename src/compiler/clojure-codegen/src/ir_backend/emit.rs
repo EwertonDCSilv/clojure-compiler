@@ -8,15 +8,17 @@
 //! arguments from `argv`. [`super::subset`] has already accepted the
 //! function, so a construct outside the subset here is an internal error.
 
+mod sp_edges;
+
 use super::branch_fusion;
 use super::callbacks;
 use super::calls;
 use super::double;
 use super::runtime;
-use super::scalar::{self, Operand};
+use super::scalar::{self, exact, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
-use crate::inline_double::Division;
+use crate::stack_guard::StackCheck;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
 use clojure_ir::{
@@ -26,9 +28,10 @@ use clojure_ir::{
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, Block, BlockArg, InstBuilder, MemFlagsData, TrapCode};
 use cranelift_module::FuncId;
+use sp_edges::SpEdges;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-/// Emits `function` through `generator` and finalizes it.
+/// Emits and finalizes `function`; returns the stack check it keeps (#1167).
 ///
 /// # Errors
 ///
@@ -39,7 +42,7 @@ pub(super) fn function(
     generator: FnGen<'_>,
     function: &Function,
     module: &Module,
-) -> Result<(), Diagnostics> {
+) -> Result<Option<StackCheck>, Diagnostics> {
     let mut emitter = Emitter {
         generator,
         function,
@@ -50,6 +53,7 @@ pub(super) fn function(
         uses: branch_fusion::use_counts(&function.blocks),
         boxed: clojure_ir::may_be_boxed_numbers(function),
         callbacks: callbacks::hidden_callbacks(module, function),
+        sp_edges: SpEdges::default(),
     };
     let order = reverse_postorder(function);
     let parameters = emitter.generator.begin_checked_entry();
@@ -79,8 +83,7 @@ pub(super) fn function(
         emitter.body(id)?;
     }
     emitter.generator.builder.seal_all_blocks();
-    emitter.generator.finalize_entry();
-    Ok(())
+    Ok(emitter.generator.finalize_entry())
 }
 
 /// The state of the emission of one function.
@@ -103,6 +106,8 @@ struct Emitter<'g, 'f> {
     /// The capture-free closures that a direct call only calls, built once
     /// in the constant cache (#1470).
     callbacks: HashSet<ValueId>,
+    /// The synchronized `gc_sp` each emitted edge carried (#511).
+    sp_edges: SpEdges<CValue>,
 }
 
 impl<'f> Emitter<'_, 'f> {
@@ -124,6 +129,7 @@ impl<'f> Emitter<'_, 'f> {
     fn enter(&mut self, id: BlockId) -> Result<(), Diagnostics> {
         let block = self.cl_block(id)?;
         self.generator.builder.switch_to_block(block);
+        self.inherit_synchronized_sp(id);
         let values = self.generator.builder.block_params(block).to_vec();
         for (parameter, value) in self.ir_block(id)?.parameters.iter().zip(values) {
             self.values.insert(parameter.value, value);
@@ -148,6 +154,7 @@ impl<'f> Emitter<'_, 'f> {
                 self.generator.slow_path_roots.clear();
             }
         }
+        self.record_edges(&block.terminator.successors());
         match fused {
             Some(fusion) => self.fused_branch(&fusion, &block.terminator),
             None => self.terminator(&block.terminator),
@@ -161,22 +168,22 @@ impl<'f> Emitter<'_, 'f> {
         fusion: &branch_fusion::Fusion<'_>,
         terminator: &Terminator,
     ) -> Result<(), Diagnostics> {
-        let (
-            InstructionKind::Binary { op, left, right },
-            Terminator::CondBranch {
-                then_target,
-                then_arguments,
-                else_target,
-                else_arguments,
-                ..
-            },
-        ) = (&fusion.comparison.kind, terminator)
+        let Terminator::CondBranch {
+            then_target,
+            then_arguments,
+            else_target,
+            else_arguments,
+            ..
+        } = terminator
         else {
-            return Err(internal(
-                "fusão de comparação fora de um CondBranch".to_owned(),
-            ));
+            return Err(internal("fusão fora de um CondBranch".to_owned()));
         };
-        let operands = (self.operand(*left)?, self.operand(*right)?);
+        let kind = &fusion.comparison.kind;
+        let operands: Vec<Operand> = kind
+            .operands()
+            .into_iter()
+            .map(|value| self.operand(value))
+            .collect::<Result<_, _>>()?;
         let (then_block, then_values) = self.edge(*then_target, then_arguments)?;
         let (else_block, else_values) = self.edge(*else_target, else_arguments)?;
         let mut then = (then_block, then_values.as_slice());
@@ -184,8 +191,8 @@ impl<'f> Emitter<'_, 'f> {
         if fusion.negated {
             std::mem::swap(&mut then, &mut otherwise);
         }
-        branch_fusion::compare_branch(&mut self.generator, *op, operands, then, otherwise)
-            .ok_or_else(|| internal(format!("{op:?} não é comparação")))?;
+        branch_fusion::branch_on(&mut self.generator, kind, &operands, then, otherwise)
+            .ok_or_else(|| internal(format!("{kind:?} não se funde ao desvio")))?;
         // GC: a fused comparison of proven fixnums has no slow path to
         // store the pending slow-path roots on.
         self.generator.slow_path_roots.clear();
@@ -214,11 +221,11 @@ impl<'f> Emitter<'_, 'f> {
             }
             InstructionKind::Unary { op, value } => {
                 let operand = self.operand(*value)?;
-                scalar::unary(&mut self.generator, *op, operand)
+                scalar::unary(&mut self.generator, *op, operand, exact(instruction))
             }
             InstructionKind::Binary { op, left, right } => {
                 let (left, right) = (self.operand(*left)?, self.operand(*right)?);
-                scalar::binary(&mut self.generator, *op, left, right)
+                scalar::binary(&mut self.generator, *op, (left, right), exact(instruction))
             }
             InstructionKind::RootStore { value, slot } => {
                 let value = self.tagged(*value)?;
@@ -378,34 +385,13 @@ impl<'f> Emitter<'_, 'f> {
                 _ => scalar::tagged(&mut self.generator, operand),
             });
         }
-        // #1172: a cons of tagged values allocates inline, `cljn_cons` being
-        // its slow path; the root plan already treats the call as a safepoint.
-        match (symbol, words.as_slice(), tagged) {
-            ("cljn_cons", [head, tail], true) => {
-                return Ok(self.generator.cons_values(*head, *tail));
-            }
-            // #1181: a division of tagged values, one of which may be a
-            // boxed number, divides doubles inline; one with a statically
-            // double operand follows IEEE 754 (#1473).
-            ("cljn_div", [dividend, divisor], true) => {
-                let division = if arguments.iter().any(|id| self.boxed.contains(id)) {
-                    Division::MayBeDouble
-                } else {
-                    Division::Generic
-                };
-                let quotient = (*dividend, *divisor);
-                return Ok(self.generator.div_values(quotient, division));
-            }
-            (clojure_ir::DIVIDE_DOUBLE, [dividend, divisor], true) => {
-                let quotient = (*dividend, *divisor);
-                return Ok(self.generator.div_values(quotient, Division::StaticDouble));
-            }
-            // #1471: nil is one immediate word, so `nil?` compares inline, as
-            // on the direct path; an unboxed fixnum is never nil.
-            ("cljn_nilp", [value], tagged) => {
-                return Ok(scalar::is_nil(&mut self.generator, *value, tagged));
-            }
-            _ => {}
+        let may_be_double = arguments.iter().any(|id| self.boxed.contains(id));
+        let inline = runtime::Inline {
+            tagged,
+            may_be_double,
+        };
+        if let Some(value) = runtime::inline_call(&mut self.generator, symbol, &words, inline) {
+            return Ok(value);
         }
         let result = runtime::call(&mut self.generator, symbol, &words).map_err(internal)?;
         Ok(result.unwrap_or_else(|| self.generator.konst(NIL)))
@@ -596,11 +582,11 @@ impl<'f> Emitter<'_, 'f> {
             let fixed = i64::from(method.arity.fixed);
             let accepts = builder.ins().icmp_imm_s(condition, argc, fixed);
             builder.ins().brif(accepts, matched, &[], next, &[]);
-            builder.switch_to_block(matched);
+            self.enter_chain_block(matched);
             let arguments = self.method_arguments(method, argc, argv);
             self.release_argv(method, (argc, argv));
             self.generator.builder.ins().jump(target, &arguments);
-            self.generator.builder.switch_to_block(next);
+            self.enter_chain_block(next);
         }
         self.generator.gen_arity_error(&self.function.name, argc);
         // INVARIANT: the arity error never returns; leaving the frame keeps

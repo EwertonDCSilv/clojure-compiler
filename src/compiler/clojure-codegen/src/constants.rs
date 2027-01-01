@@ -56,6 +56,9 @@ pub(crate) const STR_DATA: i32 = 24;
 pub(crate) const STR_UNITS_ASCII: i64 = 0x4000_0000;
 /// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
 pub(crate) const T_HOST: i64 = 28;
+/// Object type tag of a boxed double, tested by inline double unboxing and
+/// the IR's double type test (#1529). ABI: `T_FLOAT` in runtime/00_types.c.
+pub(crate) const T_FLOAT: i64 = 23;
 
 /// The object type tags an inline type-test primitive accepts, or `None` for a
 /// primitive that is not one (#484). ABI: `map?` accepts the types of
@@ -75,6 +78,10 @@ pub(crate) fn ir_type_test_tags(kind: clojure_ir::TypeTestKind) -> &'static [i64
         clojure_ir::TypeTestKind::PersistentVector => &[T_VEC],
         clojure_ir::TypeTestKind::HostObject => &[T_HOST],
         clojure_ir::TypeTestKind::Map => &MAP_TYPES,
+        clojure_ir::TypeTestKind::Double => &[T_FLOAT],
+        // INVARIANT: `scalar::type_test` tests the tag bit of a fixnum test
+        // and never asks for its object types.
+        clojure_ir::TypeTestKind::Fixnum => &[],
     }
 }
 /// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
@@ -100,6 +107,30 @@ pub(crate) const PV_TAILLEN: i32 = 48;
 /// Byte offset of `VNode.slots`: the 16-byte object header followed by the 8-byte
 /// `edit` ownership token.
 pub(crate) const VNODE_SLOTS: i32 = 24;
+/// Object type tag of a record (`Record`), read by the inline keyword read of
+/// `(:k r)` (#1168). ABI: `T_RECORD` in runtime/00_types.c.
+pub(crate) const T_RECORD: i64 = 8;
+/// Byte offset of `Record.keys`, the vector of the declared field keywords,
+/// or nil for a record without fields.
+///
+/// ABI: the `REC_*` offsets match the `Record` layout in runtime/00_types.c,
+/// checked there by `_Static_assert` (#1168).
+pub(crate) const REC_KEYS: i32 = 32;
+/// Byte offset of `Record.n`, the number of declared fields.
+pub(crate) const REC_N: i32 = 48;
+/// Byte offset of `Record.vals`, the declared field values, in the order of
+/// the keys.
+pub(crate) const REC_VALS: i32 = 56;
+/// Object type tag of an array map (`Map`), read by the inline keyword read
+/// of `(:k m)` (#1168). ABI: `T_MAP` in runtime/00_types.c.
+pub(crate) const T_MAP: i64 = 6;
+/// Byte offset of `Map.n`, the number of entries of an array map.
+///
+/// ABI: the `MAP_*` offsets match the `Map` layout in runtime/00_types.c,
+/// checked there by `_Static_assert` (#1168).
+pub(crate) const MAP_N: i32 = 16;
+/// Byte offset of `Map.kv`, the key-value pairs of an array map, in order.
+pub(crate) const MAP_KV: i32 = 32;
 /// Smallest fixnum payload, `-2^62`. Inline arithmetic falls back to the runtime
 /// when a result leaves `FIX_MIN..=FIX_MAX`. ABI: `FIXNUM_MIN` in runtime/00_types.c.
 pub(crate) const FIX_MIN: i64 = -(1 << 62);

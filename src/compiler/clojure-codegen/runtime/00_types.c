@@ -251,12 +251,19 @@ _Static_assert(offsetof(Fn, code) == 16, "inline Fn.code offset");
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
 typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
+/* ABI: the inline keyword read of `(:k m)` (#1168) reads `n` and `kv` at the
+ * `MAP_*` offsets of clojure-codegen/src/constants.rs. */
+_Static_assert(offsetof(Map, n) == 16 && offsetof(Map, kv) == 32, "inline array-map layout");
 /* defrecord (ADR-0036): `vals[i]` holds declared field `keys[i]`, where `keys`
  * is the vector of the field keywords, shared by the records of one site, or NIL
  * when `n` is 0. `map` holds the extension entries `assoc` adds, NIL when there
  * are none. INVARIANT: no extension key is a declared field; `meta` is the
  * record's metadata or NIL. */
 typedef struct { Obj h; Value type_name; Value map; Value keys; Value meta; int64_t n; Value vals[]; } Record;
+/* ABI: the inline keyword read of `(:k r)` (#1168) reads `keys`, `n` and `vals`
+ * at the `REC_*` offsets of clojure-codegen/src/constants.rs. */
+_Static_assert(offsetof(Record, keys) == 32 && offsetof(Record, n) == 48 && offsetof(Record, vals) == 56,
+               "inline record field layout");
 /* Large map HAMT: HMap owns count/root, MNode is bitmap-indexed, and MColl is a
  * same-hash collision node. Maps promote after MAP_ARRAY_MAX pairs. */
 #define MAP_ARRAY_MAX 8
@@ -314,10 +321,21 @@ typedef struct { Obj h; Value unscaled; int32_t scale; } BigDec; /* T_BIGDEC */
  * sweep frees `buf`. */
 typedef struct { Obj h; char *buf; size_t len; size_t cap; int64_t units; int64_t capacity; } StrBuilder; /* T_SBUILDER */
 /* Instance of a registered host class without its own runtime type (#325): the
- * class name symbol and HOST_SLOTS Values whose meaning the compiled core assigns
- * per class. GC: `cls` and every slot are edges. */
+ * class name symbol and at least HOST_SLOTS Values whose meaning the compiled
+ * core assigns per class. A deftype instance holds one slot per field (#1387),
+ * so it may have more; `h.hash` then holds the slot count, and 0 means
+ * HOST_SLOTS (host_slot_count). GC: `cls` and every slot are edges. */
 #define HOST_SLOTS 4
-typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_HOST */
+/* The most slots cljn_host_object_new gives an instance (#1387). */
+#define HOST_MAX_SLOTS 1024
+typedef struct { Obj h; Value cls; Value slots[]; } HostObject; /* T_HOST */
+/* Bytes of a host object with `n` slots. */
+#define HOST_OBJECT_BYTES(n) (sizeof(HostObject) + (size_t)(n) * sizeof(Value))
+/* The slot count of host object `o`: HOST_SLOTS, or the larger count of a
+ * deftype instance kept in `h.hash` (#1387). Pure. */
+static inline uint32_t host_slot_count(const HostObject *o) {
+    return o->h.hash > HOST_SLOTS ? o->h.hash : HOST_SLOTS;
+}
 /* JVM object handle (ADR-0024, #459): owns one opaque JNI global reference.
  * GC leaf; the sweep releases the reference through jvm_hooks.release. Only a
  * program built with --jvm-interop links the bridge fragment (jvm_bridge.c),

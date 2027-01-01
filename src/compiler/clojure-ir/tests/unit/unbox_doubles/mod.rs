@@ -2,6 +2,7 @@
 //! become unboxed doubles, where their boxes go, and which stay tagged.
 
 use super::*;
+use crate::double_flow::DOUBLE_OF;
 use crate::{verify_function, Arity, ConstId, FunctionBuilder, MethodEntry, VerifyOptions};
 
 /// Effects of a checked operation, whose slow path may allocate and throw.
@@ -331,4 +332,126 @@ fn a_function_with_exception_regions_is_left_unchanged() {
     let before = function.clone();
     assert_eq!(unbox_doubles(&mut function, &pool()), 0);
     assert_eq!(function, before);
+}
+
+/// Appends `(double value)`, the coercion of a `^double` hint (#1530).
+fn double_of(builder: &mut FunctionBuilder, value: ValueId) -> ValueId {
+    builder.append(
+        InstructionKind::RuntimeCall {
+            symbol: DOUBLE_OF.into(),
+            arguments: vec![value],
+        },
+        Representation::UnknownTagged,
+        CHECKED,
+        None,
+    )
+}
+
+/// The kinds of the instructions of block `id` of `function`.
+fn kinds(function: &Function, id: usize) -> Vec<&InstructionKind> {
+    function.blocks[id]
+        .instructions
+        .iter()
+        .map(|i| &i.kind)
+        .collect()
+}
+
+#[test]
+fn a_coerced_double_used_only_as_a_double_converts_once_without_its_call() {
+    // `(let [d (double c)] (< (* d d) 1))`: the call is gone and `d` is the
+    // unboxed conversion of `c`, which throws as `double` does.
+    let (function, _) = unboxed(generic(|builder, c| {
+        let d = double_of(builder, c);
+        let square = binary(builder, BinaryOp::Mul, (d, d));
+        let one = fixnum(builder, 1);
+        let compared = binary(builder, BinaryOp::LessThan, (square, one));
+        builder.terminate(Terminator::Return(compared));
+    }));
+    let kinds = kinds(&function, 1);
+    assert!(
+        matches!(
+            kinds[..],
+            [
+                InstructionKind::DoubleUnbox {
+                    op: NumberOperator::Double,
+                    ..
+                },
+                InstructionKind::DoubleArith {
+                    op: DoubleOp::Mul,
+                    ..
+                },
+                InstructionKind::Constant(Constant::Fixnum(1)),
+                InstructionKind::DoubleUnbox {
+                    op: NumberOperator::LessThan,
+                    ..
+                },
+                InstructionKind::DoubleCompare { .. },
+            ]
+        ),
+        "{kinds:?}"
+    );
+    assert!(box_blocks(&function).is_empty());
+}
+
+#[test]
+fn a_coerced_double_that_escapes_keeps_its_call_and_allocates_no_box() {
+    // `(let [d (double c)] (print d) (* d 0.0))`: `double` returns a double
+    // unchanged, so the escaping use keeps its result; the product reads an
+    // unboxed copy of it.
+    let (function, _) = unboxed(generic(|builder, c| {
+        let d = double_of(builder, c);
+        print(builder, d);
+        let zero = load(builder, 0);
+        let product = binary(builder, BinaryOp::Mul, (d, zero));
+        builder.terminate(Terminator::Return(product));
+    }));
+    let kinds = kinds(&function, 1);
+    let call = function.blocks[1].instructions[0].result;
+    assert!(
+        matches!(
+            kinds[..],
+            [
+                InstructionKind::RuntimeCall { .. },
+                InstructionKind::DoubleUnbox {
+                    op: NumberOperator::Double,
+                    value,
+                },
+                InstructionKind::RuntimeCall { .. },
+                InstructionKind::Constant(Constant::Double(0)),
+                InstructionKind::DoubleArith { .. },
+                InstructionKind::DoubleBox(_),
+            ] if Some(*value) == call
+        ),
+        "{kinds:?}"
+    );
+}
+
+#[test]
+fn a_coerced_loop_input_is_converted_before_the_loop() {
+    // mandel_loop with `c` coerced first: the `+` in the body reads the
+    // unboxed conversion, so the loop converts nothing.
+    let (function, _) = unboxed(generic(|builder, c| {
+        let d = double_of(builder, c);
+        let zero = load(builder, 0);
+        let header = builder.create_block(&[Representation::UnknownTagged]);
+        builder.terminate(Terminator::Branch {
+            target: header,
+            arguments: vec![zero],
+        });
+        builder.switch_to_block(header);
+        let x = builder.parameters(header)[0];
+        let next = binary(builder, BinaryOp::Add, (x, d));
+        builder.terminate(Terminator::Branch {
+            target: header,
+            arguments: vec![next],
+        });
+    }));
+    assert!(
+        kinds(&function, 2)
+            .iter()
+            .all(|kind| !matches!(kind, InstructionKind::DoubleUnbox { .. })),
+        "{:?}",
+        kinds(&function, 2)
+    );
+    assert!(allocations(&function).iter().all(|(block, _)| *block == 1));
 }

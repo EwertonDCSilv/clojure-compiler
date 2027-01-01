@@ -57,6 +57,7 @@ mod emit;
 mod roots;
 mod runtime;
 mod scalar;
+mod stack_checks;
 mod subset;
 
 use crate::constants::define_strings;
@@ -75,6 +76,7 @@ use cranelift_codegen::{isa, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{default_libcall_names, DataId, FuncId, Linkage, Module as _};
 use cranelift_object::{ObjectBuilder, ObjectModule};
+use stack_checks::Body;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use target_lexicon::Triple;
@@ -124,7 +126,12 @@ pub fn compile_ir_program(
     compile(module, options, true)
 }
 
-/// Compiles `module`, with the process entry when `process` holds.
+/// Compiles `module`, with the process entry when `process` holds. The
+/// direct calls of small leaves first get the leaves' bodies
+/// ([`clojure_ir::inline_leaf_calls`], #515), and the module then gets the
+/// private entries of its directly called functions
+/// ([`clojure_ir::add_private_entries`], #512), which its direct calls of
+/// their arity reach without `argc` and `argv`.
 fn compile(
     module: &Module,
     options: CodegenOptions,
@@ -132,6 +139,10 @@ fn compile(
 ) -> Result<IrObject, Diagnostics> {
     verify_module(module, VerifyOptions::default())
         .map_err(|error| single(format!("IR inválida: {error}")))?;
+    let mut module = module.clone();
+    let inlined = clojure_ir::inline_leaf_calls(&mut module);
+    clojure_ir::add_private_entries(&mut module);
+    let module = &module;
     let planned = check_subset(module)?;
     let mut object = object_module(options)?;
     let symbols: Vec<String> = (0..module.functions.len())
@@ -143,16 +154,25 @@ fn compile(
     let strings = define_strings(&mut object, texts(module))?;
     let functions = function_entries(&planned, &ids);
     let sites = ConstSites::default();
+    let shared = Shared {
+        runtime: &runtime,
+        strings: &strings,
+        functions: &functions,
+        sites: &sites,
+        module,
+    };
     let mut emitted = Emitted::default();
-    for (index, function) in planned.iter().enumerate() {
-        let shared = Shared {
-            runtime: &runtime,
-            strings: &strings,
-            functions: &functions,
-            sites: &sites,
-            module,
-        };
-        let clif = define_function(&mut object, function, ids[index], shared, &mut emitted)?;
+    emitted.stats.borrow_mut().inlined_calls = inlined as u64;
+    let mut bodies = planned
+        .iter()
+        .zip(&ids)
+        .map(|(function, &id)| emit_function(&mut object, function, id, shared, &emitted))
+        .collect::<Result<Vec<_>, _>>()?;
+    let quiet = stack_checks::quiet_runtime(&object, &runtime);
+    stack_checks::remove_bounded_checks(&mut bodies, &ids, &quiet);
+    for (index, body) in bodies.iter_mut().enumerate() {
+        let name = &planned[index].name;
+        let clif = define_body(&mut object, ids[index], name, body, &mut emitted)?;
         emitted.clif.push((symbols[index].clone(), clif));
     }
     if let Some(main) = module.main.filter(|_| process) {
@@ -297,7 +317,9 @@ struct Emitted {
 /// Every function of `module` with its root plan, or a diagnostic for each
 /// function outside the subset. Each function first gets its
 /// [`Function::argv_callees`] from the module, so the plan gives no slot to
-/// an argument that the generic call's `argv` roots (#1464), and its
+/// an argument that the generic call's `argv` roots (#1464), its
+/// [`Function::private_callees`], so it gives none to an argument that dies
+/// at a call of a private entry, which roots its parameters (#512), and its
 /// [`Function::own_id`], so the plan knows a call of itself (#1514).
 fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
@@ -306,6 +328,7 @@ fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     for (index, function) in (0u32..).zip(&module.functions) {
         let mut function = function.clone();
         function.argv_callees = module.argv_callees(&function);
+        function.private_callees = module.private_callees(&function);
         function.own_id = Some(FunctionId(index));
         match subset::check(&function, &module.constants, &factories) {
             Ok(function) => planned.push(function),
@@ -403,14 +426,15 @@ fn signature(
     signature
 }
 
-/// Emits and defines `function` as `id`; returns its CLIF text.
-fn define_function(
+/// Emits `function` as `id` without defining it, so that
+/// [`stack_checks::remove_bounded_checks`] can still drop its stack check.
+fn emit_function(
     object: &mut ObjectModule,
     function: &Function,
     id: FuncId,
     shared: Shared<'_>,
-    emitted: &mut Emitted,
-) -> Result<String, Diagnostics> {
+    emitted: &Emitted,
+) -> Result<Body, Diagnostics> {
     let pointer = object.target_config().pointer_type();
     let mut context = Context::new();
     context.func.signature = object
@@ -433,9 +457,29 @@ fn define_function(
         false,
         &emitted.stats,
     );
-    emit::function(generator, function, shared.module)?;
-    let clif = context.func.display().to_string();
-    runtime_imports::define(object, id, &mut context, &mut emitted.imports)
-        .map_err(|error| single(format!("define_function {}: {error}", function.name)))?;
+    if let FunctionAbi::Private { .. } = function.abi {
+        emitted.stats.borrow_mut().specialized_entries += 1;
+    }
+    let check = emit::function(generator, function, shared.module)?;
+    let private = matches!(function.abi, FunctionAbi::Private { .. });
+    Ok(Body {
+        context,
+        check,
+        private,
+    })
+}
+
+/// Defines the emitted `body` of the function `name` as `id`; returns its
+/// CLIF text.
+fn define_body(
+    object: &mut ObjectModule,
+    id: FuncId,
+    name: &str,
+    body: &mut Body,
+    emitted: &mut Emitted,
+) -> Result<String, Diagnostics> {
+    let clif = body.context.func.display().to_string();
+    runtime_imports::define(object, id, &mut body.context, &mut emitted.imports)
+        .map_err(|error| single(format!("define_function {name}: {error}")))?;
     Ok(clif)
 }

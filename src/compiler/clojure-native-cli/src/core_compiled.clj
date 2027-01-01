@@ -2207,7 +2207,7 @@
   receiver hint. Throws :unsupported-host-call on a mismatched class."
   [receiver class-name index]
   (if (= class-name (__cljn-host-object-class receiver))
-    (nth (__cljn-host-object-slot receiver 0) index)
+    (__cljn-host-object-slot receiver index)
     (host-unsupported "campo de deftype" receiver)))
 
 (defn __cljn-host-length-0

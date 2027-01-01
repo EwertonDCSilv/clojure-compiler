@@ -187,6 +187,12 @@ pub enum TypeTestKind {
     HostObject,
     /// A map or a record (`map?`).
     Map,
+    /// A fixnum, which only loop versioning emits (#1164): a tag-bit test,
+    /// no object type.
+    Fixnum,
+    /// A boxed double, which only the versioning of loops on their unboxed
+    /// invariants emits (#1529): the pointer guard and the `T_FLOAT` type.
+    Double,
 }
 
 /// The most items of a [`InstructionKind::VectorOf`]: the width of the tail
@@ -749,6 +755,10 @@ pub struct Function {
     /// Empty, every direct call is planned as one to a private entry
     /// (ADR-0015), whose words nothing roots.
     pub argv_callees: BTreeSet<FunctionId>,
+    /// Direct callees with a private entry, from [`crate::Module::private_callees`]
+    /// (#512): each roots its own parameters, so root planning gives no slot to
+    /// an argument of a `Call` of one of them that dies at the call.
+    pub private_callees: BTreeSet<FunctionId>,
     /// Whether the generic entry stores nil in `argv` once it has bound the
     /// arguments (#1510), as [`crate::plan_roots`] decides: no value the
     /// caller roots through `argv` is live at a safepoint, and some safepoint

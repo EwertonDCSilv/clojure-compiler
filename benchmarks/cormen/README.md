@@ -89,6 +89,12 @@ benchmarks/cormen/compare-ir.sh \
   --report target/adr15-ir-ab-report.md
 ```
 
+`--opt-level speed` (ou `speed-and-size`) mede os dois lados no mesmo nível do
+Cranelift; o padrão `none` continua sendo o gate primário. Antes de medir, o script
+confere a configuração efetiva que cada compilador informa em
+`--print-build-config` e recusa a comparação quando ela diverge do pedido, ou quando
+os lados diferem em pipeline, nível do Cranelift ou emulação do host.
+
 O primeiro resultado completo da ADR-0015 foi rejeitado: 1,0066 wall e 1,0054 CPU no
 agregado, em vez do ganho mínimo de 3%, e estimativas pontuais medianas acima do teto
 por caso. O experimento não foi incorporado a `safe`.

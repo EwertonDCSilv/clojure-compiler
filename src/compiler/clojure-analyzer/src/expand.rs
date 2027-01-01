@@ -10,7 +10,8 @@
 //! the inline methods of records, types, extensions and (through the shared `reify` expander) `reify` with vector or map binding
 //! patterns are rewritten by [`clojure_expand::destructure`] (#1350); without patterns they
 //! remain intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
-//! [`clojure_expand::macros::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
+//! [`clojure_expand::macros::fn_conditions`]; after the patterns, the `^long`/`^double`
+//! hints of their methods become explicit coercions ([`clojure_expand::prim_hints`], #1530). `proxy` of a ThreadLocal is rewritten by
 //! [`clojure_expand::macros::proxy`] (#899), and `time`, `memfn`, `locking` and `with-redefs` by
 //! [`clojure_expand::macros::host_macros`] (#999). Other special forms are kept, and quoted data
 //! is never traversed.
@@ -239,7 +240,9 @@ impl Expander {
         let destructured = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),
-            "fn" | "defn" | "defn-" => destructure::expand_fn(name, args, span, &mut gensym),
+            "fn" | "defn" | "defn-" => {
+                clojure_expand::prim_hints::expand_methods(name, args, span, &mut gensym)
+            }
             "defmethod" => destructure::expand_defmethod(args, span, &mut gensym),
             "defrecord" | "deftype" | "extend-type" | "extend-protocol" => {
                 destructure::expand_inline_methods(name, args, span, &mut gensym)

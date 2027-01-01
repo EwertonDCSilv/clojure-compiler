@@ -52,6 +52,18 @@ exit 1
 """
 
 
+def without_repository_variables():
+    """The environment without the variables that bind Git to one repository.
+
+    Git exports `GIT_DIR` and its siblings to hooks; `git -C` does not
+    override them, so a command meant for a scratch repository would act on
+    the one the hook runs for.
+    """
+    names = subprocess.run(["git", "rev-parse", "--local-env-vars"],
+                           capture_output=True, text=True, check=True).stdout.split()
+    return {name: value for name, value in os.environ.items() if name not in names}
+
+
 def executable(path, text):
     """Writes the executable script `text` at `path` and returns the path."""
     path.write_text(text)
@@ -76,12 +88,14 @@ class BuildConfig(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args):
-        subprocess.run(["git", "-C", str(self.repo), *args], check=True)
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True,
+                       env=without_repository_variables())
 
     def helper(self, command):
         """The output of `command` run in bash after sourcing the helper."""
         result = subprocess.run(["bash", "-c", f'source "{HELPER}"; {command}'],
-                                capture_output=True, text=True, check=True)
+                                capture_output=True, text=True, check=True,
+                                env=without_repository_variables())
         return result.stdout
 
     def test_a_wrapper_flag_shows_up_in_the_lines_and_the_summary(self):
@@ -125,6 +139,49 @@ class BuildConfig(unittest.TestCase):
         self.assertIn("ir_pipeline=integral\n", metadata)
         self.assertIn("arguments=--print-build-config --ir-opt none "
                       "--ir-pipeline integral\n", metadata)
+
+
+class InsideAGitHook(unittest.TestCase):
+    """The contracts hold when a Git hook exports `GIT_DIR` (#1525).
+
+    `pre-push` runs these tests with the variables that point Git at the
+    repository being pushed. A sentinel repository stands in for it: the
+    tests must pass and leave its `HEAD` where it was.
+    """
+
+    def test_the_contracts_ignore_the_repository_of_the_hook(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sentinel = Path(tmp)
+            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True,
+                           env=without_repository_variables())
+            subprocess.run(["git", "-C", tmp, "-c", "user.name=s",
+                            "-c", "user.email=s@example.invalid",
+                            "commit", "-q", "--allow-empty", "-m", "sentinel"],
+                           check=True, env=without_repository_variables())
+            head = sentinel_head(sentinel)
+            hook = {"GIT_DIR": str(sentinel / ".git"), "GIT_WORK_TREE": tmp}
+            saved = {name: os.environ.get(name) for name in hook}
+            os.environ.update(hook)
+            try:
+                with open(os.devnull, "w", encoding="utf-8") as quiet:
+                    result = unittest.TextTestRunner(stream=quiet).run(
+                        unittest.defaultTestLoader.loadTestsFromTestCase(BuildConfig))
+            finally:
+                for name, value in saved.items():
+                    if value is None:
+                        os.environ.pop(name, None)
+                    else:
+                        os.environ[name] = value
+            self.assertTrue(result.wasSuccessful(),
+                            [str(test) for test, _ in result.failures + result.errors])
+            self.assertEqual(sentinel_head(sentinel), head)
+
+
+def sentinel_head(repository):
+    """The commit at `HEAD` of `repository`, read without the hook's variables."""
+    return subprocess.run(["git", "-C", str(repository), "rev-parse", "HEAD"],
+                          capture_output=True, text=True, check=True,
+                          env=without_repository_variables()).stdout
 
 
 if __name__ == "__main__":

@@ -43,11 +43,11 @@ forms, so those show `-` there. Both engines lower the interop forms with
 
 | JVM kind | Names | Bootstrap | AOT | Both | Bootstrap only | AOT only | Neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fn` | 551 | 233 | 370 | 215 | 18 | 155 | 163 |
+| `fn` | 551 | 234 | 370 | 216 | 18 | 154 | 163 |
 | `macro` | 79 | 55 | 48 | 43 | 12 | 5 | 19 |
 | `special` | 23 | 14 | 22 | 14 | 0 | 8 | 1 |
 | `var` | 49 | 9 | 11 | 4 | 5 | 7 | 33 |
-| **all** | 702 | 311 | 451 | 276 | 35 | 175 | 216 |
+| **all** | 702 | 312 | 451 | 277 | 35 | 174 | 216 |
 
 ## Names
 
@@ -676,7 +676,7 @@ forms, so those show `-` there. Both engines lower the interop forms with
 | `unchecked-inc` | fn | value | primitive |
 | `unchecked-inc-int` | fn | value | core |
 | `unchecked-int` | fn | - | primitive |
-| `unchecked-long` | fn | - | primitive |
+| `unchecked-long` | fn | value | primitive |
 | `unchecked-multiply` | fn | value | core |
 | `unchecked-multiply-int` | fn | - | core |
 | `unchecked-negate` | fn | value | core |

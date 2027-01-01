@@ -24,6 +24,7 @@ pub fn verify_module(module: &Module, options: VerifyOptions) -> Result<(), Veri
         verify_function(function, options).map_err(prefixed)?;
         verify_abi(module, FunctionId(index as u32), function).map_err(prefixed)?;
         verify_argv_callees(module, function).map_err(prefixed)?;
+        verify_private_callees(module, function).map_err(prefixed)?;
         verify_references(module, function).map_err(prefixed)?;
     }
     Ok(())
@@ -103,6 +104,21 @@ fn verify_argv_callees(module: &Module, function: &Function) -> Result<(), Verif
         if callee(module, id)?.abi != FunctionAbi::Tagged {
             return Err(VerifyError::new(format!(
                 "f{} em argv_callees não tem entrada tagged",
+                id.0
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that every callee in [`Function::private_callees`] has a private
+/// entry (#512): an argument of a call of a generic entry that dies at the
+/// call is rooted by `argv` only while [`Function::argv_callees`] lists it.
+fn verify_private_callees(module: &Module, function: &Function) -> Result<(), VerifyError> {
+    for &id in &function.private_callees {
+        if callee(module, id)?.abi == FunctionAbi::Tagged {
+            return Err(VerifyError::new(format!(
+                "f{} em private_callees não tem entrada privada",
                 id.0
             )));
         }

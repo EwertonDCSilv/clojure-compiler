@@ -118,10 +118,11 @@ Value cljn_div_double(Value a, Value b) {
     double dividend = num_to_double(a, "/");
     return mk_float(dividend / num_to_double(b, "/"));
 }
-/* The operators that cljn_number_double_bits names in its exception, by code.
+/* The operators that cljn_number_double_bits names in its exception, by code;
+ * "double" converts as cljn_double does (#1530).
  * ABI: indexed by NumberOperator::abi_code in clojure-ir/src/double_op.rs. */
 static const char *const number_operators[] = {
-    "+", "-", "*", "/", "inc", "dec", "<", "<=", ">", ">=",
+    "+", "-", "*", "/", "inc", "dec", "<", "<=", ">", ">=", "double",
 };
 /* The IEEE-754 bits of the number `v` as a double (#1488), converted as
  * num_to_double converts it for the arithmetic of a double operand; a non-number

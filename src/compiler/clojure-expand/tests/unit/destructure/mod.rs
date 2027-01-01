@@ -197,6 +197,24 @@ fn expansions_without_patterns_or_with_malformed_bindings_return_none() {
 }
 
 #[test]
+fn a_destructured_parameter_vector_keeps_its_return_tag() {
+    // The primitive-hint rewrite reads the tag after destructuring (#1530).
+    let mut gensym = |prefix: &str| format!("g_{prefix}");
+    let span = form("x").span;
+    let expanded = expand_fn("fn", &items("(^long [[a] b] a)"), span, &mut gensym)
+        .unwrap()
+        .expect("a pattern parameter is rewritten");
+    assert!(
+        expanded
+            .node
+            .to_string()
+            .starts_with("(clojure.core/fn ^long [g_p__ b] "),
+        "{}",
+        expanded.node
+    );
+}
+
+#[test]
 fn a_destructured_fn_keeps_its_head_qualified_through_clojure_core() {
     // A namespace that excludes `fn` from clojure.core, as schema.core does,
     // still writes `(clojure.core/fn [[a b]] ...)` (#1349).

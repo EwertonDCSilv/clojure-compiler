@@ -207,6 +207,7 @@ impl FunctionBuilder {
             representations: self.representations,
             root_slots: BTreeMap::new(),
             argv_callees: BTreeSet::new(),
+            private_callees: BTreeSet::new(),
             releases_argv: false,
             own_id: None,
             span: self.span,

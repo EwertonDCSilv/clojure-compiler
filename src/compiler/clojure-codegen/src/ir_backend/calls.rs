@@ -100,6 +100,9 @@ pub(super) fn inline(
         }
         (InlineOp::Count, [value]) => generator.count_values(*value),
         (InlineOp::Nth, [coll, idx]) => generator.nth_values(*coll, *idx),
+        (InlineOp::VectorNth { proven_index }, [coll, idx]) => {
+            generator.proven_vector_nth_values(*coll, *idx, proven_index)
+        }
         (InlineOp::IsZero, [value]) => generator.zero_values(*value),
         _ => return None,
     })
@@ -130,6 +133,7 @@ pub(super) fn vector_of(generator: &mut FnGen<'_>, items: &[CValue]) -> CValue {
 /// GC: a private entry has no `argv`; the call is a safepoint, so the root
 /// plan keeps each heap argument in a frame slot across it.
 pub(super) fn private(generator: &mut FnGen<'_>, callee: FuncId, words: &[CValue]) -> CValue {
+    generator.stats.borrow_mut().specialized_direct_calls += 1;
     let function = generator.func_ref(callee);
     generator.flush_sp();
     let call = generator.builder.ins().call(function, words);

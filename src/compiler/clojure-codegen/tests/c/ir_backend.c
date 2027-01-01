@@ -36,6 +36,8 @@ Value cljn_sorted_map_empty(void);
 Value cljn_kw(const char *p, long len);
 Value cljn_make_record(Value type_name, Value map);
 Value cljn_vectorp(Value x);
+Value cljn_double(Value x);
+Value cljn_floatp(Value x);
 
 Value ir_add(Value self, int64_t argc, Value *argv);
 Value ir_mul(Value self, int64_t argc, Value *argv);
@@ -46,6 +48,7 @@ Value ir_max(Value self, int64_t argc, Value *argv);
 Value ir_vectorp(Value self, int64_t argc, Value *argv);
 Value ir_hostp(Value self, int64_t argc, Value *argv);
 Value ir_mapp(Value self, int64_t argc, Value *argv);
+Value ir_doublep(Value self, int64_t argc, Value *argv);
 Value ir_spread(Value self, int64_t argc, Value *argv);
 Value ir_climb(Value self, int64_t argc, Value *argv);
 
@@ -117,10 +120,10 @@ static int test_loop(void) {
 }
 
 /* Writes to `values` the heap values of the type tests: the four map types of
- * `cljn_mapp` (array, hash, sorted, record), a vector, and a host object.
- * GC: each is rooted in slots 0..5 of the caller's open frame at `base`
- * before the next allocation. */
-enum { TYPE_VALUES = 6 };
+ * `cljn_mapp` (array, hash, sorted, record), a vector, a host object, and a
+ * boxed double. GC: each is rooted in slots 0..6 of the caller's open frame
+ * at `base` before the next allocation. */
+enum { TYPE_VALUES = 7 };
 static void type_values(Value base, Value *values) {
     Value map = cljn_map_alloc(MK_FIX(0));
     cljn_gc_set(base + 0, map);
@@ -142,16 +145,18 @@ static void type_values(Value base, Value *values) {
     cljn_gc_set(base + 5, cls);
     Value host = cljn_host_object_new(cls, vector);
     cljn_gc_set(base + 5, host);
-    Value all[TYPE_VALUES] = {map, hash, sorted, record, vector, host};
+    Value dbl = cljn_double(MK_FIX(3));
+    cljn_gc_set(base + 6, dbl);
+    Value all[TYPE_VALUES] = {map, hash, sorted, record, vector, host, dbl};
     for (int i = 0; i < TYPE_VALUES; i++) {
         values[i] = all[i];
     }
 }
 
-/* The inline type tests on every map type, a vector, a host object, nil, and
- * a fixnum: each accepts only its own types, and `map?` and the vector test
- * agree with `cljn_mapp` and `cljn_vectorp`, as the direct path's inline tests
- * do. The heap values stay rooted in one frame for the whole test. */
+/* The inline type tests on every map type, a vector, a host object, a boxed
+ * double, nil, and a fixnum: each accepts only its own types, and `map?`, the
+ * vector test and the double test (#1529) agree with `cljn_mapp`,
+ * `cljn_vectorp` and `cljn_floatp`, as the direct path's inline tests do. The heap values stay rooted in one frame for the whole test. */
 static int test_type_tests(void) {
     Value base = cljn_gc_enter(TYPE_VALUES);
     Value values[TYPE_VALUES + 2];
@@ -165,6 +170,8 @@ static int test_type_tests(void) {
         CHECK(call1(ir_hostp, values[i]) == (i == 5 ? TRUEV : FALSEV));
         CHECK(call1(ir_mapp, values[i]) == cljn_mapp(values[i]));
         CHECK(call1(ir_vectorp, values[i]) == cljn_vectorp(values[i]));
+        CHECK(call1(ir_doublep, values[i]) == (i == 6 ? TRUEV : FALSEV));
+        CHECK(call1(ir_doublep, values[i]) == cljn_floatp(values[i]));
     }
     cljn_gc_leave(base);
     return 0;
