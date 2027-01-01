@@ -242,7 +242,9 @@ pub(crate) fn safepoints(
 
 /// The operands of `kind` that need no root slot at its safepoint, because
 /// the final lowering roots them for the call itself (#1464): the arguments
-/// of a `Call` of a generic entry of [`Function::argv_callees`], the callee
+/// of a `Call` of a generic entry of [`Function::argv_callees`] or of a
+/// private entry of [`Function::private_callees`], which roots each
+/// parameter it needs before its first safepoint (#512), the callee
 /// and the arguments of `CallValue`, and the items of `VectorOf`, which it
 /// pushes on the shadow stack, and the callee, the fixed arguments and the
 /// sequence of `Apply`. The lowering pushes the first two and passes the
@@ -255,7 +257,10 @@ pub(crate) fn safepoints(
 /// keep the whole realized seq alive while the callee runs.
 pub(crate) fn call_rooted_operands(function: &Function, kind: &InstructionKind) -> Vec<ValueId> {
     match kind {
-        InstructionKind::Call { callee, arguments } if function.argv_callees.contains(callee) => {
+        InstructionKind::Call { callee, arguments }
+            if function.argv_callees.contains(callee)
+                || function.private_callees.contains(callee) =>
+        {
             arguments.clone()
         }
         InstructionKind::CallValue { callee, arguments } => std::iter::once(*callee)

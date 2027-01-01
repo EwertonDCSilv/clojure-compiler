@@ -14,8 +14,8 @@ mod ir_support;
 
 use clojure_codegen::{compile_ir_module, CodegenOptions};
 use clojure_ir::{
-    Effects, Function, FunctionBuilder, FunctionId, InstructionKind, Module, Representation,
-    Terminator, ValueId,
+    Arity, Effects, Function, FunctionBuilder, FunctionId, InstructionKind, MethodEntry, Module,
+    Representation, Terminator, ValueId,
 };
 use ir_support::{fixnum, function, module};
 
@@ -29,7 +29,9 @@ const CALL: Effects = Effects::READS_STATE
 
 /// `(fn [] 1)`, the function the tested bodies call without arguments.
 const ZERO: FunctionId = FunctionId(0);
-/// `(fn [x] x)`, called with one argument, which is pushed.
+/// `(fn one [x] one)`, called with one argument, which is pushed: a
+/// function that reads its `self` keeps the generic entry, which takes its
+/// arguments in `argv` (#512).
 const ONE: FunctionId = FunctionId(1);
 
 /// What each branch of the tested `if` does before it returns.
@@ -141,10 +143,22 @@ fn with_callees(tested: Function) -> Module {
         let one = fixnum(builder, 1);
         builder.terminate(Terminator::Return(one));
     });
-    let one = function("ir_one", 1, |builder, parameters| {
-        builder.terminate(Terminator::Return(parameters[0]));
-    });
+    let one = returns_self("ir_one");
     module(vec![zero, one, tested])
+}
+
+/// `(fn name [x] name)`, which returns its `self`.
+fn returns_self(name: &str) -> Function {
+    let arity = Arity::fixed(1);
+    let mut builder = FunctionBuilder::new(name);
+    let this = builder.add_entry_parameter(Representation::CallableTagged);
+    let method = builder.create_method_block(arity);
+    builder.terminate(Terminator::ArityDispatch(vec![MethodEntry::new(
+        arity, method,
+    )]));
+    builder.switch_to_block(method);
+    builder.terminate(Terminator::Return(this));
+    builder.finish()
 }
 
 /// The stores of the cached `gc_sp` to the global in the module of `tested`.

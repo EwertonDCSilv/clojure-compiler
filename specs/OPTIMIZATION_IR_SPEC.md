@@ -499,7 +499,7 @@ name its owner issue: `lower_program` returns an error naming that issue (D43), 
 | `is_lambda`, `MakeFn` captures, `Capture(i)` | `captures`, `MakeClosure`, `Capture { closure: self }` | **Implemented** (#501) |
 | `FnRef` | `FunctionRef` | **Implemented** (#501) |
 | `Dispatch::Protocol`, `Dispatch::Multi` | an entry that ends in `ForwardDispatch` | **Implemented** (#504) |
-| `MethodOptimization.specialized_fixnum_abi` | private `Function` | **Planned**: an optimization; #501 chooses no private entry |
+| `MethodOptimization.specialized_fixnum_abi` | private `Function` | **Partial** (#512): the backend's `add_private_entries` gives a fixed-arity method a private entry with tagged parameters; raw-fixnum parameters are **Planned** |
 | `Program.main_body`, `main_local_count` | `Module.main` | **Implemented** (#499) |
 | `Program.global_count`, `GlobalRef`, `DefGlobal` | `global_count`, `GlobalRead`, `GlobalDefine` | **Implemented** (#504) |
 | `Int`, `Bool`, `Nil` | `Constant` | **Implemented** (#499) |
@@ -810,7 +810,18 @@ Final lowering receives verified IR and:
   protocol lookup and missing-implementation error, and `cljn_multi_call`;
 - private entries (#1446), local, with one word per parameter and a word result,
   each in its IR representation; a direct call passes each argument in its
-  parameter's representation, without `argv`.
+  parameter's representation, without `argv`. Before the subset check, the
+  backend runs `add_private_entries` (#512). A tagged function qualifies when it is
+  not `main` or a record factory, has no captures or `try` regions, and its entry
+  dispatches to one fixed-arity method without reading `self`. It also needs a direct
+  `Call` of that arity. It then gets a copy named `<name>.private` behind a private
+  entry with the method's tagged parameters. Every direct call of that arity calls the
+  copy, recursive calls included, without `argc`, `argv`, or the arity check. The tagged
+  function keeps its generic entry for function values, closures, compiled-core slow
+  paths, and calls of another argument count. A caller lists such a callee in
+  `private_callees`. An argument that dies at the call then gets no root slot, since
+  the private entry roots each parameter it still needs before its first safepoint. So
+  a lazy sequence passed to a private `reduce` helper is not held for the whole call.
 
 Before any emission, every runtime call must name a function of `runtime/abi.tsv`
 with its argument count and at least its effects (`verify_runtime_calls`). Every
@@ -1336,7 +1347,10 @@ Since #510 (D60 and D61) it places them as late as it can:
   that the arity dispatch loads from `argv` into a method block reached only from
   that dispatch, and a block parameter or copy that only ever holds such arguments.
   Every caller passes `argv` in the shadow stack for the whole call. The rest list
-  of a variadic method and every value of a private entry are not exempt.
+  of a variadic method and every value of a private entry are not exempt. In
+  exchange, an argument that dies at a call of a private entry of
+  `private_callees` gets no slot in the caller (#512), as one of a generic entry's
+  call of `argv_callees` does.
 - A value with a safepoint in a natural loop that does not contain its definition is
   *hoisted*: stored once, right after its definition (after the instruction that
   produces it, at the start of its block for a parameter, after the leading

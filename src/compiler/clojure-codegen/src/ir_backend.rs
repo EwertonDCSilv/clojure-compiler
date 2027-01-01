@@ -124,7 +124,10 @@ pub fn compile_ir_program(
     compile(module, options, true)
 }
 
-/// Compiles `module`, with the process entry when `process` holds.
+/// Compiles `module`, with the process entry when `process` holds. The
+/// module first gets the private entries of its directly called functions
+/// ([`clojure_ir::add_private_entries`], #512), which its direct calls of
+/// their arity reach without `argc` and `argv`.
 fn compile(
     module: &Module,
     options: CodegenOptions,
@@ -132,6 +135,9 @@ fn compile(
 ) -> Result<IrObject, Diagnostics> {
     verify_module(module, VerifyOptions::default())
         .map_err(|error| single(format!("IR inválida: {error}")))?;
+    let mut module = module.clone();
+    clojure_ir::add_private_entries(&mut module);
+    let module = &module;
     let planned = check_subset(module)?;
     let mut object = object_module(options)?;
     let symbols: Vec<String> = (0..module.functions.len())
@@ -297,7 +303,9 @@ struct Emitted {
 /// Every function of `module` with its root plan, or a diagnostic for each
 /// function outside the subset. Each function first gets its
 /// [`Function::argv_callees`] from the module, so the plan gives no slot to
-/// an argument that the generic call's `argv` roots (#1464), and its
+/// an argument that the generic call's `argv` roots (#1464), its
+/// [`Function::private_callees`], so it gives none to an argument that dies
+/// at a call of a private entry, which roots its parameters (#512), and its
 /// [`Function::own_id`], so the plan knows a call of itself (#1514).
 fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     let mut diagnostics = Diagnostics::new();
@@ -306,6 +314,7 @@ fn check_subset(module: &Module) -> Result<Vec<Function>, Diagnostics> {
     for (index, function) in (0u32..).zip(&module.functions) {
         let mut function = function.clone();
         function.argv_callees = module.argv_callees(&function);
+        function.private_callees = module.private_callees(&function);
         function.own_id = Some(FunctionId(index));
         match subset::check(&function, &module.constants, &factories) {
             Ok(function) => planned.push(function),
@@ -433,6 +442,9 @@ fn define_function(
         false,
         &emitted.stats,
     );
+    if let FunctionAbi::Private { .. } = function.abi {
+        emitted.stats.borrow_mut().specialized_entries += 1;
+    }
     emit::function(generator, function, shared.module)?;
     let clif = context.func.display().to_string();
     runtime_imports::define(object, id, &mut context, &mut emitted.imports)

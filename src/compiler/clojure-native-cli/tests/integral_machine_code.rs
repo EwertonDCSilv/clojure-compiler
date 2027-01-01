@@ -30,7 +30,9 @@ struct Line {
 }
 
 /// Builds `program` on the integral pipeline, checks that it prints
-/// `expected`, and returns the instructions of `user__spin`.
+/// `expected`, and returns the instructions of `user__spin.private`, the
+/// private entry that the direct call `(spin)` reaches (#512); the unused
+/// generic entry is not linked.
 ///
 /// # Panics
 ///
@@ -52,7 +54,11 @@ fn spin_instructions(program: &str, expected: &[u8]) -> Vec<Line> {
     let run = Command::new(dir.join("app")).output().unwrap();
     assert_eq!(run.stdout, expected);
     let listing = Command::new("objdump")
-        .args(["-d", "--no-show-raw-insn", "--disassemble=user__spin"])
+        .args([
+            "-d",
+            "--no-show-raw-insn",
+            "--disassemble=user__spin.private",
+        ])
         .arg(dir.join("app"))
         .output()
         .unwrap();

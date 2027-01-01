@@ -425,6 +425,63 @@ fn argv_callees_are_the_tagged_direct_callees() {
     );
 }
 
+/// `private_callees` lists the direct callees with a private entry (#512):
+/// `main` calls the tagged adder and the private entry, so only the private
+/// entry; listing the adder, whose arguments `argv` roots, is rejected.
+#[test]
+fn private_callees_are_the_private_direct_callees() {
+    let mut module = program();
+    let main = module.main.expect("main");
+    let callees = module.private_callees(&module.functions[main.0 as usize]);
+    assert_eq!(callees.into_iter().collect::<Vec<_>>(), [FunctionId(2)]);
+    module.functions[main.0 as usize].private_callees = [FunctionId(0)].into();
+    assert_eq!(
+        rejection(&module),
+        "main: f0 em private_callees não tem entrada privada"
+    );
+}
+
+/// A function that allocates a value and passes it to a call of `callee`,
+/// where it dies, and returns the call's result.
+fn passes_fresh_value(callee: FunctionId) -> clojure_ir::Function {
+    let mut builder = FunctionBuilder::new("caller");
+    let fresh = builder.append(
+        InstructionKind::RuntimeCall {
+            symbol: "cljn_vec_empty".into(),
+            arguments: Vec::new(),
+        },
+        Representation::HeapReference,
+        Effects::MAY_ALLOCATE.union(Effects::MAY_SAFEPOINT),
+        None,
+    );
+    let result = builder.append(
+        InstructionKind::Call {
+            callee,
+            arguments: vec![fresh],
+        },
+        Representation::UnknownTagged,
+        call_effects(),
+        None,
+    );
+    builder.terminate(Terminator::Return(result));
+    builder.finish()
+}
+
+/// An argument that dies at a call of a private entry gets no root slot, as
+/// one of a generic entry's call does: the private entry roots its parameter
+/// itself (#512). Rejection: a callee in neither list keeps the slot.
+#[test]
+fn an_argument_dying_at_a_private_call_gets_no_root_slot() {
+    let callee = FunctionId(7);
+    let mut unknown = passes_fresh_value(callee);
+    plan_roots(&mut unknown);
+    assert_eq!(unknown.root_slots.len(), 1);
+    let mut private = passes_fresh_value(callee);
+    private.private_callees = [callee].into();
+    plan_roots(&mut private);
+    assert!(private.root_slots.is_empty());
+}
+
 #[test]
 fn capture_outside_the_function_captures_is_rejected() {
     let mut module = program();

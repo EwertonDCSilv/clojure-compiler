@@ -118,7 +118,8 @@ fn coerced_parameters_match_the_direct_pipeline_under_gc_stress() {
 }
 
 /// The `^double` parameters of `norm` are proven doubles: its three
-/// operations run unboxed, which they do not without the hints.
+/// operations run unboxed, which they do not without the hints, in both the
+/// generic entry and the private entry that `(norm 3.0 4.0)` calls (#512).
 #[test]
 fn a_double_hint_unboxes_the_arithmetic_on_its_parameter() {
     if !have_cc() {
@@ -129,5 +130,5 @@ fn a_double_hint_unboxes_the_arithmetic_on_its_parameter() {
         "(defn norm [^double x ^double y] (+ (* x x) (* y y)))\n(println (norm 3.0 4.0))\n";
     let with_hints = unboxed_operations(dir.path(), "hinted", hinted);
     let without = unboxed_operations(dir.path(), "unhinted", UNHINTED);
-    assert_eq!(with_hints, without + 3, "{with_hints} vs {without}");
+    assert_eq!(with_hints, without + 6, "{with_hints} vs {without}");
 }

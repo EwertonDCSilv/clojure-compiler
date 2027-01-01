@@ -23,6 +23,7 @@ mod model;
 mod passes;
 mod print;
 mod print_program;
+mod private_entries;
 mod program;
 mod record_factory;
 mod region_prune;
@@ -66,6 +67,7 @@ pub use model::{
 };
 pub use passes::{run_safe_pipeline, run_safe_pipeline_observed, PassObserver, PassReport};
 pub use print::print_module;
+pub use private_entries::add_private_entries;
 pub use program::{
     Arity, ConstId, DispatchTarget, FunctionAbi, FunctionId, GlobalId, HeapConstant, MethodEntry,
     Module, PoolItem,

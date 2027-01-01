@@ -133,6 +133,7 @@ pub(super) fn vector_of(generator: &mut FnGen<'_>, items: &[CValue]) -> CValue {
 /// GC: a private entry has no `argv`; the call is a safepoint, so the root
 /// plan keeps each heap argument in a frame slot across it.
 pub(super) fn private(generator: &mut FnGen<'_>, callee: FuncId, words: &[CValue]) -> CValue {
+    generator.stats.borrow_mut().specialized_direct_calls += 1;
     let function = generator.func_ref(callee);
     generator.flush_sp();
     let call = generator.builder.ins().call(function, words);

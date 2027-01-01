@@ -203,6 +203,21 @@ impl Module {
     /// one, which takes the arguments in `argv` (#1464): the value of
     /// [`Function::argv_callees`]. A private entry (ADR-0015) is not one.
     pub fn argv_callees(&self, function: &Function) -> BTreeSet<FunctionId> {
+        self.direct_callees(function, |abi| abi == FunctionAbi::Tagged)
+    }
+
+    /// The direct callees of `function` with a private entry (#512): the
+    /// value of [`Function::private_callees`].
+    pub fn private_callees(&self, function: &Function) -> BTreeSet<FunctionId> {
+        self.direct_callees(function, |abi| abi != FunctionAbi::Tagged)
+    }
+
+    /// The direct callees of `function` whose ABI satisfies `accepts`.
+    fn direct_callees(
+        &self,
+        function: &Function,
+        accepts: impl Fn(FunctionAbi) -> bool,
+    ) -> BTreeSet<FunctionId> {
         function
             .blocks
             .iter()
@@ -213,7 +228,7 @@ impl Module {
             })
             .filter(|callee| {
                 self.function(*callee)
-                    .is_some_and(|target| target.abi == FunctionAbi::Tagged)
+                    .is_some_and(|target| accepts(target.abi))
             })
             .collect()
     }

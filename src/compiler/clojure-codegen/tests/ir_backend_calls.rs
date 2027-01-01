@@ -224,3 +224,19 @@ fn arity_and_callability_errors_are_the_runtimes() {
         assert!(stderr.contains(expected), "{mode}: {stderr}");
     }
 }
+
+/// The direct calls of `inc1` and the recursive ones of `fib`, in every
+/// emitted copy of their blocks, reach the private entries of the two (#512);
+/// `adder_fn`, which captures, and `add2`, only used as a value, get none.
+#[test]
+fn direct_calls_of_fixed_arity_functions_reach_their_private_entries() {
+    let compiled = clojure_codegen::compile_ir_module(
+        &calls_module(),
+        clojure_codegen::CodegenOptions::default(),
+    )
+    .unwrap_or_else(|errors| panic!("{:?}", errors.items));
+    let stats = compiled.object.stats;
+    assert_eq!(stats.specialized_entries, 2);
+    assert!(stats.specialized_direct_calls > 0);
+    assert_eq!(stats.generic_direct_calls, 0);
+}

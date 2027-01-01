@@ -598,6 +598,14 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, a direct call of a function with a single fixed-arity method,
+  no captures, and no `try` calls a private copy of that function (#512). The copy takes
+  its arguments in registers, so the caller no longer pushes them on the shadow stack as
+  `argv` and the callee no longer checks `argc`. This holds for recursive calls too. The
+  function keeps its generic entry for uses as a value and for calls with another
+  argument count, which still throw the arity error. `--ir-stats` counts the
+  operations of both copies. The lisp `fib` benchmark goes from
+  476,102,053 to 373,888,298 instructions at the default `--opt-level none`.
 - On the integral pipeline, a loop parameter that `recur` passes unchanged, such as `f`
   and `v` in `(recur f next-acc v (inc i))`, is replaced by its initial value (#1535).
   Root placement then stores such a value once, before the loop, instead of at each
