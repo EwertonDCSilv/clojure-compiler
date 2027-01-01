@@ -572,7 +572,15 @@ declaring the row's effects:
   the root plan stores values live across it on the slow path only (§7.2).
   `unchecked-inc`, `quot`, `mod`, `max`, `min`, `count`, two-argument `nth`, and
   `zero?` become an `InlineCall` the same way (#1456, see Calls). `get` and
-  three-argument `nth` stay runtime calls, as on the direct path.
+  three-argument `nth` stay runtime calls, as on the direct path. The final lowering
+  of a two-argument `cljn_get_keyword`, which `(:k x)` and `(get x :k)` with a
+  literal keyword become, reads a declared field of a record or an entry of an array
+  map inline on both paths (#1168). Each site keeps the index of the entry it last
+  read in a writable word of its own, and the read checks that the receiver's key at
+  that index is the keyword, so a receiver of another layout at the same site only
+  rescans the keys. An array map without the key gives nil inline. Any other
+  receiver, a record of more than 32 fields, and a key that is no declared field of
+  a record call `cljn_get_keyword`.
   - Variadic `+`, `-`, and `*` fold from the left, as the direct path's slow path does,
     one checked `Binary` per step.
   - `(- x)` subtracts `x` from zero.

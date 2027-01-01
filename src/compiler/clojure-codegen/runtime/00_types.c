@@ -251,12 +251,19 @@ _Static_assert(offsetof(Fn, code) == 16, "inline Fn.code offset");
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
 typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
+/* ABI: the inline keyword read of `(:k m)` (#1168) reads `n` and `kv` at the
+ * `MAP_*` offsets of clojure-codegen/src/constants.rs. */
+_Static_assert(offsetof(Map, n) == 16 && offsetof(Map, kv) == 32, "inline array-map layout");
 /* defrecord (ADR-0036): `vals[i]` holds declared field `keys[i]`, where `keys`
  * is the vector of the field keywords, shared by the records of one site, or NIL
  * when `n` is 0. `map` holds the extension entries `assoc` adds, NIL when there
  * are none. INVARIANT: no extension key is a declared field; `meta` is the
  * record's metadata or NIL. */
 typedef struct { Obj h; Value type_name; Value map; Value keys; Value meta; int64_t n; Value vals[]; } Record;
+/* ABI: the inline keyword read of `(:k r)` (#1168) reads `keys`, `n` and `vals`
+ * at the `REC_*` offsets of clojure-codegen/src/constants.rs. */
+_Static_assert(offsetof(Record, keys) == 32 && offsetof(Record, n) == 48 && offsetof(Record, vals) == 56,
+               "inline record field layout");
 /* Large map HAMT: HMap owns count/root, MNode is bitmap-indexed, and MColl is a
  * same-hash collision node. Maps promote after MAP_ARRAY_MAX pairs. */
 #define MAP_ARRAY_MAX 8

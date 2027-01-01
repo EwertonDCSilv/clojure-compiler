@@ -598,6 +598,17 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- `(:k m)` and `(get m :k)` with a literal keyword read a declared field of a record,
+  or an entry of an array map, inline on both pipelines (#1168). Each site remembers
+  the index of the entry it last read and checks it against the receiver's own keys,
+  so receivers of several layouts at one site stay correct; an array map without the
+  key gives nil, and any other receiver still calls `cljn_get_keyword`. `--ir-stats`
+  reports the sites as `inline_keyword_reads`. At the default `--opt-level none`, on
+  the integral pipeline, `lisp/record` goes from 2,355,000,236 to 2,095,000,254
+  instructions, `lisp/nbody` from 9,084,809,411 to 8,654,806,501 and
+  `cracking/07-object-oriented-design/01-point-record` from 6,386,729 to 5,356,695;
+  `lisp/ctak`, which reads `(:v (ex-data e))` of a one-entry map, goes from
+  3,512,812,038 to 3,522,353,387.
 - On the integral pipeline, a direct call of a small leaf, a function of one fixed-arity
   method with at most 32 instructions and no call of Clojure code, gets a copy of the
   leaf's body in its place (#515). A leaf with a loop is copied only where the call runs

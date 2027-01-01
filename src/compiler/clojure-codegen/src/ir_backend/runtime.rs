@@ -21,6 +21,8 @@
 //! machine word the runtime parameter expects, such as a count or a flag
 //! word; every other operand is the tagged value.
 
+use super::scalar;
+use crate::inline_double::Division;
 use crate::CValue;
 use crate::FnGen;
 use clojure_analyzer::Ast;
@@ -63,6 +65,55 @@ pub(super) fn call(
     let call = generator.builder.ins().call(function, arguments);
     generator.sync_sp();
     Ok(generator.builder.inst_results(call).first().copied())
+}
+
+/// What [`inline_call`] knows of the words of a runtime call.
+#[derive(Clone, Copy)]
+pub(super) struct Inline {
+    /// Whether every word is a tagged value.
+    pub(super) tagged: bool,
+    /// Whether an operand may be a boxed number of the backend's boxed doubles.
+    pub(super) may_be_double: bool,
+}
+
+/// The value of the runtime call of `symbol` on `words` emitted with an
+/// inline fast path, the call being its slow path; `None` for a call without
+/// one, which [`call`] emits.
+///
+/// - `cljn_cons` of tagged values allocates inline (#1172);
+/// - `/` of tagged values divides doubles inline when an operand may be a
+///   boxed double (#1181), and follows IEEE 754 with a statically double
+///   operand (#1473);
+/// - `nil?` compares the one immediate word of nil (#1471);
+/// - `(:k x)` with a literal keyword reads a declared field of a record or
+///   an entry of an array map at the index its site remembers (#1168).
+///
+/// GC: each slow path stores the pending slow-path roots before its call, as
+/// [`call`] does; the fast paths of `/`, `nil?` and the field read never
+/// allocate, and the inline cons allocates as `cljn_cons`.
+pub(super) fn inline_call(
+    generator: &mut FnGen<'_>,
+    symbol: &str,
+    words: &[CValue],
+    inline: Inline,
+) -> Option<CValue> {
+    Some(match (symbol, words, inline.tagged) {
+        ("cljn_cons", [head, tail], true) => generator.cons_values(*head, *tail),
+        ("cljn_div", [dividend, divisor], true) => {
+            let division = if inline.may_be_double {
+                Division::MayBeDouble
+            } else {
+                Division::Generic
+            };
+            generator.div_values((*dividend, *divisor), division)
+        }
+        (clojure_ir::DIVIDE_DOUBLE, [dividend, divisor], true) => {
+            generator.div_values((*dividend, *divisor), Division::StaticDouble)
+        }
+        ("cljn_nilp", [value], tagged) => scalar::is_nil(generator, *value, tagged),
+        ("cljn_get_keyword", [coll, key], true) => generator.keyword_get_values(*coll, *key),
+        _ => return None,
+    })
 }
 
 /// The heap constant `id` of `pool`, built by the direct path's literal code.

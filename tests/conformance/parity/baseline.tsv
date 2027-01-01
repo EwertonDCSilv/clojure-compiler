@@ -607,6 +607,7 @@ c.clojure_core.into_transducer	agree	pass	pass	pass	-	-
 c.clojure_core.iterate_lazy_prefixes	agree	pass	pass	pass	-	-
 c.clojure_core.juxt	agree	pass	pass	pass	-	-
 c.clojure_core.keep_distinct	agree	pass	pass	pass	-	-
+c.clojure_core.keyword_site_reads	agree	pass	pass	pass	-	-
 c.clojure_core.last	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_concat_family	agree	pass	pass	pass	-	-
 c.clojure_core.lazy_concat_family_large	agree	pass	pass	pass	-	-

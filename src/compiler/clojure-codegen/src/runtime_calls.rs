@@ -4,8 +4,9 @@
 //! [`equality`] and [`extremum`]) and inline type tests ([`type_tests`]).
 //! It also holds the inline fixnum paths of direct calls to compiled-core
 //! functions ([`core_fast_calls`]) and of the promoting arithmetic
-//! ([`promoting_arith`]), and the flag branches of `if` tests
-//! ([`branch_conditions`]).
+//! ([`promoting_arith`]), the flag branches of `if` tests
+//! ([`branch_conditions`]), and the inline read of `(:k m)` on a record or an
+//! array map ([`keyword_reads`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
@@ -17,6 +18,7 @@ mod core_fast_calls;
 mod division;
 mod equality;
 mod extremum;
+mod keyword_reads;
 mod promoting_arith;
 mod seq_steps;
 mod string_index;
@@ -31,15 +33,23 @@ use clojure_analyzer::{Ast, BuilderOp, HostObjectOp, Prim, PrintOp, QueryOp, Ref
 use clojure_diagnostics::Diagnostic;
 
 impl FnGen<'_> {
-    /// Lowers `get`, selecting a pointer-only array-map fast path for literal
-    /// keywords. All other receiver types retain the generic runtime contract.
+    /// Lowers `get`, selecting the literal-keyword runtime entries, and for
+    /// two arguments the inline read of a record field or an array-map entry
+    /// (#1168). All other
+    /// receiver types retain the generic runtime contract.
     /// # Errors
     /// Propagates operand lowering failures.
     pub(crate) fn gen_get(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         match (args.len(), &args[1]) {
             (3, Ast::Keyword(_)) => self.tern(self.rt.p_get_keyword_or, args),
             (3, _) => self.tern(self.rt.p_get_or, args),
-            (_, Ast::Keyword(_)) => self.bin(self.rt.p_get_keyword, args),
+            (_, Ast::Keyword(_)) => {
+                let (coll, coll_pushed) = self.operand(&args[0])?;
+                let (key, key_pushed) = self.operand(&args[1])?;
+                let value = self.keyword_get_values(coll, key);
+                self.gc_popn(coll_pushed as usize + key_pushed as usize);
+                Ok(value)
+            }
             _ => self.bin(self.rt.p_get, args),
         }
     }

@@ -49,6 +49,9 @@ pub struct OptimizationStats {
     /// Direct calls of small leaves that the IR backend replaced by a copy
     /// of the leaf's body (#515).
     pub inlined_calls: u64,
+    /// `(:k m)` and `(get m :k)` sites with a literal keyword emitted with the
+    /// inline read of a record field or an array-map entry (#1168).
+    pub inline_keyword_reads: u64,
 }
 
 impl OptimizationStats {
@@ -74,7 +77,8 @@ impl OptimizationStats {
                 "  \"inline_allocations\": {},\n",
                 "  \"inline_double_operations\": {},\n",
                 "  \"unboxed_double_operations\": {},\n",
-                "  \"inlined_calls\": {}\n",
+                "  \"inlined_calls\": {},\n",
+                "  \"inline_keyword_reads\": {}\n",
                 "}}\n"
             ),
             self.generic_entries,
@@ -94,6 +98,7 @@ impl OptimizationStats {
             self.inline_double_operations,
             self.unboxed_double_operations,
             self.inlined_calls,
+            self.inline_keyword_reads,
         )
     }
 }

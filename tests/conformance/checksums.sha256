@@ -2915,6 +2915,9 @@ a0e7c7e2020962806a29133c333cf066e0aa64b0c76b2ea0feb6be54180df107  level-c-stdlib
 2adc79c7f72a304fb91e8062f6836c1e95391809ee0edcde6a0810610f90b728  level-c-stdlib/clojure-core/keep-distinct/case.toml
 5b8782dc5ce94f1579cbf8e1e1a6808089e3dccd80b08433640cf4c594952444  level-c-stdlib/clojure-core/keep-distinct/expected.stdout
 68f5c9a4e6e3c0884fb4087e4f2570b8edfd4e014c5ce56fb0139281a43a4488  level-c-stdlib/clojure-core/keep-distinct/input.clj
+e494eb99f453854e044f2cb1b3863fb217d3eed3d2360add9ef6c458ae6c2a72  level-c-stdlib/clojure-core/keyword-site-reads/case.toml
+2b691255786fe3b89e853e1b51882fa64f43474360cf84a543371706146e3b1b  level-c-stdlib/clojure-core/keyword-site-reads/expected.stdout
+b0f866c9fb80c5be4cc6379357954c4756f934cf567349d03f0a9ee14e5a52e8  level-c-stdlib/clojure-core/keyword-site-reads/input.clj
 edfa55ebd6668d05402275153d5539b86578ee46254185054a095f54ae35a9a8  level-c-stdlib/clojure-core/last-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/last-invalid-arity/expected.stderr
 8ea4826c40f9db7097a39ccdd90fda584b8f5dc363cc8f9f431ac6e941b7acc6  level-c-stdlib/clojure-core/last-invalid-arity/input.clj

@@ -18,7 +18,6 @@ use super::runtime;
 use super::scalar::{self, exact, Operand};
 use crate::constants::NIL;
 use crate::diagnostics::single;
-use crate::inline_double::Division;
 use crate::stack_guard::StackCheck;
 use crate::{CValue, FnGen};
 use clojure_diagnostics::Diagnostics;
@@ -386,34 +385,13 @@ impl<'f> Emitter<'_, 'f> {
                 _ => scalar::tagged(&mut self.generator, operand),
             });
         }
-        // #1172: a cons of tagged values allocates inline, `cljn_cons` being
-        // its slow path; the root plan already treats the call as a safepoint.
-        match (symbol, words.as_slice(), tagged) {
-            ("cljn_cons", [head, tail], true) => {
-                return Ok(self.generator.cons_values(*head, *tail));
-            }
-            // #1181: a division of tagged values, one of which may be a
-            // boxed number, divides doubles inline; one with a statically
-            // double operand follows IEEE 754 (#1473).
-            ("cljn_div", [dividend, divisor], true) => {
-                let division = if arguments.iter().any(|id| self.boxed.contains(id)) {
-                    Division::MayBeDouble
-                } else {
-                    Division::Generic
-                };
-                let quotient = (*dividend, *divisor);
-                return Ok(self.generator.div_values(quotient, division));
-            }
-            (clojure_ir::DIVIDE_DOUBLE, [dividend, divisor], true) => {
-                let quotient = (*dividend, *divisor);
-                return Ok(self.generator.div_values(quotient, Division::StaticDouble));
-            }
-            // #1471: nil is one immediate word, so `nil?` compares inline, as
-            // on the direct path; an unboxed fixnum is never nil.
-            ("cljn_nilp", [value], tagged) => {
-                return Ok(scalar::is_nil(&mut self.generator, *value, tagged));
-            }
-            _ => {}
+        let may_be_double = arguments.iter().any(|id| self.boxed.contains(id));
+        let inline = runtime::Inline {
+            tagged,
+            may_be_double,
+        };
+        if let Some(value) = runtime::inline_call(&mut self.generator, symbol, &words, inline) {
+            return Ok(value);
         }
         let result = runtime::call(&mut self.generator, symbol, &words).map_err(internal)?;
         Ok(result.unwrap_or_else(|| self.generator.konst(NIL)))

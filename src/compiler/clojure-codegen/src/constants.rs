@@ -107,6 +107,30 @@ pub(crate) const PV_TAILLEN: i32 = 48;
 /// Byte offset of `VNode.slots`: the 16-byte object header followed by the 8-byte
 /// `edit` ownership token.
 pub(crate) const VNODE_SLOTS: i32 = 24;
+/// Object type tag of a record (`Record`), read by the inline keyword read of
+/// `(:k r)` (#1168). ABI: `T_RECORD` in runtime/00_types.c.
+pub(crate) const T_RECORD: i64 = 8;
+/// Byte offset of `Record.keys`, the vector of the declared field keywords,
+/// or nil for a record without fields.
+///
+/// ABI: the `REC_*` offsets match the `Record` layout in runtime/00_types.c,
+/// checked there by `_Static_assert` (#1168).
+pub(crate) const REC_KEYS: i32 = 32;
+/// Byte offset of `Record.n`, the number of declared fields.
+pub(crate) const REC_N: i32 = 48;
+/// Byte offset of `Record.vals`, the declared field values, in the order of
+/// the keys.
+pub(crate) const REC_VALS: i32 = 56;
+/// Object type tag of an array map (`Map`), read by the inline keyword read
+/// of `(:k m)` (#1168). ABI: `T_MAP` in runtime/00_types.c.
+pub(crate) const T_MAP: i64 = 6;
+/// Byte offset of `Map.n`, the number of entries of an array map.
+///
+/// ABI: the `MAP_*` offsets match the `Map` layout in runtime/00_types.c,
+/// checked there by `_Static_assert` (#1168).
+pub(crate) const MAP_N: i32 = 16;
+/// Byte offset of `Map.kv`, the key-value pairs of an array map, in order.
+pub(crate) const MAP_KV: i32 = 32;
 /// Smallest fixnum payload, `-2^62`. Inline arithmetic falls back to the runtime
 /// when a result leaves `FIX_MIN..=FIX_MAX`. ABI: `FIXNUM_MIN` in runtime/00_types.c.
 pub(crate) const FIX_MIN: i64 = -(1 << 62);
