@@ -21,8 +21,10 @@ const PROGRAM: &str = r#"(defn norm [^double x ^double y] (+ (* x x) (* y y)))
 "#;
 
 /// `norm` without its hints: the baseline of the unboxed-operation count.
+/// `apply` calls it through its generic entry, so no call site gets a copy
+/// of its body with the constant arguments (#515).
 const UNHINTED: &str = r#"(defn norm [x y] (+ (* x x) (* y y)))
-(println (norm 3.0 4.0))
+(println (apply norm [3.0 4.0]))
 "#;
 
 /// What [`PROGRAM`] prints, as on the JVM.
@@ -118,8 +120,9 @@ fn coerced_parameters_match_the_direct_pipeline_under_gc_stress() {
 }
 
 /// The `^double` parameters of `norm` are proven doubles: its three
-/// operations run unboxed, which they do not without the hints, in both the
-/// generic entry and the private entry that `(norm 3.0 4.0)` calls (#512).
+/// operations run unboxed, which they do not without the hints. Both
+/// programs call `norm` through `apply`, so only its generic entry holds the
+/// operations.
 #[test]
 fn a_double_hint_unboxes_the_arithmetic_on_its_parameter() {
     if !have_cc() {
@@ -127,8 +130,8 @@ fn a_double_hint_unboxes_the_arithmetic_on_its_parameter() {
     }
     let dir = tempfile::tempdir().unwrap();
     let hinted =
-        "(defn norm [^double x ^double y] (+ (* x x) (* y y)))\n(println (norm 3.0 4.0))\n";
+        "(defn norm [^double x ^double y] (+ (* x x) (* y y)))\n(println (apply norm [3.0 4.0]))\n";
     let with_hints = unboxed_operations(dir.path(), "hinted", hinted);
     let without = unboxed_operations(dir.path(), "unhinted", UNHINTED);
-    assert_eq!(with_hints, without + 6, "{with_hints} vs {without}");
+    assert_eq!(with_hints, without + 3, "{with_hints} vs {without}");
 }

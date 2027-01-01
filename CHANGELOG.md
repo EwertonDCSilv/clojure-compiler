@@ -598,6 +598,16 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, a direct call of a small leaf, a function of one fixed-arity
+  method with at most 32 instructions and no call of Clojure code, gets a copy of the
+  leaf's body in its place (#515). A leaf with a loop is copied only where the call runs
+  on every iteration of the caller's innermost loop. A leaf with a non-empty collection
+  literal keeps its call, so the literal keeps one identity, and so does a caller whose
+  copies would make a division follow IEEE 754 where the JVM's static types do not.
+  `--ir-stats` reports the count as `inlined_calls`. At the default `--opt-level none`,
+  cracking `arithmetic-swap` goes from 12,985,043 to 4,784,633 instructions and
+  `staircase-ways` from 11,405,013 to 7,184,612. Five cases still execute up to 2.6% more instructions, such as Cormen
+  `zero-one-knapsack`, from register pressure in the copied loop (#1537).
 - On the integral pipeline, an entry drops its stack check when the depth of the calls
   below it is bounded (#1167). A function qualifies when its direct calls reach only
   runtime functions that cannot run generated code (those without `io` in

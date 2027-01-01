@@ -38,9 +38,11 @@ const PRIVATE_SUFFIX: &str = ".private";
 /// The method of an eligible function: its fixed arity and the entry branch
 /// target that receives the arguments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct Method {
-    fixed: usize,
-    target: crate::BlockId,
+pub(crate) struct Method {
+    /// The fixed parameter count.
+    pub(crate) fixed: usize,
+    /// The method block, whose parameters receive the arguments.
+    pub(crate) target: crate::BlockId,
 }
 
 /// Adds a private entry for each eligible function of `module` that some
@@ -103,7 +105,7 @@ fn direct_calls(module: &Module) -> BTreeMap<FunctionId, Vec<usize>> {
 /// The only method of `function` when the function may get a private entry:
 /// tagged, without captures or `try` regions, and with an entry block that
 /// only dispatches to one fixed-arity method and whose `self` nothing reads.
-fn single_method(function: &Function) -> Option<Method> {
+pub(crate) fn single_method(function: &Function) -> Option<Method> {
     if function.abi != FunctionAbi::Tagged || function.captures != 0 {
         return None;
     }

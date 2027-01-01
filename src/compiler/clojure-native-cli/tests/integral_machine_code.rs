@@ -18,10 +18,12 @@
 use std::process::Command;
 
 /// A loop over fixnums with a checked comparison, a checked increment, a
-/// checked sum and a core call with a fast path (`bit-and`).
+/// checked sum and a core call with a fast path (`bit-and`). `apply` calls
+/// `spin` through its generic entry, so the loop stays in `user__spin`
+/// instead of a copy in the caller (#515).
 const LOOP: &str = "(defn spin []\n  \
     (loop [i 0 acc 0] (if (< i 1000000) (recur (inc i) (+ acc (bit-and i 7))) acc)))\n\
-    (println (spin))\n";
+    (println (apply spin []))\n";
 
 /// One disassembled instruction: its address and its text.
 struct Line {
@@ -30,9 +32,7 @@ struct Line {
 }
 
 /// Builds `program` on the integral pipeline, checks that it prints
-/// `expected`, and returns the instructions of `user__spin.private`, the
-/// private entry that the direct call `(spin)` reaches (#512); the unused
-/// generic entry is not linked.
+/// `expected`, and returns the instructions of `user__spin`.
 ///
 /// # Panics
 ///
@@ -54,11 +54,7 @@ fn spin_instructions(program: &str, expected: &[u8]) -> Vec<Line> {
     let run = Command::new(dir.join("app")).output().unwrap();
     assert_eq!(run.stdout, expected);
     let listing = Command::new("objdump")
-        .args([
-            "-d",
-            "--no-show-raw-insn",
-            "--disassemble=user__spin.private",
-        ])
+        .args(["-d", "--no-show-raw-insn", "--disassemble=user__spin"])
         .arg(dir.join("app"))
         .output()
         .unwrap();

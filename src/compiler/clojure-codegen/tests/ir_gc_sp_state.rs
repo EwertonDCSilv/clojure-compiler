@@ -27,7 +27,8 @@ const CALL: Effects = Effects::READS_STATE
     .union(Effects::MAY_THROW)
     .union(Effects::MAY_PERFORM_IO);
 
-/// `(fn [] 1)`, the function the tested bodies call without arguments.
+/// `(fn zero [] zero)`, the function the tested bodies call without
+/// arguments. It reads its `self`, so inlining (#515) keeps the call.
 const ZERO: FunctionId = FunctionId(0);
 /// `(fn one [x] one)`, called with one argument, which is pushed: a
 /// function that reads its `self` keeps the generic entry, which takes its
@@ -139,17 +140,14 @@ fn looping(header_call: bool) -> Function {
 
 /// The module of `ZERO`, `ONE` and `tested`.
 fn with_callees(tested: Function) -> Module {
-    let zero = function("ir_zero", 0, |builder, _| {
-        let one = fixnum(builder, 1);
-        builder.terminate(Terminator::Return(one));
-    });
-    let one = returns_self("ir_one");
+    let zero = returns_self("ir_zero", 0);
+    let one = returns_self("ir_one", 1);
     module(vec![zero, one, tested])
 }
 
-/// `(fn name [x] name)`, which returns its `self`.
-fn returns_self(name: &str) -> Function {
-    let arity = Arity::fixed(1);
+/// `(fn name [x…] name)` of `fixed` parameters, which returns its `self`.
+fn returns_self(name: &str, fixed: u32) -> Function {
+    let arity = Arity::fixed(fixed);
     let mut builder = FunctionBuilder::new(name);
     let this = builder.add_entry_parameter(Representation::CallableTagged);
     let method = builder.create_method_block(arity);

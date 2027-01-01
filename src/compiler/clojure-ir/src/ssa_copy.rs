@@ -45,6 +45,18 @@ impl BlockCopier {
         }
     }
 
+    /// Makes the next identifiers follow every value and block of `blocks`
+    /// too, so that copying them from another function never hands out one
+    /// of their own identifiers, which a renaming would then chain.
+    pub(crate) fn skip_past(&mut self, blocks: &[Block]) {
+        for block in blocks {
+            self.next_block = self.next_block.max(block.id.0 + 1);
+            for value in block_values(block) {
+                self.next_value = self.next_value.max(value.0 + 1);
+            }
+        }
+    }
+
     /// Assigns a copy to each block of `set` and to each value it defines;
     /// returns the original blocks, in the function's order.
     pub(crate) fn rename(

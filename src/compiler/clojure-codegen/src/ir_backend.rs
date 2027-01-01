@@ -127,7 +127,9 @@ pub fn compile_ir_program(
 }
 
 /// Compiles `module`, with the process entry when `process` holds. The
-/// module first gets the private entries of its directly called functions
+/// direct calls of small leaves first get the leaves' bodies
+/// ([`clojure_ir::inline_leaf_calls`], #515), and the module then gets the
+/// private entries of its directly called functions
 /// ([`clojure_ir::add_private_entries`], #512), which its direct calls of
 /// their arity reach without `argc` and `argv`.
 fn compile(
@@ -138,6 +140,7 @@ fn compile(
     verify_module(module, VerifyOptions::default())
         .map_err(|error| single(format!("IR inválida: {error}")))?;
     let mut module = module.clone();
+    let inlined = clojure_ir::inline_leaf_calls(&mut module);
     clojure_ir::add_private_entries(&mut module);
     let module = &module;
     let planned = check_subset(module)?;
@@ -159,6 +162,7 @@ fn compile(
         module,
     };
     let mut emitted = Emitted::default();
+    emitted.stats.borrow_mut().inlined_calls = inlined as u64;
     let mut bodies = planned
         .iter()
         .zip(&ids)

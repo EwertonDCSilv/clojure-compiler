@@ -837,6 +837,28 @@ Final lowering receives verified IR and:
   `private_callees`. An argument that dies at the call then gets no root slot, since
   the private entry roots each parameter it still needs before its first safepoint. So
   a lazy sequence passed to a private `reduce` helper is not held for the whole call.
+- inlining of small leaf calls (#515), which runs before `add_private_entries`: a
+  direct `Call` of a small leaf gets a copy of the leaf's method body in its place,
+  with fresh values and blocks. The calling block branches to the copy of the method
+  block with the call's arguments, each `return` of the copy branches to a new
+  continuation block whose parameter is the call's result, and the copied
+  instructions keep their effects and spans. A leaf is a function that could get a
+  private entry and whose method body has at most `LEAF_BUDGET` (32) instructions,
+  none of them `Call`, `CallValue`, `Apply`, `Capture`, `GlobalDefine`, or an
+  instruction of root planning or `try`; so it is in no recursion. A site is skipped
+  in a `try` region, for another argument count or an argument representation the
+  method block does not accept, or once the caller has gained `CALLER_BUDGET` (256)
+  instructions; sites are taken in block order. A leaf with a loop is copied only at a
+  site that runs on every iteration of the innermost caller loop holding it (the site
+  dominates that loop's back edges) or outside loops: on a path that only some
+  iterations take, the copied loop's register pressure costs every iteration while the
+  removed call was rare. A leaf loads no non-empty collection literal, since the backend
+  caches one per emission site and a copy would build a second object. A caller whose copies would give a division a
+  proven double operand it lacked keeps all its calls: the IEEE 754 choice of `/`
+  follows the JVM's static types (#1473), which do not cross a call.
+  `OptimizationStats::inlined_calls`
+  counts the replaced calls. A direct call already binds its `defn`, whose
+  redefinition is unsupported (#42), so the copy observes the same function;
 
 Before any emission, every runtime call must name a function of `runtime/abi.tsv`
 with its argument count and at least its effects (`verify_runtime_calls`). Every

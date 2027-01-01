@@ -225,18 +225,20 @@ fn arity_and_callability_errors_are_the_runtimes() {
     }
 }
 
-/// The direct calls of `inc1` and the recursive ones of `fib`, in every
-/// emitted copy of their blocks, reach the private entries of the two (#512);
+/// The direct call of `inc1`, a small leaf, gets the leaf's body (#515), so
+/// `inc1` needs no private entry; the recursive calls of `fib`, in every
+/// emitted copy of their blocks, reach its private entry (#512), and
 /// `adder_fn`, which captures, and `add2`, only used as a value, get none.
 #[test]
-fn direct_calls_of_fixed_arity_functions_reach_their_private_entries() {
+fn direct_calls_reach_a_copy_of_a_leaf_or_a_private_entry() {
     let compiled = clojure_codegen::compile_ir_module(
         &calls_module(),
         clojure_codegen::CodegenOptions::default(),
     )
     .unwrap_or_else(|errors| panic!("{:?}", errors.items));
     let stats = compiled.object.stats;
-    assert_eq!(stats.specialized_entries, 2);
+    assert_eq!(stats.inlined_calls, 1);
+    assert_eq!(stats.specialized_entries, 1);
     assert!(stats.specialized_direct_calls > 0);
     assert_eq!(stats.generic_direct_calls, 0);
 }

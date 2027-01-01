@@ -193,6 +193,24 @@ impl<'f> Cfg<'f> {
         body
     }
 
+    /// Whether `block` runs on every iteration of the innermost loop that
+    /// holds it: it dominates every back edge of that loop. A block outside
+    /// loops does.
+    pub(crate) fn runs_every_iteration(&self, block: BlockId) -> bool {
+        let innermost = self
+            .headers()
+            .into_iter()
+            .map(|header| (header, self.natural_loop(header)))
+            .filter(|(_, body)| body.contains(&block))
+            .min_by_key(|(_, body)| body.len());
+        innermost.is_none_or(|(header, _)| {
+            self.predecessors[&header]
+                .iter()
+                .filter(|pred| self.dominates(header, **pred))
+                .all(|pred| self.dominates(block, *pred))
+        })
+    }
+
     /// The blocks `block` dominates, itself included.
     pub(crate) fn region(&self, block: BlockId) -> BTreeSet<BlockId> {
         self.dominators
