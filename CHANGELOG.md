@@ -598,6 +598,12 @@ tags.
   The case `b.records_protocols.reify_hashed_items` now agrees on the three engines.
 
 ### Performance
+- On the integral pipeline, a loop parameter that `recur` passes unchanged, such as `f`
+  and `v` in `(recur f next-acc v (inc i))`, is replaced by its initial value (#1535).
+  Root placement then stores such a value once, before the loop, instead of at each
+  safepoint in it. Only joins and loop headers qualify. At the default `--opt-level
+  none`, the lisp `vec` benchmark goes from 1,391,311,258 to 1,236,313,797 instructions
+  and cracking `03-level-sums` from 10,000,665 to 8,310,638.
 - A `deftype` field read is one non-allocating runtime call on its slot, and
   a mutable field read or `set!` no longer goes through a reference cell
   (#1387); on the integral pipeline neither is a safepoint. rewrite-clj's

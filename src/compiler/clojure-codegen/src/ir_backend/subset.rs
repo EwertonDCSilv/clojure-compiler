@@ -40,6 +40,7 @@ pub(super) fn check(
     verify_runtime_calls(function, AbiRuntimeTable::shared()).map_err(|error| error.to_string())?;
     let mut function = function.clone();
     clojure_ir::replace_scalars(&mut function, pool, factories);
+    clojure_ir::forward_invariant_parameters(&mut function);
     clojure_ir::thread_jumps(&mut function);
     clojure_ir::unbox_doubles(&mut function, pool);
     clojure_ir::version_invariant_reads(&mut function);

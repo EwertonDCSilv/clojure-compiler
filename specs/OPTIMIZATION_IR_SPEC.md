@@ -1233,6 +1233,32 @@ For the `float` case of `benchmarks/lisp`, with its `mandel` loop over `^double`
 parameters, the machine instructions go from 485 M to 208 M at `--opt-level none` and
 from 430 M to 141 M at `speed`, against the build of §9.3.4.
 
+#### 9.3.6 Invariant block parameters
+
+**Implemented (#1535), integral pipeline:** `clojure_ir::forward_invariant_parameters`
+runs right after the scalar replacement, before `thread_jumps`. It removes each block
+parameter other than the entry's that, on every incoming edge, receives either itself or
+one value `x` of its own representation, a trivial phi (Braun et al., *Simple and
+Efficient Construction of Static Single Assignment Form*, 2013, §3.1). It drops the
+parameter's argument from each incoming edge, replaces its uses with `x`, and repeats
+until none is left.
+
+Every path from the entry first reaches the block through an edge that passes `x`,
+since an edge that passes the parameter itself leaves a block that the parameter's
+block dominates. So `x` dominates every replaced use. Only joins and loop headers
+qualify: blocks with at least two incoming edges, each passing explicit arguments. A
+method block of `ArityDispatch`, a successor of `Invoke`, and a block with one
+predecessor keep their parameters. Renaming the copies of a single-predecessor block
+changed Cranelift's register allocation for identical code and cost up to 8.9% more
+instructions in tight recursive loops, such as cracking `01-fibonacci`. In one round, a parameter whose `x` is
+another parameter removed in that round waits for the next round. So a cycle of
+parameters that only hold each other, which only unreachable code has, stays.
+
+A `recur` that passes a loop parameter unchanged, such as `f` and `v` in
+`(recur f next-acc v (inc i))`, leaves such a parameter in the loop header. Removing it
+puts the definition of `x` outside the loop. Root placement then stores `x` once, before
+the loop, instead of before each safepoint in it (§10).
+
 ### 9.4 Loop-invariant code motion
 
 LICM moves only pure, non-throwing, non-allocating operations whose operands dominate
