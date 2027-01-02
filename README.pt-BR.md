@@ -78,9 +78,10 @@ e um provedor HTTP. Essa evolução é registrada nas
 acompanhando desempenho e corretude ao longo do desenvolvimento.
 
 Os casos de uso pretendidos incluem ferramentas de linha de comando,
-automação, processos de curta duração, funções serverless e serviços de rede
-leves. São objetivos de projeto, não garantias de que qualquer aplicação
-Clojure existente já execute nativamente.
+automação, processos de curta duração e, principalmente, microsserviços web em
+escala. O objetivo é cuidar da rede pesada: muitas conexões simultâneas, alto
+volume de requisições e latência previsível, com instâncias pequenas que iniciam
+rápido e se multiplicam conforme a demanda.
 
 ## Os 4 Ps
 

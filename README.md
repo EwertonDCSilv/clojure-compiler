@@ -76,9 +76,9 @@ provider. Its evolution is documented through [architecture decisions](specs/adr
 and [release history](CHANGELOG.md), with performance tracked alongside correctness.
 
 The intended use cases include command-line tools, automation, short-lived
-processes, serverless functions, and lightweight network services. These are
-design goals, not guarantees that arbitrary existing Clojure applications
-already run natively.
+processes, and, above all, web microservices at scale. The goal is to take on
+the heavy network work: many simultaneous connections, high request volume, and
+predictable latency, with small instances that start fast and multiply on demand.
 
 ## The four Ps
 
