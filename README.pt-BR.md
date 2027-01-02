@@ -5,15 +5,22 @@
 <h1 align="center">Clojure Compiler</h1>
 
 <p align="center">
-  <strong>Código-fonte Clojure. Código de máquina nativo. Sem JVM por padrão.</strong>
+  <strong>O poder do código nativo. A essência do Clojure.</strong>
+  <br>
+  Performance · Previsibilidade · Portabilidade · Paridade
+  <br>
+  Código-fonte Clojure. Código de máquina nativo. Sem JVM por padrão.
 </p>
 
 <p align="center">
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml/badge.svg?branch=master"></a>
-  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Build da imagem" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
-  <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Última release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?label=release"></a>
-  <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GitHub Container Registry" src="https://img.shields.io/badge/GHCR-clojure--compiler-2496ED?logo=docker&logoColor=white"></a>
-  <a href="Cargo.toml"><img alt="MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Imagem do compilador" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?include_prereleases&sort=semver&label=release&color=b8f34b&labelColor=0b1612"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-clojure--compiler-2496ED?logo=docker&logoColor=white&labelColor=0b1612"></a>
+  <a href="tests/conformance"><img alt="Conformidade" src="https://img.shields.io/badge/conformidade-1.660%20ativos-b8f34b?labelColor=0b1612"></a>
+  <a href="#compilação-e-instalação-local"><img alt="Rust" src="https://img.shields.io/badge/rust-1.97%2B-orange?logo=rust&labelColor=0b1612"></a>
+  <a href="https://clojure.org/releases/downloads"><img alt="Clojure" src="https://img.shields.io/badge/Clojure-1.12.5-5881D8?logo=clojure&logoColor=white&labelColor=0b1612"></a>
+  <a href="https://ewertondcsilv.github.io/clojure-compiler/"><img alt="Site" src="https://img.shields.io/badge/site-github.io-0b1612?logo=github&labelColor=0b1612"></a>
 </p>
 
 <p align="center">
@@ -39,6 +46,7 @@ por meio de uma integração explícita e opcional com a JVM.
 ## Índice
 
 - [Por que Clojure nativo?](#por-que-clojure-nativo)
+- [Os 4 Ps](#os-4-ps)
 - [Início rápido com Docker](#início-rápido-com-docker)
 - [Compilação e instalação local](#compilação-e-instalação-local)
 - [Como utilizar o compilador](#como-utilizar-o-compilador)
@@ -48,7 +56,7 @@ por meio de uma integração explícita e opcional com a JVM.
 - [Desenvolvimento e qualidade](#desenvolvimento-e-qualidade)
 - [Direção do projeto](#direção-do-projeto)
 - [Documentação](#documentação)
-- [Contribuições e licença](#contribuições-e-licença)
+- [Contribuições](#contribuições)
 
 ## Por que Clojure nativo?
 
@@ -74,8 +82,23 @@ automação, processos de curta duração, funções serverless e serviços de r
 leves. São objetivos de projeto, não garantias de que qualquer aplicação
 Clojure existente já execute nativamente.
 
-O princípio orientador é **preservar a semântica da linguagem, medir o resultado
-e otimizar somente quando as evidências justificarem a mudança**.
+## Os 4 Ps
+
+Quatro compromissos definem o projeto e orientam suas decisões de engenharia:
+
+| Pilar | Compromisso | Situação atual |
+| --- | --- | --- |
+| **Performance** | Inicialização rápida, baixo consumo de memória e execução eficiente. | [Medições publicadas do nativo e da JVM](#desempenho) |
+| **Previsibilidade** | Comportamento estável e consistente, resistente a regressões. | [Gates de conformidade, sanitizers e regressão](#desenvolvimento-e-qualidade) |
+| **Portabilidade** | Liberdade para executar em diferentes plataformas, arquiteturas e ambientes, sem depender da JVM. | Linux x86-64 é o alvo testado; outras plataformas estão **planejadas** ([arquitetura](specs/ARCHITECTURE.md)) |
+| **Paridade** | Fidelidade semântica ao Clojure e compatibilidade com seu ecossistema. | [Subconjunto testado, com limites documentados](#compatibilidade-da-linguagem-e-do-ecossistema) |
+
+Os pilares se limitam mutuamente: o ganho em um não deve custar outro em silêncio.
+Na prática, o projeto **preserva a semântica da linguagem, mede o resultado e
+otimiza somente quando as evidências justificam a mudança**.
+
+> Nenhuma otimização justifica perder a essência da linguagem. Nenhum avanço
+> justifica comprometer a confiança de quem a utiliza.
 
 ## Início rápido com Docker
 
@@ -491,7 +514,7 @@ namespaces Clojure nativos (`src/stdlib/`), os exemplos de uso (`examples/`),
 os testes (`tests/`) e as evidências de engenharia
 (`benchmarks/`, `specs/`, `docs/`).
 
-## Contribuições e licença
+## Contribuições
 
 Contribuições relacionadas à corretude, compatibilidade, arquitetura do
 compilador, desempenho do runtime, testes e documentação são bem-vindas.
@@ -503,7 +526,3 @@ e regressão do projeto.
 Para relatar um problema, abra uma [issue no GitHub](https://github.com/EwertonDCSilv/clojure-compiler/issues)
 com a revisão do compilador, sistema operacional, arquitetura, comando
 executado, código Clojure mínimo e comportamento esperado versus observado.
-
-O projeto declara o licenciamento duplo **MIT OR Apache-2.0**, conforme
-registrado no [Cargo.toml](Cargo.toml). Dependências de terceiros e fixtures
-upstream mantêm suas respectivas licenças.
