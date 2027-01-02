@@ -291,6 +291,12 @@ tags.
 
 ### Changed
 
+- Both READMEs present the four Ps (Performance, Predictability, Portability and
+  Parity) as the project's engineering pillars, each with its current status, and
+  show the status badges for CI, compiler image, release, GHCR, conformance
+  (1,660 active cases), Rust (1.97+), Clojure and website. They no longer state a
+  license, because the project has not settled on one. The intended use cases now
+  center on web microservices at scale.
 - Both READMEs are rewritten around a Docker quick start, local build,
   CLI usage, pipeline, compatibility, performance and quality sections. They
   cite the 2026-12-31 `68ba56e` validation (1,660 active conformance cases of
